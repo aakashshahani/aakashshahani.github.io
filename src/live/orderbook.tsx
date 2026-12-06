@@ -163,11 +163,17 @@ export function Heatmap({
   active,
   className = '',
   background = '#07090c',
+  axis = false,
+  bottomPad = 0,
+  topPad = 0,
 }: {
   feed: OrderBookFeed
   active: boolean
   className?: string
   background?: string
+  axis?: boolean // price scale and a last-price tag on the right edge
+  bottomPad?: number // keep the price range clear of anything laid over the bottom
+  topPad?: number // and of anything laid over the top
 }) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const size = useCanvasSize(canvas)
@@ -182,10 +188,12 @@ export function Heatmap({
         raf = requestAnimationFrame(draw)
         return
       }
-      const { w, h, dpr } = size
+      const { w, h: fullH, dpr } = size
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.fillStyle = background
-      ctx.fillRect(0, 0, w, h)
+      ctx.fillRect(0, 0, w, fullH)
+      const h = fullH - bottomPad - topPad
+      ctx.translate(0, topPad)
       const n = Math.floor(w / COL_PX)
       const list = cols.current.slice(-n)
       // columns start wide and narrow to 3 px as history builds, so the screen is never half empty
@@ -209,7 +217,7 @@ export function Heatmap({
         ['bid', 'rgba(43,212,143,0.9)'],
       ] as const) {
         ctx.strokeStyle = color
-        ctx.lineWidth = 1.4
+        ctx.lineWidth = axis ? 2.2 : 1.4
         ctx.beginPath()
         list.forEach((c, i) => {
           const x = w - (list.length - i - 0.5) * cw
@@ -224,17 +232,55 @@ export function Heatmap({
       trades.current = trades.current.filter((t) => now - t.t < span)
       for (const t of trades.current) {
         const x = w - ((now - t.t) / TICK_MS) * cw
-        const r = Math.min(11, 1.6 + Math.sqrt(t.size) * 7)
-        ctx.fillStyle = t.buy ? 'rgba(43,212,143,0.85)' : 'rgba(255,107,91,0.85)'
+        const r = axis ? Math.min(16, 3 + Math.sqrt(t.size) * 11) : Math.min(11, 1.6 + Math.sqrt(t.size) * 7)
+        ctx.fillStyle = t.buy ? 'rgba(43,212,143,0.9)' : 'rgba(255,107,91,0.9)'
         ctx.beginPath()
         ctx.arc(x, y(t.price), r, 0, Math.PI * 2)
         ctx.fill()
+        if (axis) {
+          ctx.strokeStyle = 'rgba(5,7,10,0.9)'
+          ctx.lineWidth = 1.5
+          ctx.stroke()
+        }
+      }
+      if (axis && list.length) {
+        // price scale: a few round prices, labelled on the right
+        ctx.font = '600 12px "Bricolage Grotesque", system-ui, sans-serif'
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'middle'
+        const span = ROWS * step
+        const tick = [1, 2, 5, 10, 20, 50, 100].map((m) => m * 10 ** Math.floor(Math.log10(span / 6))).find((t) => span / t <= 6) ?? span / 5
+        for (let p = Math.ceil(lo / tick) * tick; p < lo + span; p += tick) {
+          const yy = y(p)
+          if (yy < (topPad ? 14 : 70) || yy > h - 10) continue
+          ctx.fillStyle = 'rgba(255,255,255,0.14)'
+          ctx.fillRect(w - 86, yy, 86, 1)
+          ctx.fillStyle = 'rgba(255,255,255,0.62)'
+          ctx.fillText(`$${p.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, w - 10, yy - 9)
+        }
+        // last price tag at the newest column
+        const lastTrade = trades.current[trades.current.length - 1]
+        const c = list[list.length - 1]
+        const px = lastTrade ? lastTrade.price : (c.bid + c.ask) / 2
+        const yy = Math.max(topPad ? 14 : 80, Math.min(h - 14, y(px)))
+        const label = `$${px.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        ctx.font = '700 14px "Bricolage Grotesque", system-ui, sans-serif'
+        const tw = ctx.measureText(label).width + 16
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.roundRect(w - tw - 8, yy - 13, tw, 26, 6)
+        ctx.fill()
+        ctx.fillStyle = '#05070a'
+        ctx.fillText(label, w - 16, yy + 1)
+        ctx.fillStyle = 'rgba(255,255,255,0.7)'
+        ctx.font = '500 12px "Bricolage Grotesque", system-ui, sans-serif'
+        ctx.fillText('now', w - tw - 16, yy + 1)
       }
       raf = requestAnimationFrame(draw)
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [active, canvas, size, background, cols, trades, view, scale])
+  }, [active, canvas, size, background, axis, bottomPad, topPad, cols, trades, view, scale])
 
   return (
     <canvas
