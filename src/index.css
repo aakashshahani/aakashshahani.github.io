@@ -1,27 +1,110 @@
 @import 'tailwindcss';
 
-/* ---- Design tokens ------------------------------------------------------ */
-@theme {
-  --font-sans: 'General Sans', 'Inter', system-ui, sans-serif;
-  --font-display: 'Clash Display', 'General Sans', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-
-  /* Dark precision palette — neutral near-black, one gold accent */
-  --color-ink: #0a0a0b; /* page background */
-  --color-ink-2: #121214; /* raised surface */
-  --color-gold: #e8c37a; /* single accent */
-  --color-gold-soft: #f4dca6;
-  --color-line: rgba(255, 255, 255, 0.08);
-  --color-line-strong: rgba(255, 255, 255, 0.16);
-  --color-muted: #8f9094;
-  --color-fg: #ececec;
+/* -----------------------------------------------------------------------------
+   A pale bench with dark instrument screens on it: the page is quiet, and the
+   things that are actually running glow. Light by default, dark when the OS asks.
+----------------------------------------------------------------------------- */
+:root {
+  --page: #e8e9e4;
+  --surface: #f5f5f1;
+  --text: #14161a;
+  --dim: #555b65;
+  --faint: #868c95;
+  --line: #d0d3cc;
+  --line-strong: #b3b7ae;
+  --accent: #2f3ce8;
+  --accent-ink: #ffffff;
+  --live: #0b9f6c;
+  --warn: #c2410c;
+  --screen: #0e1116;
+  --screen-2: #151a21;
+  --screen-text: #e7eaef;
+  --screen-dim: #8c94a1;
+  --screen-line: #252b34;
+  --up: #2bd48f;
+  --down: #ff6b5b;
+  color-scheme: light;
 }
 
-/* ---- Base --------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --page: #0c0e11;
+    --surface: #14171c;
+    --text: #e8eaee;
+    --dim: #a3a9b4;
+    --faint: #727884;
+    --line: #242830;
+    --line-strong: #353b45;
+    --accent: #8a94ff;
+    --accent-ink: #0c0e11;
+    --live: #2fd39b;
+    --warn: #fb923c;
+    --screen: #07090c;
+    --screen-2: #0f1318;
+    --screen-text: #e7eaef;
+    --screen-dim: #8c94a1;
+    --screen-line: #1c2129;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --page: #0c0e11;
+  --surface: #14171c;
+  --text: #e8eaee;
+  --dim: #a3a9b4;
+  --faint: #727884;
+  --line: #242830;
+  --line-strong: #353b45;
+  --accent: #8a94ff;
+  --accent-ink: #0c0e11;
+  --live: #2fd39b;
+  --warn: #fb923c;
+  --screen: #07090c;
+  --screen-2: #0f1318;
+  --screen-text: #e7eaef;
+  --screen-dim: #8c94a1;
+  --screen-line: #1c2129;
+  color-scheme: dark;
+}
+
+@theme {
+  --font-sans: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-dim: var(--dim);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-live: var(--live);
+  --color-warn: var(--warn);
+  --color-screen: var(--screen);
+  --color-screen-2: var(--screen-2);
+  --color-screen-text: var(--screen-text);
+  --color-screen-dim: var(--screen-dim);
+  --color-screen-line: var(--screen-line);
+  --color-up: var(--up);
+  --color-down: var(--down);
+
+  /* the previous theme's names, mapped onto the new palette so older
+     components keep working */
+  --color-ink: var(--page);
+  --color-ink-2: var(--surface);
+  --color-gold: var(--accent);
+  --color-gold-soft: var(--accent);
+  --color-muted: var(--dim);
+  --color-fg: var(--text);
+}
+
 html {
   scroll-behavior: smooth;
 }
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -30,143 +113,62 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-ink);
-  color: var(--color-fg);
+  background: var(--page);
+  color: var(--text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
+  font-feature-settings: 'ss01';
 }
 
 ::selection {
-  background: var(--color-gold);
-  color: var(--color-ink);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
-/* Thin scrollbar */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
-::-webkit-scrollbar-track {
-  background: var(--color-ink);
+
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
-::-webkit-scrollbar-thumb {
-  background: rgba(232, 195, 122, 0.25);
+
+/* the green "this is live" dot */
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
+  background: var(--live);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 60%, transparent);
+  animation: live-pulse 2.2s ease-out infinite;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(232, 195, 122, 0.45);
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
 }
 
-/* ---- Reusable utilities ------------------------------------------------- */
-@utility glass {
-  background: color-mix(in srgb, var(--color-ink-2) 70%, transparent);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid var(--color-line);
-}
-
-@utility text-gradient-gold {
-  background: linear-gradient(135deg, #f4dca6 0%, #e8c37a 45%, #b8862f 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Faint radial glow used behind the hero */
-.hero-bg {
-  background:
-    radial-gradient(
-      90% 60% at 50% -10%,
-      rgba(232, 195, 122, 0.07) 0%,
-      rgba(10, 10, 11, 0) 60%
-    ),
-    var(--color-ink);
-}
-
-/* ---- Instrument theme: rulers & ticks ----------------------------------- */
-/* Vertical ruler strips (minor + major ticks) for the scroll gauge */
-.ruler-y {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.16) 0 1px,
-    transparent 1px 10px
-  );
-}
-.ruler-y-major {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.3) 0 1px,
-    transparent 1px 50px
-  );
-}
-
-/* Tick baseline under section headings — a measured rule */
-.tick-b {
-  position: relative;
-  border-bottom: 1px solid var(--color-line);
-}
-.tick-b::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 7px;
-  background-image: repeating-linear-gradient(
-    to right,
-    var(--color-line-strong) 0 1px,
-    transparent 1px 28px
-  );
-}
-
-/* Big footer email link — animated underline */
-.underline-sweep {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-repeat: no-repeat;
-  background-position: 0 100%;
-  background-size: 0% 2px;
-  transition: background-size 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.underline-sweep:hover,
-.underline-sweep:focus-visible {
-  background-size: 100% 2px;
-}
-
-/* Print: clean ink-on-paper resume */
-@media print {
-  body {
-    background: #fff !important;
-    color: #111 !important;
-  }
-  header,
-  footer,
-  canvas,
-  .no-print {
-    display: none !important;
-  }
-  * {
-    color: #111 !important;
-    box-shadow: none !important;
-    text-shadow: none !important;
-  }
-  .glass {
-    background: #fff !important;
-    border: 1px solid #ddd !important;
-    backdrop-filter: none !important;
-  }
-  .text-gradient-gold {
-    -webkit-text-fill-color: #111 !important;
-    color: #111 !important;
-    background: none !important;
-  }
-  a {
-    text-decoration: underline;
-  }
-  section {
-    break-inside: avoid;
-    padding: 12px 0 !important;
-  }
+/* a faint scanline grid on the instrument screens */
+.screen-grid {
+  background-image:
+    linear-gradient(var(--screen-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--screen-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
 }
