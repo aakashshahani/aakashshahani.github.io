@@ -40,6 +40,8 @@ export const profile = {
   githubUser: 'aakashshahani',
   linkedin: 'https://linkedin.com/in/aakash-shahani',
   availability: 'Open to software, quant and trading systems, ML and data roles',
+  // drop a portrait in public/ and set its path here; the intro shows it when present
+  photo: undefined as string | undefined,
 }
 
 // A single one-page resume, downloadable from /public/resumes.
