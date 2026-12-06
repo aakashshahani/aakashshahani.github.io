@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import Tile from './Tile'
+import { useInView } from './useInView'
+import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 
 interface Props {
   id: string
   name: string
   what: string
   poster: string
+  motion?: string // a short loop shown while the tile is on screen
   posterAlt: string
   src: string // what runs in the frame
   demo: string
@@ -20,15 +23,19 @@ interface Props {
  * browser, a 1,300-claim graph): a real still from the live site, and one click
  * swaps it for the site itself, running inside the tile.
  */
-export default function PosterTile({ id, name, what, poster, posterAlt, src, demo, runLabel, note, metric, className = '' }: Props) {
+export default function PosterTile({ id, name, what, poster, motion, posterAlt, src, demo, runLabel, note, metric, className = '' }: Props) {
   const [running, setRunning] = useState(false)
+  const { ref, inView } = useInView<HTMLElement>('0px')
+  const reduced = usePrefersReducedMotion()
+  const image = motion && inView && !reduced ? motion : poster
   return (
     <Tile
+      rootRef={ref}
       id={id}
       name={name}
       what={what}
       status={running ? 'live' : 'recorded'}
-      statusText={running ? 'running here' : 'still from the live site'}
+      statusText={running ? 'running here' : motion ? 'recorded from the live site' : 'still from the live site'}
       metric={metric}
       demo={demo}
       className={className}
@@ -47,7 +54,7 @@ export default function PosterTile({ id, name, what, poster, posterAlt, src, dem
           className="group/run absolute inset-0 block h-full w-full overflow-hidden text-left"
         >
           <img
-            src={poster}
+            src={image}
             alt={posterAlt}
             loading="lazy"
             decoding="async"

@@ -275,7 +275,7 @@ function Level({ price, q, frac, side }: { price: string; q: number; frac: numbe
         aria-hidden
       />
       <span className={`relative ${side === 'ask' ? 'text-down' : 'text-up'}`}>{price}</span>
-      <span className="relative text-screen-dim">{q < 0.001 ? q.toExponential(0) : q.toFixed(4)}</span>
+      <span className="relative text-screen-dim">{q < 0.0001 ? '<0.0001' : q.toFixed(4)}</span>
     </div>
   )
 }

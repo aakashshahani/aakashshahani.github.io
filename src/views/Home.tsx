@@ -6,30 +6,27 @@ import ResumeButton from '../components/ResumeButton'
 import SocialLinks from '../components/SocialLinks'
 import type { FlightStatus } from '../components/GlobeScene'
 import LiveTile from '../live/LiveTile'
-import { usePageVisible } from '../live/useInView'
 
 // three.js lives in its own chunk, fetched only when someone opens the globe
 const GlobeScene = lazy(() => import('../components/GlobeScene'))
 
 // the wall's layout: rows of 12 columns on wide screens, one column on phones
 const WALL: [string, string][] = [
-  ['tickforge', 'h-[440px] lg:col-span-7'],
-  ['tradepulse', 'h-[440px] lg:col-span-5'],
-  ['splatforge', 'h-[520px] lg:col-span-8'],
-  ['proteinbind', 'h-[520px] lg:col-span-4'],
-  ['scholarlens', 'h-[560px] lg:col-span-5'],
-  ['newsrec', 'h-[560px] lg:col-span-7'],
-  ['urbanflow', 'h-[560px] lg:col-span-4'],
-  ['fraudguard', 'h-[560px] lg:col-span-4'],
-  ['pokersim', 'h-[560px] lg:col-span-4'],
+  ['splatforge', 'h-[380px] sm:h-[520px] lg:col-span-8'],
+  ['proteinbind', 'h-[440px] sm:h-[520px] lg:col-span-4'],
+  ['tradepulse', 'h-[420px] sm:h-[560px] lg:col-span-5'],
+  ['newsrec', 'h-[600px] sm:h-[560px] lg:col-span-7'],
+  ['urbanflow', 'h-[480px] sm:h-[560px] lg:col-span-6'],
+  ['fraudguard', 'h-[560px] lg:col-span-6'],
+  ['scholarlens', 'h-[380px] sm:h-[480px] lg:col-span-6'],
+  ['pokersim', 'h-[380px] sm:h-[480px] lg:col-span-6'],
 ]
-
 const LIVE_SITES = projects.flatMap((p) => (p.demo ? [p.demo] : []))
 const dash = (s: string) => s
 
 export default function Home() {
   useSeo(
-    `${profile.name}: nine systems, all of them running`,
+    `${profile.name}: I build systems, then I try to break them`,
     'Software and ML engineer. Nine projects, each running live on this page: a C++ exchange on Bitcoin’s real order book, Gaussian splatting in WebGPU, a streaming pipeline, a recommender, and more.',
   )
   return (
@@ -151,67 +148,42 @@ function useSitesUp() {
   return up
 }
 
-/** Bitcoin's last trade from Coinbase's public ticker, while the tab is visible. */
-function useBtc() {
-  const visible = usePageVisible()
-  const [px, setPx] = useState<{ p: number; up: boolean } | null>(null)
-  useEffect(() => {
-    if (!visible) return
-    const ws = new WebSocket('wss://ws-feed.exchange.coinbase.com')
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['ticker'] }))
-    ws.onmessage = (e) => {
-      const m = JSON.parse(e.data)
-      if (m.type !== 'ticker') return
-      const p = Number(m.price)
-      setPx((prev) => ({ p, up: prev ? p >= prev.p : true }))
-    }
-    return () => ws.close()
-  }, [visible])
-  return px
-}
-
 function Hero() {
   const up = useSitesUp()
-  const btc = useBtc()
   return (
-    <section className="mx-auto max-w-[1320px] px-4 pb-14 pt-28 sm:px-6 md:pt-36">
-      <p className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-dim">
-        <span className="inline-flex items-center gap-2">
-          <span className="live-dot" aria-hidden />
-          {up === null ? `Checking my ${LIVE_SITES.length} live sites` : `${up} of ${LIVE_SITES.length} live sites up right now`}
-        </span>
-        <span className="tnum">
-          Bitcoin{' '}
-          <span className={`font-semibold ${btc ? (btc.up ? 'text-live' : 'text-warn') : 'text-text'}`}>
-            {btc ? `$${btc.p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '…'}
-          </span>{' '}
-          on Coinbase, the feed tickforge records
-        </span>
-      </p>
-      <h1 className="mt-6 font-display text-[clamp(48px,8.2vw,118px)] font-extrabold leading-[0.92] tracking-[-0.035em]">
-        I build systems,
-        <br className="hidden sm:block" /> then I try to break them.
-      </h1>
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,640px)_1fr] lg:items-end">
-        <p className="text-[19px] leading-relaxed text-dim">
-          I'm Aakash, a software and ML engineer in Tampa. Below are nine things I've built, and none of them are
-          screenshots. The order book is Bitcoin's, as you read this. The recommender is the trained model, ranking
-          5,369 articles in your browser. Scroll down and use them.
-        </p>
-        <div className="flex flex-wrap items-center gap-3 lg:justify-end">
-          <a
-            href="#work"
-            className="inline-flex items-center gap-2 rounded-full border border-text px-5 py-2.5 text-sm font-semibold hover:bg-text hover:text-page"
-          >
-            See them running
-          </a>
-          <SocialLinks />
+    <section className="mx-auto max-w-[1320px] px-4 pb-16 pt-24 sm:px-6 md:pt-28">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:items-center">
+        <div>
+          <p className="flex items-center gap-2 text-[14px] text-dim">
+            <span className="live-dot" aria-hidden />
+            {up === null
+              ? `Checking my ${LIVE_SITES.length} live sites`
+              : `${up} of ${LIVE_SITES.length} project sites up right now`}
+          </p>
+          <h1 className="mt-5 font-display text-[clamp(46px,6.4vw,92px)] font-extrabold leading-[0.92] tracking-[-0.035em]">
+            I build systems, then I try to break them.
+          </h1>
+          <p className="mt-6 max-w-[54ch] text-[18px] leading-relaxed text-dim">
+            I'm Aakash, a software and ML engineer in Tampa. I write C++ matching engines, CUDA kernels, streaming
+            pipelines and models, then measure them against the real thing. The order book here is my exchange's view of
+            Bitcoin on Coinbase, live. Six more projects below run in your browser, and three open with one click.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <a
+              href="#work"
+              className="inline-flex items-center gap-2 rounded-full bg-text px-5 py-2.5 text-sm font-semibold text-page hover:opacity-90"
+            >
+              See all nine running
+            </a>
+            <SocialLinks />
+          </div>
         </div>
+        <LiveTile id="tickforge" className="h-[400px] sm:h-[460px]" />
       </div>
       <dl className="mt-12 grid gap-x-8 gap-y-4 border-t border-line pt-6 text-[14px] sm:grid-cols-3">
         <div>
           <dt className="text-faint">Now</dt>
-          <dd className="mt-0.5">AI/ML researcher, CSSAI Lab at USF</dd>
+          <dd className="mt-0.5">AI/ML engineer, CSSAI Lab at USF</dd>
         </div>
         <div>
           <dt className="text-faint">Paper</dt>
@@ -219,7 +191,7 @@ function Hero() {
         </div>
         <div>
           <dt className="text-faint">Looking for</dt>
-          <dd className="mt-0.5">Software, ML and data roles</dd>
+          <dd className="mt-0.5">Software, quant and trading systems, ML and data roles</dd>
         </div>
       </dl>
     </section>
@@ -233,11 +205,11 @@ function Wall() {
     <section id="work" className="scroll-mt-16 mx-auto max-w-[1320px] px-4 pb-24 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <h2 className="font-display text-[clamp(32px,4.4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">
-          Nine projects, running
+          The other eight, running
         </h2>
         <p className="max-w-[46ch] text-[14px] text-dim">
-          Each screen connects when you scroll to it and lets go when you scroll past. "How it works" opens the case
-          study; "Full site" opens the project's own site.
+          Each screen connects when you scroll to it and lets go when you scroll past. The three heavy ones (a WebGPU
+          scene, Python in the browser, a 1,300-claim graph) start when you click.
         </p>
       </div>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">

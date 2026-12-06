@@ -1,13 +1,25 @@
-import OrderBookTile from './OrderBookTile'
-import CandlesTile from './CandlesTile'
-import NycMapTile from './NycMapTile'
-import ProteinTile from './ProteinTile'
-import RecommenderTile from './RecommenderTile'
-import FraudTile from './FraudTile'
+import { lazy, Suspense } from 'react'
 import PosterTile from './PosterTile'
+import { useInView } from './useInView'
+
+// Each live tile is its own chunk (d3-geo, the recommender, the order book...),
+// fetched only when someone scrolls near it.
+const OrderBookTile = lazy(() => import('./OrderBookTile'))
+const CandlesTile = lazy(() => import('./CandlesTile'))
+const NycMapTile = lazy(() => import('./NycMapTile'))
+const ProteinTile = lazy(() => import('./ProteinTile'))
+const RecommenderTile = lazy(() => import('./RecommenderTile'))
+const FraudTile = lazy(() => import('./FraudTile'))
 
 /** The running version of each project, for the home wall and the top of its case study. */
 export default function LiveTile({ id, className = '' }: { id: string; className?: string }) {
+  const { ref, seen } = useInView<HTMLDivElement>('900px')
+  const blank = <div className={`rounded-xl bg-screen ring-1 ring-line ${className}`} aria-hidden />
+  if (!seen) return <div ref={ref} className={`rounded-xl bg-screen ring-1 ring-line ${className}`} aria-hidden />
+  return <Suspense fallback={blank}>{tile(id, className)}</Suspense>
+}
+
+function tile(id: string, className: string) {
   switch (id) {
     case 'tickforge':
       return <OrderBookTile className={className} />
@@ -28,6 +40,7 @@ export default function LiveTile({ id, className = '' }: { id: string; className
           name="splatforge"
           what="Photos turned into a 3D scene you can walk through"
           poster="/demos/posters/splatforge.webp"
+          motion="/demos/posters/splatforge-fly.webp"
           posterAlt="A truck on a street corner, rendered from 1.87 million Gaussian splats"
           src="https://splatforge3d.vercel.app/viewer.html#truck"
           demo="https://splatforge3d.vercel.app"

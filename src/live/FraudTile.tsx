@@ -57,8 +57,18 @@ export default function FraudTile({ className = '' }: { className?: string }) {
   const per = (x: number) => (T ? Math.round((x / T.n) * 10_000).toLocaleString() : '…')
 
   // cost curve, log threshold on x
-  const W = 380
-  const H = 150
+  // draw in real pixels so labels stay the same size however wide the tile is
+  const [box, setBox] = useState<SVGSVGElement | null>(null)
+  const [{ W, H }, setDims] = useState({ W: 380, H: 150 })
+  useEffect(() => {
+    if (!box) return
+    const ro = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect
+      if (width > 0 && height > 0) setDims({ W: Math.round(width), H: Math.round(height) })
+    })
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [box])
   const path = useMemo(() => {
     if (!T) return { d: '', x: (_q: number) => 0, y: (_c: number) => 0, none: 0 }
     const lx = T.thresholds.map((t) => Math.log10(t))
@@ -71,7 +81,7 @@ export default function FraudTile({ className = '' }: { className?: string }) {
     const y = (c: number) => 8 + (1 - Math.min(c, ymax) / ymax) * (H - 24)
     const d = costs.map((c, q) => `${q ? 'L' : 'M'}${x(q).toFixed(1)},${y(c).toFixed(1)}`).join('')
     return { d, x, y, none: y(none) }
-  }, [T, at])
+  }, [T, at, W, H])
 
   return (
     <Tile
@@ -116,7 +126,7 @@ export default function FraudTile({ className = '' }: { className?: string }) {
             aria-label="Decision threshold"
           />
         </label>
-        <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 min-h-0 w-full flex-1" role="img" aria-label="Expected cost by threshold">
+        <svg ref={setBox} viewBox={`0 0 ${W} ${H}`} className="mt-2 min-h-[110px] w-full flex-1" role="img" aria-label="Expected cost by threshold">
           {T && (
             <>
               <line x1={8} x2={W - 8} y1={path.none} y2={path.none} stroke="#3a414d" strokeDasharray="4 3" />

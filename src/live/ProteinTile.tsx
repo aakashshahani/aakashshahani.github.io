@@ -39,12 +39,12 @@ function load3Dmol() {
 }
 
 function ramp(t: number) {
-  // pale grey-lilac to deep violet, then bright for the highest probabilities
+  // slate grey for unlikely residues, through violet, to hot pink for the likeliest
   const stops = [
-    [74, 70, 88],
-    [109, 79, 147],
-    [167, 119, 220],
-    [231, 204, 255],
+    [92, 98, 114],
+    [118, 104, 196],
+    [178, 128, 255],
+    [255, 170, 238],
   ]
   const x = Math.max(0, Math.min(0.999, t)) * (stops.length - 1)
   const i = Math.floor(x)
