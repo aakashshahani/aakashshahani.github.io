@@ -1,199 +1,138 @@
 import { Link, useParams } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { projects, profile } from '../data/content'
+import { projects, profile, breaks } from '../data/content'
 import { useSeo } from '../lib/useSeo'
 import ResumeButton from '../components/ResumeButton'
 import SocialLinks from '../components/SocialLinks'
 import NotFound from '../components/NotFound'
-import { ArrowLeft, ArrowRight, ExternalIcon, GitHubIcon } from '../components/Icons'
-
-const ease = [0.22, 1, 0.36, 1] as const
-
-const fadeUp = {
-  initial: { opacity: 0, y: 24 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: '-80px' },
-  transition: { duration: 0.7, ease },
-}
+import LiveTile from '../live/LiveTile'
+import { ArrowLeft, ArrowRight, GitHubIcon } from '../components/Icons'
 
 export default function CaseStudy() {
   const { id } = useParams()
   const idx = projects.findIndex((p) => p.id === id)
   const p = projects[idx]
 
-  useSeo(
-    p ? `${p.name} — ${profile.name}` : `Not found — ${profile.name}`,
-    p?.blurb,
-  )
+  useSeo(p ? `${p.name}: ${p.tagline}` : `Not found: ${profile.name}`, p?.blurb)
 
   if (!p) return <NotFound />
   const next = projects[(idx + 1) % projects.length]
+  const broke = breaks.find((b) => b.id === p.id)
 
   return (
-    <motion.main
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-      className="min-h-screen bg-ink"
-    >
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-ink/70 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-fg"
-          >
-            <ArrowLeft width={16} height={16} /> {profile.name}
+    <main className="min-h-screen bg-page text-text">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-line/70 bg-page/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1120px] items-center justify-between px-4 py-3 sm:px-6">
+          <Link to="/#work" className="inline-flex items-center gap-2 text-[14px] text-dim hover:text-text">
+            <ArrowLeft width={16} height={16} /> All nine projects
           </Link>
           <ResumeButton />
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl px-6 pt-32">
-        {/* Title block */}
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className="font-mono text-xs uppercase tracking-[0.35em] text-gold"
-        >
-          Case study · {p.period}
-        </motion.p>
-        <motion.h1
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.15, ease }}
-          className="mt-4 font-display text-4xl font-semibold tracking-tight md:text-6xl"
-        >
+      <div className="mx-auto max-w-[1120px] px-4 pt-28 sm:px-6 md:pt-32">
+        <p className="text-[14px] text-faint">{p.period}</p>
+        <h1 className="mt-2 font-display text-[clamp(48px,8vw,104px)] font-extrabold leading-[0.92] tracking-[-0.035em]">
           {p.name}
-        </motion.h1>
-        <motion.p
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.25, ease }}
-          className="mt-4 max-w-2xl text-lg text-muted"
-        >
-          {p.tagline}
-        </motion.p>
+        </h1>
+        <p className="mt-4 max-w-[46ch] text-[21px] leading-snug text-dim">{p.tagline}</p>
 
-        {/* Metrics band */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.35, ease }}
-          className="mt-12 grid grid-cols-3 gap-6 border-b border-line pb-8"
-        >
+        <dl className="mt-10 grid grid-cols-3 gap-4 border-t border-line pt-6">
           {p.metrics.map((m) => (
             <div key={m.label}>
-              <div className="font-display text-2xl font-semibold text-gold md:text-4xl">
+              <dt className="sr-only">{m.label}</dt>
+              <dd className="tnum font-display text-[clamp(26px,4vw,44px)] font-extrabold leading-none tracking-tight">
                 {m.value}
-              </div>
-              <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted md:text-[11px]">
-                {m.label}
-              </div>
+              </dd>
+              <dd className="mt-1.5 text-[13.5px] leading-snug text-dim">{m.label}</dd>
             </div>
           ))}
-        </motion.div>
+        </dl>
 
-        {/* Figure */}
-        {p.image && (
-          <motion.figure {...fadeUp} className="relative mt-12">
-            <div className="overflow-hidden rounded-2xl border border-line">
-              <img
-                src={p.image}
-                alt={`${p.name} interface`}
-                className="w-full object-cover object-top"
-              />
-            </div>
-          </motion.figure>
-        )}
+        <div className="mt-10 grid">
+          <LiveTile id={p.id} className="h-[480px] sm:h-[560px]" />
+        </div>
 
-        {/* Overview */}
-        <motion.section {...fadeUp} className="mt-16 grid gap-10 md:grid-cols-[1fr_2fr]">
-          <h2 className="font-mono text-xs uppercase tracking-[0.35em] text-gold">
-            Overview
-          </h2>
-          <p className="text-xl leading-relaxed text-fg/90">{p.blurb}</p>
-        </motion.section>
+        <section className="mt-16 grid gap-6 md:grid-cols-[220px_1fr]">
+          <h2 className="font-display text-[22px] font-bold tracking-tight">What it is</h2>
+          <p className="max-w-[64ch] text-[19px] leading-relaxed">{p.blurb}</p>
+        </section>
 
-        {/* Highlights */}
-        <motion.section {...fadeUp} className="mt-14 grid gap-10 md:grid-cols-[1fr_2fr]">
-          <h2 className="font-mono text-xs uppercase tracking-[0.35em] text-gold">
-            Highlights
-          </h2>
-          <ul className="space-y-4">
-            {p.highlights.map((h, j) => (
-              <li key={j} className="flex gap-3 text-base leading-relaxed text-muted">
-                <span className="mt-2.5 h-1 w-1 shrink-0 rounded-full bg-gold" />
+        <section className="mt-14 grid gap-6 md:grid-cols-[220px_1fr]">
+          <h2 className="font-display text-[22px] font-bold tracking-tight">What I built</h2>
+          <ul className="max-w-[70ch] space-y-4">
+            {p.highlights.map((h) => (
+              <li key={h} className="border-l-2 border-line-strong pl-4 text-[16px] leading-relaxed text-dim">
                 {h}
               </li>
             ))}
           </ul>
-        </motion.section>
+        </section>
 
-        {/* Stack + links */}
-        <motion.section {...fadeUp} className="mt-14 grid gap-10 md:grid-cols-[1fr_2fr]">
-          <h2 className="font-mono text-xs uppercase tracking-[0.35em] text-gold">
-            Stack
-          </h2>
-          <div>
-            <div className="flex flex-wrap gap-1.5">
-              {p.stack.map((s) => (
-                <span key={s} className="rounded-full border border-line px-3 py-1.5 text-xs text-muted">
-                  {s}
-                </span>
-              ))}
+        {broke && (
+          <section className="mt-14 grid gap-6 md:grid-cols-[220px_1fr]">
+            <h2 className="font-display text-[22px] font-bold tracking-tight">What I got wrong</h2>
+            <div className="max-w-[70ch] rounded-xl border border-line bg-surface p-5">
+              <dl className="space-y-4 text-[16px] leading-relaxed">
+                <div>
+                  <dt className="text-[13px] text-faint">What I believed</dt>
+                  <dd className="text-dim">{broke.believed}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-faint">What I found</dt>
+                  <dd>{broke.found}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-faint">What changed</dt>
+                  <dd className="text-dim">{broke.after}</dd>
+                </div>
+              </dl>
             </div>
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              {p.repo && (
-                <a
-                  href={p.repo}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 text-sm font-medium text-fg transition-colors hover:text-gold"
-                >
-                  <GitHubIcon width={16} height={16} /> Source
-                </a>
-              )}
+          </section>
+        )}
+
+        <section className="mt-14 grid gap-6 md:grid-cols-[220px_1fr]">
+          <h2 className="font-display text-[22px] font-bold tracking-tight">Built with</h2>
+          <div>
+            <p className="max-w-[70ch] text-[16px] leading-relaxed text-dim">{p.stack.join(', ')}</p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               {p.demo && (
                 <a
                   href={p.demo}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-gold transition-colors hover:text-gold-soft"
+                  className="rounded-full bg-accent px-5 py-2.5 text-[14px] font-semibold text-accent-ink hover:opacity-90"
                 >
-                  Live demo <ExternalIcon />
+                  Open the live site ↗
+                </a>
+              )}
+              {p.repo && (
+                <a
+                  href={p.repo}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-[14px] font-semibold hover:border-line-strong"
+                >
+                  <GitHubIcon width={16} height={16} /> Read the code
                 </a>
               )}
             </div>
           </div>
-        </motion.section>
+        </section>
 
-        {/* Next project */}
-        <motion.div {...fadeUp} className="mt-24 border-t border-line pb-16 pt-10">
-          <p className="font-mono text-xs uppercase tracking-[0.35em] text-muted">
-            Next case
-          </p>
-          <Link
-            to={`/work/${next.id}`}
-            className="group mt-3 inline-flex items-center gap-4"
-          >
-            <span className="font-display text-3xl font-semibold tracking-tight transition-colors group-hover:text-gold md:text-5xl">
+        <footer className="mt-24 border-t border-line pb-16 pt-10">
+          <p className="text-[14px] text-faint">Next project</p>
+          <Link to={`/work/${next.id}`} className="group mt-2 inline-flex items-center gap-4">
+            <span className="font-display text-[clamp(36px,6vw,64px)] font-extrabold tracking-[-0.03em] group-hover:underline group-hover:underline-offset-8">
               {next.name}
             </span>
-            <ArrowRight
-              width={28}
-              height={28}
-              className="text-muted transition-all group-hover:translate-x-2 group-hover:text-gold"
-            />
+            <ArrowRight width={28} height={28} className="text-dim transition-transform group-hover:translate-x-2" />
           </Link>
-          <div className="mt-12 flex items-center justify-between">
+          <p className="mt-1 text-dim">{next.tagline}</p>
+          <div className="mt-12">
             <SocialLinks />
-            <Link to="/#work" className="text-sm text-muted transition-colors hover:text-fg">
-              All work ↩
-            </Link>
           </div>
-        </motion.div>
+        </footer>
       </div>
-    </motion.main>
+    </main>
   )
 }

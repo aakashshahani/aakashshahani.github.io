@@ -22,7 +22,7 @@ export default function SocialLinks({ className = '', size = 18 }: Props) {
           target={href.startsWith('mailto') ? undefined : '_blank'}
           rel="noreferrer"
           aria-label={label}
-          className="grid h-10 w-10 place-items-center rounded-full border border-line text-muted transition-colors hover:border-gold/50 hover:text-gold focus-visible:border-gold/50 focus-visible:text-gold"
+          className="grid h-10 w-10 place-items-center rounded-full border border-line text-dim transition-colors hover:border-text/40 hover:text-text"
         >
           <Icon width={size} height={size} />
         </a>

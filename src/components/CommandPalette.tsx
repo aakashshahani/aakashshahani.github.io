@@ -36,9 +36,9 @@ export default function CommandPalette() {
     const openTab = (url: string) => () => window.open(url, '_blank', 'noopener,noreferrer')
     const nav: Command[] = [
       { id: 'top', label: 'Home', glyph: '⌂', run: go('#top') },
-      { id: 'work', label: 'Selected work', glyph: '▤', run: go('#work') },
-      { id: 'about', label: 'About', glyph: '◍', run: go('#about') },
-      { id: 'experience', label: 'Experience', glyph: '≡', run: go('#experience') },
+      { id: 'work', label: 'The nine projects, running', glyph: '▤', run: go('#work') },
+      { id: 'breaking', label: 'I break my own work', glyph: '✕', run: go('#breaking') },
+      { id: 'experience', label: 'Experience and publication', glyph: '≡', run: go('#experience') },
       { id: 'journey', label: 'Journey', glyph: '◐', run: go('#journey') },
       { id: 'contact', label: 'Contact', glyph: '✉', run: go('#contact') },
     ]
@@ -46,6 +46,14 @@ export default function CommandPalette() {
       { id: 'github', label: 'Open GitHub', glyph: '↗', run: openTab(profile.github) },
       { id: 'linkedin', label: 'Open LinkedIn', glyph: '↗', run: openTab(profile.linkedin) },
       { id: 'email', label: 'Copy email', hint: profile.email, glyph: '✉', run: () => navigator.clipboard?.writeText(profile.email) },
+    ]
+    const theme: Command[] = [
+      {
+        id: 'theme',
+        label: 'Switch light / dark',
+        glyph: '◑',
+        run: () => window.dispatchEvent(new Event('toggle-theme')),
+      },
     ]
     const secrets: Command[] = [
       { id: 'hire', label: 'sudo hire-me', hint: 'best decision you’ll make today', glyph: '✦', run: () => window.open(`mailto:${profile.email}?subject=Let’s talk`) },
@@ -64,7 +72,16 @@ export default function CommandPalette() {
       glyph: '◇',
       run: () => navigate(`/work/${p.id}`),
     }))
-    return [...nav, ...links, ...res, ...proj, ...secrets]
+    const live: Command[] = projects
+      .filter((p) => p.demo)
+      .map((p) => ({
+        id: `live-${p.id}`,
+        label: `Open ${p.name} live`,
+        hint: p.demo!.replace('https://', ''),
+        glyph: '●',
+        run: openTab(p.demo!),
+      }))
+    return [...nav, ...links, ...res, ...proj, ...live, ...theme, ...secrets]
   }, [navigate, location.pathname, location.hash])
 
   const filtered = useMemo(() => {
@@ -95,8 +112,13 @@ export default function CommandPalette() {
         setOpen(false)
       }
     }
+    const onOpen = () => setOpen(true)
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    window.addEventListener('open-palette', onOpen)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('open-palette', onOpen)
+    }
   }, [])
 
   useEffect(() => {
@@ -149,7 +171,7 @@ export default function CommandPalette() {
             role="dialog"
             aria-modal="true"
             aria-label="Command palette"
-            className="glass w-full max-w-xl overflow-hidden rounded-2xl shadow-2xl"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
             initial={{ opacity: 0, scale: 0.97, y: -8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -8 }}
@@ -176,7 +198,7 @@ export default function CommandPalette() {
                   }
                 }}
                 placeholder="Jump to a section, project, or link…"
-                className="w-full bg-transparent py-4 text-fg outline-none placeholder:text-muted"
+                className="w-full bg-transparent py-4 text-fg outline-none placeholder:text-muted focus-visible:outline-none"
               />
             </div>
             <ul ref={listRef} className="max-h-80 overflow-y-auto p-2">
@@ -191,10 +213,10 @@ export default function CommandPalette() {
                     onMouseEnter={() => setActive(i)}
                     onClick={() => runAt(i)}
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                      i === active ? 'bg-fg/5' : ''
+                      i === active ? 'bg-text/[0.06]' : ''
                     }`}
                   >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gold/10 text-gold">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent">
                       {c.glyph}
                     </span>
                     <span className="min-w-0 flex-1">

@@ -5,7 +5,6 @@ import Lenis from 'lenis'
 import Home from './views/Home'
 import CaseStudy from './views/CaseStudy'
 import CommandPalette from './components/CommandPalette'
-import Preloader from './components/Preloader'
 import NotFound from './components/NotFound'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
 
@@ -47,7 +46,6 @@ export default function App() {
     // reducedMotion="user" makes every animation instant when the visitor's OS
     // requests reduced motion — an accessibility guard across the whole site.
     <MotionConfig reducedMotion="user">
-      <Preloader />
       <CommandPalette />
       <Routes>
         <Route path="/" element={<Home />} />

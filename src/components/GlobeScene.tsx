@@ -4,8 +4,8 @@ import * as THREE from 'three'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 
 /**
- * The journey, visualized: a night-earth globe with gold arcs tracing
- * Hong Kong → Hyderabad → Tampa, radar rings at each city, and a gold dart
+ * The journey, visualized: a night-earth globe with periwinkle arcs tracing
+ * Hong Kong → Hyderabad → Tampa, radar rings at each city, and a pale dart
  * flying the route on a loop. Reports flight status upward so the page can
  * highlight the active stop. Lazy-loaded (three.js in its own chunk).
  */
@@ -125,11 +125,11 @@ export default function GlobeScene({
     if (reduced) return
     stopFlight.current?.() // StrictMode double-mount guard
 
-    // The plane: a flattened gold dart, nose pointing +Z so lookAt() steers it.
+    // The plane: a flattened pale dart, nose pointing +Z so lookAt() steers it.
     const geom = new THREE.ConeGeometry(1.3, 4.2, 4)
     geom.rotateX(Math.PI / 2)
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xf4dca6,
+      color: 0xdfe2ff,
       transparent: true,
       opacity: 0.95,
     })
@@ -232,17 +232,17 @@ export default function GlobeScene({
           onGlobeReady={onReady}
           backgroundColor="rgba(0,0,0,0)"
           globeImageUrl="/globe/earth-night.jpg"
-          atmosphereColor="#e8c37a"
+          atmosphereColor="#8a94ff"
           atmosphereAltitude={0.16}
           arcsData={ARCS}
-          arcColor={() => ['#f4dca6', '#e8c37a']}
+          arcColor={() => ['#dfe2ff', '#8a94ff']}
           arcAltitude={ARC_ALT}
           arcStroke={0.55}
           arcDashLength={0.45}
           arcDashGap={0.25}
           arcDashAnimateTime={reduced ? 0 : 3200}
           pointsData={STOPS}
-          pointColor={() => '#e8c37a'}
+          pointColor={() => '#8a94ff'}
           pointAltitude={0.012}
           pointRadius={0.32}
           ringsData={STOPS}
