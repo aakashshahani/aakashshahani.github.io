@@ -172,3 +172,18 @@ body {
   background-size: 32px 32px;
   background-position: -1px -1px;
 }
+
+/* command palette: a quick fade, nothing for reduced motion */
+.palette-in {
+  animation: palette-in 0.16s ease-out;
+}
+@keyframes palette-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palette-in {
+    animation: none;
+  }
+}

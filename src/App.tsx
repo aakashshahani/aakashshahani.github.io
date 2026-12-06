@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { MotionConfig } from 'framer-motion'
 import Lenis from 'lenis'
 import Home from './views/Home'
 import CaseStudy from './views/CaseStudy'
@@ -43,9 +42,7 @@ export default function App() {
   }, [location.pathname, location.hash])
 
   return (
-    // reducedMotion="user" makes every animation instant when the visitor's OS
-    // requests reduced motion — an accessibility guard across the whole site.
-    <MotionConfig reducedMotion="user">
+    <>
       <CommandPalette />
       <Routes>
         <Route path="/" element={<Home />} />
@@ -56,6 +53,6 @@ export default function App() {
         <Route path="/straight" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-    </MotionConfig>
+    </>
   )
 }
