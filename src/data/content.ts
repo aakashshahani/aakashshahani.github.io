@@ -57,7 +57,7 @@ export const experience: Experience[] = [
     role: 'AI/ML Researcher',
     org: 'CSSAI Lab, University of South Florida',
     location: 'Tampa, FL',
-    period: 'Jan 2026 — Present',
+    period: 'Jan 2026 to Present',
     current: true,
     bullets: [
       'Built a reproducible LLM evaluation pipeline (temperature-0 batch inference) benchmarking 3 frontier LLMs (GPT-4.1, Gemini 2.5 Flash, Claude Sonnet 4.6) against 6 trained baselines on 2 detection tasks.',
@@ -68,7 +68,7 @@ export const experience: Experience[] = [
     role: 'Machine Learning Research Intern',
     org: 'University of South Florida',
     location: 'Tampa, FL',
-    period: 'Aug 2024 — Apr 2025',
+    period: 'Aug 2024 to Apr 2025',
     bullets: [
       'Trained an LSTM binding-site classifier (focal loss, Adam, dropout, LR scheduling) to 0.65 AUPRC / 0.61 MCC on a held-out test set, benchmarked against published CLAPE-SMB/SCRIBER with k-fold cross-validation.',
       'Exposed 46% train–test homology leakage in the published binding-site benchmark via MMseqs2 30%-identity clustering, re-scoring with cluster-grouped k-fold CV for an honest 0.57 AUPRC.',
@@ -218,7 +218,7 @@ export const projects: Project[] = [
     name: 'ScholarLens',
     tagline: 'Agentic RAG platform that finds contradictions across papers.',
     blurb:
-      'A full-stack research platform that decomposes papers into claims and flags contradictions using a two-stage retriever plus an LLM judge — deployed live with multi-user isolation.',
+      'A full-stack research platform that decomposes papers into claims and flags contradictions using a two-stage retriever plus an LLM judge, deployed live with multi-user isolation.',
     highlights: [
       'Architected an agentic RAG platform that decomposes papers into claims and flags contradictions via a two-stage BM25 + dense pre-filter and an LLM judge, cutting ~4,500 pairwise LLM calls by over 90%.',
       'Eliminated ~400MB of torch memory that was OOM-crashing a 512MB host by selecting the embedding model on measured class separation and migrating to a hosted embedding API.',
@@ -230,7 +230,7 @@ export const projects: Project[] = [
       { value: '5×', label: 'analysis speedup' },
     ],
     stack: ['FastAPI', 'Next.js', 'pgvector', 'Anthropic API', 'BM25', 'Docker'],
-    period: 'May 2026 — Present',
+    period: 'May 2026 to Present',
     repo: 'https://github.com/aakashshahani/ScholarLens',
     demo: 'https://scholarlens-research.vercel.app',
     image: '/projects/scholarlens.webp',
@@ -241,10 +241,10 @@ export const projects: Project[] = [
     name: 'ProteinBind',
     tagline: 'Per-residue ligand binding-site prediction with ESM-2 + LoRA.',
     blurb:
-      'A per-residue protein binding-site predictor built on ESM-2 embeddings and LoRA fine-tuning, benchmarked against the published CLAPE-SMB method on its own split — where I caught 46% train–test homology and re-measured generalization honestly.',
+      'A per-residue protein binding-site predictor built on ESM-2 embeddings and LoRA fine-tuning, benchmarked against the published CLAPE-SMB method on its own split, where I caught 46% train–test homology and re-measured generalization honestly.',
     highlights: [
-      'Built a modeling ladder on ESM-2 650M embeddings — a BiLSTM baseline, a frozen-encoder token head, and LoRA fine-tuning — reaching test AUPRC 0.715 / MCC 0.665, within 0.034 MCC of the published CLAPE-SMB benchmark (0.699).',
-      'Caught 46% train–test sequence homology in the published split via MMseqs2 clustering at 30% identity, then re-scored on a homology-reduced test set and cluster-grouped 5-fold CV (AUPRC 0.567 ± 0.028) — the honest number reported next to the headline.',
+      'Built a modeling ladder on ESM-2 650M embeddings (a BiLSTM baseline, a frozen-encoder token head, and LoRA fine-tuning), reaching test AUPRC 0.715 / MCC 0.665, within 0.034 MCC of the published CLAPE-SMB benchmark (0.699).',
+      'Caught 46% train–test sequence homology in the published split via MMseqs2 clustering at 30% identity, then re-scored on a homology-reduced test set and cluster-grouped 5-fold CV (AUPRC 0.567 ± 0.028), the honest number reported next to the headline.',
       'Handled 2.7% class imbalance with focal loss; fine-tuned the 650M encoder with LoRA on a free Colab T4 (it won’t train on a 4 GB laptop GPU) and a 150M variant locally, with zero-retuning transfer to a separate IDP set at AUPRC 0.799.',
       'Shipped a FastAPI + Docker per-residue inference service with cached embeddings, offline W&B tracking, unit tests, and GitHub Actions CI.',
     ],
@@ -265,10 +265,10 @@ export const projects: Project[] = [
     name: 'PokerSim',
     tagline: 'A platform for evaluating AI agents under hidden information.',
     blurb:
-      'A poker table where the players are AI agents that reason out loud and call real math tools. The same engine also runs a sealed-bid auction — and recovers known game theory, proving it measures strategy, not just poker.',
+      'A poker table where the players are AI agents that reason out loud and call real math tools. The same engine also runs a sealed-bid auction, and recovers known game theory, proving it measures strategy, not just poker.',
     highlights: [
       'Built a platform (not a bot): the same agent + evaluation machinery drives Texas Hold’em and a sealed-bid auction, and recovers game theory (truthful bidding wins second-price, shading wins first-price).',
-      'Engineered a real tool-calling (ReAct) LLM agent that decides which tools to call — equity, pot odds, opponent reads — and chains them, with every action validated and clamped to a legal move.',
+      'Engineered a real tool-calling (ReAct) LLM agent that decides which tools to call (equity, pot odds, opponent reads) and chains them, with every action validated and clamped to a legal move.',
       'Scored play honestly: bb/100 with 95% confidence intervals, duplicate-hand variance reduction, and an Elo ladder; flags rate-limited runs as untrustworthy instead of reporting noise.',
       'Shipped a live table that runs the real Python engine in your browser through Pyodide (WebAssembly), with a coach in your ear. 108 tests, 91% coverage, CI green.',
     ],
@@ -289,7 +289,7 @@ export const projects: Project[] = [
     name: 'UrbanFlow',
     tagline: 'Urban-mobility data lakehouse on AWS.',
     blurb:
-      'An end-to-end batch data lakehouse: Airflow ingests NYC taxi trips and weather into Apache Iceberg tables on S3, dbt models them into a star schema, and Athena and Trino query them — deployed on real AWS with Terraform.',
+      'An end-to-end batch data lakehouse: Airflow ingests NYC taxi trips and weather into Apache Iceberg tables on S3, dbt models them into a star schema, and Athena and Trino query them, deployed on real AWS with Terraform.',
     highlights: [
       'Built an end-to-end lakehouse over ~3M NYC taxi trips: Airflow orchestration (dynamic task mapping for backfills, retries, SLAs) → Apache Iceberg on S3 → dbt medallion (bronze → silver → gold star schema with an SCD Type 2 zone dimension) → Athena / Trino.',
       'Cut Athena bytes scanned 97% (4.81 MB → 0.13 MB on a single-day query) by day-partitioning the Iceberg fact table; guaranteed idempotent backfills via Iceberg MERGE, holding fact_trips at 2.87M rows with 0 duplicates across re-runs.',
@@ -338,7 +338,7 @@ export const projects: Project[] = [
     blurb:
       'A fraud classifier on 590K IEEE-CIS transactions built under a pre-registered protocol with strict leakage controls, reaching ~15× the base-rate PR-AUC on a hold-out scored exactly once.',
     highlights: [
-      'Built a leakage-free pipeline on 590K IEEE-CIS transactions (3.5% fraud) with a strict temporal split, reconstructed client identities, and point-in-time aggregation — each enforced by a failing test; reached 0.53 PR-AUC (~15× baseline) on a hold-out scored once.',
+      'Built a leakage-free pipeline on 590K IEEE-CIS transactions (3.5% fraud) with a strict temporal split, reconstructed client identities, and point-in-time aggregation, each enforced by a failing test; reached 0.53 PR-AUC (~15× baseline) on a hold-out scored once.',
       'Used SHAP to confirm 95% of model signal traces to real transaction content, and tuned a cost-based threshold catching 63% of fraud.',
       'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its latency 28x (64 to 2.3 ms) with identical outputs on 15,000 real transactions; 29 tests in CI.',
     ],
@@ -380,7 +380,7 @@ export const projects: Project[] = [
   },
 ]
 
-// The person behind the projects — journey + languages.
+// The person behind the projects: journey and languages.
 export const story = {
   narrative:
     'Grew up in Hong Kong, moved to Hyderabad in grade 9, came to Tampa for college. Three cities, three school systems, six languages.',
@@ -411,7 +411,7 @@ export const story = {
   ],
 }
 
-// Current research — the "Now" block.
+// Current research: the "Now" block.
 export const currentWork = {
   title: 'Negotiation Behavior & Cue Detection',
   org: 'CSSAI Lab @ USF',
@@ -420,3 +420,53 @@ export const currentWork = {
     'AI-assisted negotiation-coaching research: detecting strategic-adaptation cues turn-by-turn against the Heunis et al. (2024) framework. Benchmarked GPT-4.1, Gemini 2.5 Flash, and Claude Sonnet 4.6 against trained baselines to 0.79 macro-F1, validated against human annotation across 1,030 dialogue turns. Co-authored paper under review at Computers in Human Behavior (Elsevier).',
   tags: ['Research', 'LLM evaluation', 'Human eval', 'Paper under review'],
 }
+
+// Bugs and wrong beliefs I found in my own work, with the numbers before and after.
+// Every figure here is in that repo's README.
+export const breaks: { project: string; id: string; believed: string; found: string; after: string }[] = [
+  {
+    project: 'NewsRec',
+    id: 'newsrec',
+    believed: 'My re-ranker scored 0.605 AUC, worse than the model it re-ranks. I blamed stale popularity counts.',
+    found:
+      'Wrong. Popularity was counted over the whole training log, so every row’s count included the very click it was trying to predict.',
+    after: 'Point-in-time features: 0.6534, a statistical tie. A tie doesn’t pay for a second model, so it doesn’t ship.',
+  },
+  {
+    project: 'ProteinBind',
+    id: 'proteinbind',
+    believed: 'The published benchmark split looked fine, and my model scored about 0.65 AUPRC on it.',
+    found: '228 of the 496 test proteins (46%) are close relatives of training proteins. Every number on that split is inflated, the paper’s too.',
+    after: 'Re-measured on the 268 clean proteins and with grouped cross-validation: about 0.57. Both numbers are published side by side.',
+  },
+  {
+    project: 'splatforge',
+    id: 'splatforge',
+    believed: 'I implemented the paper’s pruning rule exactly as described.',
+    found: 'In the reference code that rule never fires. Mine did, and it deleted the ground in front of the camera.',
+    after: 'Truck at step 7,000: 21.57 dB with the rule, 23.85 dB without it (the paper reports 23.51). Off by default now.',
+  },
+  {
+    project: 'tickforge',
+    id: 'tickforge',
+    believed: 'My C++ matching engine would beat a textbook std::map order book.',
+    found: 'It lost on the median, 171 ns to 130. Its hash map was sized for 4 million orders, 128 MB, so nearly every lookup missed the cache.',
+    after: 'Right-sized to 8 MB, no tombstones: 110 ns median and about 13 million orders a second, with the same event stream bit for bit.',
+  },
+  {
+    project: 'TradePulse',
+    id: 'tradepulse',
+    believed: 'The pipeline survived crashes. The recovery demo said so.',
+    found:
+      'A plain docker compose restart broke it for good: Kafka’s log lived in the container, so Spark’s checkpoint pointed at offsets that no longer existed. And the demo only checked for duplicates, never for gaps.',
+    after: 'Kafka on a volume, and a demo that kills Spark for 75 s and fails on any duplicate or missing minute: 0 and 0.',
+  },
+  {
+    project: 'FraudGuard',
+    id: 'fraudguard',
+    believed: 'My README compared against a "published paper baseline" of 0.469, and serving took 64 ms per payment.',
+    found:
+      'I couldn’t trace that baseline to any source. And profiling split the 64 ms between pandas building one row and XGBoost starting every CPU thread to score it.',
+    after: 'The baseline is gone. A fixed-layout feature assembler and the raw booster: 2.3 ms, checked identical on 15,000 payments.',
+  },
+]
