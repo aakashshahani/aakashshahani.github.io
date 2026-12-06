@@ -1,26 +1,27 @@
 @import 'tailwindcss';
 
 /* -----------------------------------------------------------------------------
-   A pale bench with dark instrument screens on it: the page is quiet, and the
-   things that are actually running glow. Light by default, dark when the OS asks.
+   A dark stage where the projects run, on cool white paper where the writing is.
+   Teal and amber come from the order-book heatmap. Light by default, dark on request.
 ----------------------------------------------------------------------------- */
 :root {
-  --page: #e8e9e4;
-  --surface: #f5f5f1;
-  --text: #14161a;
-  --dim: #555b65;
+  --page: #f6f7f5;
+  --surface: #eceeea;
+  --text: #0f1216;
+  --dim: #545b64;
   --faint: #868c95;
-  --line: #d0d3cc;
-  --line-strong: #b3b7ae;
-  --accent: #2f3ce8;
+  --line: #dcdfda;
+  --line-strong: #b9bdb5;
+  --accent: #0b6f66;
   --accent-ink: #ffffff;
+  --heat: #c98a00;
   --live: #0b9f6c;
   --warn: #c2410c;
-  --screen: #0e1116;
-  --screen-2: #151a21;
-  --screen-text: #e7eaef;
-  --screen-dim: #8c94a1;
-  --screen-line: #252b34;
+  --screen: #07090c;
+  --screen-2: #10141a;
+  --screen-text: #e9ecf0;
+  --screen-dim: #8d95a2;
+  --screen-line: #1d232b;
   --up: #2bd48f;
   --down: #ff6b5b;
   color-scheme: light;
@@ -28,49 +29,51 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --page: #0c0e11;
-    --surface: #14171c;
-    --text: #e8eaee;
-    --dim: #a3a9b4;
-    --faint: #727884;
-    --line: #242830;
-    --line-strong: #353b45;
-    --accent: #8a94ff;
-    --accent-ink: #0c0e11;
+    --page: #0b0e12;
+    --surface: #12161c;
+    --text: #e9ecf0;
+    --dim: #a4abb6;
+    --faint: #737a86;
+    --line: #20262e;
+    --line-strong: #323a45;
+    --accent: #3cc9b7;
+    --accent-ink: #06231f;
+    --heat: #f2b92a;
     --live: #2fd39b;
     --warn: #fb923c;
-    --screen: #07090c;
-    --screen-2: #0f1318;
-    --screen-text: #e7eaef;
-    --screen-dim: #8c94a1;
-    --screen-line: #1c2129;
+    --screen: #05070a;
+    --screen-2: #0d1117;
+    --screen-text: #e9ecf0;
+    --screen-dim: #8d95a2;
+    --screen-line: #1a2028;
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --page: #0c0e11;
-  --surface: #14171c;
-  --text: #e8eaee;
-  --dim: #a3a9b4;
-  --faint: #727884;
-  --line: #242830;
-  --line-strong: #353b45;
-  --accent: #8a94ff;
-  --accent-ink: #0c0e11;
+  --page: #0b0e12;
+  --surface: #12161c;
+  --text: #e9ecf0;
+  --dim: #a4abb6;
+  --faint: #737a86;
+  --line: #20262e;
+  --line-strong: #323a45;
+  --accent: #3cc9b7;
+  --accent-ink: #06231f;
+  --heat: #f2b92a;
   --live: #2fd39b;
   --warn: #fb923c;
-  --screen: #07090c;
-  --screen-2: #0f1318;
-  --screen-text: #e7eaef;
-  --screen-dim: #8c94a1;
-  --screen-line: #1c2129;
+  --screen: #05070a;
+  --screen-2: #0d1117;
+  --screen-text: #e9ecf0;
+  --screen-dim: #8d95a2;
+  --screen-line: #1a2028;
   color-scheme: dark;
 }
 
 @theme {
-  --font-sans: 'Hanken Grotesk', system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-sans: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   --color-page: var(--page);
@@ -82,6 +85,7 @@
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-heat: var(--heat);
   --color-live: var(--live);
   --color-warn: var(--warn);
   --color-screen: var(--screen);
@@ -120,7 +124,8 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
-  font-feature-settings: 'ss01';
+  font-optical-sizing: auto;
+  font-size: 17px;
 }
 
 ::selection {
@@ -185,5 +190,36 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .palette-in {
     animation: none;
+  }
+}
+
+/* stage: channel progress and the caption swap */
+@keyframes stage-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+.scene-in {
+  animation: scene-in 0.5s ease-out;
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-in {
+    animation: none;
+  }
+}
+
+/* the stage's price ladder needs room under the caption card */
+@media (min-width: 1024px) and (min-height: 820px) {
+  .ladder-tall {
+    display: block;
   }
 }
