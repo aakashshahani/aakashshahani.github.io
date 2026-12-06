@@ -62,8 +62,8 @@ export const experience: Experience[] = [
     period: 'Jan 2026 to Present',
     current: true,
     bullets: [
-      'Built a reproducible LLM evaluation pipeline (temperature-0 batch inference) benchmarking 3 frontier LLMs (GPT-4.1, Gemini 2.5 Flash, Claude Sonnet 4.6) against 6 trained baselines on 2 detection tasks.',
-      'Drove the detector to 0.79 macro-F1 / 0.81 accuracy, significantly beating every trained baseline (XGBoost, fine-tuned DistilBERT) and approaching human-expert agreement, through precision-first prompt engineering, grouped cross-validation, and bootstrapped significance testing.',
+      'Built an evaluation pipeline that compares three LLMs (GPT-4.1, Gemini 2.5 Flash, Claude Sonnet 4.6) with six trained models on two tasks: detecting negotiation strategies in dialogue.',
+      'The best LLM setup reached 0.79 macro-F1 and 0.81 accuracy, significantly ahead of every trained model (XGBoost, fine-tuned DistilBERT), measured with grouped cross-validation and bootstrapped significance tests.',
     ],
   },
   {
@@ -82,8 +82,8 @@ export const experience: Experience[] = [
     location: 'Tampa, FL',
     period: 'Aug 2024 to Apr 2025',
     bullets: [
-      'Trained an LSTM binding-site classifier (focal loss, Adam, dropout, LR scheduling) to 0.65 AUPRC / 0.61 MCC on a held-out test set, benchmarked against published CLAPE-SMB/SCRIBER with k-fold cross-validation.',
-      'Exposed 46% train–test homology leakage in the published binding-site benchmark via MMseqs2 30%-identity clustering, re-scoring with cluster-grouped k-fold CV for an honest 0.57 AUPRC.',
+      'Trained an LSTM that predicts protein binding sites, reaching 0.65 AUPRC and 0.61 MCC on the standard test set, and compared it with the published CLAPE-SMB and SCRIBER methods.',
+      'Found that the benchmark’s test set overlaps its training set (MMseqs2 clustering) and re-measured with cluster-grouped cross-validation: 0.57 AUPRC.',
     ],
   },
 ]
@@ -141,7 +141,7 @@ export const projects: Project[] = [
   {
     id: 'tickforge',
     name: 'tickforge',
-    tagline: 'An exchange built from the matching engine up, on live 2026 market data.',
+    tagline: 'An exchange and matching engine in C++, tested on real market data.',
     blurb:
       'A C++20 matching engine validated on a full Nasdaq ITCH day, a live Coinbase order-book terminal, a queue-aware backtester, spoofing surveillance, and crash recovery with replication, all measured on real 2026 data.',
     highlights: [
@@ -151,9 +151,9 @@ export const projects: Project[] = [
       'Crash recovery with a CRC-checked journal and TCP replication: a backup takes over in ~10 ms with identical state in all 64 crash tests; fuzzed with libFuzzer under ASan/UBSan in CI.',
     ],
     metrics: [
-      { value: '~110ns', label: 'median match latency' },
+      { value: '~110 ns', label: 'median time to match an order' },
       { value: '368M', label: 'ITCH messages replayed' },
-      { value: '0', label: 'missing trades, 16 h' },
+      { value: '0', label: 'missing trades in 16 hours of recording' },
     ],
     stack: ['C++20', 'Python / pybind11', 'TypeScript', 'WebAssembly', 'libFuzzer'],
     period: 'Dec 2026',
@@ -165,7 +165,7 @@ export const projects: Project[] = [
   {
     id: 'splatforge',
     name: 'splatforge',
-    tagline: '3D Gaussian Splatting from scratch, beating the paper on a 4 GB laptop GPU.',
+    tagline: '3D Gaussian splatting written from scratch in CUDA, with a WebGPU viewer.',
     blurb:
       'Hand-written CUDA forward and backward rasterization kernels, training that beats the original paper on all four benchmark scenes, and a WebGPU viewer where you can search the 3D scene by text.',
     highlights: [
@@ -175,9 +175,9 @@ export const projects: Project[] = [
       'Shipped a live WebGPU viewer with a WGSL radix sort and a streaming format 13x smaller than raw, plus text search via CLIP and Segment Anything features lifted onto 1.9M splats.',
     ],
     metrics: [
-      { value: '4/4', label: 'scenes beat the paper' },
+      { value: '4 of 4', label: 'scenes score higher than the paper' },
       { value: '6.7x', label: 'faster training step' },
-      { value: '1.9M', label: 'splats in the browser' },
+      { value: '1.9M', label: 'splats rendered in the browser' },
     ],
     stack: ['CUDA', 'C++', 'PyTorch', 'WebGPU / WGSL', 'TypeScript', 'CLIP'],
     period: 'Dec 2026',
@@ -189,7 +189,7 @@ export const projects: Project[] = [
   {
     id: 'scholarlens',
     name: 'ScholarLens',
-    tagline: 'Agentic RAG platform that finds contradictions across papers.',
+    tagline: 'Finds contradictions between research papers with retrieval and an LLM judge.',
     blurb:
       'A full-stack research platform that decomposes papers into claims and flags contradictions using a two-stage retriever plus an LLM judge, deployed live with multi-user isolation.',
     highlights: [
@@ -199,7 +199,7 @@ export const projects: Project[] = [
     ],
     metrics: [
       { value: '0.98', label: 'nDCG@5' },
-      { value: '−90%', label: 'LLM calls' },
+      { value: '−90%', label: 'LLM calls, from a pre-filter' },
       { value: '5×', label: 'analysis speedup' },
     ],
     stack: ['FastAPI', 'Next.js', 'pgvector', 'Anthropic API', 'BM25', 'Docker'],
@@ -212,7 +212,7 @@ export const projects: Project[] = [
   {
     id: 'proteinbind',
     name: 'ProteinBind',
-    tagline: 'Per-residue ligand binding-site prediction with ESM-2 + LoRA.',
+    tagline: 'Predicts where small molecules bind on a protein, from its sequence.',
     blurb:
       'A per-residue protein binding-site predictor built on ESM-2 embeddings and LoRA fine-tuning, benchmarked against the published CLAPE-SMB method on its own split, where I caught 46% train–test homology and re-measured generalization honestly.',
     highlights: [
@@ -224,7 +224,7 @@ export const projects: Project[] = [
     metrics: [
       { value: '0.715', label: 'test AUPRC' },
       { value: '0.665', label: 'MCC (SOTA 0.699)' },
-      { value: '46%', label: 'leakage caught' },
+      { value: '46%', label: 'of the benchmark test set overlaps training' },
     ],
     stack: ['PyTorch', 'ESM-2', 'LoRA / PEFT', 'MMseqs2', 'FastAPI', 'Docker'],
     period: 'Sep 2026',
@@ -236,7 +236,7 @@ export const projects: Project[] = [
   {
     id: 'pokersim',
     name: 'PokerSim',
-    tagline: 'A platform for evaluating AI agents under hidden information.',
+    tagline: 'AI agents playing poker and auctions, with a harness that scores them.',
     blurb:
       'A poker table where the players are AI agents that reason out loud and call real math tools. The same engine also runs a sealed-bid auction, and recovers known game theory, proving it measures strategy, not just poker.',
     highlights: [
@@ -260,7 +260,7 @@ export const projects: Project[] = [
   {
     id: 'urbanflow',
     name: 'UrbanFlow',
-    tagline: 'Urban-mobility data lakehouse on AWS.',
+    tagline: 'A data lakehouse on AWS for New York taxi trips.',
     blurb:
       'An end-to-end batch data lakehouse: Airflow ingests NYC taxi trips and weather into Apache Iceberg tables on S3, dbt models them into a star schema, and Athena and Trino query them, deployed on real AWS with Terraform.',
     highlights: [
@@ -270,9 +270,9 @@ export const projects: Project[] = [
       'Provisioned AWS (S3, Glue, Athena) with Terraform and ran the same models on Athena and on Trino locally; published a map of NYC cab demand by zone and hour from the gold layer.',
     ],
     metrics: [
-      { value: '−97%', label: 'Athena bytes scanned' },
+      { value: '−97%', label: 'data scanned by a one-day query' },
       { value: '2.87M', label: 'trips modeled' },
-      { value: '0', label: 'dupes on backfill' },
+      { value: '0', label: 'duplicates after a re-run' },
     ],
     stack: ['Apache Airflow', 'dbt', 'Apache Iceberg', 'AWS (S3/Glue/Athena)', 'Trino', 'Terraform', 'Great Expectations'],
     period: 'Jul 2026',
@@ -284,7 +284,7 @@ export const projects: Project[] = [
   {
     id: 'tradepulse',
     name: 'TradePulse',
-    tagline: 'Real-time streaming pipeline with exactly-once guarantees.',
+    tagline: 'A streaming pipeline that turns live crypto trades into one-minute candles.',
     blurb:
       'Ingests live Coinbase trades through Kafka into Spark Structured Streaming, producing 1-minute OHLC candles with exactly-once output, proven by killing the job mid-stream: no duplicate and no missing minutes.',
     highlights: [
@@ -293,7 +293,7 @@ export const projects: Project[] = [
       'Reproduced and fixed a restart bug where Kafka\'s log lived in the container but Spark\'s checkpoint persisted, leaving Spark in a crash loop after a routine restart; 25 tests including Testcontainers integration tests in CI.',
     ],
     metrics: [
-      { value: '0', label: 'dupes on crash test' },
+      { value: '0', label: 'duplicate or missing candles after a crash' },
       { value: '~700ms', label: 'micro-batches' },
       { value: '9', label: 'services' },
     ],
@@ -307,7 +307,7 @@ export const projects: Project[] = [
   {
     id: 'fraudguard',
     name: 'FraudGuard',
-    tagline: 'Leakage-free, end-to-end ML fraud detection.',
+    tagline: 'A card-fraud model built so no future data leaks into training.',
     blurb:
       'A fraud classifier on 590K IEEE-CIS transactions built under a pre-registered protocol with strict leakage controls, reaching ~15× the base-rate PR-AUC on a hold-out scored exactly once.',
     highlights: [
@@ -316,9 +316,9 @@ export const projects: Project[] = [
       'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its latency 28x (64 to 2.3 ms) with identical outputs on 15,000 real transactions; 29 tests in CI.',
     ],
     metrics: [
-      { value: '15×', label: 'base-rate PR-AUC' },
+      { value: '15×', label: 'PR-AUC of a random guess' },
       { value: '590K', label: 'transactions' },
-      { value: '438', label: 'features, skew-tested' },
+      { value: '438', label: 'features checked for train/serve skew' },
     ],
     stack: ['XGBoost', 'SHAP', 'FastAPI', 'imbalanced-learn', 'W&B', 'Docker'],
     period: 'Jan - Feb 2026',
@@ -330,7 +330,7 @@ export const projects: Project[] = [
   {
     id: 'newsrec',
     name: 'NewsRec',
-    tagline: 'Cold-start news recommender that beats ID-based baselines.',
+    tagline: 'A news recommender that works for brand-new articles and readers.',
     blurb:
       'A content-based two-tower retriever on the MIND dataset that solves cold-start with text embeddings, beating ID-based baselines by +0.124 AUC and serving candidates at 1.2 ms p99. It runs live in your browser.',
     highlights: [
@@ -340,8 +340,8 @@ export const projects: Project[] = [
       'Traced a LightGBM re-ranker\'s -0.047 AUC regression to label leakage in its popularity features and rebuilt them point-in-time, recovering 0.605 to 0.653 AUC, checked with a user-clustered bootstrap.',
     ],
     metrics: [
-      { value: '+0.124', label: 'AUC vs baseline' },
-      { value: '1.2ms', label: 'p99 serving' },
+      { value: '+0.124', label: 'AUC over the best classical model' },
+      { value: '1.2 ms', label: 'p99 to serve a recommendation' },
       { value: '+80%', label: 'CTR in A/B replay' },
     ],
     stack: ['PyTorch', 'FAISS', 'FastAPI', 'PyArrow', 'Docker'],
@@ -396,10 +396,22 @@ export const currentWork = {
 
 // Bugs and wrong beliefs I found in my own work, with the numbers before and after.
 // Every figure here is in that repo's README.
-export const breaks: { project: string; id: string; believed: string; found: string; after: string }[] = [
+export const breaks: {
+  project: string
+  id: string
+  measure: string // what the two numbers measure
+  before: string
+  now: string
+  believed: string
+  found: string
+  after: string
+}[] = [
   {
     project: 'NewsRec',
     id: 'newsrec',
+    measure: 're-ranker AUC',
+    before: '0.605',
+    now: '0.653',
     believed: 'My re-ranker scored 0.605 AUC, worse than the model it re-ranks. I blamed stale popularity counts.',
     found:
       'Wrong. Popularity was counted over the whole training log, so every row’s count included the very click it was trying to predict.',
@@ -408,6 +420,9 @@ export const breaks: { project: string; id: string; believed: string; found: str
   {
     project: 'ProteinBind',
     id: 'proteinbind',
+    measure: 'AUPRC, leaky split vs clean',
+    before: '0.65',
+    now: '0.57',
     believed: 'The published benchmark split looked fine, and my model scored about 0.65 AUPRC on it.',
     found: '228 of the 496 test proteins (46%) are close relatives of training proteins. Every number on that split is inflated, the paper’s too.',
     after: 'Re-measured on the 268 clean proteins and with grouped cross-validation: about 0.57. Both numbers are published side by side.',
@@ -415,6 +430,9 @@ export const breaks: { project: string; id: string; believed: string; found: str
   {
     project: 'splatforge',
     id: 'splatforge',
+    measure: 'PSNR on Truck at step 7,000 (dB)',
+    before: '21.57',
+    now: '23.85',
     believed: 'I implemented the paper’s pruning rule exactly as described.',
     found: 'In the reference code that rule never fires. Mine did, and it deleted the ground in front of the camera.',
     after: 'Truck at step 7,000: 21.57 dB with the rule, 23.85 dB without it (the paper reports 23.51). Off by default now.',
@@ -422,6 +440,9 @@ export const breaks: { project: string; id: string; believed: string; found: str
   {
     project: 'tickforge',
     id: 'tickforge',
+    measure: 'median time to match an order',
+    before: '171 ns',
+    now: '110 ns',
     believed: 'My C++ matching engine would beat a textbook std::map order book.',
     found: 'It lost on the median, 171 ns to 130. Its hash map was sized for 4 million orders, 128 MB, so nearly every lookup missed the cache.',
     after: 'Right-sized to 8 MB, no tombstones: 110 ns median and about 13 million orders a second, with the same event stream bit for bit.',
@@ -429,6 +450,9 @@ export const breaks: { project: string; id: string; believed: string; found: str
   {
     project: 'TradePulse',
     id: 'tradepulse',
+    measure: 'minutes lost after a restart',
+    before: 'pipeline stuck',
+    now: '0',
     believed: 'The pipeline survived crashes. The recovery demo said so.',
     found:
       'A plain docker compose restart broke it for good: Kafka’s log lived in the container, so Spark’s checkpoint pointed at offsets that no longer existed. And the demo only checked for duplicates, never for gaps.',
@@ -437,6 +461,9 @@ export const breaks: { project: string; id: string; believed: string; found: str
   {
     project: 'FraudGuard',
     id: 'fraudguard',
+    measure: 'time per prediction',
+    before: '64 ms',
+    now: '2.3 ms',
     believed: 'My README compared against a "published paper baseline" of 0.469, and serving took 64 ms per payment.',
     found:
       'I couldn’t trace that baseline to any source. And profiling split the 64 ms between pandas building one row and XGBoost starting every CPU thread to score it.',
