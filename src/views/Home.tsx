@@ -176,6 +176,7 @@ function Intro() {
 
 /* ---- the other six ------------------------------------------------------ */
 
+// the three flagships have chapters; everything else is listed here
 const MORE = ['newsrec', 'tradepulse', 'fraudguard', 'proteinbind', 'urbanflow', 'pokersim']
 
 function MoreWork() {
@@ -234,56 +235,57 @@ function MoreWork() {
   )
 }
 
-/* ---- breaking things ---------------------------------------------------- */
+/* ---- mistakes ----------------------------------------------------------- */
 
 function Breaks() {
   return (
     <section id="breaking" className="scroll-mt-16 border-y border-line bg-surface">
-      <div className="mx-auto max-w-[1320px] px-4 py-20 sm:px-6 md:py-28">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-end">
-          <h2 className="font-display text-[clamp(40px,6vw,88px)] font-extrabold leading-[0.92] tracking-[-0.035em]">
+      <div className="mx-auto max-w-[1240px] px-4 py-20 sm:px-8 md:py-28">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end">
+          <h2 className="font-display text-[clamp(38px,5.4vw,76px)] font-extrabold leading-[0.94] tracking-[-0.035em]">
             Mistakes I found in my own work
           </h2>
-          <p className="max-w-[60ch] text-[17px] leading-relaxed text-dim">
-            In each of these projects, a result or a component turned out to be wrong when I tested it properly. This
-            is what I found and what I changed, with the numbers before and after.
+          <p className="max-w-[58ch] text-[17px] leading-relaxed text-dim">
+            In each of these projects, a result or a component turned out to be wrong when I tested it properly. Each
+            card shows the number before and after the fix.
           </p>
         </div>
-        <div className="mt-12 hidden grid-cols-[150px_1fr_1fr_1fr] gap-6 border-b border-line-strong pb-2 text-[13px] text-faint md:grid">
-          <span>Project</span>
-          <span>What I believed</span>
-          <span>What I found</span>
-          <span>What changed</span>
-        </div>
-        <ol className="mt-4 md:mt-0">
+        <ol className="mt-12 grid gap-4 md:grid-cols-2">
           {breaks.map((b) => (
-            <li
-              key={b.id}
-              className="grid gap-x-6 gap-y-3 border-b border-line py-6 md:grid-cols-[150px_1fr_1fr_1fr]"
-            >
+            <li key={b.id} className="flex flex-col rounded-2xl border border-line bg-page p-6 md:p-7">
               <Link
                 to={`/work/${b.id}`}
-                className="font-display text-[22px] font-bold leading-tight tracking-tight underline-offset-4 hover:underline"
+                className="self-start text-[15px] font-semibold text-accent underline-offset-4 hover:underline"
               >
                 {b.project}
               </Link>
-              <Cell label="What I believed" text={b.believed} />
-              <Cell label="What I found" text={b.found} strong />
-              <Cell label="What changed" text={b.after} />
+              <p className="tnum mt-3 flex flex-wrap items-baseline gap-x-3 font-display font-extrabold leading-none tracking-[-0.03em]">
+                <span className="text-[clamp(26px,3vw,38px)] text-faint line-through decoration-2">{b.before}</span>
+                <span className="text-[clamp(22px,2.4vw,30px)] text-faint" aria-label="became">
+                  →
+                </span>
+                <span className="text-[clamp(32px,3.8vw,50px)]">{b.now}</span>
+              </p>
+              <p className="mt-2 text-[14px] text-dim">{b.measure}</p>
+              <dl className="mt-5 space-y-3 border-t border-line pt-5 text-[15.5px] leading-relaxed">
+                <div>
+                  <dt className="text-[13px] text-faint">What I believed</dt>
+                  <dd className="text-dim">{b.believed}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-faint">What I found</dt>
+                  <dd>{b.found}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-faint">What changed</dt>
+                  <dd className="text-dim">{b.after}</dd>
+                </div>
+              </dl>
             </li>
           ))}
         </ol>
       </div>
     </section>
-  )
-}
-
-function Cell({ label, text, strong }: { label: string; text: string; strong?: boolean }) {
-  return (
-    <div>
-      <p className="mb-1 text-[12px] text-faint md:hidden">{label}</p>
-      <p className={`text-[15px] leading-relaxed ${strong ? 'text-text' : 'text-dim'}`}>{text}</p>
-    </div>
   )
 }
 
@@ -336,7 +338,7 @@ function ExperienceSection() {
             </li>
           ))}
           <li className="grid gap-2 sm:grid-cols-[170px_1fr] sm:gap-6">
-            <p className="pt-1 text-[14px] text-faint">Tools I reach for</p>
+            <p className="pt-1 text-[14px] text-faint">Tools I use</p>
             <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
               {skills.map((s) => (
                 <div key={s.group}>
@@ -369,13 +371,20 @@ function Journey() {
             <button
               type="button"
               onClick={() => setShowGlobe(true)}
-              className="screen-grid grid h-full w-full place-items-center content-center gap-4"
+              className="group relative grid h-full w-full place-items-center content-center gap-4 overflow-hidden"
             >
-              <span className="font-display text-[28px] font-bold tracking-tight">Hong Kong, Hyderabad, Tampa</span>
-              <span className="rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-[#0e1116]">
+              <img
+                src="/demos/posters/globe.webp"
+                alt=""
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover opacity-70 transition-opacity group-hover:opacity-90"
+              />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/30" aria-hidden />
+              <span className="relative font-display text-[28px] font-bold tracking-tight">Hong Kong, Hyderabad, Tampa</span>
+              <span className="relative rounded-full bg-white px-5 py-2.5 text-[14px] font-semibold text-[#0e1116]">
                 Fly the route on a globe
               </span>
-              <span className="text-[12.5px] text-screen-dim">Loads a 3D globe, about 1 MB</span>
+              <span className="relative text-[12.5px] text-white/70">Loads the interactive 3D globe, about 1 MB</span>
             </button>
           )}
           <p className="pointer-events-none absolute inset-x-4 bottom-3 flex justify-between text-[13px] text-screen-dim">

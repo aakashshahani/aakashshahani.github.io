@@ -216,10 +216,3 @@ body {
     animation: none;
   }
 }
-
-/* the stage's price ladder needs room under the caption card */
-@media (min-width: 1024px) and (min-height: 820px) {
-  .ladder-tall {
-    display: block;
-  }
-}
