@@ -35,11 +35,11 @@ export const profile = {
   intro:
     'I build machine-learning and data systems end to end, but the part I care about most is testing them honestly. On one project I found that 46% of a widely-used benchmark was leaking between the train and test sets, so I re-ran it cleanly and reported the real number. I would rather ship something I can defend than something that only looks good in a demo.',
   location: 'Tampa, FL',
-  email: 'aakashshahani21@gmail.com',
+  email: 'aakashshahani76@gmail.com',
   github: 'https://github.com/aakashshahani',
   githubUser: 'aakashshahani',
   linkedin: 'https://linkedin.com/in/aakash-shahani',
-  availability: 'Open to software, ML & data roles',
+  availability: 'Open to software, quant and trading systems, ML and data roles',
 }
 
 // A single one-page resume, downloadable from /public/resumes.
@@ -54,7 +54,7 @@ export const resumes = [
 
 export const experience: Experience[] = [
   {
-    role: 'AI/ML Researcher',
+    role: 'AI/ML Engineer',
     org: 'CSSAI Lab, University of South Florida',
     location: 'Tampa, FL',
     period: 'Jan 2026 to Present',
@@ -62,6 +62,16 @@ export const experience: Experience[] = [
     bullets: [
       'Built a reproducible LLM evaluation pipeline (temperature-0 batch inference) benchmarking 3 frontier LLMs (GPT-4.1, Gemini 2.5 Flash, Claude Sonnet 4.6) against 6 trained baselines on 2 detection tasks.',
       'Drove the detector to 0.79 macro-F1 / 0.81 accuracy, significantly beating every trained baseline (XGBoost, fine-tuned DistilBERT) and approaching human-expert agreement, through precision-first prompt engineering, grouped cross-validation, and bootstrapped significance testing.',
+    ],
+  },
+  {
+    role: 'Software Engineering Intern',
+    org: 'Premium Toys',
+    location: 'Hong Kong (remote)',
+    period: 'May 2025 to Aug 2025',
+    bullets: [
+      'Built a Python service that posts about 15,000 multi-currency (HKD/RMB) transactions a month into the Tally accounting system through its XML interface, replacing a five-person finance team’s manual data entry. It is still running.',
+      'Built a product-catalog sync across 3,000+ SKUs (seasonal expo and China import/export lines) that put merchandising and accounting on one source of truth and ended recurring reconciliation mismatches.',
     ],
   },
   {
@@ -104,63 +114,24 @@ export const education = {
   ],
 }
 
+// Only what a project on this site actually uses.
 export const skills: { group: string; items: string[] }[] = [
+  { group: 'Languages', items: ['Python', 'C++20', 'CUDA', 'TypeScript', 'SQL', 'WGSL', 'Bash'] },
   {
-    group: 'Languages',
-    items: ['Python', 'C/C++', 'TypeScript', 'SQL', 'Bash'],
+    group: 'ML',
+    items: ['PyTorch', 'Hugging Face', 'LoRA', 'scikit-learn', 'XGBoost', 'LightGBM', 'SHAP', 'CLIP', 'Segment Anything', 'FAISS', 'RAG and LLM APIs'],
   },
   {
-    group: 'Backend & Distributed',
-    items: [
-      'FastAPI',
-      'Node / Next.js',
-      'Apache Kafka',
-      'Apache Spark',
-      'Redis',
-      'WebSockets',
-      'gRPC / REST',
-      'System design',
-    ],
+    group: 'Systems and streaming',
+    items: ['Kafka', 'Spark Structured Streaming', 'FastAPI', 'WebSockets', 'Next.js', 'WebGPU', 'WebAssembly'],
   },
   {
-    group: 'ML & Data',
-    items: [
-      'PyTorch',
-      'XGBoost',
-      'scikit-learn',
-      'pandas',
-      'SHAP',
-      'RAG',
-      'LLM / Anthropic APIs',
-      'FAISS / pgvector',
-    ],
+    group: 'Data',
+    items: ['Airflow', 'dbt', 'Apache Iceberg', 'Athena and Glue', 'Trino', 'Great Expectations', 'PostgreSQL and pgvector', 'Parquet'],
   },
   {
-    group: 'Data Engineering',
-    items: [
-      'Apache Airflow',
-      'dbt',
-      'Apache Iceberg',
-      'Athena / Glue',
-      'Trino',
-      'Great Expectations',
-      'Star schema / SCD2',
-    ],
-  },
-  {
-    group: 'Cloud & DevOps',
-    items: [
-      'AWS (S3/Glue/Athena)',
-      'Terraform',
-      'Docker',
-      'GitHub Actions',
-      'Prometheus / Grafana',
-      'Linux',
-    ],
-  },
-  {
-    group: 'Databases',
-    items: ['PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'pgvector', 'Parquet'],
+    group: 'Infrastructure',
+    items: ['AWS', 'Terraform', 'Docker', 'GitHub Actions', 'Prometheus and Grafana', 'Linux'],
   },
 ]
 
