@@ -36,7 +36,7 @@ export default function CommandPalette() {
     const nav: Command[] = [
       { id: 'top', label: 'Home', glyph: '⌂', run: go('#top') },
       { id: 'work', label: 'The nine projects, running', glyph: '▤', run: go('#work') },
-      { id: 'breaking', label: 'I break my own work', glyph: '✕', run: go('#breaking') },
+      { id: 'breaking', label: 'Mistakes I found in my own work', glyph: '✕', run: go('#breaking') },
       { id: 'experience', label: 'Experience and publication', glyph: '≡', run: go('#experience') },
       { id: 'journey', label: 'Journey', glyph: '◐', run: go('#journey') },
       { id: 'contact', label: 'Contact', glyph: '✉', run: go('#contact') },
@@ -53,10 +53,6 @@ export default function CommandPalette() {
         glyph: '◑',
         run: () => window.dispatchEvent(new Event('toggle-theme')),
       },
-    ]
-    const secrets: Command[] = [
-      { id: 'hire', label: 'sudo hire-me', hint: 'best decision you’ll make today', glyph: '✦', run: () => window.open(`mailto:${profile.email}?subject=Let’s talk`) },
-      { id: 'whoami', label: 'whoami', hint: profile.tagline, glyph: '✦', run: go('#about') },
     ]
     const res: Command[] = resumes.map((r) => ({
       id: `resume-${r.id}`,
@@ -80,7 +76,7 @@ export default function CommandPalette() {
         glyph: '●',
         run: openTab(p.demo!),
       }))
-    return [...nav, ...links, ...res, ...proj, ...live, ...theme, ...secrets]
+    return [...nav, ...links, ...res, ...proj, ...live, ...theme]
   }, [navigate, location.pathname, location.hash])
 
   const filtered = useMemo(() => {

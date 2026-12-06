@@ -18,10 +18,10 @@ export default function ProteinTile({ className = '' }: { className?: string }) 
       rootRef={ref}
       id="proteinbind"
       name="ProteinBind"
-      what="Where drugs bind, from sequence alone"
+      what="Binding-site prediction from protein sequence"
       status={state === 'error' ? 'offline' : 'idle'}
       statusText={state === 'loading' ? 'loading structure' : state === 'error' ? 'structure unavailable' : 'drag to turn'}
-      metric={{ value: '46%', label: 'of the benchmark leaked; I re-measured' }}
+      metric={{ value: '46%', label: 'of the standard test set overlaps with training data' }}
       demo="https://protein-binding-sites.vercel.app"
       className={className}
     >

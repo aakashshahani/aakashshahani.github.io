@@ -12,7 +12,7 @@ export default function NotFound() {
       </p>
       <h1 className="mt-6 font-display text-2xl font-semibold">Nothing here.</h1>
       <p className="mt-2 max-w-sm text-dim">
-        This page doesn’t exist, or it did and the redesign moved it.
+        This page doesn’t exist.
       </p>
       <Link
         to="/"

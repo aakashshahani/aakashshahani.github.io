@@ -15,8 +15,8 @@ const dash = (s: string) => s
 
 export default function Home() {
   useSeo(
-    `${profile.name}: I build systems, then I try to break them`,
-    'Software and ML engineer. My projects run live on this page: a C++ exchange on Bitcoin’s real order book, Gaussian splatting in WebGPU, a streaming pipeline, a recommender in your browser, and the bugs I found in each.',
+    `${profile.name}: software and ML engineer`,
+    'Software and ML engineer in Tampa. Projects with live demos: a C++ exchange on Bitcoin’s order book, Gaussian splatting in CUDA and WebGPU, a Kafka and Spark pipeline, a news recommender, and more.',
   )
   return (
     <main className="min-h-screen bg-page text-text">
@@ -89,7 +89,7 @@ function Nav() {
         <div className="hidden items-center gap-6 text-[14px] lg:flex">
           {[
             ['#work', 'Work'],
-            ['#breaking', 'Breaking things'],
+            ['#breaking', 'Mistakes'],
             ['#experience', 'Experience'],
             ['#journey', 'Journey'],
             ['#contact', 'Contact'],
@@ -149,12 +149,12 @@ function Intro() {
       id="about"
       className="scroll-mt-16 mx-auto grid max-w-[1240px] gap-12 px-4 pt-24 sm:px-8 md:pt-32 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
     >
-      <p className="font-display text-[clamp(26px,3vw,40px)] font-semibold leading-[1.18] tracking-[-0.02em]">
-        I’m Aakash. I write C++ matching engines, CUDA kernels, streaming pipelines and ML models, and then I go looking
-        for what’s wrong with them.{' '}
+      <p className="max-w-[40ch] text-[clamp(20px,1.9vw,26px)] leading-[1.45] tracking-[-0.01em]">
+        <span className="font-semibold">I’m Aakash Shahani, a software and ML engineer.</span>{' '}
         <span className="text-dim">
-          Sometimes it’s a 46% leak in a published benchmark. Sometimes it’s my own hash map missing the cache. I’d rather
-          find it than ship it.
+          I’ve built a C++ matching engine for an exchange, CUDA kernels for 3D reconstruction, streaming pipelines on
+          Kafka and Spark, and machine learning models for fraud detection, news recommendation and protein binding. I
+          test each one on real data and write up the results, including the mistakes.
         </span>
       </p>
       <div>
@@ -185,9 +185,9 @@ function MoreWork() {
     <section className="mx-auto max-w-[1240px] px-4 pt-28 sm:px-8 md:pt-36">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h2 className="font-display text-[clamp(34px,4.4vw,60px)] font-extrabold leading-none tracking-[-0.035em]">
-          Six more, all running
+          Other projects
         </h2>
-        <p className="max-w-[44ch] text-[15px] text-dim">Open any of them right here, or go to its own site.</p>
+        <p className="max-w-[44ch] text-[15px] text-dim">Each has a live demo. Open it here or on its own site.</p>
       </div>
       <ul className="mt-10 border-t border-line-strong">
         {list.map((p) => {
@@ -242,12 +242,11 @@ function Breaks() {
       <div className="mx-auto max-w-[1320px] px-4 py-20 sm:px-6 md:py-28">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-end">
           <h2 className="font-display text-[clamp(40px,6vw,88px)] font-extrabold leading-[0.92] tracking-[-0.035em]">
-            I break my own work
+            Mistakes I found in my own work
           </h2>
           <p className="max-w-[60ch] text-[17px] leading-relaxed text-dim">
-            Every project above had a moment where a number I was proud of turned out to be wrong, or a part I trusted
-            failed the first real test. Finding those is most of the job. Here are six, with the numbers before and
-            after.
+            In each of these projects, a result or a component turned out to be wrong when I tested it properly. This
+            is what I found and what I changed, with the numbers before and after.
           </p>
         </div>
         <div className="mt-12 hidden grid-cols-[150px_1fr_1fr_1fr] gap-6 border-b border-line-strong pb-2 text-[13px] text-faint md:grid">
@@ -439,7 +438,7 @@ function Contact() {
           {profile.availability}
         </p>
         <h2 className="mt-5 max-w-[16ch] font-display text-[clamp(44px,7vw,104px)] font-extrabold leading-[0.92] tracking-[-0.035em]">
-          Want to break something together?
+          Get in touch
         </h2>
         <div className="mt-10 flex flex-wrap items-center gap-3">
           <a
@@ -479,7 +478,7 @@ function Contact() {
         </div>
         <footer className="mt-20 flex flex-wrap justify-between gap-4 border-t border-screen-line pt-6 text-[13px] text-screen-dim">
           <p>
-            {profile.name}, {profile.location}. The tiles above talk to Coinbase, AlphaFold and my own trained models,
+            {profile.name}, {profile.location}. The demos on this page connect to Coinbase and AlphaFold and run my trained models
             straight from your browser.
           </p>
           <p>{new Date().getFullYear()}</p>

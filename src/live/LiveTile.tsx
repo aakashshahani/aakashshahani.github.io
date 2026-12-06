@@ -38,15 +38,15 @@ function tile(id: string, className: string) {
         <PosterTile
           id="splatforge"
           name="splatforge"
-          what="Photos turned into a 3D scene you can walk through"
+          what="3D scene reconstructed from photos"
           poster="/demos/posters/splatforge.webp"
           motion="/demos/posters/splatforge-fly.webp"
           posterAlt="A truck on a street corner, rendered from 1.87 million Gaussian splats"
           src="https://splatforge3d.vercel.app/viewer.html#truck"
           demo="https://splatforge3d.vercel.app"
-          runLabel="Walk around the truck"
+          runLabel="Open the 3D viewer"
           note="Loads a 35 MB scene. Needs WebGPU (current Chrome, Edge or Safari)."
-          metric={{ value: '4 of 4', label: 'scenes beat the paper’s quality' }}
+          metric={{ value: '4 of 4', label: 'scenes score higher than the paper' }}
           className={className}
         />
       )
@@ -55,12 +55,12 @@ function tile(id: string, className: string) {
         <PosterTile
           id="scholarlens"
           name="ScholarLens"
-          what="Papers in, contradictions between them out"
+          what="Finds contradictions between research papers"
           poster="/demos/posters/scholarlens.webp"
           posterAlt="A field of 1,298 claims from research papers, with contradictions drawn as red lines"
           src="https://scholarlens-research.vercel.app/"
           demo="https://scholarlens-research.vercel.app"
-          runLabel="Enter the field"
+          runLabel="Open ScholarLens"
           note="1,298 claims, 2,674 links. Scroll inside it."
           metric={{ value: '0.788', label: 'macro-F1 judging contradictions' }}
           className={className}
@@ -71,12 +71,12 @@ function tile(id: string, className: string) {
         <PosterTile
           id="pokersim"
           name="PokerSim"
-          what="Poker bots with personalities, playing each other"
+          what="AI agents playing poker against each other"
           poster="/demos/posters/pokersim.webp"
           posterAlt="A poker table mid-hand: The Shark raises with ace-seven while the log narrates"
           src="https://pokersim-ai.vercel.app/"
           demo="https://pokersim-ai.vercel.app"
-          runLabel="Deal a table"
+          runLabel="Open the poker table"
           note="The Python engine runs in your browser. Press Start table."
           metric={{ value: '108', label: 'tests, 91% coverage' }}
           className={className}

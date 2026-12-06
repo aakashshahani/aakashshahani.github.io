@@ -221,7 +221,8 @@ export default function MatchingBook() {
         </div>
       </div>
       <figcaption className="border-t border-screen-line px-5 py-3 text-[13px] text-screen-dim">
-        The same rule tickforge's C++ engine runs, in about 110 nanoseconds per order. This toy version lives in your browser.
+        tickforge&rsquo;s C++ engine applies the same rule in about 110 nanoseconds per order. This simplified version
+        runs in your browser.
       </figcaption>
     </figure>
   )

@@ -7,13 +7,13 @@ export default function Chapters() {
   return (
     <section id="work" className="scroll-mt-16 mx-auto max-w-[1240px] px-4 pt-24 sm:px-8 md:pt-32">
       <h2 className="max-w-[18ch] font-display text-[clamp(40px,6vw,84px)] font-extrabold leading-[0.92] tracking-[-0.04em]">
-        Three I would pick to talk about
+        Selected projects
       </h2>
       <div className="mt-16 space-y-28 md:mt-20 md:space-y-36">
         <Chapter
           id="tickforge"
           title="tickforge"
-          kicker="An exchange, from the matching engine up"
+          kicker="An exchange and matching engine in C++"
           live="https://tickforge-exchange.vercel.app/live"
           liveLabel="Open the live terminal"
           figure={<MatchingBook />}
@@ -29,26 +29,26 @@ export default function Chapters() {
             backdrop at the top of this page is the same live Coinbase feed tickforge records, drawn the way its
             terminal draws it.
           </p>
-          <p>Try the rule it follows on the right: best price first, and at the same price, whoever got there first.</p>
+          <p>The demo on the right uses the same matching rule: best price first, then the earliest order at that price.</p>
         </Chapter>
 
         <Chapter
           id="splatforge"
           title="splatforge"
-          kicker="Photos in, a 3D world out"
+          kicker="3D scenes reconstructed from photos"
           live="https://splatforge3d.vercel.app"
-          liveLabel="Fly through the scenes"
+          liveLabel="Open the 3D viewer"
           flip
           figure={<SplatFigure />}
         >
           <p>
-            Gaussian splatting turns a few hundred photos into millions of soft, coloured blobs that render as a scene
-            you can walk through. I wrote it from scratch: the CUDA kernels by hand, each checked against a PyTorch
-            reference, and a WebGPU viewer that streams <Num>1.9 million</Num> splats into a browser tab.
+            Gaussian splatting reconstructs a 3D scene from a few hundred photos as millions of small 3D Gaussians.
+            I implemented it from scratch: CUDA kernels for rendering and training, each checked against a PyTorch
+            reference, and a WebGPU viewer that renders <Num>1.9 million</Num> splats in the browser.
           </p>
           <p>
-            On all four benchmark scenes it beats the original paper&rsquo;s image quality, trained on a laptop GPU with
-            a twelfth of the memory.
+            On all four benchmark scenes it scores higher image quality than the original paper, trained on a laptop
+            GPU with a twelfth of the memory.
           </p>
           <PsnrPlot />
         </Chapter>
@@ -56,19 +56,19 @@ export default function Chapters() {
         <Chapter
           id="scholarlens"
           title="ScholarLens"
-          kicker="Finding where research papers disagree"
+          kicker="Finds contradictions between research papers"
           live="https://scholarlens-research.vercel.app"
-          liveLabel="Enter the field"
+          liveLabel="Open the live site"
           figure={<ScholarFigure />}
         >
           <p>
-            Give it a set of papers and it breaks them into claims, then finds the claims that contradict each other.
-            Asking an LLM about every pair would cost a fortune, so a keyword and embedding pre-filter throws out the
-            obvious non-matches first and saves <Num>over 90%</Num> of the LLM calls.
+            It splits a set of papers into individual claims and finds the claims that contradict each other.
+            Checking every pair with an LLM is expensive, so a keyword and embedding search first removes pairs about
+            different topics, which cuts <Num>over 90%</Num> of the LLM calls.
           </p>
           <p>
-            An LLM judge rules on what is left, scoring <Num>0.788 macro-F1</Num> against contradictions I labelled by
-            hand. Searching the claims ranks the right one near the top: <Num>0.98 nDCG@5</Num>.
+            An LLM judge classifies the remaining pairs, scoring <Num>0.788 macro-F1</Num> against a set I labelled by
+            hand. Search over the claims scores <Num>0.98 nDCG@5</Num>.
           </p>
         </Chapter>
       </div>
@@ -140,7 +140,7 @@ function SplatFigure() {
             <span className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" aria-hidden />
             <span className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center gap-3">
               <span className="rounded-full bg-white px-4 py-2 text-[14px] font-semibold text-[#07090c] transition-transform group-hover:-translate-y-0.5">
-                Walk around the truck
+                Open the 3D viewer
               </span>
               <span className="text-[13px] text-white/80">Loads the real viewer here: 35 MB, needs WebGPU.</span>
             </span>
@@ -221,7 +221,7 @@ function ScholarFigure() {
             <span className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" aria-hidden />
             <span className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center gap-3">
               <span className="rounded-full bg-white px-4 py-2 text-[14px] font-semibold text-[#07090c] transition-transform group-hover:-translate-y-0.5">
-                Enter the field
+                Open ScholarLens
               </span>
               <span className="text-[13px] text-white/80">1,298 claims and 2,674 links. Scroll inside it.</span>
             </span>

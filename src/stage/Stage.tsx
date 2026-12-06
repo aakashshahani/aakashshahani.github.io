@@ -78,10 +78,11 @@ export default function Stage() {
             Shahani
           </h1>
           <p className="mt-6 max-w-[30ch] text-[clamp(22px,2.3vw,32px)] font-semibold leading-tight tracking-[-0.01em]">
-            I build systems, then I try to break them.
+            Software and ML engineer in Tampa, Florida.
           </p>
           <p className="mt-3 max-w-[52ch] text-[16px] leading-relaxed text-white/70">
-            Software and ML engineer in Tampa. Behind this text, my projects are running in your browser.
+            I build trading systems, machine learning models and data pipelines. The background shows four of my
+            projects; pick one at the bottom.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a href="#work" className="rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#05070a] hover:bg-white/90">
@@ -257,7 +258,8 @@ function ProteinScene({ shown, live }: SceneProps) {
       {p && (
         <p className="absolute bottom-[118px] right-4 max-w-[300px] text-right text-[14px] text-white/70 sm:right-8">
           <span className="block font-semibold text-white">{p.name}</span>
-          AlphaFold structure. Colour is my model's guess at where a drug binds; the amber spheres are where one really does.
+          AlphaFold structure. Colour shows where the model predicts a small molecule binds; amber spheres show the
+          real binding sites.
         </p>
       )}
     </>
@@ -312,7 +314,7 @@ const SCENES: {
     id: 'urbanflow',
     name: 'UrbanFlow',
     short: 'New York by the hour',
-    caption: 'Where New York hails a cab, hour by hour, from 2.87 million real trips in my AWS lakehouse.',
+    caption: 'Taxi pickups in New York by hour on a typical weekday, from 2.87 million trips processed by UrbanFlow.',
     metric: { value: '97%', label: 'less data scanned per query after partitioning' },
     demo: 'https://urbanflow-nyc.vercel.app',
     badge: 'Real data, drawn in your browser',
@@ -322,8 +324,8 @@ const SCENES: {
     id: 'proteinbind',
     name: 'ProteinBind',
     short: 'Where drugs bind',
-    caption: 'A protein my model never saw in training, with its predicted binding sites.',
-    metric: { value: '46%', label: 'of the standard benchmark leaked; I measured without it' },
+    caption: 'A protein the model never saw in training. Colour shows predicted binding sites; amber spheres show the real ones.',
+    metric: { value: '46%', label: 'of the standard test set overlaps with training data, so I also report results without it' },
     demo: 'https://protein-binding-sites.vercel.app',
     badge: 'Real predictions, rendered in your browser',
     Scene: ProteinScene,
@@ -331,9 +333,9 @@ const SCENES: {
   {
     id: 'splatforge',
     name: 'splatforge',
-    short: 'Photos into a 3D world',
-    caption: 'A street corner rebuilt from photos as 1.87 million glowing blobs, by Gaussian splatting I wrote from scratch.',
-    metric: { value: '4 of 4', label: 'benchmark scenes beat the original paper' },
+    short: '3D scenes from photos',
+    caption: 'A street corner reconstructed from photos as 1.87 million Gaussian splats, rendered by splatforge.',
+    metric: { value: '4 of 4', label: 'benchmark scenes score higher than the original paper' },
     demo: 'https://splatforge3d.vercel.app',
     badge: 'Recorded from the live viewer',
     Scene: SplatScene,

@@ -31,9 +31,9 @@ export const profile = {
   initials: 'AS',
   pronouns: 'he/him',
   role: 'Software & ML Engineer',
-  tagline: 'Builds ML and data systems, and tests them honestly.',
+  tagline: 'Software and ML engineer.',
   intro:
-    'I build machine-learning and data systems end to end, but the part I care about most is testing them honestly. On one project I found that 46% of a widely-used benchmark was leaking between the train and test sets, so I re-ran it cleanly and reported the real number. I would rather ship something I can defend than something that only looks good in a demo.',
+    'Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish the results.',
   location: 'Tampa, FL',
   email: 'aakashshahani76@gmail.com',
   github: 'https://github.com/aakashshahani',
