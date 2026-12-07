@@ -26,3 +26,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+scripts/source/earth-blue-marble.jpg
+scripts/source/earth-water.png

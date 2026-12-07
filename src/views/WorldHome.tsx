@@ -362,9 +362,6 @@ function Contact() {
           <a href={profile.github} target="_blank" rel="noreferrer" className="rounded-full border border-white/20 px-5 py-3 text-[14px] text-white/75 hover:bg-white/10">
             GitHub
           </a>
-          <Link to="/classic" className="rounded-full px-3 py-3 text-[14px] text-white/50 hover:text-white">
-            Plain version
-          </Link>
         </div>
       </div>
     </section>

@@ -21,8 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # GitHub Pages has no rewrites: serve the app for unknown paths so /work/<id> links load
-      - run: cp dist/index.html dist/404.html
+      # GitHub Pages has no rewrites: a real file per route, and 404.html for anything else
+      - run: node scripts/spa-routes.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Lenis from 'lenis'
-const Home = lazy(() => import('./views/Home'))
 import WorldHome from './views/WorldHome'
 const CaseStudy = lazy(() => import('./views/CaseStudy'))
 import CommandPalette from './components/CommandPalette'
@@ -48,7 +47,7 @@ export default function App() {
       <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<WorldHome />} />
-        <Route path="/classic" element={<Home />} />
+        <Route path="/classic" element={<Navigate to="/" replace />} />
         <Route path="/work/:id" element={<CaseStudy />} />
         {/* Old multi-view routes — keep deep links alive */}
         <Route path="/poker" element={<Navigate to="/" replace />} />
