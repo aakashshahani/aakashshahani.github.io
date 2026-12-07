@@ -57,7 +57,7 @@ export const resumes = [
 export const experience: Experience[] = [
   {
     role: 'AI/ML Engineer',
-    org: 'CSSAI Lab, University of South Florida',
+    org: 'Bellini College of AI, Cybersecurity & Computing, USF',
     location: 'Tampa, FL',
     period: 'Jan 2026 to Present',
     current: true,
@@ -371,7 +371,7 @@ export const story = {
     {
       place: 'Tampa, FL',
       label: 'College → now',
-      note: 'B.S. in Computer Science at USF, graduated Dec 2025. Now doing ML research at the CSSAI Lab.',
+      note: 'B.S. in Computer Science at USF, graduated Dec 2025. Now an AI/ML engineer at USF.',
     },
   ],
   languages: [
@@ -387,7 +387,7 @@ export const story = {
 // Current research: the "Now" block.
 export const currentWork = {
   title: 'Negotiation Behavior & Cue Detection',
-  org: 'CSSAI Lab @ USF',
+  org: 'Bellini College, USF',
   status: 'Paper under review',
   blurb:
     'AI-assisted negotiation-coaching research: detecting strategic-adaptation cues turn-by-turn against the Heunis et al. (2024) framework. Benchmarked GPT-4.1, Gemini 2.5 Flash, and Claude Sonnet 4.6 against trained baselines to 0.79 macro-F1, validated against human annotation across 1,030 dialogue turns. Co-authored paper under review at Computers in Human Behavior (Elsevier).',
