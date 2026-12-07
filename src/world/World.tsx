@@ -6,6 +6,9 @@ import { Journey } from './Journey'
 import { Satellites } from './Satellites'
 import { TradeRing } from './TradeRing'
 import { NycSpikes } from './Nyc'
+import { Spin } from './Spin'
+import { Asteroids } from './Asteroids'
+import { Laptop } from './Laptop'
 import { cameraAt, measureStations, rig, sunDirection, updateStationFloat } from './rig'
 
 /**
@@ -91,12 +94,16 @@ export default function World() {
         onCreated={({ gl }) => { gl.setClearColor('#03050a'); rig.narrow = small }}
       >
         <Stars count={small ? 1400 : 2600} />
-        <Suspense fallback={null}>
-          <Earth sunDir={sunDirection} small={small} />
-        </Suspense>
-        <Journey />
+        <Spin>
+          <Suspense fallback={null}>
+            <Earth sunDir={sunDirection} small={small} />
+          </Suspense>
+          <Journey />
+          <NycSpikes />
+          <Laptop />
+        </Spin>
         <TradeRing />
-        <NycSpikes />
+        <Asteroids />
         <Suspense fallback={null}>
           <Satellites />
         </Suspense>

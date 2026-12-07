@@ -40,6 +40,9 @@ function heroView(): { lat: number; lng: number } {
 }
 const hero = heroView()
 
+/** Where the laptop floats: above the Gulf just west of Tampa, clear of the arc coming in from the east. */
+export const DESK = { lat: CITIES[2].lat + 1.5, lng: CITIES[2].lng - 6, r: 1.2 }
+
 export function stationFor(name: string, narrow: boolean): Station {
   // on phones the text sits above the planet, so the planet moves down instead of right
   const side = (x: number, y: number) => (narrow ? { shiftX: 0, shiftY: y } : { shiftX: x, shiftY: 0 })
@@ -53,6 +56,11 @@ export function stationFor(name: string, narrow: boolean): Station {
     case 'tpa': {
       const c = CITIES.find((x) => x.id === name)!
       return { lat: c.lat - 6, lng: c.lng, dist: narrow ? 2.3 : 1.85, ...side(0.22, -0.2) }
+    }
+    case 'desk': {
+      // close on the laptop floating over Tampa
+      const c = CITIES[2]
+      return { lat: c.lat - 3, lng: c.lng + 1.5, dist: narrow ? 2.15 : 1.75, ...side(0.2, 0.13), look: { lat: DESK.lat, lng: DESK.lng, amount: DESK.r } }
     }
     case 'orbit':
       // planet a little right of centre on desktop so the Work heading stays clear of the ring

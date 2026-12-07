@@ -126,7 +126,7 @@ export function Earth({ sunDir, small }: { sunDir: THREE.Vector3; small: boolean
     [sunDir],
   )
   // the planet goes dark for the close-up over New York, where its photo would be a blur
-  useFrame(() => { earthMat.uniforms.dim.value = 0.88 * nearStation('nyc', 0.9) })
+  useFrame(() => { earthMat.uniforms.dim.value = 0.88 * nearStation(['nyc-in', 'nyc'], 0.9) })
   return (
     <group>
       {/* textures are equirectangular with Greenwich in the middle; this turn lines them up with latLng() */}

@@ -225,3 +225,9 @@ body {
 .world-ui h1,
 .world-ui p,
 .world-ui li { pointer-events: auto; }
+
+/* GlassCursor draws the pointer on desktop; text fields keep the normal caret */
+html.glass-cursor,
+html.glass-cursor * { cursor: none !important; }
+html.glass-cursor input,
+html.glass-cursor textarea { cursor: text !important; }

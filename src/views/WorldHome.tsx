@@ -6,6 +6,7 @@ import { useSeo } from '../lib/useSeo'
 import { labelEls, selection, useSelected } from '../world/select'
 import { useTradeStats } from '../world/trades'
 import LiveTile from '../live/LiveTile'
+import GlassCursor from '../components/GlassCursor'
 
 // three.js and the textures load in their own chunk, after the text is on screen
 const World = lazy(() => import('../world/World'))
@@ -35,10 +36,12 @@ export default function WorldHome() {
         <Work />
         <NewYork />
         <JourneyStops />
+        <Desk />
         <Experience />
         <Contact />
       </div>
       <SatelliteLabels />
+      <GlassCursor />
       <WorkPanel />
     </div>
   )
@@ -287,8 +290,8 @@ function NewYork() {
             Every taxi zone, standing where it really is. Each tower is the average number of pickups in that zone at this hour, from
             the 2.87 million January 2024 trips my UrbanFlow pipeline cleaned. Point at a tower to see the zone.
           </p>
-          <div className="mt-5 flex items-center gap-3">
-            <p className="tnum w-[96px] font-display text-[28px] font-bold text-[#ffb35c]">{hourLabel(h)}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="tnum w-[92px] shrink-0 whitespace-nowrap font-display text-[26px] font-bold text-[#ffb35c]">{hourLabel(h)}</p>
             <button
               type="button"
               onClick={() => { nycClock.playing = !nycClock.playing; setPlaying(nycClock.playing) }}
@@ -360,6 +363,22 @@ function NycTooltip() {
       <p className="font-display text-[14px] font-bold" />
       <p className="text-[12.5px] text-white/70" />
     </div>
+  )
+}
+
+/** The laptop over Tampa. The 3D scene draws it; this is its caption. */
+function Desk() {
+  return (
+    <section data-station="desk" className="flex min-h-[90svh] items-end px-4 pb-[3svh] sm:px-8 md:items-center md:pb-0">
+      <div className={`${glass} max-w-[420px] p-6 sm:p-7`}>
+        <p className="text-[13px] text-[#5fe3c8]">Where it all runs</p>
+        <h2 className="mt-2 font-display text-[clamp(30px,3.8vw,44px)] font-extrabold leading-none tracking-[-0.03em]">The laptop</h2>
+        <p className="mt-4 text-[16px] leading-relaxed text-white/80">
+          An ASUS ROG Zephyrus G14 with a 4 GB GTX 1650. Every project here was built on it, and splatforge trained on its GPU.
+          The screen shows bitcoin trades on Coinbase as they happen. Drag it to turn it around.
+        </p>
+      </div>
+    </section>
   )
 }
 
