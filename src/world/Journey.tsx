@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { arcPoints, CITIES, latLng } from './geo'
-import { nearStation, rig } from './rig'
+import { nearStation, rig, stationIndex } from './rig'
 
 /**
  * Hong Kong -> Hyderabad -> Tampa. Each arc draws itself as the page scrolls toward the
@@ -40,13 +40,15 @@ function Leg({ from, to, leg }: { from: (typeof CITIES)[number]; to: (typeof CIT
   )
   const tmp = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
-    // leg 0 flies between stations 1 and 2 (Hong Kong, Hyderabad), leg 1 between 2 and 3
-    const t = THREE.MathUtils.clamp(rig.stationFloat - (leg + 1), 0, 1)
-    const drawn = rig.stationFloat >= leg + 2 ? 1 : t
+    // leg 0 flies from the Hong Kong stop to the Hyderabad stop, leg 1 from there to Tampa;
+    // before the journey starts the arcs are not drawn at all
+    const hk = stationIndex('hk')
+    const t = hk < 0 ? 0 : THREE.MathUtils.clamp(rig.stationFloat - (hk + leg), 0, 1)
+    const drawn = hk >= 0 && rig.stationFloat >= hk + leg + 1 ? 1 : t
     if (mat.current) {
       mat.current.uniforms.drawn.value = drawn
       // the arcs step aside for the close-up over New York
-      mat.current.uniforms.fade.value = 1 - nearStation('nyc', 0.9)
+      mat.current.uniforms.fade.value = 1 - nearStation(['nyc-in', 'nyc'], 0.9)
     }
     if (dart.current) {
       dart.current.visible = t > 0.001 && t < 0.999

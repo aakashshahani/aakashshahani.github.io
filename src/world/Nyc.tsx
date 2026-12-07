@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useNycData } from '../live/nyc'
 import { latLng } from './geo'
 import { nycClock } from './places'
-import { rig } from './rig'
+import { nearStation, rig } from './rig'
 
 /**
  * UrbanFlow on the planet: every NYC taxi zone as a spike rising out of the globe at its
@@ -15,7 +15,7 @@ import { rig } from './rig'
  */
 
 const SECONDS_PER_DAY = 16
-const MAX_H = 0.014
+const MAX_H = 0.0075
 const RAMP = [[32, 38, 46], [99, 74, 18], [190, 133, 16], [236, 178, 26], [255, 232, 150]].map(([r, g, b]) => new THREE.Color(r / 255, g / 255, b / 255))
 const ramp = (t: number, out: THREE.Color) => {
   const x = Math.max(0, Math.min(0.999, t)) * (RAMP.length - 1)
@@ -24,9 +24,7 @@ const ramp = (t: number, out: THREE.Color) => {
 }
 
 function nycVisibility() {
-  const i = rig.names.indexOf('nyc')
-  if (i < 0) return 0
-  return 1 - THREE.MathUtils.smoothstep(Math.abs(rig.stationFloat - i), 0.25, 0.85)
+  return nearStation(['nyc-in', 'nyc'], 0.8)
 }
 
 export function NycSpikes() {
@@ -94,29 +92,78 @@ export function NycSpikes() {
   )
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), s: new THREE.Vector3(), c: new THREE.Color() }), [])
 
-  useFrame(({ clock }) => {
+  // the zone under the pointer (see the hover test in useFrame)
+
+  const { camera, gl } = useThree()
+  const hover = useRef<{ index: number; x: number; y: number } | null>(null)
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    const move = (e: PointerEvent) => { pointer.current = { x: e.clientX, y: e.clientY } }
+    const leave = () => { pointer.current = null }
+    window.addEventListener('pointermove', move)
+    document.addEventListener('pointerleave', leave)
+    return () => { window.removeEventListener('pointermove', move); document.removeEventListener('pointerleave', leave) }
+  }, [])
+  const ray = useMemo(() => ({ hit: new THREE.Vector3() }), [])
+
+  useFrame((_, dt) => {
     const v = nycVisibility()
     // start fetching once the visitor has scrolled down to the projects
     if (!load && rig.stationFloat > rig.names.indexOf('orbit') - 0.5 && rig.names.includes('orbit')) setLoad(true)
     const m = mesh.current
     if (!m) return
     m.visible = v > 0.01 && !!zones
-    if (!m.visible || !zones || !data) return
+    if (!m.visible || !zones || !data) {
+      if (nycClock.hover) nycClock.hover = null
+      return
+    }
     mat.uniforms.opacity.value = v
     lineMat.opacity = 0.6 * v
-    const hour = (clock.elapsedTime / SECONDS_PER_DAY) * 24 % 24
-    nycClock.hour = hour
+    if (nycClock.playing) nycClock.hour = (nycClock.hour + (dt * 24) / SECONDS_PER_DAY) % 24
+    const hour = nycClock.hour
     const h0 = Math.floor(hour), h1 = (h0 + 1) % 24, f = hour - h0
+    const value = (id: string) => {
+      const row = data.hours[id]?.[nycClock.day]
+      return row ? row[h0] * (1 - f) + row[h1] * f : 0
+    }
+
+    // hover, only once the camera is down at the city
+    hover.current = null
+    const p = pointer.current
+    if (p && v > 0.6) {
+      // test what the visitor sees: each tower as a line on screen from its base to its top,
+      // nearest one within 10 px of the pointer
+      const r = gl.domElement.getBoundingClientRect()
+      const sx = (q: THREE.Vector3) => ({ x: r.left + ((q.x + 1) / 2) * r.width, y: r.top + ((1 - q.y) / 2) * r.height })
+      let best = -1, bd = 10 * 10
+      zones.forEach((z, i) => {
+        const t = Math.sqrt(value(z.id) / data.peak)
+        if (t < 0.02) return
+        const a = sx(ray.hit.copy(z.base).project(camera))
+        const b = sx(ray.hit.copy(z.base).addScaledVector(z.base, MAX_H * t / z.base.length()).project(camera))
+        const dx = b.x - a.x, dy = b.y - a.y
+        const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+        const ex = a.x + dx * k - p.x, ey = a.y + dy * k - p.y
+        const d = ex * ex + ey * ey
+        if (d < bd) { bd = d; best = i }
+      })
+      if (best >= 0) hover.current = { index: best, x: p.x, y: p.y }
+    }
+    if (hover.current) {
+      const z = zones[hover.current.index]
+      const info = data.names.get(z.id)
+      nycClock.hover = { name: info?.zone_name ?? `Zone ${z.id}`, borough: info?.borough ?? '', pickups: value(z.id), x: hover.current.x, y: hover.current.y }
+    } else if (nycClock.hover) nycClock.hover = null
+
     zones.forEach((z, i) => {
-      const row = data.hours[z.id]?.wd
-      const val = row ? row[h0] * (1 - f) + row[h1] * f : 0
-      const t = Math.sqrt(val / data.peak)
+      const t = Math.sqrt(value(z.id) / data.peak)
+      const hot = hover.current?.index === i
       // quiet zones vanish rather than carpeting the city
-      const w = t < 0.02 ? 0 : 0.00032
-      tmp.s.set(w, MAX_H * t * v, w)
+      const w = t < 0.02 && !hot ? 0 : hot ? 0.00055 : 0.00032
+      tmp.s.set(w, Math.max(MAX_H * t * v, hot ? 0.0015 : 0), w)
       tmp.m.compose(z.base, z.quat, tmp.s)
       m.setMatrixAt(i, tmp.m)
-      m.setColorAt(i, ramp(0.15 + 0.85 * t, tmp.c))
+      m.setColorAt(i, hot ? tmp.c.set('#5fe3c8') : ramp(0.15 + 0.85 * t, tmp.c))
     })
     m.instanceMatrix.needsUpdate = true
     if (m.instanceColor) m.instanceColor.needsUpdate = true

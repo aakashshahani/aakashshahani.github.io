@@ -16,5 +16,15 @@ export function localTime(zone: string, date = new Date()) {
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(date).toLowerCase()
 }
 
-/** The hour the New York towers are showing, written by the 3D scene, read by the page. */
-export const nycClock = { hour: 8 }
+/**
+ * The New York stop's state, shared by the 3D scene and the page: the hour the towers show,
+ * whether the day plays by itself, weekday or weekend, and the zone under the pointer.
+ */
+export const nycClock = {
+  hour: 8,
+  playing: true,
+  day: 'wd' as 'wd' | 'we',
+  hover: null as null | { name: string; borough: string; pickups: number; x: number; y: number },
+}
+
+export const hourLabel = (h: number) => (h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} am` : `${h - 12} pm`)

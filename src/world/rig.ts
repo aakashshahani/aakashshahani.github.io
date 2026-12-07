@@ -57,9 +57,12 @@ export function stationFor(name: string, narrow: boolean): Station {
     case 'orbit':
       // planet a little right of centre on desktop so the Work heading stays clear of the ring
       return { lat: 12, lng: -40, dist: narrow ? 6.4 : 5.3, ...side(0.11, 0.08) }
+    case 'nyc-in':
+      // the dive: high over the eastern seaboard, already looking at the city
+      return { lat: NYC.lat - 4, lng: NYC.lng + 3, dist: narrow ? 1.6 : 1.45, ...side(0.24, -0.3), look: { lat: NYC.lat, lng: NYC.lng, amount: 1 } }
     case 'nyc':
-      // tilted in from the south-east, looking at the city rather than the planet's centre
-      return { lat: NYC.lat - 0.55, lng: NYC.lng + 0.4, dist: narrow ? 1.055 : 1.034, ...side(0.2, -0.34), look: { lat: NYC.lat, lng: NYC.lng, amount: 1 } }
+      // low and oblique from the south-east, over the harbour, looking up Manhattan
+      return { lat: NYC.lat - 0.3, lng: NYC.lng + 0.22, dist: narrow ? 1.04 : 1.022, ...side(0.26, -0.34), look: { lat: NYC.lat + 0.02, lng: NYC.lng, amount: 1 } }
     default:
       return { lat: 8, lng: -60, dist: narrow ? 6.8 : 5.2, ...side(0, 0) }
   }
@@ -129,9 +132,19 @@ export function cameraAt(pos: THREE.Vector3, look: THREE.Vector3): { shiftX: num
 
 export const sunDirection = latLng(sun.lat, sun.lng, 1).normalize()
 
-/** 1 at the named station, fading to 0 by `width` stations away. */
-export function nearStation(name: string, width = 0.8) {
-  const i = rig.names.indexOf(name)
-  if (i < 0) return 0
-  return 1 - THREE.MathUtils.smoothstep(Math.abs(rig.stationFloat - i), width * 0.3, width)
+/**
+ * 1 while the camera is at any of the named stations (or between two of them), fading to 0
+ * by `width` stations away. A stop can span several anchors, like the New York hold.
+ */
+export function nearStation(names: string | string[], width = 0.8) {
+  const list = typeof names === 'string' ? [names] : names
+  let lo = Infinity, hi = -Infinity
+  rig.names.forEach((n, i) => { if (list.includes(n)) { lo = Math.min(lo, i); hi = Math.max(hi, i) } })
+  if (lo === Infinity) return 0
+  const f = rig.stationFloat
+  const d = f < lo ? lo - f : f > hi ? f - hi : 0
+  return 1 - THREE.MathUtils.smoothstep(d, width * 0.3, width)
 }
+
+/** First index of a station, or -1. */
+export const stationIndex = (name: string) => rig.names.indexOf(name)

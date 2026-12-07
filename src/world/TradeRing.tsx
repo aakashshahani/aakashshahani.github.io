@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { onTrade } from './trades'
-import { rig } from './rig'
+import { nearStation } from './rig'
 
 /**
  * Bitcoin trading on Coinbase, live, as a ring around the planet. A "tape head" sweeps the
@@ -17,11 +17,9 @@ const SWEEP = 0.22 // radians per second
 const TILT = new THREE.Euler(THREE.MathUtils.degToRad(-23), 0, THREE.MathUtils.degToRad(8))
 
 function ringVisibility() {
-  const f = rig.stationFloat
-  // full at the opening, gone while flying between cities (stations 1-3), back from orbit on
-  if (f <= 1) return 1 - THREE.MathUtils.smoothstep(f, 0.35, 0.9)
-  const orbit = rig.names.indexOf('orbit')
-  return orbit < 0 ? 0 : THREE.MathUtils.smoothstep(f, orbit - 0.6, orbit)
+  // on at the opening and around the work in orbit, off for the close-ups (New York and the
+  // journey's cities), back on for the last sections
+  return Math.max(nearStation(['hero', 'orbit'], 0.7), nearStation(['exp', 'contact'], 0.7))
 }
 
 export function TradeRing() {
