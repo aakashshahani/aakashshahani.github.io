@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Earth } from './Earth'
 import { Journey } from './Journey'
+import { Satellites } from './Satellites'
 import { cameraAt, measureStations, rig, sunDirection, updateStationFloat } from './rig'
 
 /**
@@ -77,7 +78,7 @@ export default function World() {
   }, [])
   const small = typeof window !== 'undefined' && (window.innerWidth < 760 || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true)
   return (
-    <div className="pointer-events-none fixed inset-0 -z-0" aria-hidden="true">
+    <div className="fixed inset-0 -z-0" aria-hidden="true">
       <Canvas
         dpr={[1, small ? 1.5 : 2]}
         camera={{ fov: 34, near: 0.05, far: 300, position: [0, 0, 3] }}
@@ -89,6 +90,9 @@ export default function World() {
           <Earth sunDir={sunDirection} small={small} />
         </Suspense>
         <Journey />
+        <Suspense fallback={null}>
+          <Satellites />
+        </Suspense>
         <CameraRig />
       </Canvas>
     </div>

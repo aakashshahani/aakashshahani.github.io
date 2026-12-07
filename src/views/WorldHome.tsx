@@ -3,11 +3,14 @@ import { Link } from 'react-router-dom'
 import { education, experience, profile, projects, publications, resumes, skills, story } from '../data/content'
 import { CITIES, localTime } from '../world/geo'
 import { useSeo } from '../lib/useSeo'
+import { labelEls, selection, useSelected } from '../world/select'
+import LiveTile from '../live/LiveTile'
 
 // three.js and the textures load in their own chunk, after the text is on screen
 const World = lazy(() => import('../world/World'))
 
-const glass = 'rounded-2xl border border-white/10 bg-[#070b12]/60 backdrop-blur-md'
+// pointer-events-auto: the page above the canvas lets clicks through to the 3D scene except on its panels
+const glass = 'pointer-events-auto rounded-2xl border border-white/10 bg-[#070b12]/60 backdrop-blur-md'
 
 function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => new Date())
@@ -25,7 +28,7 @@ export default function WorldHome() {
       <Suspense fallback={null}>
         <World />
       </Suspense>
-      <div className="relative z-10">
+      <div className="world-ui pointer-events-none relative z-10">
         <Nav />
         <Hero />
         <JourneyStops />
@@ -33,6 +36,8 @@ export default function WorldHome() {
         <Experience />
         <Contact />
       </div>
+      <SatelliteLabels />
+      <WorkPanel />
     </div>
   )
 }
@@ -127,37 +132,99 @@ function JourneyStops() {
 
 function Work() {
   return (
-    <section id="work" data-station="orbit" className="px-4 py-[18svh] sm:px-8">
-      <div className="mx-auto max-w-[1240px]">
-        <h2 className="font-display text-[clamp(40px,6vw,84px)] font-extrabold leading-none tracking-[-0.04em]">Work</h2>
-        <p className="mt-4 max-w-[52ch] text-[17px] text-white/70">
-          Nine projects, each tested on real data and each running live. Open any of them in your browser.
-        </p>
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p) => (
-            <li key={p.id} className={`${glass} flex flex-col p-5`}>
-              <h3 className="font-display text-[22px] font-bold tracking-tight">{p.name}</h3>
-              <p className="mt-1 text-[15px] leading-snug text-white/75">{p.tagline}</p>
-              {p.metrics[0] && (
-                <p className="mt-4 text-[13.5px] text-white/55">
-                  <span className="tnum font-semibold text-[#ffb35c]">{p.metrics[0].value}</span> {p.metrics[0].label}
-                </p>
-              )}
-              <div className="mt-auto flex gap-2 pt-5 text-[14px]">
-                {p.demo && (
-                  <a href={p.demo} target="_blank" rel="noreferrer" className="rounded-full bg-white/90 px-3.5 py-1.5 font-semibold text-[#05070b] hover:bg-white">
-                    Open live
-                  </a>
+    <div id="work">
+      {/* the camera is in orbit here: this section is mostly open space for the satellites */}
+      <section data-station="orbit" className="flex min-h-[115svh] items-start px-4 pt-[14svh] sm:px-8">
+        <div className="max-w-[460px]">
+          <h2 className="font-display text-[clamp(44px,6vw,84px)] font-extrabold leading-none tracking-[-0.04em]">Work</h2>
+          <p className="mt-4 text-[17px] leading-relaxed text-white/75">
+            Nine projects in orbit, each showing what it actually produces. Tap one to open it and run it right here, or grab one
+            and pull.
+          </p>
+        </div>
+      </section>
+      <section data-station="orbit" className="px-4 pb-[12svh] sm:px-8">
+        <div className="mx-auto max-w-[1240px]">
+          <h3 className="text-[15px] text-white/55">The same nine, as a list</h3>
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map((p) => (
+              <li key={p.id} className={`${glass} flex flex-col p-5`}>
+                <h4 className="font-display text-[22px] font-bold tracking-tight">{p.name}</h4>
+                <p className="mt-1 text-[15px] leading-snug text-white/75">{p.tagline}</p>
+                {p.metrics[0] && (
+                  <p className="mt-4 text-[13.5px] text-white/55">
+                    <span className="tnum font-semibold text-[#ffb35c]">{p.metrics[0].value}</span> {p.metrics[0].label}
+                  </p>
                 )}
-                <Link to={`/work/${p.id}`} className="rounded-full border border-white/15 px-3.5 py-1.5 text-white/80 hover:bg-white/10">
-                  How it works
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
+                <div className="mt-auto flex flex-wrap gap-2 pt-5 text-[14px]">
+                  <button type="button" onClick={() => selection.open(p.id)} className="rounded-full bg-white/90 px-3.5 py-1.5 font-semibold text-[#05070b] hover:bg-white">
+                    Run it here
+                  </button>
+                  <Link to={`/work/${p.id}`} className="rounded-full border border-white/15 px-3.5 py-1.5 text-white/80 hover:bg-white/10">
+                    How it works
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/** The open project: its live demo plus the facts, docked at the side (a sheet on phones). */
+function WorkPanel() {
+  const id = useSelected()
+  const p = projects.find((x) => x.id === id)
+  useEffect(() => {
+    if (!p) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && selection.open(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [p])
+  if (!p) return null
+  return (
+    <aside
+      role="dialog"
+      aria-label={p.name}
+      className={`${glass} fixed inset-x-3 bottom-3 z-40 max-h-[82svh] overflow-y-auto p-5 sm:p-6 md:inset-x-auto md:right-6 md:top-24 md:bottom-6 md:w-[min(560px,44vw)]`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="font-display text-[30px] font-extrabold leading-none tracking-[-0.03em]">{p.name}</h3>
+          <p className="mt-2 text-[15.5px] leading-snug text-white/75">{p.tagline}</p>
+        </div>
+        <button type="button" onClick={() => selection.open(null)} className="rounded-full border border-white/15 px-3 py-1.5 text-[13px] text-white/70 hover:bg-white/10" aria-label="Close">
+          Close
+        </button>
       </div>
-    </section>
+      <LiveTile key={p.id} id={p.id} className="mt-5 h-[300px] w-full overflow-hidden" />
+      <p className="mt-5 text-[15px] leading-relaxed text-white/80">{p.blurb}</p>
+      <dl className="mt-5 grid grid-cols-2 gap-3">
+        {p.metrics.slice(0, 4).map((m) => (
+          <div key={m.label} className="rounded-xl border border-white/10 p-3">
+            <dt className="tnum font-display text-[20px] font-bold text-[#ffb35c]">{m.value}</dt>
+            <dd className="text-[13px] leading-snug text-white/60">{m.label}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-5 flex flex-wrap gap-2 text-[14px]">
+        {p.demo && (
+          <a href={p.demo} target="_blank" rel="noreferrer" className="rounded-full bg-white px-4 py-2 font-semibold text-[#05070b] hover:bg-white/90">
+            Open the full site
+          </a>
+        )}
+        <Link to={`/work/${p.id}`} className="rounded-full border border-white/15 px-4 py-2 text-white/80 hover:bg-white/10">
+          How it works
+        </Link>
+        {p.repo && (
+          <a href={p.repo} target="_blank" rel="noreferrer" className="rounded-full border border-white/15 px-4 py-2 text-white/80 hover:bg-white/10">
+            Code
+          </a>
+        )}
+      </div>
+    </aside>
   )
 }
 
@@ -252,5 +319,26 @@ function Contact() {
         </div>
       </div>
     </section>
+  )
+}
+
+/** Names under the satellites. Plain HTML above the canvas; the 3D scene positions them each frame. */
+function SatelliteLabels() {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-[5] overflow-hidden">
+      {projects.map((p) => (
+        <div
+          key={p.id}
+          ref={(el) => {
+            if (el) labelEls.set(p.id, el)
+            else labelEls.delete(p.id)
+          }}
+          className="absolute left-0 top-0 whitespace-nowrap font-display text-[13px] font-semibold tracking-tight text-white/90"
+          style={{ opacity: 0 }}
+        >
+          {p.name}
+        </div>
+      ))}
+    </div>
   )
 }

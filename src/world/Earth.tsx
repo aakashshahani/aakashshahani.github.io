@@ -46,8 +46,8 @@ const earthFrag = /* glsl */ `
     vec3 lit = day * (0.08 + 1.05 * clamp(d * 0.9 + 0.1, 0.0, 1.0));
     // sun glint on oceans
     vec3 h = normalize(sunDir + v);
-    float spec = pow(max(dot(n, h), 0.0), 420.0) * water * smoothstep(0.0, 0.15, d);
-    lit += spec * vec3(1.0, 0.93, 0.8) * 0.55;
+    float spec = pow(max(dot(n, h), 0.0), 1400.0) * water * smoothstep(0.0, 0.15, d);
+    lit += spec * vec3(1.0, 0.93, 0.8) * 0.4;
 
     // night: city lights in sodium amber, a whisper of the land underneath
     float lum = dot(lights, vec3(0.299, 0.587, 0.114));

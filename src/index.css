@@ -216,3 +216,12 @@ body {
     animation: none;
   }
 }
+
+/* Home: the page sits above the 3D world and lets the pointer through to it, except on
+   anything you can read closely or press. */
+.world-ui header,
+.world-ui a,
+.world-ui button,
+.world-ui h1,
+.world-ui p,
+.world-ui li { pointer-events: auto; }

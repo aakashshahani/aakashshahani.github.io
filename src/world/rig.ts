@@ -52,7 +52,8 @@ export function stationFor(name: string, narrow: boolean): Station {
       return { lat: c.lat - 6, lng: c.lng, dist: narrow ? 2.3 : 1.85, ...side(0.22, -0.2) }
     }
     case 'orbit':
-      return { lat: 12, lng: -40, dist: narrow ? 6.2 : 4.6, ...side(0, 0) }
+      // planet a little right of centre on desktop so the Work heading stays clear of the ring
+      return { lat: 12, lng: -40, dist: narrow ? 6.4 : 5.3, ...side(0.11, 0.08) }
     default:
       return { lat: 8, lng: -60, dist: narrow ? 6.8 : 5.2, ...side(0, 0) }
   }
