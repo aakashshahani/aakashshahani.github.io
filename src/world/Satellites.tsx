@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { projects } from '../data/content'
-import { nearStation, rig } from './rig'
+import { rig } from './rig'
 import { labelEls, selection, useHovered, useSelected } from './select'
 import { Glyph } from './glyphs'
 
@@ -36,7 +36,10 @@ function orbitVisibility() {
   const i = rig.names.indexOf('orbit')
   if (i < 0) return 0
   // in from orbit onwards, but out of the way while the camera is down at New York
-  return THREE.MathUtils.smoothstep(rig.stationFloat, i - 0.85, i - 0.1) * (1 - nearStation('nyc', 0.9))
+  // only around the Work section: in as the camera rises to orbit, out before New York, and
+  // gone for the sections after it, where they would float over buttons
+  const last = rig.names.lastIndexOf('orbit')
+  return THREE.MathUtils.smoothstep(rig.stationFloat, i - 0.85, i - 0.1) * (1 - THREE.MathUtils.smoothstep(rig.stationFloat, last + 0.15, last + 0.7))
 }
 
 function Satellite({ index, id }: { index: number; id: string }) {
