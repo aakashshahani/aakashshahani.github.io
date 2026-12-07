@@ -67,6 +67,9 @@ function Nav() {
           Resume
         </a>
       </nav>
+      <a href={resumes[0].file} className="rounded-full bg-white px-3.5 py-1.5 text-[14px] font-semibold text-[#05070b] md:hidden">
+        Resume
+      </a>
     </header>
   )
 }

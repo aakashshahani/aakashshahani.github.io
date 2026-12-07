@@ -46,7 +46,8 @@ export function stationFor(name: string, narrow: boolean): Station {
   switch (name) {
     case 'hero':
       // one of the three cities just after dusk, for the visitor's own moment (heroView)
-      return { lat: hero.lat, lng: hero.lng, dist: narrow ? 3.9 : 3.3, ...side(0.22, -0.18) }
+      // phones: the name sits at the bottom, so the planet rides in the top half
+      return { lat: hero.lat, lng: hero.lng, dist: narrow ? 5.4 : 3.3, ...side(0.22, 0.24) }
     case 'hk':
     case 'hyd':
     case 'tpa': {
@@ -58,7 +59,7 @@ export function stationFor(name: string, narrow: boolean): Station {
       return { lat: 12, lng: -40, dist: narrow ? 6.4 : 5.3, ...side(0.11, 0.08) }
     case 'nyc':
       // tilted in from the south-east, looking at the city rather than the planet's centre
-      return { lat: NYC.lat - 0.55, lng: NYC.lng + 0.4, dist: narrow ? 1.055 : 1.034, ...side(0.2, -0.16), look: { lat: NYC.lat, lng: NYC.lng, amount: 1 } }
+      return { lat: NYC.lat - 0.55, lng: NYC.lng + 0.4, dist: narrow ? 1.055 : 1.034, ...side(0.2, -0.34), look: { lat: NYC.lat, lng: NYC.lng, amount: 1 } }
     default:
       return { lat: 8, lng: -60, dist: narrow ? 6.8 : 5.2, ...side(0, 0) }
   }
