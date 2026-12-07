@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Lenis from 'lenis'
-import Home from './views/Home'
+const Home = lazy(() => import('./views/Home'))
 import WorldHome from './views/WorldHome'
-import CaseStudy from './views/CaseStudy'
+const CaseStudy = lazy(() => import('./views/CaseStudy'))
 import CommandPalette from './components/CommandPalette'
 import NotFound from './components/NotFound'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
@@ -45,6 +45,7 @@ export default function App() {
   return (
     <>
       <CommandPalette />
+      <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<WorldHome />} />
         <Route path="/classic" element={<Home />} />
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/straight" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
     </>
   )
 }

@@ -53,15 +53,4 @@ export function subsolarPoint(date = new Date()) {
   return { lat: decl / D2R, lng: ((lng + 540) % 360) - 180 }
 }
 
-/** Local time at a longitude-free place, by IANA zone, e.g. "3:12 am". */
-export function localTime(zone: string, date = new Date()) {
-  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(date).toLowerCase()
-}
-
-export const CITIES = [
-  { id: 'hk', name: 'Hong Kong', lat: 22.3193, lng: 114.1694, zone: 'Asia/Hong_Kong' },
-  { id: 'hyd', name: 'Hyderabad', lat: 17.385, lng: 78.4867, zone: 'Asia/Kolkata' },
-  { id: 'tpa', name: 'Tampa', lat: 28.0587, lng: -82.4139, zone: 'America/New_York' }, // USF
-] as const
-
-export const NYC = { lat: 40.7306, lng: -73.9352 }
+export { CITIES, NYC, localTime } from './places'

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useNycData } from '../live/nyc'
 import { latLng } from './geo'
+import { nycClock } from './places'
 import { rig } from './rig'
 
 /**
@@ -13,7 +14,6 @@ import { rig } from './rig'
  * most of Queens.
  */
 
-export const nycClock = { hour: 8 }
 const SECONDS_PER_DAY = 16
 const MAX_H = 0.014
 const RAMP = [[32, 38, 46], [99, 74, 18], [190, 133, 16], [236, 178, 26], [255, 232, 150]].map(([r, g, b]) => new THREE.Color(r / 255, g / 255, b / 255))

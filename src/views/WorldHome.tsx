@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { education, experience, profile, projects, publications, resumes, skills, story } from '../data/content'
-import { CITIES, localTime } from '../world/geo'
+import { CITIES, localTime, nycClock } from '../world/places'
 import { useSeo } from '../lib/useSeo'
 import { labelEls, selection, useSelected } from '../world/select'
 import { useTradeStats } from '../world/trades'
-import { nycClock } from '../world/Nyc'
 import { hourLabel } from '../live/nyc'
 import LiveTile from '../live/LiveTile'
 
