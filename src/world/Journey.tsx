@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { arcPoints, CITIES, latLng } from './geo'
-import { rig } from './rig'
+import { nearStation, rig } from './rig'
 
 /**
  * Hong Kong -> Hyderabad -> Tampa. Each arc draws itself as the page scrolls toward the
@@ -24,14 +24,14 @@ function Leg({ from, to, leg }: { from: (typeof CITIES)[number]; to: (typeof CIT
   const dart = useRef<THREE.Mesh>(null)
   const shader = useMemo(
     () => ({
-      uniforms: { drawn: { value: 0 }, color: { value: TEAL } },
+      uniforms: { drawn: { value: 0 }, color: { value: TEAL }, fade: { value: 1 } },
       vertexShader: /* glsl */ `varying float vS; void main(){ vS = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform float drawn; uniform vec3 color; varying float vS;
+        uniform float drawn; uniform vec3 color; uniform float fade; varying float vS;
         void main(){
           if (vS > drawn) discard;
           float head = smoothstep(drawn - 0.25, drawn, vS);
-          gl_FragColor = vec4(color * (0.55 + 0.9 * head), 0.85);
+          gl_FragColor = vec4(color * (0.55 + 0.9 * head), 0.85 * fade);
         }`,
       transparent: true,
       depthWrite: false,
@@ -43,7 +43,11 @@ function Leg({ from, to, leg }: { from: (typeof CITIES)[number]; to: (typeof CIT
     // leg 0 flies between stations 1 and 2 (Hong Kong, Hyderabad), leg 1 between 2 and 3
     const t = THREE.MathUtils.clamp(rig.stationFloat - (leg + 1), 0, 1)
     const drawn = rig.stationFloat >= leg + 2 ? 1 : t
-    if (mat.current) mat.current.uniforms.drawn.value = drawn
+    if (mat.current) {
+      mat.current.uniforms.drawn.value = drawn
+      // the arcs step aside for the close-up over New York
+      mat.current.uniforms.fade.value = 1 - nearStation('nyc', 0.9)
+    }
     if (dart.current) {
       dart.current.visible = t > 0.001 && t < 0.999
       curve.getPointAt(Math.min(0.999, t), tmp)

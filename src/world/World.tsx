@@ -5,6 +5,7 @@ import { Earth } from './Earth'
 import { Journey } from './Journey'
 import { Satellites } from './Satellites'
 import { TradeRing } from './TradeRing'
+import { NycSpikes } from './Nyc'
 import { cameraAt, measureStations, rig, sunDirection, updateStationFloat } from './rig'
 
 /**
@@ -47,13 +48,16 @@ function Stars({ count }: { count: number }) {
 function CameraRig() {
   const { camera, size } = useThree()
   const target = useMemo(() => new THREE.Vector3(), [])
+  const lookTarget = useMemo(() => new THREE.Vector3(), [])
+  const look = useMemo(() => new THREE.Vector3(), [])
   const shift = useMemo(() => ({ x: 0, y: 0 }), [])
   useFrame((_, dt) => {
-    const s = cameraAt(target)
+    const s = cameraAt(target, lookTarget)
     // ease toward the scroll target so wheel steps glide
     const k = 1 - Math.exp(-dt * 6)
     camera.position.lerp(target, k)
-    camera.lookAt(0, 0, 0)
+    look.lerp(lookTarget, k)
+    camera.lookAt(look)
     shift.x += (s.shiftX - shift.x) * k
     shift.y += (s.shiftY - shift.y) * k
     const cam = camera as THREE.PerspectiveCamera
@@ -82,7 +86,7 @@ export default function World() {
     <div className="fixed inset-0 -z-0" aria-hidden="true">
       <Canvas
         dpr={[1, small ? 1.5 : 2]}
-        camera={{ fov: 34, near: 0.05, far: 300, position: [0, 0, 3] }}
+        camera={{ fov: 34, near: 0.004, far: 300, position: [0, 0, 3] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => { gl.setClearColor('#03050a'); rig.narrow = small }}
       >
@@ -92,6 +96,7 @@ export default function World() {
         </Suspense>
         <Journey />
         <TradeRing />
+        <NycSpikes />
         <Suspense fallback={null}>
           <Satellites />
         </Suspense>

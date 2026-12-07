@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CITIES, latLng, subsolarPoint } from './geo'
+import { CITIES, NYC, latLng, subsolarPoint } from './geo'
 
 /**
  * Scroll drives the camera. Sections mark themselves with data-station="<name>"; the rig
@@ -14,6 +14,8 @@ export interface Station {
   /** where the planet sits on screen, as a fraction of the viewport (0 = centred) */
   shiftX: number
   shiftY: number
+  /** look at this point on the surface instead of the planet's centre (0 = centre, 1 = the point) */
+  look?: { lat: number; lng: number; amount: number }
 }
 
 const sun = subsolarPoint()
@@ -54,6 +56,9 @@ export function stationFor(name: string, narrow: boolean): Station {
     case 'orbit':
       // planet a little right of centre on desktop so the Work heading stays clear of the ring
       return { lat: 12, lng: -40, dist: narrow ? 6.4 : 5.3, ...side(0.11, 0.08) }
+    case 'nyc':
+      // tilted in from the south-east, looking at the city rather than the planet's centre
+      return { lat: NYC.lat - 0.55, lng: NYC.lng + 0.4, dist: narrow ? 1.055 : 1.034, ...side(0.2, -0.16), look: { lat: NYC.lat, lng: NYC.lng, amount: 1 } }
     default:
       return { lat: 8, lng: -60, dist: narrow ? 6.8 : 5.2, ...side(0, 0) }
   }
@@ -92,12 +97,16 @@ export function updateStationFloat() {
   rig.stationFloat = p.length - 1
 }
 
-const a = new THREE.Vector3(), b = new THREE.Vector3()
+const a = new THREE.Vector3(), b = new THREE.Vector3(), la = new THREE.Vector3(), lb = new THREE.Vector3()
 
-/** Camera position and screen shift for the current scroll, written into `pos`. */
-export function cameraAt(pos: THREE.Vector3): { shiftX: number; shiftY: number } {
+function lookPoint(s: Station, out: THREE.Vector3) {
+  return s.look ? latLng(s.look.lat, s.look.lng, 1, out).multiplyScalar(s.look.amount) : out.set(0, 0, 0)
+}
+
+/** Camera position, what it looks at, and the screen shift for the current scroll. */
+export function cameraAt(pos: THREE.Vector3, look: THREE.Vector3): { shiftX: number; shiftY: number } {
   const n = rig.names.length
-  if (!n) { latLng(hero.lat, hero.lng, 3.3, pos); return { shiftX: 0.22, shiftY: 0 } }
+  if (!n) { latLng(hero.lat, hero.lng, 3.3, pos); look.set(0, 0, 0); return { shiftX: 0.22, shiftY: 0 } }
   const i = Math.min(n - 1, Math.floor(rig.stationFloat))
   const j = Math.min(n - 1, i + 1)
   const t = rig.stationFloat - i
@@ -113,7 +122,15 @@ export function cameraAt(pos: THREE.Vector3): { shiftX: number; shiftY: number }
   // pull back a little mid-flight on long hops so the arc reads
   const lift = Math.sin(Math.PI * t) * Math.min(1.2, angle * 0.6)
   pos.normalize().multiplyScalar(THREE.MathUtils.lerp(s0.dist, s1.dist, t) + lift)
+  look.lerpVectors(lookPoint(s0, la), lookPoint(s1, lb), t)
   return { shiftX: THREE.MathUtils.lerp(s0.shiftX, s1.shiftX, t), shiftY: THREE.MathUtils.lerp(s0.shiftY, s1.shiftY, t) }
 }
 
 export const sunDirection = latLng(sun.lat, sun.lng, 1).normalize()
+
+/** 1 at the named station, fading to 0 by `width` stations away. */
+export function nearStation(name: string, width = 0.8) {
+  const i = rig.names.indexOf(name)
+  if (i < 0) return 0
+  return 1 - THREE.MathUtils.smoothstep(Math.abs(rig.stationFloat - i), width * 0.3, width)
+}

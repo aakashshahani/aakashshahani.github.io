@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useLoader } from '@react-three/fiber'
+import { useFrame, useLoader } from '@react-three/fiber'
+import { nearStation } from './rig'
 import * as THREE from 'three'
 
 /**
@@ -28,6 +29,7 @@ const earthFrag = /* glsl */ `
   uniform sampler2D waterMap;
   uniform vec3 sunDir;
   uniform float lightsBoost;
+  uniform float dim;
   varying vec2 vUv;
   varying vec3 vNormal;
   varying vec3 vWorld;
@@ -62,7 +64,7 @@ const earthFrag = /* glsl */ `
     // limb
     float rim = pow(1.0 - max(dot(n, v), 0.0), 3.5);
     col += rim * vec3(0.35, 0.6, 1.0) * (0.12 + 0.45 * dayMix);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col * (1.0 - dim), 1.0);
   }
 `
 
@@ -107,7 +109,7 @@ export function Earth({ sunDir, small }: { sunDir: THREE.Vector3; small: boolean
     return new THREE.ShaderMaterial({
       vertexShader: earthVert,
       fragmentShader: earthFrag,
-      uniforms: { dayMap: { value: day }, nightMap: { value: night }, waterMap: { value: water }, sunDir: { value: sunDir }, lightsBoost: { value: 3.2 } },
+      uniforms: { dayMap: { value: day }, nightMap: { value: night }, waterMap: { value: water }, sunDir: { value: sunDir }, lightsBoost: { value: 3.2 }, dim: { value: 0 } },
     })
   }, [day, night, water, sunDir])
   const atmoMat = useMemo(
@@ -123,6 +125,8 @@ export function Earth({ sunDir, small }: { sunDir: THREE.Vector3; small: boolean
       }),
     [sunDir],
   )
+  // the planet goes dark for the close-up over New York, where its photo would be a blur
+  useFrame(() => { earthMat.uniforms.dim.value = 0.88 * nearStation('nyc', 0.9) })
   return (
     <group>
       {/* textures are equirectangular with Greenwich in the middle; this turn lines them up with latLng() */}

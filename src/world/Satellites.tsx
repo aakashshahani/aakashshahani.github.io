@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { projects } from '../data/content'
-import { rig } from './rig'
+import { nearStation, rig } from './rig'
 import { labelEls, selection, useHovered, useSelected } from './select'
 import { Glyph } from './glyphs'
 
@@ -35,7 +35,8 @@ function behindEarth(cam: THREE.Vector3, p: THREE.Vector3) {
 function orbitVisibility() {
   const i = rig.names.indexOf('orbit')
   if (i < 0) return 0
-  return THREE.MathUtils.smoothstep(rig.stationFloat, i - 0.85, i - 0.1)
+  // in from orbit onwards, but out of the way while the camera is down at New York
+  return THREE.MathUtils.smoothstep(rig.stationFloat, i - 0.85, i - 0.1) * (1 - nearStation('nyc', 0.9))
 }
 
 function Satellite({ index, id }: { index: number; id: string }) {

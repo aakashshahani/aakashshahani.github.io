@@ -5,6 +5,8 @@ import { CITIES, localTime } from '../world/geo'
 import { useSeo } from '../lib/useSeo'
 import { labelEls, selection, useSelected } from '../world/select'
 import { useTradeStats } from '../world/trades'
+import { nycClock } from '../world/Nyc'
+import { hourLabel } from '../live/nyc'
 import LiveTile from '../live/LiveTile'
 
 // three.js and the textures load in their own chunk, after the text is on screen
@@ -34,6 +36,7 @@ export default function WorldHome() {
         <Hero />
         <JourneyStops />
         <Work />
+        <NewYork />
         <Experience />
         <Contact />
       </div>
@@ -238,6 +241,37 @@ function WorkPanel() {
         )}
       </div>
     </aside>
+  )
+}
+
+/** The UrbanFlow stop: the camera tilts in over New York and the zones rise out of the planet. */
+function NewYork() {
+  const [hour, setHour] = useState(8)
+  useEffect(() => {
+    const t = window.setInterval(() => setHour(nycClock.hour), 200)
+    return () => window.clearInterval(t)
+  }, [])
+  const h = Math.floor(hour)
+  return (
+    <section data-station="nyc" className="flex min-h-[120svh] items-start px-4 pt-[18svh] sm:px-8 md:items-center md:pt-0">
+      <div className={`${glass} max-w-[460px] p-6 sm:p-7`}>
+        <p className="text-[13px] text-[#5fe3c8]">UrbanFlow, on the planet</p>
+        <h2 className="mt-2 font-display text-[clamp(32px,4.2vw,50px)] font-extrabold leading-none tracking-[-0.03em]">New York, one weekday</h2>
+        <p className="mt-4 text-[16px] leading-relaxed text-white/80">
+          Every taxi zone rising from where it really is. Each spike is the average number of pickups in that zone at this hour on a
+          January 2024 weekday, from the 2.87 million trips my UrbanFlow pipeline cleaned. A day passes every 16 seconds.
+        </p>
+        <p className="tnum mt-4 font-display text-[28px] font-bold text-[#ffb35c]" aria-live="off">{hourLabel(h)}</p>
+        <div className="mt-5 flex flex-wrap gap-2 text-[14px]">
+          <button type="button" onClick={() => selection.open('urbanflow')} className="rounded-full bg-white/90 px-3.5 py-1.5 font-semibold text-[#05070b] hover:bg-white">
+            Explore the map
+          </button>
+          <Link to="/work/urbanflow" className="rounded-full border border-white/15 px-3.5 py-1.5 text-white/80 hover:bg-white/10">
+            How the pipeline works
+          </Link>
+        </div>
+      </div>
+    </section>
   )
 }
 

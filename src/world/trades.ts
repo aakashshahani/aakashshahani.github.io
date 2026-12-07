@@ -23,12 +23,15 @@ let users = 0
 
 function connect() {
   if (document.hidden || ws) return
-  ws = new WebSocket(WS_URL)
-  ws.onopen = () => {
+  // handlers use their own socket, never the module's current one: after a quick reconnect
+  // an old socket's events must not touch the new socket
+  const sock = new WebSocket(WS_URL)
+  ws = sock
+  sock.onopen = () => {
     retry = 0
-    for (const channel of ['market_trades', 'heartbeats']) ws?.send(JSON.stringify({ type: 'subscribe', product_ids: ['BTC-USD'], channel }))
+    for (const channel of ['market_trades', 'heartbeats']) sock.send(JSON.stringify({ type: 'subscribe', product_ids: ['BTC-USD'], channel }))
   }
-  ws.onmessage = (e) => {
+  sock.onmessage = (e) => {
     const msg = JSON.parse(e.data)
     if (msg.channel !== 'market_trades') return
     for (const ev of msg.events ?? []) {
@@ -42,7 +45,8 @@ function connect() {
     const cutoff = performance.now() - 60_000
     while (recent.length && recent[0].at < cutoff) recent.shift()
   }
-  ws.onclose = () => {
+  sock.onclose = () => {
+    if (ws !== sock) return // replaced already
     ws = null
     if (!users || document.hidden) return
     retry += 1
