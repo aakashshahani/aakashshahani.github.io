@@ -4,6 +4,7 @@ import { education, experience, profile, projects, publications, resumes, skills
 import { CITIES, localTime } from '../world/geo'
 import { useSeo } from '../lib/useSeo'
 import { labelEls, selection, useSelected } from '../world/select'
+import { useTradeStats } from '../world/trades'
 import LiveTile from '../live/LiveTile'
 
 // three.js and the textures load in their own chunk, after the text is on screen
@@ -78,9 +79,9 @@ function Hero() {
           Shahani
         </h1>
         <p className="mt-6 max-w-[34ch] text-[clamp(18px,1.7vw,22px)] leading-snug text-white/80">{profile.intro}</p>
-        <p className="tnum mt-6 text-[14px] text-white/55">
-          Right now it is {localTime(CITIES[0].zone, now)} in Hong Kong and {localTime(CITIES[2].zone, now)} in Tampa. The light on
-          the globe is the real daylight at this moment.
+        <p className="tnum mt-6 max-w-[52ch] text-[14px] leading-relaxed text-white/55">
+          Right now it is {localTime(CITIES[0].zone, now)} in Hong Kong and {localTime(CITIES[2].zone, now)} in Tampa, and the
+          daylight on the globe is the real daylight at this moment. <LiveTape />
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <a href="#work" className="rounded-full bg-white px-5 py-3 font-semibold text-[#05070b] hover:bg-white/90">
@@ -92,6 +93,18 @@ function Hero() {
         </div>
       </div>
     </section>
+  )
+}
+
+/** One live sentence about the ring: real Coinbase trades, counted over the last minute. */
+function LiveTape() {
+  const { price, perMinute } = useTradeStats()
+  if (price === null) return <>The ring around it is Bitcoin trading on Coinbase, connecting now.</>
+  return (
+    <>
+      The ring around it is Bitcoin trading on Coinbase, live: {perMinute} trades in the last minute, the latest at $
+      {price.toLocaleString('en-US', { maximumFractionDigits: 0 })}.
+    </>
   )
 }
 

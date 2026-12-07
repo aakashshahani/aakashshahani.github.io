@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { Earth } from './Earth'
 import { Journey } from './Journey'
 import { Satellites } from './Satellites'
+import { TradeRing } from './TradeRing'
 import { cameraAt, measureStations, rig, sunDirection, updateStationFloat } from './rig'
 
 /**
@@ -90,6 +91,7 @@ export default function World() {
           <Earth sunDir={sunDirection} small={small} />
         </Suspense>
         <Journey />
+        <TradeRing />
         <Suspense fallback={null}>
           <Satellites />
         </Suspense>
