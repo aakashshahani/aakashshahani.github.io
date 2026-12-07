@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { profile, projects, experience, education, publications, skills, story, breaks } from '../data/content'
+import { profile, projects, experience, education, publications, skills, story } from '../data/content'
 import { useSeo } from '../lib/useSeo'
 import ResumeButton from '../components/ResumeButton'
 import type { FlightStatus } from '../components/GlobeScene'
@@ -25,7 +25,6 @@ export default function Home() {
       <Intro />
       <Chapters />
       <MoreWork />
-      <Breaks />
       <ExperienceSection />
       <Journey />
       <Contact />
@@ -89,7 +88,6 @@ function Nav() {
         <div className="hidden items-center gap-6 text-[14px] lg:flex">
           {[
             ['#work', 'Work'],
-            ['#breaking', 'Mistakes'],
             ['#experience', 'Experience'],
             ['#journey', 'Journey'],
             ['#contact', 'Contact'],
@@ -154,7 +152,7 @@ function Intro() {
         <span className="text-dim">
           I’ve built a C++ matching engine for an exchange, CUDA kernels for 3D reconstruction, streaming pipelines on
           Kafka and Spark, and machine learning models for fraud detection, news recommendation and protein binding. I
-          test each one on real data and write up the results, including the mistakes.
+          test each one on real data and write up the results.
         </span>
       </p>
       <div>
@@ -231,60 +229,6 @@ function MoreWork() {
           )
         })}
       </ul>
-    </section>
-  )
-}
-
-/* ---- mistakes ----------------------------------------------------------- */
-
-function Breaks() {
-  return (
-    <section id="breaking" className="scroll-mt-16 border-y border-line bg-surface">
-      <div className="mx-auto max-w-[1240px] px-4 py-20 sm:px-8 md:py-28">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end">
-          <h2 className="font-display text-[clamp(38px,5.4vw,76px)] font-extrabold leading-[0.94] tracking-[-0.035em]">
-            Mistakes I found in my own work
-          </h2>
-          <p className="max-w-[58ch] text-[17px] leading-relaxed text-dim">
-            In each of these projects, a result or a component turned out to be wrong when I tested it properly. Each
-            card shows the number before and after the fix.
-          </p>
-        </div>
-        <ol className="mt-12 grid gap-4 md:grid-cols-2">
-          {breaks.map((b) => (
-            <li key={b.id} className="flex flex-col rounded-2xl border border-line bg-page p-6 md:p-7">
-              <Link
-                to={`/work/${b.id}`}
-                className="self-start text-[15px] font-semibold text-accent underline-offset-4 hover:underline"
-              >
-                {b.project}
-              </Link>
-              <p className="tnum mt-3 flex flex-wrap items-baseline gap-x-3 font-display font-extrabold leading-none tracking-[-0.03em]">
-                <span className="text-[clamp(26px,3vw,38px)] text-faint line-through decoration-2">{b.before}</span>
-                <span className="text-[clamp(22px,2.4vw,30px)] text-faint" aria-label="became">
-                  →
-                </span>
-                <span className="text-[clamp(32px,3.8vw,50px)]">{b.now}</span>
-              </p>
-              <p className="mt-2 text-[14px] text-dim">{b.measure}</p>
-              <dl className="mt-5 space-y-3 border-t border-line pt-5 text-[15.5px] leading-relaxed">
-                <div>
-                  <dt className="text-[13px] text-faint">What I believed</dt>
-                  <dd className="text-dim">{b.believed}</dd>
-                </div>
-                <div>
-                  <dt className="text-[13px] text-faint">What I found</dt>
-                  <dd>{b.found}</dd>
-                </div>
-                <div>
-                  <dt className="text-[13px] text-faint">What changed</dt>
-                  <dd className="text-dim">{b.after}</dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ol>
-      </div>
     </section>
   )
 }

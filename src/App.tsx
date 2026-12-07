@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Lenis from 'lenis'
 import Home from './views/Home'
+import WorldHome from './views/WorldHome'
 import CaseStudy from './views/CaseStudy'
 import CommandPalette from './components/CommandPalette'
 import NotFound from './components/NotFound'
@@ -45,7 +46,8 @@ export default function App() {
     <>
       <CommandPalette />
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<WorldHome />} />
+        <Route path="/classic" element={<Home />} />
         <Route path="/work/:id" element={<CaseStudy />} />
         {/* Old multi-view routes — keep deep links alive */}
         <Route path="/poker" element={<Navigate to="/" replace />} />

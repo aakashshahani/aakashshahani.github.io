@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { projects, profile, breaks } from '../data/content'
+import { projects, profile } from '../data/content'
 import { useSeo } from '../lib/useSeo'
 import ResumeButton from '../components/ResumeButton'
 import SocialLinks from '../components/SocialLinks'
@@ -16,7 +16,6 @@ export default function CaseStudy() {
 
   if (!p) return <NotFound />
   const next = projects[(idx + 1) % projects.length]
-  const broke = breaks.find((b) => b.id === p.id)
 
   return (
     <main className="min-h-screen bg-page text-text">
@@ -67,28 +66,6 @@ export default function CaseStudy() {
             ))}
           </ul>
         </section>
-
-        {broke && (
-          <section className="mt-14 grid gap-6 md:grid-cols-[220px_1fr]">
-            <h2 className="font-display text-[22px] font-bold tracking-tight">What I got wrong</h2>
-            <div className="max-w-[70ch] rounded-xl border border-line bg-surface p-5">
-              <dl className="space-y-4 text-[16px] leading-relaxed">
-                <div>
-                  <dt className="text-[13px] text-faint">What I believed</dt>
-                  <dd className="text-dim">{broke.believed}</dd>
-                </div>
-                <div>
-                  <dt className="text-[13px] text-faint">What I found</dt>
-                  <dd>{broke.found}</dd>
-                </div>
-                <div>
-                  <dt className="text-[13px] text-faint">What changed</dt>
-                  <dd className="text-dim">{broke.after}</dd>
-                </div>
-              </dl>
-            </div>
-          </section>
-        )}
 
         <section className="mt-14 grid gap-6 md:grid-cols-[220px_1fr]">
           <h2 className="font-display text-[22px] font-bold tracking-tight">Built with</h2>

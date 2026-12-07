@@ -36,7 +36,6 @@ export default function CommandPalette() {
     const nav: Command[] = [
       { id: 'top', label: 'Home', glyph: '⌂', run: go('#top') },
       { id: 'work', label: 'The nine projects, running', glyph: '▤', run: go('#work') },
-      { id: 'breaking', label: 'Mistakes I found in my own work', glyph: '✕', run: go('#breaking') },
       { id: 'experience', label: 'Experience and publication', glyph: '≡', run: go('#experience') },
       { id: 'journey', label: 'Journey', glyph: '◐', run: go('#journey') },
       { id: 'contact', label: 'Contact', glyph: '✉', run: go('#contact') },
