@@ -445,7 +445,7 @@ function Contact() {
       <div className="mx-auto grid w-full max-w-[1240px] items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)]">
         <div>
           <p className="text-[14px] text-white/60">{profile.availability}</p>
-          <h2 className="mt-4 font-display text-[clamp(44px,6.5vw,96px)] font-extrabold leading-[0.92] tracking-[-0.04em]">Get in touch</h2>
+          <h2 className="mt-4 font-display text-[clamp(44px,6.5vw,96px)] font-extrabold leading-[0.92] tracking-[-0.04em]">Contact</h2>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <a href={`mailto:${profile.email}`} className="rounded-full bg-white px-6 py-3 font-semibold text-[#05070b] hover:bg-white/90">
               {profile.email}
@@ -512,33 +512,33 @@ function MessageForm() {
       <div className="flex items-center justify-between border-b border-white/10 px-6 py-4 text-[14px] text-white/70">
         <span className="flex items-center gap-2.5">
           <span className="h-2 w-2 rounded-full bg-[#5fe3c8] shadow-[0_0_10px_#5fe3c8]" aria-hidden />
-          Write to me
+          Send a message
         </span>
         <span aria-hidden className="text-white/40">↗</span>
       </div>
       {state === 'sent' ? (
         <div className="px-6 py-12" role="status">
-          <p className="font-display text-[32px] font-extrabold leading-none tracking-[-0.03em]">Sent.</p>
-          <p className="mt-3 text-[15.5px] text-white/70">Thanks. It is in my inbox, and I will reply by email.</p>
+          <p className="font-display text-[32px] font-extrabold leading-none tracking-[-0.03em]">Message sent.</p>
+          <p className="mt-3 text-[15.5px] text-white/70">Thank you for reaching out. I have received your message and will reply by email.</p>
           <button type="button" onClick={() => setState('idle')} className="mt-6 rounded-full border border-white/15 px-4 py-2 text-[14px] text-white/75 hover:bg-white/10">
-            Send another
+            Send another message
           </button>
         </div>
       ) : (
         <div className="px-6 pb-6 pt-7">
-          <p className="font-display text-[clamp(30px,3.4vw,40px)] font-extrabold leading-[1] tracking-[-0.03em]">Send a message.</p>
-          <p className="mt-2 text-[15px] text-white/60">It goes straight to my inbox, and I reply by email.</p>
+          <p className="font-display text-[clamp(30px,3.4vw,40px)] font-extrabold leading-[1] tracking-[-0.03em]">I welcome your message.</p>
+          <p className="mt-2 text-[15px] text-white/60">Whether it concerns a role, a collaboration or a question about my work, I will reply personally by email.</p>
           <label className="mt-6 block text-[14px] text-white/80">
-            Your name
-            <input name="name" required maxLength={120} autoComplete="name" placeholder="Your name" className={field} />
+            Full name
+            <input name="name" required maxLength={120} autoComplete="name" placeholder="Full name" className={field} />
           </label>
           <label className="mt-4 block text-[14px] text-white/80">
             Email address
             <input name="email" type="email" required maxLength={200} autoComplete="email" placeholder="you@example.com" className={field} />
           </label>
           <label className="mt-4 block text-[14px] text-white/80">
-            What is it about?
-            <textarea name="message" required maxLength={4000} rows={4} placeholder="A role, a project, a question" className={`${field} resize-y`} />
+            Message
+            <textarea name="message" required maxLength={4000} rows={4} placeholder="Please share a few details about the role or topic" className={`${field} resize-y`} />
           </label>
           {/* bots fill every field; people never see this one */}
           <input name="_honey" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
@@ -548,7 +548,7 @@ function MessageForm() {
             </button>
             {state === 'error' && (
               <p className="text-[14px] text-[#ffb35c]" role="alert">
-                That did not go through. Email me at{' '}
+                Your message could not be sent. Please email me directly at{' '}
                 <a href={`mailto:${profile.email}`} className="underline">
                   {profile.email}
                 </a>

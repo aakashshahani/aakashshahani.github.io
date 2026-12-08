@@ -39,7 +39,7 @@ export const profile = {
   github: 'https://github.com/aakashshahani',
   githubUser: 'aakashshahani',
   linkedin: 'https://linkedin.com/in/aakash-shahani',
-  availability: 'Open to software, quant and trading systems, ML and data roles',
+  availability: 'I am open to roles in software engineering, AI and machine learning, data, and trading systems, and I would be glad to hear from you.',
   // drop a portrait in public/ and set its path here; the intro shows it when present
   photo: undefined as string | undefined,
 }
