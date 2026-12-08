@@ -22,7 +22,7 @@ export default function CaseStudy() {
       <header className="fixed inset-x-0 top-0 z-50 border-b border-line/70 bg-page/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1120px] items-center justify-between px-4 py-3 sm:px-6">
           <Link to="/#work" className="inline-flex items-center gap-2 text-[14px] text-dim hover:text-text">
-            <ArrowLeft width={16} height={16} /> All nine projects
+            <ArrowLeft width={16} height={16} /> All ten projects
           </Link>
           <ResumeButton />
         </div>

@@ -10,6 +10,7 @@ const NycMapTile = lazy(() => import('./NycMapTile'))
 const ProteinTile = lazy(() => import('./ProteinTile'))
 const RecommenderTile = lazy(() => import('./RecommenderTile'))
 const FraudTile = lazy(() => import('./FraudTile'))
+const GuardTile = lazy(() => import('./GuardTile'))
 
 /** The running version of each project, for the home wall and the top of its case study. */
 export default function LiveTile({ id, className = '' }: { id: string; className?: string }) {
@@ -33,6 +34,8 @@ function tile(id: string, className: string) {
       return <RecommenderTile className={className} />
     case 'fraudguard':
       return <FraudTile className={className} />
+    case 'jobhunt':
+      return <GuardTile className={className} />
     case 'splatforge':
       return (
         <PosterTile

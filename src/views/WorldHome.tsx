@@ -158,14 +158,14 @@ function Work() {
         <div className="max-w-[460px]">
           <h2 className="font-display text-[clamp(44px,6vw,84px)] font-extrabold leading-none tracking-[-0.04em]">Work</h2>
           <p className="mt-4 text-[17px] leading-relaxed text-white/75">
-            Nine projects in orbit, each showing what it actually produces. Tap one to open it and run it right here, or grab one
+            Ten projects in orbit, each showing what it actually produces. Tap one to open it and run it right here, or grab one
             and pull.
           </p>
         </div>
       </section>
       <section data-station="orbit" className="px-4 pb-[12svh] sm:px-8">
         <div className="mx-auto max-w-[1240px]">
-          <h3 className="text-[15px] text-white/55">The same nine, as a list</h3>
+          <h3 className="text-[15px] text-white/55">The same ten, as a list</h3>
           <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((p) => (
               <li key={p.id} className={`${glass} flex flex-col p-5`}>

@@ -35,7 +35,7 @@ export default function CommandPalette() {
     const openTab = (url: string) => () => window.open(url, '_blank', 'noopener,noreferrer')
     const nav: Command[] = [
       { id: 'top', label: 'Home', glyph: '⌂', run: go('#top') },
-      { id: 'work', label: 'The nine projects, running', glyph: '▤', run: go('#work') },
+      { id: 'work', label: 'The ten projects, running', glyph: '▤', run: go('#work') },
       { id: 'experience', label: 'Experience and publication', glyph: '≡', run: go('#experience') },
       { id: 'journey', label: 'Journey', glyph: '◐', run: go('#journey') },
       { id: 'contact', label: 'Contact', glyph: '✉', run: go('#contact') },

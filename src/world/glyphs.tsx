@@ -335,6 +335,37 @@ function Splats() {
   return data ? <Points positions={data.pos} colors={data.col} size={0.05} /> : <Placeholder />
 }
 
+function Funnel() {
+  // jobhunt: thousands of postings in at the top, a handful out at the bottom
+  const segs = useMemo(() => {
+    const out: number[] = []
+    const ring = (y: number, r: number, n = 24) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2
+        out.push(r * Math.cos(a), y, r * Math.sin(a), r * Math.cos(b), y, r * Math.sin(b))
+      }
+    }
+    ring(0.08, 0.1)
+    ring(-0.02, 0.025)
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2
+      out.push(0.1 * Math.cos(a), 0.08, 0.1 * Math.sin(a), 0.025 * Math.cos(a), -0.02, 0.025 * Math.sin(a))
+    }
+    return out
+  }, [])
+  return (
+    <group>
+      <Lines segments={segs} color={WHITE} />
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} position={[0, -0.05 - i * 0.028, 0]}>
+          <sphereGeometry args={[0.009, 12, 8]} />
+          <meshBasicMaterial color={i === 0 ? TEAL : AMBER} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 function Placeholder() {
   return (
     <mesh>
@@ -364,6 +395,8 @@ export function Glyph({ id }: { id: string }) {
       return <PrCurve />
     case 'splatforge':
       return <Splats />
+    case 'jobhunt':
+      return <Funnel />
     default:
       return <Placeholder />
   }
