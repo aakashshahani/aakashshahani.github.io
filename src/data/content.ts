@@ -67,16 +67,6 @@ export const experience: Experience[] = [
     ],
   },
   {
-    role: 'Software Engineering Intern',
-    org: 'Premium Toys',
-    location: 'Hong Kong (remote)',
-    period: 'May 2025 to Aug 2025',
-    bullets: [
-      'Built a Python service that posts about 15,000 multi-currency (HKD/RMB) transactions a month into the Tally accounting system through its XML interface, replacing a five-person finance team’s manual data entry. It is still running.',
-      'Built a product-catalog sync across 3,000+ SKUs (seasonal expo and China import/export lines) that put merchandising and accounting on one source of truth and ended recurring reconciliation mismatches.',
-    ],
-  },
-  {
     role: 'Machine Learning Research Intern',
     org: 'University of South Florida',
     location: 'Tampa, FL',
