@@ -274,11 +274,11 @@ export const projects: Project[] = [
     name: 'UrbanFlow',
     tagline: 'A data lakehouse on AWS for New York taxi trips.',
     blurb:
-      'An end-to-end batch data lakehouse: Airflow ingests NYC taxi trips and weather into Apache Iceberg tables on S3, dbt models them into a star schema, and Athena and Trino query them, deployed on real AWS with Terraform.',
+      'An end-to-end batch data lakehouse: Airflow ingests NYC taxi trips and weather into Apache Iceberg tables on S3, dbt models them into a star schema, and Athena and Trino query them; it ran on real AWS via Terraform (since torn down) and runs locally on Trino.',
     highlights: [
       'Built an end-to-end lakehouse over ~3M NYC taxi trips: Airflow orchestration (dynamic task mapping for backfills, retries, SLAs) → Apache Iceberg on S3 → dbt medallion (bronze → silver → gold star schema with an SCD Type 2 zone dimension) → Athena / Trino.',
-      'Cut Athena bytes scanned 97% (4.81 MB → 0.13 MB on a single-day query) by day-partitioning the Iceberg fact table; guaranteed idempotent backfills via Iceberg MERGE, holding fact_trips at 2.87M rows with 0 duplicates across re-runs.',
-      'Gated the pipeline with Great Expectations plus 19 dbt data tests and a unit test that fail before bad data reaches gold; the whole pipeline runs in CI on a real month (2.96M trips) and checks there are no duplicates after a re-run.',
+      'Cut Athena bytes scanned 97% (4.81 MB → 0.13 MB on a single-day query) by day-partitioning the Iceberg fact table; made month re-runs idempotent via Iceberg MERGE, holding fact_trips at 2.87M rows with 0 duplicates across re-runs.',
+      'Gated the pipeline with Great Expectations plus 20 dbt data tests and a unit test that fail before bad data reaches gold; the whole pipeline runs in CI on a real month (2.96M trips) and checks there are no duplicates after a re-run.',
       'Provisioned AWS (S3, Glue, Athena) with Terraform and ran the same models on Athena and on Trino locally; published a map of NYC cab demand by zone and hour from the gold layer.',
     ],
     metrics: [
