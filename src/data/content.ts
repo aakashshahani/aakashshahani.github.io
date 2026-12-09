@@ -231,14 +231,14 @@ export const projects: Project[] = [
       'A job-search pipeline with an MCP server on top. Claude searches postings, drops ineligible ones with quoted evidence, scores fit, and builds one-page resumes only from fact-checked bullets: a rewording that adds a number the source does not state is rejected before it compiles.',
     highlights: [
       'Built an MCP server (11 tools, 4 resources, 2 prompts) that lets Claude run a job search end to end, using the connected client’s model at no API cost.',
-      'Made resume tailoring fact-safe by construction: the model picks approved bullets by id, and a claim guard rejects any rewording that adds a number, uses banned wording, or runs past one page.',
-      'Built a sourcing pipeline over 28 company job boards plus LinkedIn, Indeed and JobsDB that processes 4,770 postings in 91 s, down from 1 to 2 hours.',
-      'Kept it running when JobsDB put its site behind a bot challenge: detected the challenge on the first request, stood the source down instead of retrying, and moved JobsDB listings to SEEK’s search API through JobSpy. 99 tests, CI green.',
+      'Kept resume tailoring traceable: the model picks approved bullets by id, and a claim guard rejects rewordings that add a number (as digits, number words or hidden characters), raise a claim, use banned wording, or run past one page.',
+      'Built a sourcing pipeline over 28 company job boards plus LinkedIn, Indeed and JobsDB that processes 4,770 postings in 91 s.',
+      'Kept it running when JobsDB put its site behind a bot challenge: detected the challenge on the first request, stood the source down instead of retrying, and moved JobsDB listings to SEEK’s search API through JobSpy. 196 tests, CI green.',
     ],
     metrics: [
       { value: '4,770', label: 'postings in 91 s' },
       { value: '11', label: 'MCP tools' },
-      { value: '99', label: 'tests in CI' },
+      { value: '196', label: 'tests in CI' },
     ],
     stack: ['Python', 'MCP', 'SQLite', 'Pydantic', 'LaTeX', 'JobSpy'],
     period: '2026',

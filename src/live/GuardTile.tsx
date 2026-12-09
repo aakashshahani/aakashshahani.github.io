@@ -5,7 +5,7 @@ import Tile from './Tile'
  * jobhunt's claim guard, running here. A model tailoring a resume may reword an approved
  * bullet but may not add facts: every number in the rewording must appear in the source
  * bullet (with its magnitude: "15k" is 15,000), rounding is allowed only to a nearby
- * decimal, and wording that failed a fact check is rejected. Same rules as guard.py.
+ * decimal, and wording that failed a fact check is rejected. A subset of guard.py's rules (numbers and banned wording).
  */
 
 const SOURCE =
@@ -89,7 +89,7 @@ export default function GuardTile({ className = '' }: { className?: string }) {
       what="The claim guard, checking a rewording"
       status="idle"
       statusText="running in your browser"
-      metric={{ value: '99', label: 'tests in CI' }}
+      metric={{ value: '196', label: 'tests in CI' }}
       className={className}
     >
       <div className="flex flex-col gap-3 p-4 text-[14px]">
