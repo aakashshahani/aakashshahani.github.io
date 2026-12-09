@@ -324,11 +324,11 @@ export const projects: Project[] = [
       'A fraud classifier on 590K IEEE-CIS transactions built under a pre-registered protocol with strict leakage controls, reaching ~15× the base-rate PR-AUC on a hold-out scored exactly once.',
     highlights: [
       'Built a leakage-free pipeline on 590K IEEE-CIS transactions (3.5% fraud) with a strict temporal split, reconstructed client identities, and point-in-time aggregation, each enforced by a failing test; reached 0.53 PR-AUC (~15× baseline) on a hold-out scored once.',
-      'Used SHAP to confirm 95% of model signal traces to real transaction content, and tuned a cost-based threshold catching 63% of fraud.',
-      'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its latency 28x (64 to 2.3 ms) with identical outputs on 15,000 real transactions; 29 tests in CI.',
+      'Used SHAP to confirm 95% of model signal traces to real transaction content, and tuned a cost-based threshold that caught 63% of fraud on the hold-out.',
+      'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its in-process latency from 343 ms to 2.3 ms, with feature vectors matching on 5,000 real payments plus edge-case variants; 59 tests.',
     ],
     metrics: [
-      { value: '15×', label: 'PR-AUC of a random guess' },
+      { value: '15×', label: 'PR-AUC vs a random guess' },
       { value: '590K', label: 'transactions' },
       { value: '438', label: 'features checked for train/serve skew' },
     ],

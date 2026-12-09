@@ -91,7 +91,7 @@ export default function FraudTile({ className = '' }: { className?: string }) {
       what="Choosing the threshold for flagging card fraud"
       status={T ? 'idle' : 'connecting'}
       statusText={T ? 'drag the threshold' : 'loading'}
-      metric={{ value: '2.3 ms', label: 'per decision, down from 64 after profiling' }}
+      metric={{ value: '2.3 ms', label: 'per decision in-process, down from 343 ms' }}
       demo="https://fraudguard-ml.vercel.app"
       className={className}
     >
