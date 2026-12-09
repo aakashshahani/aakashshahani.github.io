@@ -347,14 +347,14 @@ export const projects: Project[] = [
       'A content-based two-tower retriever on the MIND dataset that solves cold-start with text embeddings, beating ID-based baselines by +0.124 AUC and serving candidates at 1.2 ms p99. It runs live in your browser.',
     highlights: [
       'Trained a content-based two-tower retriever on the MIND dataset that beat ID-based baselines by +0.124 AUC (~23%) across 73,152 impressions by embedding article text to solve cold-start.',
-      'Ran an A/B replay that lifted simulated click-through from 10.5% to 18.8% (+80%, 95% CI [+7.9, +8.9] pts).',
-      'Served candidate generation at 1.2 ms p99 over 3,000 distinct users from a FAISS HNSW index (97.3% recall@10), so the request path never loads a model; 30 tests in CI.',
+      'In an offline A/B replay of logged slates, its top-1 pick was a logged click in 18.8% of impressions vs 10.5% for a popularity ranker (+8.4 pts, 95% CI [+7.9, +8.9]).',
+      'Served candidate generation at 1.2 ms p99 over 3,000 distinct users from a FAISS HNSW index (97.3% recall@10), so the request path never loads a model; 59 tests in CI.',
       'Traced a LightGBM re-ranker\'s -0.047 AUC regression to label leakage in its popularity features and rebuilt them point-in-time, recovering 0.605 to 0.653 AUC, checked with a user-clustered bootstrap.',
     ],
     metrics: [
       { value: '+0.124', label: 'AUC over the best classical model' },
       { value: '1.2 ms', label: 'p99 to serve a recommendation' },
-      { value: '+80%', label: 'CTR in A/B replay' },
+      { value: '+80%', label: 'top-1 clicks vs popularity (offline replay)' },
     ],
     stack: ['PyTorch', 'FAISS', 'FastAPI', 'PyArrow', 'Docker'],
     period: 'Jul 2026',
