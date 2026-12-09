@@ -298,14 +298,14 @@ export const projects: Project[] = [
     name: 'TradePulse',
     tagline: 'A streaming pipeline that turns live crypto trades into one-minute candles.',
     blurb:
-      'Ingests live Coinbase trades through Kafka into Spark Structured Streaming, producing 1-minute OHLC candles with exactly-once output, proven by killing the job mid-stream: no duplicate and no missing minutes.',
+      'Ingests live Coinbase trades through Kafka into Spark Structured Streaming, producing 1-minute OHLC candles with idempotent writes, so a replay after a crash cannot duplicate a candle; a mid-stream kill test showed no missing minutes.',
     highlights: [
-      'Ingested live Coinbase trades through a 6-partition Kafka topic into 1-minute OHLC candles in Spark Structured Streaming; guaranteed exactly-once output via event-time watermarks and idempotent writes (0 duplicate candles on a mid-stream crash test).',
+      'Ingested live Coinbase trades through a 6-partition Kafka topic into 1-minute OHLC candles in Spark Structured Streaming; at-least-once processing into an idempotent Postgres sink with event-time watermarks, so replays cannot duplicate a candle (0 missing minutes on a mid-stream crash test).',
       'Sustained sub-second 600–800ms micro-batches under ~1,500 rows/sec bursts across 9 Dockerized services with a dead-letter queue, checkpoint recovery, and Prometheus/Grafana observability.',
-      'Reproduced and fixed a restart bug where Kafka\'s log lived in the container but Spark\'s checkpoint persisted, leaving Spark in a crash loop after a routine restart; 25 tests including Testcontainers integration tests in CI.',
+      'Reproduced and fixed a restart bug where Kafka\'s log lived in the container but Spark\'s checkpoint persisted, leaving Spark in a crash loop after a routine restart; 64 tests in CI, including Testcontainers integration tests.',
     ],
     metrics: [
-      { value: '0', label: 'duplicate or missing candles after a crash' },
+      { value: '0', label: 'missing minutes after a mid-stream crash' },
       { value: '~700ms', label: 'micro-batches' },
       { value: '9', label: 'services' },
     ],
