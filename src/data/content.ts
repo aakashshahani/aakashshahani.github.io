@@ -135,8 +135,8 @@ export const projects: Project[] = [
     blurb:
       'A C++20 matching engine validated on a full Nasdaq ITCH day, a live Coinbase order-book terminal, a queue-aware backtester, spoofing surveillance, and crash recovery with replication, all measured on real 2026 data.',
     highlights: [
-      'Built a price-time-priority matching engine in C++20 handling 12-14M orders/s on one core at ~110 ns median, 1.5x a textbook std::map book, and replayed a full Nasdaq ITCH 5.0 day (368M messages) in 132 s with no missing orders.',
-      'Recorded 16 hours of Coinbase BTC/ETH/SOL over A/B websocket lines with failover and dedup: 0 sequence gaps, 0 missing trades, volume matching the exchange candles exactly.',
+      'Built a price-time-priority matching engine in C++20 handling 12-14M orders/s on one core at ~110 ns median, 1.3-1.4x the throughput of a textbook std::map book with a lower p99, and replayed a full Nasdaq ITCH 5.0 day (368M messages) in 132 s with no missing orders.',
+      'Recorded 16 hours of Coinbase BTC/ETH/SOL over A/B websocket lines with failover and dedup: 0 sequence gaps, 0 missing trades, volume matching the exchange candles on a spot check.',
       'Showed a price-only backtest credits a market maker with 1.8x the volume and hides adverse selection; caught 393 of 417 planted spoofs with 0 of 600 decoys flagged.',
       'Crash recovery with a CRC-checked journal and TCP replication: a backup takes over in ~10 ms with identical state in all 64 crash tests; fuzzed with libFuzzer under ASan/UBSan in CI.',
     ],
