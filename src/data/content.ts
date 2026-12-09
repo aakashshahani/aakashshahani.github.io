@@ -157,7 +157,7 @@ export const projects: Project[] = [
     name: 'splatforge',
     tagline: '3D Gaussian splatting written from scratch in CUDA, with a WebGPU viewer.',
     blurb:
-      'Hand-written CUDA forward and backward rasterization kernels, training that beats the original paper's PSNR and SSIM on all four benchmark scenes, and a WebGPU viewer where you can search the 3D scene by text.',
+      'Hand-written CUDA forward and backward rasterization kernels, training that beats the original paper on PSNR and SSIM on all four benchmark scenes, and a WebGPU viewer where you can search the 3D scene by text.',
     highlights: [
       'Built 3D Gaussian Splatting from scratch with hand-written CUDA kernels (tile binning, GPU radix sort, analytic gradients), beating the paper\'s PSNR and SSIM on all 4 benchmark scenes (Truck 25.46 vs 25.19 dB) on a 4 GB GPU.',
       'Cut training step time 6.7x (1,156 to 172 ms at 1.8M splats) by fusing projection, covariance and color into one kernel with a hand-derived backward pass.',
