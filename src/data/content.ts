@@ -157,15 +157,15 @@ export const projects: Project[] = [
     name: 'splatforge',
     tagline: '3D Gaussian splatting written from scratch in CUDA, with a WebGPU viewer.',
     blurb:
-      'Hand-written CUDA forward and backward rasterization kernels, training that beats the original paper on all four benchmark scenes, and a WebGPU viewer where you can search the 3D scene by text.',
+      'Hand-written CUDA forward and backward rasterization kernels, training that beats the original paper's PSNR and SSIM on all four benchmark scenes, and a WebGPU viewer where you can search the 3D scene by text.',
     highlights: [
       'Built 3D Gaussian Splatting from scratch with hand-written CUDA kernels (tile binning, GPU radix sort, analytic gradients), beating the paper\'s PSNR and SSIM on all 4 benchmark scenes (Truck 25.46 vs 25.19 dB) on a 4 GB GPU.',
       'Cut training step time 6.7x (1,156 to 172 ms at 1.8M splats) by fusing projection, covariance and color into one kernel with a hand-derived backward pass.',
-      'Verified every kernel against a PyTorch reference to ~1e-6 across 39 tests, and found a pruning rule in the reference code that never fires (+2.3 dB at step 7,000 once matched).',
+      'Verified every kernel against a PyTorch reference (gradients within ~1e-6 to 1e-5) in 54 tests, and found a pruning rule in the reference code that never fires (+2.3 dB at step 7,000 once matched).',
       'Shipped a live WebGPU viewer with a WGSL radix sort and a streaming format 13x smaller than raw, plus text search via CLIP and Segment Anything features lifted onto 1.9M splats.',
     ],
     metrics: [
-      { value: '4 of 4', label: 'scenes score higher than the paper' },
+      { value: '4 of 4', label: 'scenes above the paper on PSNR and SSIM' },
       { value: '6.7x', label: 'faster training step' },
       { value: '1.9M', label: 'splats rendered in the browser' },
     ],
