@@ -3,7 +3,10 @@
 // Runs every day in .github/workflows/sites.yml; a failed run emails the repo's owner. Reading
 // ScholarLens' database once a day also keeps Supabase from pausing it (it pauses after a week
 // without activity).
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const BEHIND_DAYS = 2 // time to release a change before this complains
 const sites = JSON.parse(readFileSync(new URL('sites.json', import.meta.url), 'utf8'))
@@ -26,6 +29,19 @@ const github = async (path) => {
   if (!r.ok) throw new Error(`GitHub answered ${r.status} for ${path}`)
   return r.json()
 }
+/** Is it valid JavaScript, as a module or as a plain script? */
+function parses(code) {
+  const dir = mkdtempSync(join(tmpdir(), 'check-'))
+  try {
+    return ['mjs', 'cjs'].some((kind) => {
+      const file = join(dir, `script.${kind}`)
+      writeFileSync(file, code)
+      return spawnSync(process.execPath, ['--check', file]).status === 0
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
 const report = (name, issues, note) => {
   console.log(`${issues.length ? 'FAIL' : 'ok  '} ${name.padEnd(12)} ${issues.join('; ') || note}`)
   problems.push(...issues.map((i) => `${name}: ${i}`))
@@ -47,7 +63,12 @@ for (const s of sites) {
     for (const f of s.must) {
       const r = await get(`${s.url}/${f}`)
       if (!r.ok) issues.push(`${f} answered ${r.status}`)
-      else if (!(await r.arrayBuffer()).byteLength) issues.push(`${f} is empty`)
+      else {
+        const body = Buffer.from(await r.arrayBuffer())
+        if (!body.length) issues.push(`${f} is empty`)
+        // a page can answer 200 with a script that can't run: TradePulse's did for two weeks
+        if (f.endsWith('.js') && !parses(body)) issues.push(`${f} has a syntax error`)
+      }
       for (const h of s.headers) if (r.ok && !r.headers.has(h)) issues.push(`${f} has no ${h}`)
     }
     if (s.data) {
