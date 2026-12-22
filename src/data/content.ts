@@ -159,7 +159,7 @@ export const projects: Project[] = [
     blurb:
       'Hand-written CUDA forward and backward rasterization kernels, training that beats the original paper on PSNR and SSIM on all four benchmark scenes, and a WebGPU viewer where you can search the 3D scene by text.',
     highlights: [
-      'Built 3D Gaussian Splatting from scratch with hand-written CUDA kernels (tile binning, GPU radix sort, analytic gradients), beating the paper\'s PSNR and SSIM on all 4 benchmark scenes (Truck 25.46 vs 25.19 dB) on a 4 GB GPU.',
+      'Built 3D Gaussian Splatting from scratch with hand-written CUDA kernels (tile binning, blending, analytic gradients), beating the paper\'s PSNR and SSIM on all 4 benchmark scenes (Truck 25.46 vs 25.19 dB) on a 4 GB GPU.',
       'Cut training step time 6.7x (1,156 to 172 ms at 1.8M splats) by fusing projection, covariance and color into one kernel with a hand-derived backward pass.',
       'Verified every kernel against a PyTorch reference (gradients within ~1e-6 to 1e-5) in 54 tests, and found a pruning rule in the reference code that never fires (+2.3 dB at step 7,000 once matched).',
       'Shipped a live WebGPU viewer with a WGSL radix sort and a streaming format 13x smaller than raw, plus text search via CLIP and Segment Anything features lifted onto 1.9M splats.',
@@ -183,13 +183,13 @@ export const projects: Project[] = [
     blurb:
       'A full-stack research platform that decomposes papers into claims and flags contradictions using a two-stage retriever plus an LLM judge, deployed live with multi-user isolation.',
     highlights: [
-      'Architected an agentic RAG platform that decomposes papers into claims and flags contradictions via a two-stage BM25 + dense pre-filter and an LLM judge, cutting ~4,500 pairwise LLM calls by over 90%.',
+      'Architected an agentic RAG platform that decomposes papers into claims and flags contradictions via a two-stage BM25 + dense pre-filter and an LLM judge, so 10 papers with ~4,500 possible claim pairs need at most 50 LLM calls per scan.',
       'Eliminated ~400MB of torch memory that was OOM-crashing a 512MB host by selecting the embedding model on measured class separation and migrating to a hosted embedding API.',
-      'Ran 6 analyses per paper concurrently for a 5× speedup at equal API cost; served pgvector (HNSW) search behind a cross-encoder reranker at nDCG@5 0.98, with Fernet-encrypted keys.',
+      'Ran 6 analyses per paper concurrently for a 5× speedup at equal API cost; served pgvector (HNSW) search behind a cross-encoder reranker at nDCG@5 0.98 on a small 25-query test, with Fernet-encrypted keys.',
     ],
     metrics: [
-      { value: '0.98', label: 'nDCG@5' },
-      { value: '−90%', label: 'LLM calls, from a pre-filter' },
+      { value: '0.98', label: 'nDCG@5 on a 25-query test' },
+      { value: '50', label: 'LLM calls at most per scan, of ~4,500 claim pairs' },
       { value: '5×', label: 'analysis speedup' },
     ],
     stack: ['FastAPI', 'Next.js', 'pgvector', 'Anthropic API', 'BM25', 'Docker'],
@@ -230,15 +230,15 @@ export const projects: Project[] = [
     blurb:
       'A job-search pipeline with an MCP server on top. Claude searches postings, drops ineligible ones with quoted evidence, scores fit, and builds one-page resumes only from fact-checked bullets: a rewording that adds a number the source does not state is rejected before it compiles.',
     highlights: [
-      'Built an MCP server (11 tools, 4 resources, 2 prompts) that lets Claude run a job search end to end, using the connected client’s model at no API cost.',
+      'Built an MCP server (12 tools, 4 resources, 2 prompts) that lets Claude run a job search end to end, using the connected client’s model at no API cost.',
       'Kept resume tailoring traceable: the model picks approved bullets by id, and a claim guard rejects rewordings that add a number (as digits, number words or hidden characters), raise a claim, use banned wording, or run past one page.',
       'Built a sourcing pipeline over 28 company job boards plus LinkedIn, Indeed and JobsDB that processes 4,770 postings in 91 s.',
-      'Kept it running when JobsDB put its site behind a bot challenge: detected the challenge on the first request, stood the source down instead of retrying, and moved JobsDB listings to SEEK’s search API through JobSpy. 196 tests, CI green.',
+      'Kept it running when JobsDB put its site behind a bot challenge: detected the challenge on the first request, stood the source down instead of retrying, and moved JobsDB listings to SEEK’s search API through JobSpy. 212 tests, CI green.',
     ],
     metrics: [
       { value: '4,770', label: 'postings in 91 s' },
-      { value: '11', label: 'MCP tools' },
-      { value: '196', label: 'tests in CI' },
+      { value: '12', label: 'MCP tools' },
+      { value: '212', label: 'tests in CI' },
     ],
     stack: ['Python', 'MCP', 'SQLite', 'Pydantic', 'LaTeX', 'JobSpy'],
     period: '2026',
@@ -253,14 +253,14 @@ export const projects: Project[] = [
       'A poker table where the players are AI agents that reason out loud and call real math tools. The same engine also runs a sealed-bid auction, and recovers known game theory, proving it measures strategy, not just poker.',
     highlights: [
       'Built a platform (not a bot): the same agent + evaluation machinery drives Texas Hold’em and a sealed-bid auction, and recovers game theory (truthful bidding wins second-price, shading wins first-price).',
-      'Engineered a real tool-calling (ReAct) LLM agent that decides which tools to call (equity, pot odds, opponent reads) and chains them, with every action validated and clamped to a legal move.',
-      'Scored play honestly: bb/100 with 95% confidence intervals, duplicate-hand variance reduction, and an Elo ladder; flags rate-limited runs as untrustworthy instead of reporting noise.',
-      'Shipped a live table that runs the real Python engine in your browser through Pyodide (WebAssembly), with a coach in your ear. 148 tests, 93% coverage, CI green.',
+      'Engineered a tool-calling (ReAct) LLM agent that decides which tools to call (equity, pot odds, opponent reads) and chains them, with every action validated and clamped to a legal move.',
+      'Scored play honestly: bb/100 with 95% confidence intervals, duplicate-hand variance reduction, and an Elo ladder; flags runs the model mostly did not play as untrustworthy instead of reporting noise.',
+      'Shipped a live table that runs the real Python engine in your browser through Pyodide (WebAssembly), with a coach in your ear. 161 tests, 93% coverage, CI green.',
     ],
     metrics: [
       { value: '93%', label: 'test coverage' },
       { value: '2', label: 'game environments' },
-      { value: '148', label: 'tests in CI' },
+      { value: '161', label: 'tests in CI' },
     ],
     stack: ['Python', 'LangGraph', 'FastAPI', 'pokerkit', 'Pyodide', 'Ollama'],
     period: '2026',
@@ -272,11 +272,11 @@ export const projects: Project[] = [
   {
     id: 'urbanflow',
     name: 'UrbanFlow',
-    tagline: 'A data lakehouse on AWS for New York taxi trips.',
+    tagline: 'A data lakehouse for New York taxi trips, run locally and once on AWS.',
     blurb:
       'An end-to-end batch data lakehouse: Airflow ingests NYC taxi trips and weather into Apache Iceberg tables on S3, dbt models them into a star schema, and Athena and Trino query them; it ran on real AWS via Terraform (since torn down) and runs locally on Trino.',
     highlights: [
-      'Built an end-to-end lakehouse over ~3M NYC taxi trips: Airflow orchestration (dynamic task mapping for backfills, retries, SLAs) → Apache Iceberg on S3 → dbt medallion (bronze → silver → gold star schema with an SCD Type 2 zone dimension) → Athena / Trino.',
+      'Built an end-to-end lakehouse over ~3M NYC taxi trips: Airflow orchestration (dynamic task mapping for backfills, retries, time limits) → Apache Iceberg on S3 → dbt medallion (bronze → silver → gold star schema with an SCD Type 2 zone dimension) → Athena / Trino.',
       'Cut Athena bytes scanned 97% (4.81 MB → 0.13 MB on a single-day query) by day-partitioning the Iceberg fact table; made month re-runs idempotent via Iceberg MERGE, holding fact_trips at 2.87M rows with 0 duplicates across re-runs.',
       'Gated the pipeline with Great Expectations plus 20 dbt data tests and a unit test that fail before bad data reaches gold; the whole pipeline runs in CI on a real month (2.96M trips) and checks there are no duplicates after a re-run.',
       'Provisioned AWS (S3, Glue, Athena) with Terraform and ran the same models on Athena and on Trino locally; published a map of NYC cab demand by zone and hour from the gold layer.',
@@ -302,7 +302,7 @@ export const projects: Project[] = [
     highlights: [
       'Ingested live Coinbase trades through a 6-partition Kafka topic into 1-minute OHLC candles in Spark Structured Streaming; at-least-once processing into an idempotent Postgres sink with event-time watermarks, so replays cannot duplicate a candle (0 missing minutes on a mid-stream crash test).',
       'Sustained sub-second 600–800ms micro-batches under ~1,500 rows/sec bursts across 9 Dockerized services with a dead-letter queue, checkpoint recovery, and Prometheus/Grafana observability.',
-      'Reproduced and fixed a restart bug where Kafka\'s log lived in the container but Spark\'s checkpoint persisted, leaving Spark in a crash loop after a routine restart; 64 tests in CI, including Testcontainers integration tests.',
+      'Reproduced and fixed a restart bug where Kafka\'s log lived in the container but Spark\'s checkpoint persisted, leaving Spark in a crash loop after a routine restart; 67 tests in CI, including Testcontainers integration tests.',
     ],
     metrics: [
       { value: '0', label: 'missing minutes after a mid-stream crash' },
@@ -325,7 +325,7 @@ export const projects: Project[] = [
     highlights: [
       'Built a leakage-free pipeline on 590K IEEE-CIS transactions (3.5% fraud) with a strict temporal split, reconstructed client identities, and point-in-time aggregation, each enforced by a failing test; reached 0.53 PR-AUC (~15× baseline) on a hold-out scored once.',
       'Used SHAP to confirm 95% of model signal traces to real transaction content, and tuned a cost-based threshold that caught 63% of fraud on the hold-out.',
-      'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its in-process latency from 343 ms to 2.3 ms, with feature vectors matching on 5,000 real payments plus edge-case variants; 59 tests.',
+      'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its in-process latency from 343 ms to 2.3 ms, with feature vectors matching on 5,000 real payments plus edge-case variants; 61 tests.',
     ],
     metrics: [
       { value: '15×', label: 'PR-AUC vs a random guess' },
@@ -348,7 +348,7 @@ export const projects: Project[] = [
     highlights: [
       'Trained a content-based two-tower retriever on the MIND dataset that beat ID-based baselines by +0.124 AUC (~23%) across 73,152 impressions by embedding article text to solve cold-start.',
       'In an offline A/B replay of logged slates, its top-1 pick was a logged click in 18.8% of impressions vs 10.5% for a popularity ranker (+8.4 pts, 95% CI [+7.9, +8.9]).',
-      'Served candidate generation at 1.2 ms p99 over 3,000 distinct users from a FAISS HNSW index (97.3% recall@10), so the request path never loads a model; 59 tests in CI.',
+      'Served candidate generation at 1.2 ms p99 over 3,000 distinct users from a FAISS HNSW index (97.3% recall@10), so the request path never loads a model; 60 tests in CI.',
       'Traced a LightGBM re-ranker\'s -0.047 AUC regression to label leakage in its popularity features and rebuilt them point-in-time, recovering 0.605 to 0.653 AUC, checked with a user-clustered bootstrap.',
     ],
     metrics: [
