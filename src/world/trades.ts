@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { dropWhenSilent } from '../live/silence'
 
 /**
  * Live BTC-USD trades from Coinbase's public feed (the same one tickforge and TradePulse
@@ -45,13 +46,15 @@ function connect() {
     const cutoff = performance.now() - 60_000
     while (recent.length && recent[0].at < cutoff) recent.shift()
   }
-  sock.onclose = () => {
+  const lost = () => {
     if (ws !== sock) return // replaced already
     ws = null
     if (!users || document.hidden) return
     retry += 1
     timer = window.setTimeout(connect, Math.random() * Math.min(30_000, 1000 * 2 ** retry))
   }
+  sock.onclose = lost
+  dropWhenSilent(sock, lost)
 }
 
 function disconnect() {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Tile from './Tile'
+import { dropWhenSilent } from './silence'
 import { useInView, usePageVisible } from './useInView'
 
 // TradePulse's Spark job, run in the browser on the same public feed: one-minute
@@ -83,12 +84,14 @@ export default function CandlesTile({ className = '' }: { className?: string }) 
         pending.current.push({ ts, id: Number(m.trade_id), p })
         setStatus('live')
       }
-      ws.onclose = () => {
+      const lost = () => {
         if (closed) return
         setStatus('offline')
         retry += 1
         timer = window.setTimeout(connect, Math.random() * Math.min(30_000, 1000 * 2 ** retry))
       }
+      ws.onclose = lost
+      dropWhenSilent(ws, lost)
     }
     connect()
 

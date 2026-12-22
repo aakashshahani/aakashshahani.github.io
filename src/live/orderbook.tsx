@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { dropWhenSilent } from './silence'
 import { useCanvasSize } from './useInView'
 
 // Coinbase's public Advanced Trade feed: level-2 book and trades, no account needed.
@@ -100,12 +101,14 @@ export function useOrderBook(active: boolean) {
           }
         }
       }
-      ws.onclose = () => {
+      const lost = () => {
         if (closed) return
         setStatus('offline')
         retry += 1
         timer = window.setTimeout(connect, Math.random() * Math.min(30_000, 1000 * 2 ** retry))
       }
+      ws.onclose = lost
+      dropWhenSilent(ws, lost)
     }
     connect()
 
