@@ -82,6 +82,16 @@ export default function CaseStudy() {
                   Open the live site ↗
                 </a>
               )}
+              {p.feature && (
+                <a
+                  href={p.feature.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full border border-line px-5 py-2.5 text-[14px] font-semibold hover:border-line-strong"
+                >
+                  {p.feature.label} ↗
+                </a>
+              )}
               {p.repo && (
                 <a
                   href={p.repo}

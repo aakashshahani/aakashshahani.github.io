@@ -238,6 +238,11 @@ function WorkPanel() {
         <Link to={`/work/${p.id}`} className="rounded-full border border-white/15 px-4 py-2 text-white/80 hover:bg-white/10">
           How it works
         </Link>
+        {p.feature && (
+          <a href={p.feature.href} target="_blank" rel="noreferrer" className="rounded-full border border-white/15 px-4 py-2 text-white/80 hover:bg-white/10">
+            {p.feature.label} ↗
+          </a>
+        )}
         {p.repo && (
           <a href={p.repo} target="_blank" rel="noreferrer" className="rounded-full border border-white/15 px-4 py-2 text-white/80 hover:bg-white/10">
             Code
