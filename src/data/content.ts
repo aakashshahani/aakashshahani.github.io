@@ -13,6 +13,8 @@ export interface Project {
   period: string
   repo?: string
   demo?: string
+  /** one part of the live site worth opening on its own */
+  feature?: { label: string; href: string }
   image?: string // real screenshot / GIF
   featured: boolean
 }
@@ -139,6 +141,7 @@ export const projects: Project[] = [
       'Recorded 16 hours of Coinbase BTC/ETH/SOL over A/B websocket lines with failover and dedup: 0 sequence gaps, 0 missing trades, volume matching the exchange candles on a spot check.',
       'Showed a price-only backtest credits a market maker with 1.8x the volume and hides adverse selection; caught 393 of 417 planted spoofs with 0 of 600 decoys flagged.',
       'Crash recovery with a CRC-checked journal and TCP replication: a backup takes over in ~10 ms with identical state in all 64 crash tests; fuzzed with libFuzzer under ASan/UBSan in CI.',
+      'Compiled the engine to WebAssembly for a bot lab: write a trading bot in the browser, practice on 40 simulated markets, then get a score with a 95% range on 200 markets it has not seen. The bot\u2019s code runs with no network access.',
     ],
     metrics: [
       { value: '~110 ns', label: 'median time to match an order' },
@@ -149,6 +152,7 @@ export const projects: Project[] = [
     period: 'Dec 2026',
     repo: 'https://github.com/aakashshahani/tickforge',
     demo: 'https://tickforge-exchange.vercel.app',
+    feature: { label: 'Write a trading bot', href: 'https://tickforge-exchange.vercel.app/lab' },
     image: '/projects/tickforge.webp',
     featured: true,
   },
@@ -163,6 +167,7 @@ export const projects: Project[] = [
       'Tuned one number on Hurricane Helene, then ran three held-out storms once: in Idalia, Tampa Bay peaks were off by 0.09 m on average, against 1.21 m for predicting no surge.',
       'Published where it is weak: it predicts too little drainage when the wind blows water out of the bay (0.47 m off in Ian), and for Milton\u2019s small peaks it is no better than predicting none.',
       'The site runs the same model that was checked: a replayed storm matches the validated run in all 294,336 bay cells. 38 GPU tests, 52 Python tests.',
+      'Click anywhere in Tampa Bay to see how deep the water gets there and when. Each answer covers a 150 m square and leaves out the tide.',
     ],
     metrics: [
       { value: '0.09 m', label: 'peak error in Idalia (no surge: 1.21 m)' },
@@ -173,6 +178,7 @@ export const projects: Project[] = [
     period: 'Dec 2026',
     repo: 'https://github.com/aakashshahani/highwater',
     demo: 'https://highwater-brown.vercel.app',
+    feature: { label: 'See the depth at one place', href: 'https://highwater-brown.vercel.app/?storm=helene-2024&pin=27.811,-82.6045' },
     image: '/projects/highwater.webp',
     featured: true,
   },
