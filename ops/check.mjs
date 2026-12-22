@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { projects } from '../src/data/content.ts'
 
 const BEHIND_DAYS = 2 // time to release a change before this complains
 const sites = JSON.parse(readFileSync(new URL('sites.json', import.meta.url), 'utf8'))
@@ -120,6 +121,26 @@ for (const s of sites) {
     if (!r.ok) issues.push(`${url} answered ${r.status}`)
   }
   report('links', issues, `${links.length} checked`)
+}
+
+// A test count shown here must be the one the project's own README states, if it states one.
+{
+  const issues = []
+  let checked = 0
+  for (const p of projects) {
+    const shown = p.highlights.join(' ').match(/(\d+) tests\b/)?.[1]
+    if (!shown) continue
+    const r = await get(`https://raw.githubusercontent.com/${new URL(p.repo).pathname.slice(1)}/HEAD/README.md`)
+    if (!r.ok) {
+      issues.push(`${p.id}'s README answered ${r.status}`)
+      continue
+    }
+    const stated = [...(await r.text()).matchAll(/(\d+) tests\b/g)].map((m) => m[1])
+    if (!stated.length) continue
+    checked++
+    if (!stated.includes(shown)) issues.push(`${p.id} shows ${shown} tests, its README says ${[...new Set(stated)].join(', ')}`)
+  }
+  report('test counts', issues, `${checked} match their README`)
 }
 
 if (problems.length) {
