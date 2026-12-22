@@ -8,6 +8,7 @@ import * as THREE from 'three'
  *   newsrec      600 of the real article embeddings, squashed to 3D
  *   urbanflow    the 64 busiest taxi zones as towers, by their real trip counts
  *   fraudguard   the real precision-recall curve on the validation set
+ *   highwater    the surge at one tide gauge in Hurricane Helene, measured and modelled
  *   splatforge   a frame of the real fly-through, as soft splats
  * The others (order book, candles, cards, citation graph) are drawings of what the project
  * shows, not data. Every glyph fits in a ball of radius about 0.17.
@@ -299,6 +300,38 @@ function PrCurve() {
   )
 }
 
+// surge at St. Petersburg through Helene: measured (white) in front of modelled (teal)
+function Surge() {
+  const data = useFetched(async () => {
+    const d = await (await fetch('/demos/highwater/helene-st-petersburg.json')).json()
+    return { model: d.model as [number, number][], measured: d.measured as [number, number][] }
+  })
+  const geoms = useMemo(() => {
+    if (!data) return null
+    const hours = data.model[data.model.length - 1][0]
+    const tube = (rows: [number, number][], z: number) =>
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(rows.map(([t, m]) => new THREE.Vector3((t / hours - 0.5) * 0.3, (m / 2 - 0.5) * 0.24, z))),
+        200, 0.004, 6, false,
+      )
+    return { model: tube(data.model, -0.02), measured: tube(data.measured, 0.02) }
+  }, [data])
+  const axis = useMemo(() => [-0.15, -0.12, 0, 0.15, -0.12, 0], [])
+  return geoms ? (
+    <group>
+      <Lines segments={axis} color={WHITE} opacity={0.35} />
+      <mesh geometry={geoms.model}>
+        <meshBasicMaterial color={TEAL} toneMapped={false} />
+      </mesh>
+      <mesh geometry={geoms.measured}>
+        <meshBasicMaterial color={WHITE} toneMapped={false} />
+      </mesh>
+    </group>
+  ) : (
+    <Placeholder />
+  )
+}
+
 function Splats() {
   const data = useFetched(
     () =>
@@ -397,6 +430,8 @@ export function Glyph({ id }: { id: string }) {
       return <Splats />
     case 'jobhunt':
       return <Funnel />
+    case 'highwater':
+      return <Surge />
     default:
       return <Placeholder />
   }

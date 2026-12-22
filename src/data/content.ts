@@ -153,6 +153,30 @@ export const projects: Project[] = [
     featured: true,
   },
   {
+    id: 'highwater',
+    name: 'highwater',
+    tagline: 'A hurricane storm-surge model that runs in your browser, checked against tide gauges.',
+    blurb:
+      'A shallow-water model of the Gulf of Mexico and Tampa Bay, computed live on the visitor\u2019s GPU with WebGPU. Tuned on one hurricane, then run once on three others and scored against NOAA tide gauges, next to what predicting no surge would score.',
+    highlights: [
+      'Built a storm-surge model in WebGPU on two nested grids (2.5 km for the Gulf, 150 m for Tampa Bay), driven by the hurricane track or by NOAA\u2019s analysed winds.',
+      'Tuned one number on Hurricane Helene, then ran three held-out storms once: in Idalia, Tampa Bay peaks were off by 0.09 m on average, against 1.21 m for predicting no surge.',
+      'Published where it is weak: it predicts too little drainage when the wind blows water out of the bay (0.47 m off in Ian), and for Milton\u2019s small peaks it is no better than predicting none.',
+      'The site runs the same model that was checked: a replayed storm matches the validated run in all 294,336 bay cells. 38 GPU tests, 52 Python tests.',
+    ],
+    metrics: [
+      { value: '0.09 m', label: 'peak error in Idalia (no surge: 1.21 m)' },
+      { value: '4', label: 'hurricanes scored, 3 of them held out' },
+      { value: '294,336', label: 'bay cells identical to the checked run' },
+    ],
+    stack: ['WebGPU / WGSL', 'TypeScript', 'Python', 'NumPy'],
+    period: 'Dec 2026',
+    repo: 'https://github.com/aakashshahani/highwater',
+    demo: 'https://highwater-brown.vercel.app',
+    image: '/projects/highwater.webp',
+    featured: true,
+  },
+  {
     id: 'splatforge',
     name: 'splatforge',
     tagline: '3D Gaussian splatting written from scratch in CUDA, with a WebGPU viewer.',

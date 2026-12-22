@@ -158,7 +158,7 @@ function Work() {
         <div className="max-w-[460px]">
           <h2 className="font-display text-[clamp(44px,6vw,84px)] font-extrabold leading-none tracking-[-0.04em]">Work</h2>
           <p className="mt-4 text-[17px] leading-relaxed text-white/75">
-            Ten projects in orbit, each showing what it actually produces. Tap one to open it and run it right here, or grab one
+            Eleven projects in orbit, each showing what it actually produces. Tap one to open it and run it right here, or grab one
             and pull.
           </p>
         </div>

@@ -53,6 +53,22 @@ function tile(id: string, className: string) {
           className={className}
         />
       )
+    case 'highwater':
+      return (
+        <PosterTile
+          id="highwater"
+          name="highwater"
+          what="Hurricane storm surge in Tampa Bay"
+          poster="/demos/posters/highwater.webp"
+          posterAlt="Tampa Bay at night before Hurricane Helene, with the modelled and measured water level at St. Petersburg"
+          src="https://highwater-brown.vercel.app/?story"
+          demo="https://highwater-brown.vercel.app"
+          runLabel="Run the storm"
+          note="Computes the storm on your GPU. Needs WebGPU (current Chrome, Edge or Safari)."
+          metric={{ value: '0.09 m', label: 'peak error in Idalia, a storm it was not tuned on' }}
+          className={className}
+        />
+      )
     case 'scholarlens':
       return (
         <PosterTile
