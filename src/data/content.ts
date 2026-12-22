@@ -263,12 +263,12 @@ export const projects: Project[] = [
       'Built an MCP server (12 tools, 4 resources, 2 prompts) that lets Claude run a job search end to end, using the connected client’s model at no API cost.',
       'Kept resume tailoring traceable: the model picks approved bullets by id, and a claim guard rejects rewordings that add a number (as digits, number words or hidden characters), raise a claim, use banned wording, or run past one page.',
       'Built a sourcing pipeline over 28 company job boards plus LinkedIn, Indeed and JobsDB that processes 4,770 postings in 91 s.',
-      'Kept it running when JobsDB put its site behind a bot challenge: detected the challenge on the first request, stood the source down instead of retrying, and moved JobsDB listings to SEEK’s search API through JobSpy. 212 tests, CI green.',
+      'Kept it running when JobsDB put its site behind a bot challenge: detected the challenge on the first request, stood the source down instead of retrying, and moved JobsDB listings to SEEK’s search API through JobSpy. 215 tests, CI green.',
     ],
     metrics: [
       { value: '4,770', label: 'postings in 91 s' },
       { value: '12', label: 'MCP tools' },
-      { value: '212', label: 'tests in CI' },
+      { value: '215', label: 'tests in CI' },
     ],
     stack: ['Python', 'MCP', 'SQLite', 'Pydantic', 'LaTeX', 'JobSpy'],
     period: '2026',
@@ -285,12 +285,12 @@ export const projects: Project[] = [
       'Built a platform (not a bot): the same agent + evaluation machinery drives Texas Hold’em and a sealed-bid auction, and recovers game theory (truthful bidding wins second-price, shading wins first-price).',
       'Engineered a tool-calling (ReAct) LLM agent that decides which tools to call (equity, pot odds, opponent reads) and chains them, with every action validated and clamped to a legal move.',
       'Scored play honestly: bb/100 with 95% confidence intervals, duplicate-hand variance reduction, and an Elo ladder; flags runs the model mostly did not play as untrustworthy instead of reporting noise.',
-      'Shipped a live table that runs the real Python engine in your browser through Pyodide (WebAssembly), with a coach in your ear. 165 tests, 93% coverage, CI green.',
+      'Shipped a live table that runs the real Python engine in your browser through Pyodide (WebAssembly), with a coach in your ear. 170 tests, 93% coverage, CI green.',
     ],
     metrics: [
       { value: '93%', label: 'test coverage' },
       { value: '2', label: 'game environments' },
-      { value: '165', label: 'tests in CI' },
+      { value: '170', label: 'tests in CI' },
     ],
     stack: ['Python', 'LangGraph', 'FastAPI', 'pokerkit', 'Pyodide', 'Ollama'],
     period: '2026',
@@ -332,7 +332,7 @@ export const projects: Project[] = [
     highlights: [
       'Ingested live Coinbase trades through a 6-partition Kafka topic into 1-minute OHLC candles in Spark Structured Streaming; at-least-once processing into an idempotent Postgres sink with event-time watermarks, so replays cannot duplicate a candle (0 missing minutes on a mid-stream crash test).',
       'Sustained sub-second 600–800ms micro-batches under ~1,500 rows/sec bursts across 9 Dockerized services with a dead-letter queue, checkpoint recovery, and Prometheus/Grafana observability.',
-      'Reproduced and fixed a restart bug where Kafka\'s log lived in the container but Spark\'s checkpoint persisted, leaving Spark in a crash loop after a routine restart; 67 tests in CI, including Testcontainers integration tests.',
+      'Reproduced and fixed a restart bug where Kafka\'s log lived in the container but Spark\'s checkpoint persisted, leaving Spark in a crash loop after a routine restart; 70 tests in CI, including Testcontainers integration tests.',
     ],
     metrics: [
       { value: '0', label: 'missing minutes after a mid-stream crash' },
@@ -355,7 +355,7 @@ export const projects: Project[] = [
     highlights: [
       'Built a leakage-free pipeline on 590K IEEE-CIS transactions (3.5% fraud) with a strict temporal split, reconstructed client identities, and point-in-time aggregation, each enforced by a failing test; reached 0.53 PR-AUC (~15× baseline) on a hold-out scored once.',
       'Used SHAP to confirm 95% of model signal traces to real transaction content, and tuned a cost-based threshold that caught 63% of fraud on the hold-out.',
-      'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its in-process latency from 343 ms to 2.3 ms, with feature vectors matching on 5,000 real payments plus edge-case variants; 61 tests.',
+      'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its in-process latency from 343 ms to 2.3 ms, with feature vectors matching on 5,000 real payments plus edge-case variants; 62 tests in CI.',
     ],
     metrics: [
       { value: '15×', label: 'PR-AUC vs a random guess' },
@@ -378,7 +378,7 @@ export const projects: Project[] = [
     highlights: [
       'Trained a content-based two-tower retriever on the MIND dataset that beat ID-based baselines by +0.124 AUC (~23%) across 73,152 impressions by embedding article text to solve cold-start.',
       'In an offline A/B replay of logged slates, its top-1 pick was a logged click in 18.8% of impressions vs 10.5% for a popularity ranker (+8.4 pts, 95% CI [+7.9, +8.9]).',
-      'Served candidate generation at 1.2 ms p99 over 3,000 distinct users from a FAISS HNSW index (97.3% recall@10), so the request path never loads a model; 60 tests in CI.',
+      'Served candidate generation at 1.2 ms p99 over 3,000 distinct users from a FAISS HNSW index (97.3% recall@10), so the request path never loads a model; 66 tests in CI.',
       'Traced a LightGBM re-ranker\'s -0.047 AUC regression to label leakage in its popularity features and rebuilt them point-in-time, recovering 0.605 to 0.653 AUC, checked with a user-clustered bootstrap.',
     ],
     metrics: [

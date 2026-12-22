@@ -92,12 +92,12 @@ function tile(id: string, className: string) {
           name="PokerSim"
           what="AI agents playing poker against each other"
           poster="/demos/posters/pokersim.webp"
-          posterAlt="A poker table mid-hand: The Shark raises with ace-seven while the log narrates"
+          posterAlt="A poker table mid-hand: three players with their cards, odds and chips, and a list of each move and the reason for it"
           src="https://pokersim-ai.vercel.app/"
           demo="https://pokersim-ai.vercel.app"
           runLabel="Open the poker table"
-          note="The Python engine runs in your browser. Press Start table."
-          metric={{ value: '108', label: 'tests, 91% coverage' }}
+          note="The Python engine runs in your browser. Press Watch a game."
+          metric={{ value: '170', label: 'tests, 93% coverage' }}
           className={className}
         />
       )
