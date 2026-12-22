@@ -181,7 +181,7 @@ export default function RecommenderTile({ className = '' }: { className?: string
           <p className="px-4 pt-3 text-[13px] font-semibold">
             {read.length ? `Picked for you from ${read.length} click${read.length > 1 ? 's' : ''}` : 'Before any clicks: the average reader'}
           </p>
-          <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-2">
+          <ol tabIndex={0} aria-label="Recommended articles" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-2">
             {t &&
               result?.top.map((i, rank) => (
                 <li

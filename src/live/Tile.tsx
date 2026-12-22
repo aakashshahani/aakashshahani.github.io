@@ -41,6 +41,7 @@ export default function Tile({
 }: Props) {
   // on the project's own case study, "How it works" would link to itself
   const onCase = useLocation().pathname === `/work/${id}`;
+  const Name = onCase ? "h2" : "h3"; // straight under the page title there
   return (
     <article
       ref={rootRef}
@@ -49,9 +50,9 @@ export default function Tile({
     >
       <header className="flex items-center justify-between gap-3 border-b border-screen-line px-4 py-2.5">
         <div className="flex min-w-0 items-baseline gap-2.5">
-          <h3 className="font-display text-[17px] font-bold tracking-tight">
+          <Name className="font-display text-[17px] font-bold tracking-tight">
             {name}
-          </h3>
+          </Name>
           <p className="truncate text-[13px] text-screen-dim">{what}</p>
         </div>
         <p className="flex shrink-0 items-center gap-2 text-[12px] text-screen-dim">
