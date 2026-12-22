@@ -32,13 +32,15 @@ export default function WorldHome() {
       </Suspense>
       <div className="world-ui pointer-events-none relative z-10">
         <Nav />
-        <Hero />
-        <Work />
-        <NewYork />
-        <JourneyStops />
-        <Desk />
-        <Experience />
-        <Contact />
+        <main>
+          <Hero />
+          <Work />
+          <NewYork />
+          <JourneyStops />
+          <Desk />
+          <Experience />
+          <Contact />
+        </main>
       </div>
       <SatelliteLabels />
       <GlassCursor />
@@ -48,8 +50,20 @@ export default function WorldHome() {
 }
 
 function Nav() {
+  // once the page scrolls, text passes under the header, so it gets a dark backing
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 40)
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => window.removeEventListener('scroll', on)
+  }, [])
   return (
-    <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between px-4 py-4 sm:px-8">
+    <header className="pointer-events-auto fixed inset-x-0 top-0 z-30 flex items-center justify-between px-4 py-4 sm:px-8">
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-gradient-to-b from-[#03050a] from-45% to-transparent transition-opacity duration-200 ${scrolled ? 'opacity-100' : 'opacity-0'}`}
+      />
       <a href="#top" className="font-display text-[17px] font-bold tracking-tight">
         {profile.name}
       </a>
@@ -68,9 +82,13 @@ function Nav() {
           Resume
         </a>
       </nav>
-      <a href={resumes[0].file} className="rounded-full bg-white px-3.5 py-1.5 text-[14px] font-semibold text-[#05070b] md:hidden">
-        Resume
-      </a>
+      <nav aria-label="Sections" className="flex items-center gap-1 text-[14px] text-white/80 md:hidden">
+        <a href="#work" className="px-2 py-1.5">Work</a>
+        <a href="#contact" className="px-2 py-1.5">Contact</a>
+        <a href={resumes[0].file} className="ml-1 rounded-full bg-white px-3.5 py-1.5 font-semibold text-[#05070b]">
+          Resume
+        </a>
+      </nav>
     </header>
   )
 }
@@ -155,17 +173,19 @@ function Work() {
     <div id="work">
       {/* the camera is in orbit here: this section is mostly open space for the satellites */}
       <section data-station="orbit" className="flex min-h-[115svh] items-start px-4 pt-[14svh] sm:px-8">
-        <div className="max-w-[460px]">
+        <div className="relative max-w-[460px]">
+          {/* the glyphs pass behind this text, so it sits on its own patch of dark */}
+          <div aria-hidden className="absolute -inset-x-4 -inset-y-10 -z-10 bg-[radial-gradient(closest-side,rgba(3,5,10,.94)_70%,transparent)] sm:-inset-x-8 md:-right-20" />
           <h2 className="font-display text-[clamp(44px,6vw,84px)] font-extrabold leading-none tracking-[-0.04em]">Work</h2>
           <p className="mt-4 text-[17px] leading-relaxed text-white/75">
-            Eleven projects in orbit, each showing what it actually produces. Tap one to open it and run it right here, or grab one
-            and pull.
+            Eleven projects in orbit, each showing what it actually produces. Tap one to open it and run it right here, or grab one and
+            pull. The same projects are listed below.
           </p>
         </div>
       </section>
       <section data-station="orbit" className="px-4 pb-[12svh] sm:px-8">
         <div className="mx-auto max-w-[1240px]">
-          <h3 className="text-[15px] text-white/55">The same ten, as a list</h3>
+          <h3 className="font-display text-[22px] font-bold">All projects</h3>
           <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((p) => (
               <li key={p.id} className={`${glass} flex flex-col p-5`}>
@@ -203,6 +223,14 @@ function WorkPanel() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [p])
+  // move the keyboard into the panel when it opens, and back to where it was when it closes
+  const closeBtn = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!id) return
+    const from = document.activeElement as HTMLElement | null
+    closeBtn.current?.focus({ preventScroll: true })
+    return () => from?.focus?.({ preventScroll: true })
+  }, [id])
   if (!p) return null
   return (
     <aside
@@ -212,10 +240,10 @@ function WorkPanel() {
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="font-display text-[30px] font-extrabold leading-none tracking-[-0.03em]">{p.name}</h3>
+          <h2 className="font-display text-[30px] font-extrabold leading-none tracking-[-0.03em]">{p.name}</h2>
           <p className="mt-2 text-[15.5px] leading-snug text-white/75">{p.tagline}</p>
         </div>
-        <button type="button" onClick={() => selection.open(null)} className="rounded-full border border-white/15 px-3 py-1.5 text-[13px] text-white/70 hover:bg-white/10" aria-label="Close">
+        <button ref={closeBtn} type="button" onClick={() => selection.open(null)} className="rounded-full border border-white/15 px-3 py-1.5 text-[13px] text-white/70 hover:bg-white/10">
           Close
         </button>
       </div>
@@ -240,7 +268,7 @@ function WorkPanel() {
         </Link>
         {p.feature && (
           <a href={p.feature.href} target="_blank" rel="noreferrer" className="rounded-full border border-white/15 px-4 py-2 text-white/80 hover:bg-white/10">
-            {p.feature.label} ↗
+            {p.feature.label}
           </a>
         )}
         {p.repo && (

@@ -85,7 +85,8 @@ function Rock({ rock, mat }: { rock: (typeof ROCKS)[number]; mat: THREE.Material
     const boost = 1 + Math.min(6, s.vel.length() * 2)
     g.rotation.x += s.spin.x * step * boost
     g.rotation.y += s.spin.y * step * boost
-    g.scale.setScalar(rock.size * v)
+    // one passing right by the camera would fill the screen, so it shrinks away as it comes close
+    g.scale.setScalar(rock.size * v * THREE.MathUtils.smoothstep(g.position.distanceTo(camera.position), 0.9, 1.7))
   })
 
   const pointerRay = (x: number, y: number) => {
