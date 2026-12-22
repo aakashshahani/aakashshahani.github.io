@@ -36,6 +36,24 @@ npm run preview
 A push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/pages.yml`).
 `scripts/spa-routes.mjs` writes a real file for each route, because Pages has no rewrites.
 
+## The project sites
+
+Eight of the projects have a static site on Vercel. `ops/sites.json` lists them, and one command
+releases any of them from a computer that has its repo next to this one:
+
+```bash
+node ops/release.mjs tickforge --dry-run   # check and build only
+node ops/release.mjs tickforge             # and deploy, then check the live site
+```
+
+It stops unless the commit is pushed and its CI is green, the pages are there, and every large data
+file kept out of Git matches the list in its repo. To undo a release, run `npx vercel rollback` in a
+folder linked to that project, or use Instant Rollback in the dashboard.
+
+`ops/check.mjs` runs every day in `.github/workflows/sites.yml`. It fails, which emails the owner, when
+a site is down, is missing files or headers, or has been behind its repo for more than two days. It
+also checks that ScholarLens' database answers and that every project link works.
+
 ## Resume
 
 [`public/resumes/Aakash_Shahani_Resume.pdf`](public/resumes). Replace the file under the same name to update it.
