@@ -9,17 +9,17 @@ import Tile from './Tile'
  */
 
 const SOURCE =
-  'Built a full-stack RAG platform that flags contradictions between papers: a keyword + semantic pre-filter cuts LLM calls by over 90%, and the LLM judge scores 0.788 macro-F1 on a 42-pair gold set.'
+  'Built a full-stack RAG platform that flags contradictions between papers: a keyword + semantic pre-filter keeps a default scan to 50 LLM calls, and the LLM judge scores 0.788 macro-F1 on the 30 labeled pairs its prompt was tuned on.'
 
 const PRESETS: { label: string; text: string }[] = [
   {
     label: 'Honest rewording',
-    text: 'Built a RAG platform whose pre-filter cuts LLM calls by over 90%; its LLM judge scores 0.79 macro-F1 on 42 labeled pairs.',
+    text: 'Built a RAG platform whose pre-filter keeps a default scan to 50 LLM calls; its LLM judge scores 0.79 macro-F1 on its 30 tuning pairs.',
   },
   { label: 'Inflated number', text: 'Built a RAG platform whose pre-filter cuts LLM calls by 95%, judged at 0.788 macro-F1.' },
-  { label: 'Disguised claim', text: 'Built a RAG platform used by 1 million researchers that cuts LLM calls by over 90%.' },
-  { label: 'Rounded too far', text: 'Built a RAG platform whose LLM judge scores 0.9 macro-F1 on 42 pairs.' },
-  { label: 'Banned wording', text: 'Published in a top venue: a RAG platform that cuts LLM calls by over 90%.' },
+  { label: 'Disguised claim', text: 'Built a RAG platform used by 1 million researchers that needs only 50 LLM calls per default scan.' },
+  { label: 'Rounded too far', text: 'Built a RAG platform whose LLM judge scores 0.9 macro-F1 on 30 pairs.' },
+  { label: 'Banned wording', text: 'Published in a top venue: a RAG platform that keeps a default scan to 50 LLM calls.' },
 ]
 
 const MAGNITUDE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, mn: 1e6, b: 1e9, billion: 1e9 }

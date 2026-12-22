@@ -213,14 +213,14 @@ export const projects: Project[] = [
     blurb:
       'A full-stack research platform that decomposes papers into claims and flags contradictions using a two-stage retriever plus an LLM judge, deployed live with multi-user isolation.',
     highlights: [
-      'Architected an agentic RAG platform that decomposes papers into claims and flags contradictions via a two-stage BM25 + dense pre-filter and an LLM judge, so 10 papers with ~4,500 possible claim pairs need at most 50 LLM calls per scan.',
+      'Architected an agentic RAG platform that decomposes papers into claims and flags contradictions via a two-stage BM25 + dense pre-filter and an LLM judge, so 10 papers with ~4,500 possible claim pairs need 50 LLM calls per scan by default. 268 tests run it against a real pgvector database.',
       'Eliminated ~400MB of torch memory that was OOM-crashing a 512MB host by selecting the embedding model on measured class separation and migrating to a hosted embedding API.',
-      'Ran 6 analyses per paper concurrently for a 5× speedup at equal API cost; served pgvector (HNSW) search behind a cross-encoder reranker at nDCG@5 0.98 on a small 25-query test, with Fernet-encrypted keys.',
+      'Ran 6 analyses per paper at once, at the same API cost as one after another; served pgvector (HNSW) search behind a cross-encoder reranker at nDCG@5 0.98 on a small 25-query test, with Fernet-encrypted keys.',
     ],
     metrics: [
       { value: '0.98', label: 'nDCG@5 on a 25-query test' },
-      { value: '50', label: 'LLM calls at most per scan, of ~4,500 claim pairs' },
-      { value: '5×', label: 'analysis speedup' },
+      { value: '50', label: 'LLM calls per scan by default, of ~4,500 claim pairs' },
+      { value: '268', label: 'tests, on a real pgvector database' },
     ],
     stack: ['FastAPI', 'Next.js', 'pgvector', 'Anthropic API', 'BM25', 'Docker'],
     period: 'May 2026 to Present',
@@ -331,12 +331,12 @@ export const projects: Project[] = [
       'Ingests live Coinbase trades through Kafka into Spark Structured Streaming, producing 1-minute OHLC candles with idempotent writes, so a replay after a crash cannot duplicate a candle; a mid-stream kill test showed no missing minutes.',
     highlights: [
       'Ingested live Coinbase trades through a 6-partition Kafka topic into 1-minute OHLC candles in Spark Structured Streaming; at-least-once processing into an idempotent Postgres sink with event-time watermarks, so replays cannot duplicate a candle (0 missing minutes on a mid-stream crash test).',
-      'Sustained sub-second 600–800ms micro-batches under ~1,500 rows/sec bursts across 9 Dockerized services with a dead-letter queue, checkpoint recovery, and Prometheus/Grafana observability.',
+      'Runs as 9 Dockerized services with a dead-letter queue, checkpoint recovery, and Prometheus/Grafana monitoring of throughput, batch time and late trades.',
       'Reproduced and fixed a restart bug where Kafka\'s log lived in the container but Spark\'s checkpoint persisted, leaving Spark in a crash loop after a routine restart; 70 tests in CI, including Testcontainers integration tests.',
     ],
     metrics: [
       { value: '0', label: 'missing minutes after a mid-stream crash' },
-      { value: '~700ms', label: 'micro-batches' },
+      { value: '70', label: 'tests in CI' },
       { value: '9', label: 'services' },
     ],
     stack: ['Kafka', 'Spark Streaming', 'PostgreSQL', 'Docker', 'Grafana', 'Prometheus'],
@@ -355,7 +355,7 @@ export const projects: Project[] = [
     highlights: [
       'Built a leakage-free pipeline on 590K IEEE-CIS transactions (3.5% fraud) with a strict temporal split, reconstructed client identities, and point-in-time aggregation, each enforced by a failing test; reached 0.53 PR-AUC (~15× baseline) on a hold-out scored once.',
       'Used SHAP to confirm 95% of model signal traces to real transaction content, and tuned a cost-based threshold that caught 63% of fraud on the hold-out.',
-      'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its in-process latency from 343 ms to 2.3 ms, with feature vectors matching on 5,000 real payments plus edge-case variants; 62 tests in CI.',
+      'Deployed a FastAPI service with a training-serving skew test verifying parity across all 438 features, and cut its in-process latency from 343 ms to 2.3 ms, with feature vectors matching on 5,000 real payments plus edge-case variants; 65 tests in CI.',
     ],
     metrics: [
       { value: '15×', label: 'PR-AUC vs a random guess' },
@@ -374,16 +374,16 @@ export const projects: Project[] = [
     name: 'NewsRec',
     tagline: 'A news recommender that works for brand-new articles and readers.',
     blurb:
-      'A content-based two-tower retriever on the MIND dataset that solves cold-start with text embeddings, beating ID-based baselines by +0.124 AUC and serving candidates at 1.2 ms p99. It runs live in your browser.',
+      'A content-based two-tower retriever on the MIND dataset that solves cold-start with text embeddings, beating ID-based baselines by +0.124 AUC and serving candidates at 1.25 ms p99. It runs live in your browser.',
     highlights: [
       'Trained a content-based two-tower retriever on the MIND dataset that beat ID-based baselines by +0.124 AUC (~23%) across 73,152 impressions by embedding article text to solve cold-start.',
       'In an offline A/B replay of logged slates, its top-1 pick was a logged click in 18.8% of impressions vs 10.5% for a popularity ranker (+8.4 pts, 95% CI [+7.9, +8.9]).',
-      'Served candidate generation at 1.2 ms p99 over 3,000 distinct users from a FAISS HNSW index (97.3% recall@10), so the request path never loads a model; 66 tests in CI.',
+      'Served candidate generation at 1.25 ms p99 over 3,000 distinct users from a FAISS HNSW index (97.3% recall@10), so the request path never loads a model; 66 tests in CI.',
       'Traced a LightGBM re-ranker\'s -0.047 AUC regression to label leakage in its popularity features and rebuilt them point-in-time, recovering 0.605 to 0.653 AUC, checked with a user-clustered bootstrap.',
     ],
     metrics: [
       { value: '+0.124', label: 'AUC over the best classical model' },
-      { value: '1.2 ms', label: 'p99 to serve a recommendation' },
+      { value: '1.25 ms', label: 'p99 to serve a recommendation' },
       { value: '+80%', label: 'top-1 clicks vs popularity (offline replay)' },
     ],
     stack: ['PyTorch', 'FAISS', 'FastAPI', 'PyArrow', 'Docker'],

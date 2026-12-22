@@ -81,7 +81,7 @@ function tile(id: string, className: string) {
           demo="https://scholarlens-research.vercel.app"
           runLabel="Open ScholarLens"
           note="1,298 claims, 2,674 links. Scroll inside it."
-          metric={{ value: '0.788', label: 'macro-F1 judging contradictions' }}
+          metric={{ value: '0.788', label: 'macro-F1 on the 30 pairs it was tuned on' }}
           className={className}
         />
       )
