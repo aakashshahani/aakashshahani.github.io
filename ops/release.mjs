@@ -97,17 +97,17 @@ const vercel = (command) => execSync(`npx --yes vercel ${command}`, { cwd: work,
 vercel(`link --yes --project ${site.project}`)
 for (const f of ['.env.local', '.gitignore']) rmSync(join(work, f), { force: true })
 vercel('deploy --prod --yes')
-const problems = []
+// The new files don't reach every server at the same moment, so give them half a minute.
+let problems
 for (let attempt = 0; attempt < 10; attempt++) {
-  const live = await fetch(`${site.url}/version.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  if (live?.commit === commit) break
-  if (attempt === 9) problems.push('the live site does not report this commit')
-  await new Promise((r) => setTimeout(r, 3000))
-}
-for (const f of site.must) {
-  const r = await fetch(`${site.url}/${f}`, { cache: 'no-store' })
-  if (!r.ok || sha256(Buffer.from(await r.arrayBuffer())) !== sha256(readFileSync(join(work, f)))) problems.push(`${f} differs (${r.status})`)
-  for (const h of site.headers) if (!r.headers.has(h)) problems.push(`${f} has no ${h} header`)
+  if (attempt) await new Promise((r) => setTimeout(r, 3000))
+  problems = []
+  for (const f of [...site.must, 'version.json']) {
+    const r = await fetch(`${site.url}/${f}`, { cache: 'no-store' }).catch(() => null)
+    if (!r?.ok || sha256(Buffer.from(await r.arrayBuffer())) !== sha256(readFileSync(join(work, f)))) problems.push(`${f} differs (${r?.status})`)
+    else for (const h of site.headers) if (!r.headers.has(h)) problems.push(`${f} has no ${h} header`)
+  }
+  if (!problems.length) break
 }
 if (problems.length) {
   console.error(problems.join('\n'))
