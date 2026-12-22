@@ -51,4 +51,4 @@ A push to `main` builds the site and publishes it to GitHub Pages (`.github/work
 
 ---
 
-© Aakash Shahani. Built with React & Tailwind.
+The code is under the MIT licence. The writing, resume and personal images are © Aakash Shahani.
