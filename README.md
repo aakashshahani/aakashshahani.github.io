@@ -1,18 +1,18 @@
 # Aakash Shahani — Portfolio
 
-[![ci](https://github.com/aakashshahani/portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/portfolio/actions/workflows/ci.yml)
+[![ci](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml)
 
-A single-page portfolio: dark, typography-first, and metric-driven. Projects are
-full-width rows with headline numbers, a cursor-following screenshot preview on
-desktop, and inline expandable case details.
+My portfolio, live at [aakashshahani.github.io](https://aakashshahani.github.io): a 3D night Earth with
+my route from Hong Kong to Tampa on the globe and each project in orbit around it. Every project also has
+its own page, with a live demo where one exists.
 
-Built with **React + Vite + TypeScript + Tailwind CSS + Framer Motion + Lenis**.
+Built with **React, Vite, TypeScript, Tailwind CSS and Three.js** (through React Three Fiber).
 
 ## Structure
 
-Everything is one page (`/`) with anchored sections: hero, selected work,
-by-the-numbers, about + current research, experience, skills, and contact.
-A ⌘K / Ctrl-K command palette jumps anywhere.
+- `src/world/`: the globe, the journey and the project shapes
+- `src/views/`: the home view and the project pages
+- `src/live/`: the live tiles on the project pages
 
 All content lives in a single file: [`src/data/content.ts`](src/data/content.ts).
 Edit it once and the whole site updates.
@@ -31,17 +31,14 @@ npm run build      # type-checks then builds to dist/
 npm run preview
 ```
 
-## Deploy (Vercel)
+## Deploy
 
-Push to GitHub and import the repo at [vercel.com/new](https://vercel.com/new).
-`vercel.json` already rewrites all routes to `index.html` so client-side routing works.
-Framework preset: **Vite**. Build command `npm run build`, output `dist`.
+A push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/pages.yml`).
+`scripts/spa-routes.mjs` writes a real file for each route, because Pages has no rewrites.
 
-## Resumes
+## Resume
 
-Downloadable PDFs live in [`public/resumes/`](public/resumes). Three role-targeted
-versions: Software Engineer, Data Scientist, Data Engineer. Drop replacements in with
-the same filenames to update them.
+[`public/resumes/Aakash_Shahani_Resume.pdf`](public/resumes). Replace the file under the same name to update it.
 
 ## Assets
 
@@ -50,8 +47,6 @@ the same filenames to update them.
 
 ## Accessibility & performance
 
-- Respects `prefers-reduced-motion` (animations become instant, smooth scroll disabled).
-- Keyboard-navigable (⌘K palette, focusable rows, Esc to close overlays).
 - WebP screenshots, self-contained assets, semantic HTML + Open Graph tags.
 
 ---
