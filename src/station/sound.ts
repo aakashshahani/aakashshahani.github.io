@@ -1,4 +1,4 @@
-/** Station sounds, all made here: no recordings. Off until the visitor turns them on. */
+/** Station sounds, all made here: no recordings. They start with the visitor's first click or key. */
 
 let ctx: AudioContext | null = null
 let out: GainNode
@@ -9,7 +9,11 @@ function start() {
   ctx = new AudioContext()
   out = ctx.createGain()
   out.gain.value = 0
-  out.connect(ctx.destination)
+  // everything goes through a limiter, so a train, a voice and thunder at once never crackle
+  const roof = ctx.createDynamicsCompressor(), trim = ctx.createGain()
+  roof.threshold.value = -8; roof.knee.value = 6; roof.ratio.value = 20; roof.attack.value = 0.002; roof.release.value = 0.18
+  trim.gain.value = 0.74 // the limiter turns itself up; this turns it back
+  out.connect(roof).connect(trim).connect(ctx.destination)
   // a tiled hall: a short, bright echo
   const len = ctx.sampleRate * 1.7
   const ir = ctx.createBuffer(2, len, ctx.sampleRate)
@@ -54,6 +58,7 @@ export function setSound(v: boolean) {
   void ctx.resume()
   out.gain.setTargetAtTime(v ? 0.8 : 0, ctx.currentTime, 0.08)
   if (!v) hush()
+  else crowd(around)
 }
 
 function tone(freq: number, at: number, dur: number, vol = 0.2, type: OscillatorType = 'sine') {
@@ -71,10 +76,10 @@ function tone(freq: number, at: number, dur: number, vol = 0.2, type: Oscillator
   o.stop(t + dur + 0.02)
 }
 
-export function tap() {
+export function tap(vol = 1) {
   if (!on) return
-  tone(1318, 0, 0.16, 0.22, 'triangle')
-  tone(2636, 0, 0.12, 0.05)
+  tone(1318, 0, 0.16, 0.22 * vol, 'triangle')
+  tone(2636, 0, 0.12, 0.05 * vol)
 }
 export function doorChime() {
   if (!on) return
@@ -163,6 +168,56 @@ const clip = (name: string) => {
   if (!c) clips.set(name, (c = fetch(`/station/voice/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).catch(() => null)))
   return c
 }
+/** How much to turn a clip up or down so that every voice is as loud as the next. */
+const levels = new WeakMap<AudioBuffer, number>()
+function level(b: AudioBuffer) {
+  let g = levels.get(b)
+  if (g) return g
+  const d = b.getChannelData(0), n = Math.floor(b.sampleRate * 0.05), loud: number[] = []
+  for (let i = 0; i + n <= d.length; i += n) { let q = 0; for (let j = i; j < i + n; j++) q += d[j] * d[j]; loud.push(q / n) }
+  loud.sort((x, y) => y - x)
+  const top = loud.slice(0, Math.max(1, loud.length >> 1))
+  g = Math.max(0.5, Math.min(2.4, 0.15 / Math.sqrt(top.reduce((x, y) => x + y, 0) / top.length + 1e-9)))
+  levels.set(b, g)
+  return g
+}
+
+/** The murmur of other people: the passers' own lines from far off, dulled, overlapping, too soft to follow. */
+const FAR = ['eaten', 'yumcha', 'rush', 'octopus', 'tea', 'late', 'fares', 'supper', 'tired', 'photo']
+let murmur: { bus: GainNode; timer: number } | null = null, around = 0
+export function crowd(vol: number) {
+  around = vol
+  if (!ctx) return
+  if (!murmur) {
+    if (!vol) return
+    const bus = ctx.createGain(), lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter()
+    bus.gain.value = 0
+    lp.type = 'lowpass'; lp.frequency.value = 1150
+    hp.type = 'highpass'; hp.frequency.value = 170
+    bus.connect(hp).connect(lp).connect(room)
+    const speak = async () => {
+      if (!on || !ctx || document.hidden || ctx.state !== 'running') return
+      const b = await clip(`say-${FAR[Math.floor(Math.random() * FAR.length)]}`)
+      if (!b || !on) return
+      const s = ctx.createBufferSource(), p = ctx.createStereoPanner(), g = ctx.createGain()
+      s.buffer = b
+      s.playbackRate.value = 0.82 + Math.random() * 0.3
+      p.pan.value = Math.random() * 1.8 - 0.9
+      g.gain.value = level(b) * (0.35 + Math.random() * 0.65)
+      s.connect(g).connect(p).connect(bus)
+      s.start()
+    }
+    murmur = { bus, timer: window.setInterval(() => { if (murmur && murmur.bus.gain.value > 0.004) void speak() }, 620) }
+  }
+  murmur.bus.gain.setTargetAtTime(vol, ctx.currentTime, 0.5)
+}
+/** The soft tock that tells people who cannot see it that an escalator is running. */
+export function tock() {
+  if (!on || !ctx) return
+  tone(880, 0, 0.05, 0.018, 'triangle')
+  tone(660, 0.01, 0.06, 0.014)
+}
+
 let calling: AudioBufferSourceNode[] = [], call = 0
 const hush = () => { call++; for (const s of calling) try { s.stop() } catch { /* not begun */ } calling = [] }
 
@@ -184,7 +239,9 @@ export async function announce(name: string, after = 0) {
     if (!b) continue
     const s = ctx.createBufferSource()
     s.buffer = b
-    s.connect(hp)
+    const even = ctx.createGain()
+    even.gain.value = level(b)
+    s.connect(even).connect(hp)
     s.start(t)
     calling.push(s)
     t += b.duration + 0.3
@@ -199,7 +256,7 @@ export async function talk(name: string, side = 0) {
   const s = ctx.createBufferSource(), p = ctx.createStereoPanner(), g = ctx.createGain()
   s.buffer = b
   p.pan.value = side * 0.6
-  g.gain.value = 0.95
+  g.gain.value = 0.95 * level(b)
   s.connect(g).connect(p).connect(room)
   s.start()
 }

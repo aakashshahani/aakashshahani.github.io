@@ -375,7 +375,7 @@ export default function StationHome() {
     const e = engine(canvas.current!)
     if (!e) { to('flat'); return }
     if (localStorage.getItem('station-sound') !== 'off') sound.ready()
-    let alive = true, raf = 0, last = 0, frames = 0
+    let alive = true, raf = 0, last = 0, frames = 0, humming = 0, tock = 0
     const sharp = new Sharpness()
     const dpr = Math.min(devicePixelRatio, 2)
     const size = () => {
@@ -400,10 +400,14 @@ export default function StationHome() {
       watch(w)
       e.step(step, hurry)
       chat(w, step)
+      // how much of other people's talk there is to hear
+      const hum = stageNow.current === 'train' ? 0.07 : { harbour: 0.13, hall: 0.3, platform: 0.2 }[e.room_ as string] ?? 0
+      if (hum !== humming) { humming = hum; sound.crowd(hum) }
+      if (e.room_ === 'hall' && (tock -= dt) < 0) { tock = 0.52; sound.tock() }
       if (e.room_ === 'harbour') { w.harbour.step(step, e.camera.position); w.out?.step(step, w.man) }
       if (e.room_ === 'hall') { w.hall?.step(step); w.hall?.face(e.camera.position); w.in_?.step(step, w.man) }
       if (e.room_ === 'platform') { w.crowd?.step(step, w.man); w.between?.step(step); w.extras?.step(step, w.man) }
-      if (e.room_ === 'hall' && w.in_) w.extras?.gates(step, w.in_, gate.current)
+      if (e.room_ === 'hall' && w.in_) w.extras?.gates(step, w.in_, gate.current, (x) => { if (stageNow.current === 'hall') sound.tap(0.34 / (1 + Math.hypot(w.man.pos.x - x, w.man.pos.z - 3.6) * 0.18)) })
       e.render()
       if (tv.current) pin(tv.current, e, rest.current)
       if (!still && !quiet) {
@@ -583,6 +587,7 @@ export default function StationHome() {
       removeEventListener('resize', size)
       removeEventListener('pointermove', lean)
       sound.harbour(false)
+      sound.crowd(0)
       e.renderer.dispose()
       // give the graphics memory back at once, unless React is only remounting onto the same canvas
       setTimeout(() => { if (!el.isConnected) e.renderer.forceContextLoss() }, 0)

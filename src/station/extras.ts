@@ -205,12 +205,13 @@ export class Extras {
   }
 
   /** The end gates open for whoever comes to them. */
-  gates(dt: number, hall: Passers, his: number) {
+  gates(dt: number, hall: Passers, his: number, beep: (x: number) => void) {
     for (const lane of [0, 4]) {
       if (lane === his) continue
       const x = (lane - 2) * 0.88
       const near = hall.all.some((q) => { const p = q.who.move.pos; return !q.still && Math.abs(p.x - x) < 0.5 && Math.abs(p.z - 2.63) < 1.15 })
       const was = this.flaps[lane]
+      if (near && !was) beep(x)
       this.flaps[lane] = THREE.MathUtils.clamp(was + (near ? dt : -dt) * 3.4, 0, 1)
       if (was !== this.flaps[lane]) this.e.setGate(lane, this.flaps[lane])
     }
