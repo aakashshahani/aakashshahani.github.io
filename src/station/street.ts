@@ -1,0 +1,211 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { sign } from './signs'
+import * as sound from './sound'
+
+/** What stands along the promenade besides the water: the old railway's clock tower at the Star Ferry
+ * end, trees and benches, and an ice cream van. +x is west. */
+const VAN = { x: 8.6, z: 7.75 }
+const TOWER = { x: 104, z: 7 }
+
+const many = (n: number, f: (i: number) => THREE.BufferGeometry) => mergeGeometries(Array.from({ length: n }, (_, i) => f(i)))!
+const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
+
+export class Street {
+  root = new THREE.Group()
+  private face: THREE.CanvasTexture
+  private hands = 0
+  private phrase = 0
+  private rest = 0
+
+  constructor() {
+    this.face = this.tower()
+    this.trees()
+    this.van()
+  }
+
+  /** The Kowloon-Canton Railway clock tower: red brick and granite, 44 metres and a rod of 7, lit from below. */
+  private tower() {
+    const g = new THREE.Group()
+    g.position.set(TOWER.x, 0, TOWER.z)
+    const lit = (c: string, brick: boolean) => new THREE.ShaderMaterial({
+      uniforms: { c: { value: new THREE.Color(c) } },
+      vertexShader: 'varying vec3 q; varying vec3 n; void main() { q = position; n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      fragmentShader: `uniform vec3 c; varying vec3 q; varying vec3 n;
+        void main() {
+          // floodlights at the foot, and more on the ledge under the clock
+          float up = 0.30 + 0.95 * exp( -max( q.y, 0.0 ) / 13.0 ) + 0.85 * exp( -max( q.y - 28.0, 0.0 ) / 7.0 ) * step( 28.0, q.y );
+          float side = 0.62 + 0.38 * abs( n.x ) + 0.12 * n.z; if ( n.y > 0.5 ) side = 0.25;
+          vec3 k = c;
+          ${brick ? 'float row = abs( fract( q.y / 1.35 ) - 0.5 ); k *= 0.90 + 0.10 * smoothstep( 0.40, 0.46, row ); float slit = step( abs( abs( n.x ) > 0.5 ? q.z : q.x ), 0.42 ) * step( 0.42, fract( q.y / 5.6 ) ) * step( fract( q.y / 5.6 ), 0.86 ) * step( q.y, 27.0 ) * step( 7.0, q.y ); k *= 1.0 - 0.86 * slit;' : ''}
+          gl_FragColor = vec4( k * vec3( 1.0, 0.84, 0.64 ) * up * side * 0.62, 1.0 );
+        }`,
+    })
+    const brick = lit('#93503f', true), granite = lit('#cbbfa9', false)
+    g.add(new THREE.Mesh(box(6, 27, 6, 0, 15, 0), brick))
+    const eight = (r0: number, r1: number, h: number, y: number) => new THREE.CylinderGeometry(r0, r1, h, 8).rotateY(Math.PI / 8).translate(0, y, 0).toNonIndexed()
+    const stone = [
+      box(7.4, 2, 7.4, 0, 1, 0), box(6.9, 4, 6.9, 0, 4, 0), box(7.2, 0.4, 7.2, 0, 6.1, 0),
+      ...[-1, 1].flatMap((x) => [-1, 1].map((z) => box(0.95, 22, 0.95, x * 2.72, 17, z * 2.72))),
+      box(7.3, 0.7, 7.3, 0, 28, 0), box(6.5, 5.2, 6.5, 0, 31, 0), box(7.7, 0.55, 7.7, 0, 33.8, 0), box(6.7, 0.7, 6.7, 0, 34.4, 0),
+    ].map((q) => q.toNonIndexed())
+    // the open belfry, its columns and dome
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; stone.push(new THREE.CylinderGeometry(0.3, 0.34, 4.4, 10).translate(Math.cos(a) * 2.25, 37, Math.sin(a) * 2.25).toNonIndexed()) }
+    stone.push(eight(1.5, 1.5, 4.4, 37), eight(2.95, 2.8, 0.6, 39.5), new THREE.SphereGeometry(2.45, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 39.7, 0).toNonIndexed(), eight(0.55, 0.7, 1.4, 42.7), new THREE.ConeGeometry(0.6, 1, 10).translate(0, 43.8, 0).toNonIndexed(), new THREE.CylinderGeometry(0.05, 0.1, 7, 6).translate(0, 47.5, 0).toNonIndexed())
+    g.add(new THREE.Mesh(mergeGeometries(stone)!, granite))
+    const face = sign(256, 256, (c) => this.clock(c)) as THREE.CanvasTexture
+    const dial = new THREE.CircleGeometry(1.95, 40)
+    const faces = [0, 1, 2, 3].map((i) => dial.clone().translate(0, 0, 3.27).rotateY((i * Math.PI) / 2).translate(0, 31, 0))
+    g.add(new THREE.Mesh(mergeGeometries(faces)!, new THREE.MeshBasicMaterial({ map: face, color: new THREE.Color(1.05, 0.98, 0.84) })))
+    this.root.add(g)
+    return face
+  }
+
+  /** The time in Hong Kong, now. */
+  private clock(c: CanvasRenderingContext2D) {
+    const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':').map(Number)
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.fillStyle = '#fff3d6'; c.fillRect(0, 0, 256, 256)
+    c.translate(128, 128)
+    c.strokeStyle = '#231a12'; c.lineWidth = 9; c.beginPath(); c.arc(0, 0, 120, 0, 7); c.stroke()
+    const line = (a: number, from: number, to: number, w: number) => { c.lineWidth = w; c.beginPath(); c.moveTo(Math.sin(a) * from, -Math.cos(a) * from); c.lineTo(Math.sin(a) * to, -Math.cos(a) * to); c.stroke() }
+    for (let i = 0; i < 12; i++) line((i / 6) * Math.PI, 84, 108, i % 3 ? 7 : 13)
+    line(((h % 12) + m / 60) * (Math.PI / 6), -14, 62, 15)
+    line(m * (Math.PI / 30), -18, 96, 9)
+  }
+
+  private trees() {
+    let seed = 77
+    const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+    const spots = [-24.5, -13.5, -2.5, 19.5, 30.5, 41.5, 52.5, 63.5]
+    const bark = new THREE.MeshStandardMaterial({ color: '#4b3c2e', roughness: 0.95 })
+    const wood: THREE.BufferGeometry[] = []
+    const LEAVES = 1100
+    const card = new THREE.BufferGeometry()
+    card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.5, 0.16, 0.07, 1, 0, 0, 0.5, -0.16, 0.07], 3))
+    card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3))
+    card.setIndex([0, 2, 1, 0, 3, 2])
+    const leaves = new THREE.InstancedMesh(card, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.8 }), spots.length * LEAVES)
+    const o = new THREE.Object3D(), tint = new THREE.Color()
+    spots.forEach((x, t) => {
+      const z = 9.2 + r() * 0.5, h = 2.7 + r() * 0.5
+      wood.push(new THREE.CylinderGeometry(0.1, 0.17, h, 9).translate(x, h / 2, z))
+      const heads: [number, number, number, number][] = []
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * 6.28 + r(), out = i ? 0.75 + r() * 0.65 : 0, up = h + 0.7 + r() * 1.1 + (i ? 0 : 0.9)
+        heads.push([x + Math.cos(a) * out, up, z + Math.sin(a) * out, 0.75 + r() * 0.35])
+        const from = new THREE.Vector3(x, h - 0.15, z), to = new THREE.Vector3(...(heads[i].slice(0, 3) as [number, number, number])), len = from.distanceTo(to)
+        wood.push(new THREE.CylinderGeometry(0.022, 0.06, len, 6).translate(0, len / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize())).translate(from.x, from.y, from.z))
+      }
+      for (let i = 0; i < LEAVES; i++) {
+        const [hx, hy, hz, size] = heads[i % 6], a = r() * 6.28, y = r() * 2 - 1, d = size * (0.55 + 0.5 * r()), k = Math.sqrt(1 - y * y)
+        o.position.set(hx + Math.cos(a) * k * d, hy + y * d * 0.72, hz + Math.sin(a) * k * d)
+        o.rotation.set(r() * 1.6 - 0.8, r() * 6.28, r() * 1.8 - 1.1)
+        o.scale.setScalar(0.15 + r() * 0.13)
+        o.updateMatrix()
+        leaves.setMatrixAt(t * LEAVES + i, o.matrix)
+        leaves.setColorAt(t * LEAVES + i, tint.setHSL(0.26 + r() * 0.06, 0.38, 0.08 + r() * 0.08))
+      }
+    })
+    leaves.computeBoundingSphere()
+    this.root.add(new THREE.Mesh(mergeGeometries(wood)!, bark), leaves)
+    // benches under them: granite ends, slats
+    const at = [-8, -2.5, 19.5, 25, 36]
+    const slats = many(at.length * 5, (i) => box(1.9, 0.045, 0.085, at[Math.floor(i / 5)], 0.46, 7.55 + (i % 5) * 0.105))
+    const ends = many(at.length * 2, (i) => box(0.16, 0.44, 0.5, at[Math.floor(i / 2)] + (i % 2 ? 0.75 : -0.75), 0.22, 7.76))
+    this.root.add(new THREE.Mesh(slats, new THREE.MeshStandardMaterial({ color: '#7a4f2c', roughness: 0.6 })), new THREE.Mesh(ends, new THREE.MeshStandardMaterial({ color: '#77736c', roughness: 0.85 })))
+  }
+
+  /** An ice cream van in red, white and blue, its hatch open to the promenade. */
+  private van() {
+    const g = new THREE.Group()
+    g.position.set(VAN.x, 0, VAN.z)
+    const paint = (c: string, rough = 0.36) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, envMapIntensity: 0.9 })
+    const glow = (c: string, k: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) })
+    // the body as a side view, pushed out to its width; the front of the van is towards -x
+    const body = (pts: [number, number][], holes: [number, number, number, number][] = []) => {
+      const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))
+      for (const [x0, x1, y0, y1] of holes) s.holes.push(new THREE.Path([[x0, y0], [x0, y1], [x1, y1], [x1, y0]].map(([x, y]) => new THREE.Vector2(x, y))))
+      return new THREE.ExtrudeGeometry(s, { depth: 1.9, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3, curveSegments: 6 }).translate(0, 0, -0.95)
+    }
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(geo, m); g.add(o); return o }
+    const white = paint('#a9a69d'), red = paint('#8a1216'), blue = paint('#0f2c66'), black = paint('#0b0c0e', 0.5)
+    add(body([[-2.62, 0.95], [-2.5, 1.25], [-2.0, 2.05], [-1.7, 2.5], [2.6, 2.5], [2.6, 0.95]], [[-0.55, 1.55, 1.28, 2.12]]), white)
+    add(body([[-2.66, 0.62], [-2.64, 0.95], [2.62, 0.95], [2.62, 0.62]]), red)
+    add(body([[-2.66, 0.32], [-2.66, 0.62], [2.62, 0.62], [2.62, 0.32]]), blue)
+    // cab windows and windscreen
+    const glass = new THREE.MeshStandardMaterial({ color: '#0a0f14', roughness: 0.06, envMapIntensity: 2.4 })
+    for (const z of [-1.012, 1.012]) { const s = new THREE.Shape([[-2.2, 1.35], [-1.82, 2.0], [-1.0, 2.0], [-1.0, 1.35]].map(([x, y]) => new THREE.Vector2(x, y))); const w = add(new THREE.ShapeGeometry(s), glass); w.position.z = z; if (z < 0) { w.material = glass.clone(); (w.material as THREE.Material).side = THREE.BackSide } }
+    const wind = add(new THREE.PlaneGeometry(1.75, 0.86), glass)
+    wind.position.set(-2.31, 1.66, 0); wind.rotation.set(0, -Math.PI / 2, 0); wind.rotateX(-0.56)
+    // wheels
+    const tyres = many(4, (i) => new THREE.CylinderGeometry(0.34, 0.34, 0.24, 24).rotateX(Math.PI / 2).translate(i % 2 ? 1.65 : -1.7, 0.34, i < 2 ? -0.9 : 0.9))
+    add(tyres, black)
+    add(many(4, (i) => new THREE.CylinderGeometry(0.17, 0.17, 0.26, 16).rotateX(Math.PI / 2).translate(i % 2 ? 1.65 : -1.7, 0.34, i < 2 ? -0.9 : 0.9)), new THREE.MeshStandardMaterial({ color: '#c8ccd0', roughness: 0.25, metalness: 1 }))
+    // inside the hatch: a lit wall, the machine, cones in their stacks
+    const wall = sign(512, 220, (c, w, h) => {
+      const k = c.createLinearGradient(0, 0, 0, h)
+      k.addColorStop(0, '#f1dcb6'); k.addColorStop(1, '#8d7a5c')
+      c.fillStyle = k; c.fillRect(0, 0, w, h)
+      // shelves with tubs, and pictures of what there is
+      c.fillStyle = 'rgba(60,45,30,.55)'; c.fillRect(20, 92, 220, 5); c.fillRect(20, 160, 220, 5)
+      ;['#c9473a', '#f4ead6', '#6b3f22', '#e2a93b', '#f4ead6', '#8fb35a', '#c9473a'].forEach((q, i) => { c.fillStyle = q; c.fillRect(28 + i * 30, 58, 24, 34); c.fillRect(28 + ((i * 3) % 7) * 30, 132, 24, 28) })
+      ;[300, 368, 436].forEach((x, i) => { c.fillStyle = '#fbf5ea'; c.fillRect(x, 46, 56, 92); c.fillStyle = '#c98a43'; c.beginPath(); c.moveTo(x + 16, 92); c.lineTo(x + 40, 92); c.lineTo(x + 28, 130); c.fill(); c.fillStyle = ['#fff3dc', '#e9a7ad', '#7b4a2a'][i]; c.strokeStyle = '#bba'; c.beginPath(); c.arc(x + 28, 82, 14, 0, 7); c.fill(); c.stroke() })
+    })
+    const back = add(new THREE.PlaneGeometry(2.3, 1.0), new THREE.MeshBasicMaterial({ map: wall, color: new THREE.Color(0.8, 0.8, 0.8) }))
+    back.position.set(0.5, 1.7, 0.86); back.rotation.y = Math.PI
+    add(box(2.3, 1.0, 0.04, 0.5, 1.7, 0.9), black)
+    for (const x of [-0.62, 1.62]) add(box(0.05, 1.0, 1.8, x, 1.7, 0), paint('#6d6252', 0.8))
+    add(box(2.3, 0.05, 1.8, 0.5, 2.18, 0), paint('#6d6252', 0.8))
+    add(box(0.62, 0.62, 0.5, -0.18, 1.58, -0.2), new THREE.MeshStandardMaterial({ color: '#d5d8da', roughness: 0.25, metalness: 0.9 }))
+    add(many(6, (i) => new THREE.ConeGeometry(0.045, 0.34, 10).rotateX(Math.PI).translate(0.68 + (i % 6) * 0.13, 1.47, -0.35)), paint('#c98a43', 0.8))
+    add(box(2.3, 0.05, 0.42, 0.5, 1.25, -1.16), new THREE.MeshStandardMaterial({ color: '#c8ccd0', roughness: 0.3, metalness: 1 }))
+    // seams, sills, bumpers, mirrors, plates, wheel arches
+    const seam = glow('#241f1c', 1)
+    add(mergeGeometries([-1, 1].flatMap((s) => [box(0.012, 1.5, 0.012, -0.86, 1.6, s * 1.003), box(0.012, 1.05, 0.012, -2.02, 1.1, s * 1.003), box(3.4, 0.012, 0.012, 0.9, 2.36, s * 1.003), box(0.16, 0.03, 0.03, -1.05, 1.2, s * 1.02)]).concat([box(0.012, 1.45, 0.012, 2.655, 1.65, 0), box(0.012, 0.012, 1.7, 2.655, 2.36, 0)]))!, seam)
+    add(mergeGeometries([box(0.14, 0.2, 2.0, -2.7, 0.4, 0), box(0.14, 0.2, 2.0, 2.68, 0.4, 0), box(0.1, 0.26, 0.05, -2.2, 1.62, -1.2), box(0.1, 0.26, 0.05, -2.2, 1.62, 1.2), box(0.03, 0.03, 0.24, -2.18, 1.5, -1.1), box(0.03, 0.03, 0.24, -2.18, 1.5, 1.1)])!, black)
+    add(many(4, (i) => new THREE.TorusGeometry(0.41, 0.055, 8, 22, Math.PI).translate(i % 2 ? 1.65 : -1.7, 0.36, i < 2 ? -0.99 : 0.99)), black)
+    add(box(0.02, 0.12, 0.52, 2.765, 0.42, 0), glow('#e8b62a', 0.7)) // yellow behind, white in front, as here
+    add(box(0.02, 0.12, 0.52, -2.785, 0.42, 0), glow('#e8e6df', 0.7))
+    // its shadow on the ground
+    const dark = sign(128, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.filter = 'blur(6px)'; c.fillStyle = '#000'; c.fillRect(11, 11, w - 22, h - 22) })
+    const under = add(new THREE.PlaneGeometry(6.4, 2.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dark, transparent: true, opacity: 0.86, depthWrite: false }))
+    under.position.y = 0.012
+    // the hatch's lid, held open, with a lamp under it
+    const lid = add(box(2.24, 0.05, 0.86, 0, 0, -0.43), red)
+    lid.position.set(0.5, 2.17, -1.0); lid.rotation.x = 0.24
+    add(box(1.9, 0.03, 0.06, 0.5, 2.13, -1.08), glow('#fff0d2', 4))
+    // the price board and the name
+    const words = sign(1024, 170, (c, w, h) => {
+      c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h)
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '700 104px "StationSong", serif'; c.fillText('軟雪糕', 290, 122)
+      c.font = '700 74px "StationSans", sans-serif'; c.fillText('Soft ice cream', 712, 112)
+    })
+    const top = add(new THREE.PlaneGeometry(3.0, 0.5), new THREE.MeshBasicMaterial({ map: words, color: new THREE.Color(1.25, 1.25, 1.25) }))
+    top.position.set(0.5, 2.82, -0.62); top.rotation.y = Math.PI
+    add(box(3.1, 0.56, 0.1, 0.5, 2.82, -0.55), blue)
+    // a cone as tall as a child on the roof's end, and the one everybody points at on the side
+    const cone = (x: number, y: number, z: number, k: number) => {
+      const c = add(new THREE.ConeGeometry(0.17 * k, 0.52 * k, 18).rotateX(Math.PI), paint('#d59548', 0.75)); c.position.set(x, y, z)
+      const swirl = add(many(4, (i) => new THREE.TorusGeometry((0.13 - i * 0.034) * k, (0.066 - i * 0.008) * k, 10, 22).rotateX(Math.PI / 2 + 0.12).translate(0, (0.29 + i * 0.085) * k, 0)), new THREE.MeshStandardMaterial({ color: '#fff6e6', roughness: 0.4, emissive: '#fff1da', emissiveIntensity: 0.22 })); swirl.position.set(x, y, z)
+    }
+    cone(-1.35, 2.98, -0.35, 1.7)
+    add(many(2, (i) => box(0.05, 0.13, 0.3, -2.69, 0.78, i ? 0.66 : -0.66)), glow('#ffe7bd', 1.6))
+    add(many(2, (i) => box(0.05, 0.22, 0.12, 2.68, 0.8, i ? 0.8 : -0.8)), glow('#ff2a1c', 1.4))
+    const l = new THREE.PointLight('#ffe2b4', 9, 7, 1.9)
+    l.position.set(0.5, 1.95, -1.55)
+    g.add(l)
+    this.root.add(g)
+  }
+
+  step(dt: number, x: number, z: number) {
+    if ((this.hands += dt) > 20) { this.hands = 0; this.clock((this.face.image as HTMLCanvasElement).getContext('2d')!); this.face.needsUpdate = true }
+    // the van plays its tune to whoever comes near, a phrase at a time, louder the nearer
+    if ((this.rest -= dt) > 0) return
+    const d = Math.hypot(x - VAN.x, z - VAN.z)
+    if (d > 11) { this.phrase = 0; return }
+    sound.danube(this.phrase, (1 - d / 12) ** 1.4)
+    this.phrase = (this.phrase + 1) % 4
+    this.rest = sound.PHRASE
+  }
+}

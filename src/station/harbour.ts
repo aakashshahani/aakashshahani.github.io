@@ -3,6 +3,7 @@ import type { Engine } from './engine'
 import { sign } from './signs'
 import { Drones } from './drones'
 import { Fireworks } from './fireworks'
+import { Street } from './street'
 import { landmarks, type Hero } from './landmarks'
 
 /**
@@ -395,7 +396,7 @@ export class Harbour {
     }
     sail(-9, 6, 10); sail(-3, 8, 14.5); sail(5.5, 5.4, 9.5)
     J.position.set(120, -2.4, -230)
-    this.root.add(F, J)
+    this.root.add(F, J, this.street.root)
   }
 
   /** The promenade: wet granite, a steel rail, lamps, and Exit J of East Tsim Sha Tsui station. */
@@ -416,9 +417,10 @@ export class Harbour {
           vec3 base = vec3( 0.16, 0.155, 0.15 ) * ( 0.72 + 0.4 * h( id ) ) * ( 0.8 + 0.4 * grain );
           float wet = smoothstep( 0.40, 0.66, n( w.xz * 0.55 ) * 0.6 + n( w.xz * 1.9 + 4.0 ) * 0.4 );
           // light: a row of lamps, and the glow of the station's way in
-          float lamp = 0.0; for ( int i = -3; i <= 3; i ++ ) { vec2 d = w.xz - vec2( float( i ) * 11.0 + 3.0, 6.4 ); lamp += 1.0 / ( 1.0 + dot( d, d ) * 0.075 ); }
+          float lamp = 0.0; float mid = clamp( floor( ( w.x - 3.0 ) / 11.0 + 0.5 ), 0.0, 8.0 ); for ( int i = -3; i <= 3; i ++ ) { vec2 d = w.xz - vec2( ( mid + float( i ) ) * 11.0 + 3.0, 6.4 ); lamp += 1.0 / ( 1.0 + dot( d, d ) * 0.075 ); }
           vec2 k = w.xz - vec2( -15.2, 1.4 ); float door = 1.0 / ( 1.0 + dot( k, k ) * 0.10 );
-          vec3 light = vec3( 1.0, 0.74, 0.47 ) * lamp * 0.42 + vec3( 0.95, 0.98, 1.0 ) * door * 0.85 + vec3( 0.05, 0.055, 0.08 );
+          vec2 v2 = w.xz - vec2( 9.1, 6.0 ); float van = 1.0 / ( 1.0 + dot( v2, v2 ) * 0.42 );
+          vec3 light = vec3( 1.0, 0.86, 0.66 ) * van * 0.7 + vec3( 1.0, 0.74, 0.47 ) * lamp * 0.42 + vec3( 0.95, 0.98, 1.0 ) * door * 0.85 + vec3( 0.05, 0.055, 0.08 );
           vec3 c = base * light * mix( 1.0, 0.5, wet );
           vec2 uv = gl_FragCoord.xy / uSize; uv.x = 1.0 - uv.x;
           vec3 v = normalize( cameraPosition - w ); float fr = 0.04 + 0.96 * pow( 1.0 - clamp( v.y, 0.0, 1.0 ), 5.0 );
@@ -429,29 +431,29 @@ export class Harbour {
           gl_FragColor = vec4( c, 1.0 );
         }`,
     })
-    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 13).rotateX(-Math.PI / 2), stone)
-    this.floor.position.set(0, 0, 3.3)
+    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(190, 13).rotateX(-Math.PI / 2), stone)
+    this.floor.position.set(50, 0, 3.3)
     g.add(this.floor)
     e.floor.push(this.floor)
     const env = (c: string, rough: number, metal = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal, envMapIntensity: 1.6 })
     const steel = env('#b9bdc2', 0.28, 1), dark = env('#16181c', 0.45, 0.4), pale = env('#8d8a84', 0.8)
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o }
-    add(new THREE.BoxGeometry(90, 0.28, 0.5), pale, 0, 0.14, -3.0)
-    add(new THREE.BoxGeometry(90, 3, 0.2), dark, 0, -1.6, -3.2)
+    add(new THREE.BoxGeometry(190, 0.28, 0.5), pale, 50, 0.14, -3.0)
+    add(new THREE.BoxGeometry(190, 3, 0.2), dark, 50, -1.6, -3.2)
     // rail
-    const rail = (y: number, r: number, m = steel) => { const o = add(new THREE.CylinderGeometry(r, r, 90, 14), m, 0, y, -2.95); o.rotation.z = Math.PI / 2 }
+    const rail = (y: number, r: number, m = steel) => { const o = add(new THREE.CylinderGeometry(r, r, 190, 14), m, 50, y, -2.95); o.rotation.z = Math.PI / 2 }
     rail(1.12, 0.036)
-    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.85, 0.09), steel, 61), M = new THREE.Matrix4()
-    for (let i = 0; i < 61; i++) posts.setMatrixAt(i, M.makeTranslation(-45 + i * 1.5, 0.7, -2.95))
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.85, 0.09), steel, 127), M = new THREE.Matrix4()
+    for (let i = 0; i < 127; i++) posts.setMatrixAt(i, M.makeTranslation(-45 + i * 1.5, 0.7, -2.95))
     g.add(posts)
     // the cables, in lengths from post to post
-    const cables = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.014, 0.014), new THREE.MeshBasicMaterial({ color: '#5b5450' }), 240)
-    for (let i = 0; i < 240; i++) cables.setMatrixAt(i, M.makeTranslation(-44.25 + (i % 60) * 1.5, 0.42 + Math.floor(i / 60) * 0.16, -2.95))
+    const cables = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.014, 0.014), new THREE.MeshBasicMaterial({ color: '#5b5450' }), 508)
+    for (let i = 0; i < 508; i++) cables.setMatrixAt(i, M.makeTranslation(-44.25 + (i % 127) * 1.5, 0.42 + Math.floor(i / 127) * 0.16, -2.95))
     g.add(cables)
     // warm strip under the handrail
-    add(new THREE.BoxGeometry(90, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc98a').multiplyScalar(1.3) }), 0, 1.078, -2.93)
+    add(new THREE.BoxGeometry(190, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc98a').multiplyScalar(1.3) }), 50, 1.078, -2.93)
     // lamps
-    for (let i = -3; i <= 3; i++) {
+    for (let i = -3; i <= 11; i++) {
       const x = i * 11 + 3
       add(new THREE.CylinderGeometry(0.055, 0.075, 5.2, 12), dark, x, 2.6, 6.6)
       add(new THREE.BoxGeometry(0.24, 0.07, 1.5), dark, x, 5.2, 6.0)
@@ -522,7 +524,7 @@ export class Harbour {
     g.add(far, new THREE.HemisphereLight('#3b3650', '#1a1410', 0.8))
     // the ground behind, a hedge, and the lit shopfronts of the dockside
     add(new THREE.PlaneGeometry(400, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0c0b0d' }), 0, -0.02, 39)
-    add(new THREE.BoxGeometry(90, 0.75, 1.1), env('#0f1a10', 0.95), 0, 0.37, 9.9)
+    add(new THREE.BoxGeometry(190, 0.75, 1.1), env('#0f1a10', 0.95), 50, 0.37, 9.9)
     // the buildings of Tsim Sha Tsui behind you: rooms with depth, not painted windows
     const hotel = rooms(4.2, 3.5, false), arcade = rooms(7.5, 6.2, true)
     const back = dice(11)
@@ -552,11 +554,13 @@ export class Harbour {
   }
 
   shells = new Fireworks()
+  street = new Street()
   /** For whoever has stamped all six stations. */
   fireworks() { if (!this.shells.points.parent) this.root.add(this.shells.points, this.shells.lamp); this.shells.start() }
 
   step(dt: number, eye: THREE.Vector3) {
     this.time.value += dt
+    this.street.step(dt, eye.x, eye.z)
     this.shells.step(dt)
     this.drones.step(dt)
     const t = this.time.value

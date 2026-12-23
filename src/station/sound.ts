@@ -80,6 +80,21 @@ export function doorChime() {
   if (!on) return
   for (let i = 0; i < 6; i++) tone(i % 2 ? 988 : 1175, i * 0.13, 0.12, 0.12, 'triangle')
 }
+/** The tune Hong Kong's ice cream vans play: The Blue Danube (Strauss, 1866), as a music box. One phrase of
+ * four; each is an upbeat and then three beats to the bar. */
+const BEAT = 0.3
+export const PHRASE = BEAT * 12
+export function danube(phrase: number, vol: number) {
+  if (!on || !ctx) return
+  // midi notes: the climb, then the two answering pairs
+  const [a, b, c, d, hi, lo] = [[62, 66, 69, 69, 81, 78], [62, 66, 69, 69, 81, 79], [61, 64, 71, 71, 83, 79], [61, 64, 71, 71, 83, 78]][phrase]
+  const notes: [number, number, number][] = [[a, 0, 1], [a, 1, 1], [b, 2, 1], [c, 3, 1], [d, 4, 2], [hi, 6, 1], [hi, 7, 1.6], [lo, 9, 1], [lo, 10, 1.6]]
+  for (const [n, at, len] of notes) {
+    const f = 440 * 2 ** ((n + 12 - 69) / 12)
+    tone(f, at * BEAT, len * BEAT * 1.5, 0.075 * vol, 'triangle')
+    tone(f * 3, at * BEAT, 0.12, 0.014 * vol)
+  }
+}
 export function chime() {
   if (!on) return
   ;[784, 988, 1175].forEach((f, i) => tone(f, i * 0.24, 0.6, 0.12))
