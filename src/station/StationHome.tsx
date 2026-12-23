@@ -1403,10 +1403,10 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
           </li>
         ))}
       </ul>
-      <h2 className="jobs">Or go outside</h2>
-      {[['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
       <h2 className="jobs">Experience</h2>
       {experience.map((x) => <p key={x.role}><b>{x.role}</b>{x.org}<span>{x.period}</span></p>)}
+      <h2 className="jobs">Or go outside</h2>
+      {[['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
     </div>
   )
 }
