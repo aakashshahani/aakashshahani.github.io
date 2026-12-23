@@ -121,6 +121,34 @@ export function band(s: Station) {
   })
 }
 
+/** The route strip over the screen in the train, with the current stop lit: 2.56 m by 0.11 m. */
+export function strip(s: Station) {
+  return sign(2560, 110, (c, w, h) => {
+    c.fillStyle = '#fdfdfb'
+    c.fillRect(0, 0, w, h)
+    const x0 = 120, x1 = w - 120
+    STATIONS.forEach((q, i) => {
+      const x = x0 + ((x1 - x0) * i) / (STATIONS.length - 1)
+      const nx = x0 + ((x1 - x0) * (i + 1)) / (STATIONS.length - 1)
+      c.fillStyle = LINES[q.line].color
+      if (i < STATIONS.length - 1) c.fillRect(x, 24, nx - x, 14)
+    })
+    STATIONS.forEach((q, i) => {
+      const x = x0 + ((x1 - x0) * i) / (STATIONS.length - 1)
+      const me = q === s
+      c.fillStyle = me ? '#ff7a1a' : '#fff'
+      c.strokeStyle = me ? '#ff7a1a' : LINES[q.line].color
+      c.lineWidth = 6
+      c.beginPath()
+      c.arc(x, 31, me ? 16 : 11, 0, 7)
+      c.fill()
+      c.stroke()
+      text(c, q.zh, x, 74, 27, SONG, INK, 700, 'center')
+      text(c, q.en, x, 98, 21, SANS, INK, 600, 'center')
+    })
+  })
+}
+
 /** Station name for a column: characters stacked, English running up the side. */
 export function column(s: Station) {
   return sign(512, 1536, (c, w, h) => {
@@ -168,24 +196,21 @@ export function hanging(s: Station, flip = false) {
   })
 }
 
-/** Next-train display, redrawn as things change. 1.5 m by 0.5 m. */
+/** Next-train display, redrawn as the train comes in. 1.5 m by 0.5 m. */
 export function board() {
   return sign(1200, 400, (c, w, h) => { c.fillStyle = '#05070b'; c.fillRect(0, 0, w, h) })
 }
-export function drawBoard(t: THREE.Texture, s: Station, eta: string, foot: string) {
+export function drawBoard(t: THREE.Texture, s: Station, eta: string) {
   ;(t.userData.redraw as (d: Draw) => void)((c, w, h) => {
     c.fillStyle = '#05070b'
     c.fillRect(0, 0, w, h)
     c.fillStyle = LINES[s.line].color
-    c.fillRect(0, 0, 26, h)
+    c.fillRect(0, 0, 30, h)
     const stops = onLine(s)
     const end = stops[stops.length - 1] === s ? stops[0] : stops[stops.length - 1]
-    text(c, end.zh, 76, 132, 104, SONG, '#fff', 700)
-    text(c, end.en, 80, 206, 58, SANS, '#cfd8e6', 500)
-    text(c, eta, w - 60, 150, 116, SANS, '#ffc35a', 600, 'right')
-    c.fillStyle = '#1b2433'
-    c.fillRect(26, 262, w - 26, 4)
-    text(c, foot, 80, 344, 56, SANS, '#8fe3b4', 500)
+    text(c, end.zh, 88, 205, 150, SONG, '#fff', 700)
+    text(c, end.en, 92, 306, 78, SANS, '#cfd8e6', 500)
+    text(c, eta, w - 60, 250, 130, SANS, '#ffc35a', 600, 'right')
   })
 }
 
@@ -207,13 +232,8 @@ export function gateSign(clock: string) {
 export function drawGate(c: CanvasRenderingContext2D, w: number, h: number, clock: string) {
   c.fillStyle = NAVY
   c.fillRect(0, 0, w, h)
-  text(c, 'Aakash Shahani', 90, 172, 158, SANS, '#fff', 600)
-  text(c, 'Software and ML engineer', 94, 262, 70, SANS, '#b9c5d6', 400)
-  const x = 2020
-  text(c, '入閘', x, 172, 128, SONG, '#fff', 700, 'center')
-  text(c, 'To trains', x, 258, 68, SANS, '#fff', 500, 'center')
-  arrow(c, x - 270, h / 2, 80, -Math.PI / 2, '#3ddc84')
-  arrow(c, x + 270, h / 2, 80, -Math.PI / 2, '#3ddc84')
+  text(c, 'Aakash Shahani', 90, 178, 172, SANS, '#fff', 600)
+  text(c, 'Software and ML engineer', 94, 268, 74, SANS, '#b9c5d6', 400)
   const [hk, tpa] = clock.split('|')
   text(c, '香港', 2960, 142, 78, SONG, '#fff', 700)
   text(c, hk, 3150, 144, 84, SANS, '#ffc35a', 600)
@@ -276,32 +296,25 @@ export function advert(s: Station) {
   const p = projects.find((x) => x.id === s.id)!
   const W = 1024, H = 990
   const paint = (pic?: HTMLImageElement): Draw => (c) => {
-    c.fillStyle = '#0b0f15'
+    const top = 800
+    c.fillStyle = s.tile
     c.fillRect(0, 0, W, H)
-    const top = 640
     if (pic) {
       const k = Math.max(W / pic.width, top / pic.height)
       c.save()
       c.beginPath(); c.rect(0, 0, W, top); c.clip()
       c.drawImage(pic, (W - pic.width * k) / 2, Math.min(0, (top - pic.height * k) * 0.35), pic.width * k, pic.height * k)
       c.restore()
-    }
+    } else text(c, s.zh, W / 2, 520, Math.min(400, 900 / s.zh.length), SONG, s.ink, 700, 'center')
     c.fillStyle = '#fdfdfb'
     c.fillRect(0, top, W, H - top)
     c.fillStyle = LINES[s.line].color
     c.fillRect(0, top, W, 14)
-    const a = text(c, s.zh, 48, top + 122, 92, SONG, INK, 700)
-    text(c, p.name, 48 + a + 30, top + 118, 76, SANS, INK, 700)
-    c.font = `500 42px ${SANS}`
-    let line = '', y = top + 196
-    for (const word of p.tagline.split(' ')) {
-      if (c.measureText(`${line} ${word}`).width > W - 96) { text(c, line, 48, y, 42, SANS, '#3a4048', 500); y += 52; line = word } else line = line ? `${line} ${word}` : word
-    }
-    text(c, line, 48, y, 42, SANS, '#3a4048', 500)
-    text(c, p.metrics[0].value, 48, H - 40, 52, SANS, LINES[s.line].color, 700)
+    const a = text(c, s.zh, 48, top + 138, 104, SONG, INK, 700)
+    text(c, p.name, 48 + a + 32, top + 134, 88, SANS, INK, 700)
   }
   const t = sign(W, H, paint())
-  img(ART[s.id]).then((pic) => (t.userData.redraw as (d: Draw) => void)(paint(pic))).catch(() => {})
+  if (ART[s.id]) img(ART[s.id]).then((pic) => (t.userData.redraw as (d: Draw) => void)(paint(pic))).catch(() => {})
   return t
 }
 

@@ -1,110 +1,67 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { currentWork, education, experience, profile, projects, publications, resumes, skills, story } from '../data/content'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { experience, profile, projects, publications, resumes, story } from '../data/content'
 import LiveTile from '../live/LiveTile'
 import { LINES, STATIONS, type Station } from './data'
 
-const ink = (s: Station) => ({ '--line-c': LINES[s.line].color }) as React.CSSProperties
+const paint = (color: string) => ({ '--line-c': color }) as CSSProperties
 
-function Links({ children }: { children: ReactNode }) {
-  return <p className="st-links">{children}</p>
-}
 const Out = ({ href, children, main }: { href: string; children: ReactNode; main?: boolean }) => (
   <a href={href} target="_blank" rel="noreferrer" className={main ? 'main' : ''}>{children}</a>
 )
+const Reach = () => (
+  <p className="st-links">
+    <a className="main" href={`mailto:${profile.email}`}>Email me</a>
+    <Out href={resumes[0].file}>Resume</Out>
+    <Out href={profile.linkedin}>LinkedIn</Out>
+    <Out href={profile.github}>GitHub</Out>
+  </p>
+)
 
-/** What the big screen in the train shows for a station. */
-export function Screen({ s }: { s: Station }) {
+/** What the big screen in the train shows: the project running, one sentence, and a way in. */
+export function Screen({ s, next, onNext, onMap }: { s: Station; next: Station; onNext: () => void; onMap: () => void }) {
+  const p = projects.find((x) => x.id === s.id)
   return (
-    <article className="st-screen" style={ink(s)} aria-labelledby="st-title">
+    <article className="st-screen" style={paint(LINES[s.line].color)} aria-labelledby="st-title">
       <header>
-        <span className="st-dot" />
         <span className="zh" lang="zh-Hant">{s.zh}</span>
-        <h2 id="st-title" tabIndex={-1}>{s.kind === 'project' ? projects.find((p) => p.id === s.id)!.name : s.en}</h2>
-        <span className="st-line">{LINES[s.line].en}</span>
+        <h2 id="st-title" tabIndex={-1}>{p ? p.name : s.en}</h2>
+        <button onClick={onMap}>Map</button>
+        <button className="nx" onClick={onNext}>Next stop: {next.en}</button>
       </header>
-      {s.kind === 'project' ? <ProjectBody id={s.id} /> : <CityBody id={s.id} />}
+      {p ? (
+        <>
+          <LiveTile id={p.id} className="st-live" />
+          <footer>
+            <p>{p.tagline}</p>
+            <div className="st-links">
+              {p.demo ? <Out href={p.demo} main>Open it</Out> : <a className="main" href={`/work/${p.id}`}>How it works</a>}
+              {p.repo && <Out href={p.repo}>Code</Out>}
+            </div>
+          </footer>
+        </>
+      ) : (
+        <City id={s.id} />
+      )}
     </article>
   )
 }
 
-function ProjectBody({ id }: { id: string }) {
-  const p = projects.find((x) => x.id === id)!
-  return (
-    <div className="st-body two">
-      <LiveTile id={id} className="st-live" />
-      <div className="st-text" data-lenis-prevent>
-        <p className="lead">{p.tagline}</p>
-        <p>{p.blurb}</p>
-        <dl>
-          {p.metrics.slice(0, 3).map((m) => (
-            <div key={m.label}><dt>{m.label}</dt><dd>{m.value}</dd></div>
-          ))}
-        </dl>
-        <p className="stack">{p.stack.join(', ')}</p>
-        <Links>
-          {p.demo && <Out href={p.demo} main>Open the live site</Out>}
-          {p.feature && <Out href={p.feature.href}>{p.feature.label}</Out>}
-          <a href={`/work/${id}`}>Read how it works</a>
-          {p.repo && <Out href={p.repo}>Code</Out>}
-        </Links>
-      </div>
-    </div>
-  )
-}
-
-function Job({ i }: { i: number }) {
-  const x = experience[i]
-  return (
-    <section>
-      <h3>{x.role}</h3>
-      <p className="where">{x.org}. {x.period}</p>
-      <ul>{x.bullets.map((b) => <li key={b}>{b}</li>)}</ul>
-    </section>
-  )
-}
-
-function CityBody({ id }: { id: string }) {
-  if (id === 'tampa')
+function City({ id }: { id: string }) {
+  if (id === 'hongkong')
     return (
-      <div className="st-body cols" data-lenis-prevent>
-        <div><p className="lead">{story.stops[2].note}</p><Job i={0} /><Job i={1} /></div>
-        <div>
-          <section>
-            <h3>{education.degree}</h3>
-            <p className="where">{education.school}. {education.period}</p>
-          </section>
-          <section>
-            <h3>Paper under review</h3>
-            <p className="where">{publications[0].title}. {publications[0].authors}. {publications[0].venue}</p>
-            <p>{currentWork.blurb}</p>
-          </section>
-          <section>
-            <h3>Hiring?</h3>
-            <p>{profile.availability}</p>
-            <Links>
-              <a className="main" href={`mailto:${profile.email}`}>Email me</a>
-              <Out href={resumes[0].file}>Resume</Out>
-              <Out href={profile.linkedin}>LinkedIn</Out>
-              <Out href={profile.github}>GitHub</Out>
-            </Links>
-          </section>
-        </div>
+      <div className="st-city">
+        <p>{story.stops[0].note}</p>
+        <ul aria-label="Languages I speak">
+          {story.languages.map((l) => <li key={l.name}>{l.native}</li>)}
+        </ul>
       </div>
     )
-  const hk = id === 'hongkong'
+  if (id === 'hyderabad') return <div className="st-city"><p>{story.stops[1].note}</p></div>
   return (
-    <div className="st-body city">
-      <p className="big">{story.stops[hk ? 0 : 1].note}</p>
-      {hk ? (
-        <>
-          <p>This station is modelled on the ones I grew up with: a different colour of tile at every stop, the name in big letters on the columns, and a train every couple of minutes.</p>
-          <ul className="langs" aria-label="Languages I speak">
-            {story.languages.map((l) => <li key={l.name}><b>{l.native}</b>{l.native !== l.name && <span>{l.name}</span>}</li>)}
-          </ul>
-        </>
-      ) : (
-        <p>{story.narrative}</p>
-      )}
+    <div className="st-city">
+      <p>{story.stops[2].note}</p>
+      <p className="small">I have a paper under review at {publications[0].venue}. I am looking for my next role.</p>
+      <Reach />
     </div>
   )
 }
@@ -119,51 +76,34 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
         <div className="top">
           <div>
             <p className="name">{profile.name}</p>
-            <p>{profile.intro}</p>
+            <p>{profile.tagline}</p>
           </div>
           {onClose && <button onClick={onClose}>Back to the station</button>}
         </div>
+        <Reach />
         {Object.values(LINES).filter((l) => l.id !== 'airport').map((l) => (
-          <section key={l.id} style={{ '--line-c': l.color } as React.CSSProperties} className="line">
-            <h2><span lang="zh-Hant">{l.zh}</span> {l.en}</h2>
+          <section key={l.id} style={paint(l.color)} className="line" aria-label={l.en}>
             <ul>
               {STATIONS.filter((s) => s.line === l.id).map((s) => {
                 const p = projects.find((x) => x.id === s.id)!
                 return (
                   <li key={s.id}>
-                    <h3><span className="zh" lang="zh-Hant">{s.zh}</span> {p.name}</h3>
+                    <h2>{p.name} <span lang="zh-Hant">{s.zh}</span></h2>
                     <p>{p.tagline}</p>
-                    <p className="num"><b>{p.metrics[0].value}</b> {p.metrics[0].label}</p>
-                    <Links>
+                    <p className="st-links">
                       {onRide && <button onClick={() => onRide(s.id)}>Ride there</button>}
-                      {p.demo && <Out href={p.demo}>Live site</Out>}
+                      {p.demo && <Out href={p.demo}>Open it</Out>}
                       <a href={`/work/${s.id}`}>How it works</a>
-                      {p.repo && <Out href={p.repo}>Code</Out>}
-                    </Links>
+                    </p>
                   </li>
                 )
               })}
             </ul>
           </section>
         ))}
-        <div className="cv">
-          <div><h2>Experience</h2><Job i={0} /><Job i={1} /></div>
-          <div>
-            <h2>Education</h2>
-            <h3>{education.degree}</h3>
-            <p className="where">{education.school}. {education.period}</p>
-            <h2>Tools</h2>
-            {skills.map((g) => <p key={g.group}><b>{g.group}:</b> {g.items.join(', ')}</p>)}
-            <h2>Contact</h2>
-            <p>{profile.availability}</p>
-            <Links>
-              <a href={`mailto:${profile.email}`}>{profile.email}</a>
-              <Out href={resumes[0].file}>Resume</Out>
-              <Out href={profile.linkedin}>LinkedIn</Out>
-              <Out href={profile.github}>GitHub</Out>
-            </Links>
-          </div>
-        </div>
+        <section id="experience" className="cv" aria-label="Experience">
+          {experience.map((x) => <p key={x.role}><b>{x.role}</b>, {x.org}. {x.period}</p>)}
+        </section>
       </div>
     </div>
   )

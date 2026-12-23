@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import * as THREE from 'three'
 import { profile, resumes } from '../data/content'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 import { useSeo } from '../lib/useSeo'
-import { onTrade } from '../world/trades'
 import { byId, STATIONS, type Station } from './data'
 import { Hall, Platform } from './dress'
 import { Engine, POSES } from './engine'
@@ -16,8 +16,9 @@ import './station.css'
 type Stage = 'loading' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
 interface World { e: Engine; hall: Hall; plat: Platform }
 
-const BAR = 46 // the strip along the bottom, in pixels
-const wait = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000))
+/** A click while something is moving hurries it along. */
+let hurry = 1
+const wait = (s: number) => during(s, () => {})
 const has3d = () => { try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false } }
 const clock = (tz: string) => new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' })
 
@@ -45,6 +46,7 @@ export default function StationHome() {
   const [next, setNext] = useState<Station | null>(null)
   const [dark, setDark] = useState(true)
   const [list, setList] = useState(false)
+  const [info, setInfo] = useState(false)
   const [noise, setNoise] = useState(false)
   const [seen, setSeen] = useState<Set<string>>(new Set())
   const [tapped, setTapped] = useState(false)
@@ -52,10 +54,10 @@ export default function StationHome() {
   const [box, setBox] = useState<React.CSSProperties>({})
   const [narrow, setNarrow] = useState(false)
   const stageNow = useRef(stage)
-  const live = useRef({ price: 0, times: [] as number[], eta: '' })
+  const eta = useRef('1 min')
   useEffect(() => { calm.current = reduced }, [reduced])
 
-  const to = useCallback((s: Stage) => { stageNow.current = s; setStage(s) }, [])
+  const to = useCallback((s: Stage) => { stageNow.current = s; hurry = 1; setStage(s) }, [])
   const place = useCallback(() => {
     const w = world.current
     if (!w) return
@@ -71,7 +73,7 @@ export default function StationHome() {
     const e = new Engine(canvas.current!)
     const dpr = Math.min(devicePixelRatio, 2)
     const size = () => {
-      e.resize(innerWidth, innerHeight - BAR, dpr)
+      e.resize(innerWidth, innerHeight, dpr)
       if (world.current) { e.step(0); place() }
     }
     const loop = (t: number) => {
@@ -82,7 +84,7 @@ export default function StationHome() {
       if (document.hidden) return
       // the screen covers nearly everything in the train: leave the graphics card to the project
       if (stageNow.current === 'train' && !e.shake && ++frames % 12) return
-      e.step(dt)
+      e.step(dt, hurry)
       world.current!.hall.step(dt)
       e.render()
       if (stageNow.current !== 'train') {
@@ -96,7 +98,7 @@ export default function StationHome() {
         if (!alive) return
         const w = (world.current = { e, hall: new Hall(e), plat: new Platform(e) })
         size()
-        e.pose(POSES.hall)
+        e.pose(calm.current ? POSES.hall : POSES.tia)
         await wait(0.4)
         e.captureAll('hall')
         e.show('hall')
@@ -105,7 +107,16 @@ export default function StationHome() {
         raf = requestAnimationFrame(loop)
         const id = location.hash.slice(1)
         if (byId(id)) void ride(id)
-        else { to('hall'); setDark(false) }
+        else {
+          setDark(false)
+          if (!calm.current) {
+            // it opens on Tia, then walks back until the whole hall is in view
+            to('moving')
+            await wait(1.5)
+            await e.go(POSES.hall, 2.6)
+          }
+          if (alive) to('hall')
+        }
       } catch (err) {
         console.error(err)
         to('flat')
@@ -126,28 +137,24 @@ export default function StationHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // clocks over the gates, and the live market on the platform's display
+  // clocks over the gates, and the display on the platform
   useEffect(() => {
-    const L = live.current
-    const off = onTrade((t) => { L.price = t.price; L.times.push(t.at) })
-    const tick = () => {
+    const t = setInterval(() => {
       const w = world.current
       if (!w) return
-      const now = performance.now()
-      while (L.times.length && L.times[0] < now - 60_000) L.times.shift()
-      if (w.e.room_ === 'platform' && w.plat.station) {
-        const btc = L.price ? `Live Bitcoin price: $${L.price.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : 'Please stand behind the doors'
-        drawBoard(w.plat.board, w.plat.station, L.eta, btc)
-      }
-      const c = `${clock('Asia/Hong_Kong')}|${clock('America/New_York')}`
-      if (w.e.room_ === 'hall' && w.hall.gate.userData.c !== c) {
-        w.hall.gate.userData.c = c
-        w.hall.gate.userData.redraw((x: CanvasRenderingContext2D, a: number, b: number) => drawGate(x, a, b, c))
-      }
-    }
-    const t = setInterval(tick, 500)
-    return () => { off(); clearInterval(t) }
+      const now = w.e.room_ === 'hall' ? `${clock('Asia/Hong_Kong')}|${clock('America/New_York')}` : `${w.plat.station.id}|${eta.current}`
+      const sign = w.e.room_ === 'hall' ? w.hall.gate : w.plat.board
+      if (sign.userData.now === now) return
+      sign.userData.now = now
+      if (w.e.room_ === 'platform') drawBoard(sign, w.plat.station, eta.current)
+      else sign.userData.redraw((x: CanvasRenderingContext2D, a: number, b: number) => drawGate(x, a, b, now))
+    }, 250)
+    return () => clearInterval(t)
   }, [])
+
+  // links from other pages (/#work, /#contact) open the list, where those things are
+  const { hash } = useLocation()
+  useEffect(() => { if (['#work', '#experience', '#journey', '#contact'].includes(hash)) setList(true) }, [hash])
 
   const cut = useCallback(async (change: () => void) => {
     setDark(true)
@@ -168,10 +175,10 @@ export default function StationHome() {
     }
     await wait(0.32)
     sound.tap()
-    const open = w.e.go(POSES.gate, 2.3)
+    const open = w.e.go(POSES.gate, 1.5)
     void swing(w.e, 0, 1, 0.45, 0.2)
     await open
-    await w.e.go(POSES.map, 2.6)
+    await w.e.go(POSES.map, 1.7)
     to('map')
     place()
   }, [cut, place, to])
@@ -192,10 +199,9 @@ export default function StationHome() {
       sound.doorChime()
       sound.announce({ yue: `下一站，${s.zh}。`, cmn: `下一站，${s.zh}。`, en: `Next station, ${s.en}.` })
       if (!calm.current) {
-        await wait(0.4)
-        sound.train(3)
+        sound.train(1.8)
         e.shake = 1
-        await wait(2.7)
+        await wait(1.8)
         e.shake = 0
       }
       plat.set(s)
@@ -207,21 +213,20 @@ export default function StationHome() {
         e.setDoors(0)
         e.captureAll('platform')
         e.show('platform')
-        e.train.position.x = calm.current ? 0 : 90
+        e.train.position.x = calm.current ? 0 : 60
         e.pose(calm.current ? POSES.inside : POSES.platform)
       })
       if (!calm.current) {
-        live.current.eta = '1 min'
+        eta.current = '1 min'
         sound.chime()
         sound.announce({ yue: '列車即將到達，請先讓車上乘客落車。', cmn: '列车即将到达，请先让车上乘客下车。', en: `The train to ${s.en} is arriving. Please let passengers exit first.` })
-        await wait(0.9)
-        live.current.eta = 'Arriving'
-        sound.train(4.2)
-        await slide(e, 90, 0, 4.2)
+        eta.current = 'Arriving'
+        sound.train(2.5)
+        await slide(e, 60, 0, 2.5)
         sound.doorChime()
-        void slideDoors(e, 0, 1, 1.5)
-        await e.go(POSES.door, 1.9)
-        await e.go(POSES.inside, 1.5)
+        void slideDoors(e, 0, 1, 1.1)
+        await e.go(POSES.door, 1.2)
+        await e.go(POSES.inside, 1.1)
         e.setDoors(0)
       }
       arrive()
@@ -247,7 +252,7 @@ export default function StationHome() {
     if (!w || stageNow.current !== 'map') return
     to('moving')
     if (calm.current) await cut(() => w.e.pose(POSES.hall))
-    else await w.e.go(POSES.hall, 3)
+    else await w.e.go(POSES.hall, 2)
     w.e.setGate(2, 0)
     setTapped(false)
     to('hall')
@@ -255,14 +260,19 @@ export default function StationHome() {
 
   const hello = (ev: React.MouseEvent) => {
     const w = world.current
+    if (stageNow.current === 'moving') hurry = 6
     if (!w || stageNow.current !== 'hall') return
     const ray = new THREE.Raycaster()
-    ray.setFromCamera(new THREE.Vector2((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / (innerHeight - BAR)) * 2), w.e.camera)
+    ray.setFromCamera(new THREE.Vector2((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2), w.e.camera)
     if (ray.intersectObject(w.hall.tia).length) {
       w.hall.pat()
       sound.woof()
       setSays('This is Tia, my dog. Dogs are not allowed on the Hong Kong subway.')
-      setTimeout(() => setSays(''), 5200)
+      if (!calm.current) void w.e.go(POSES.tia, 1.6)
+      setTimeout(() => {
+        setSays('')
+        if (stageNow.current === 'hall' && !calm.current) void w.e.go(POSES.hall, 1.8)
+      }, 5200)
     } else if (ev.clientY > innerHeight * 0.35 && Math.abs(ev.clientX / innerWidth - 0.5) < 0.16) void tapIn()
   }
 
@@ -296,7 +306,7 @@ export default function StationHome() {
       {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void ride(id)} />}
       {at && (stage === 'train' || stage === 'moving') && (
         <div className={`st-tv ${narrow ? 'full' : ''} ${next ? 'off' : ''}`} style={narrow ? undefined : box}>
-          <Screen key={at.id} s={at} />
+          <Screen key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} />
           {next && <div className="st-next" role="status"><small>下一站 Next station</small><b lang="zh-Hant">{next.zh}</b><span>{next.en}</span></div>}
         </div>
       )}
@@ -313,21 +323,21 @@ export default function StationHome() {
       )}
       {says && <p className="st-says" role="status">{says}</p>}
 
-      <nav className="st-bar" aria-label="Station">
-        <div>
-          {stage === 'train' && <button onClick={() => void toMap()}>Map</button>}
-          {stage === 'map' && <button onClick={() => void toHall()}>Entrance</button>}
-          {stage === 'train' && after && <button className="nx" onClick={() => void ride(after.id)}>Next stop: {after.en}</button>}
-          {(stage === 'hall' || stage === 'map') && <button onClick={() => setList(true)}>All projects on one page</button>}
-        </div>
-        <div>
-          <a href={resumes[0].file} target="_blank" rel="noreferrer">Resume</a>
-          <a href={profile.github} target="_blank" rel="noreferrer">GitHub</a>
-          <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
-          <a href={`mailto:${profile.email}`}>Email</a>
-          <button aria-pressed={noise} onClick={() => { sound.setSound(!noise); setNoise(!noise) }}>{noise ? 'Sound on' : 'Sound off'}</button>
-        </div>
-      </nav>
+      {stage !== 'loading' && (
+        <nav className="st-exit" aria-label="Resume and contact" onKeyDown={(ev) => { if (ev.key === 'Escape' && info) { ev.stopPropagation(); setInfo(false) } }}>
+          <button className="sign" aria-expanded={info} onClick={() => setInfo(!info)}><b lang="zh-Hant">出</b><span>Resume and contact</span></button>
+          {info && (
+            <ul>
+              <li><a href={resumes[0].file} target="_blank" rel="noreferrer">Resume</a></li>
+              <li><a href={`mailto:${profile.email}`}>Email</a></li>
+              <li><a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
+              <li><a href={profile.github} target="_blank" rel="noreferrer">GitHub</a></li>
+              <li><button onClick={() => { setInfo(false); setList(true) }}>Projects as a list</button></li>
+              <li><button aria-pressed={noise} onClick={() => { sound.setSound(!noise); setNoise(!noise) }}>{noise ? 'Turn sound off' : 'Turn sound on'}</button></li>
+            </ul>
+          )}
+        </nav>
+      )}
       {list && <Directory onClose={() => setList(false)} onRide={(id) => void ride(id)} />}
     </main>
   )
@@ -351,11 +361,13 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
 /** Run something every frame for a while. */
 function during(secs: number, f: (k: number) => void) {
   return new Promise<void>((ok) => {
-    const t0 = performance.now()
+    let last = performance.now(), k = 0
     const go = () => {
-      const k = Math.min(1, (performance.now() - t0) / 1000 / secs)
+      const now = performance.now()
+      k = Math.min(1, k + ((now - last) / 1000 / secs) * hurry)
+      last = now
       f(k)
-      if (k < 1) requestAnimationFrame(go)
+      if (k < 1) setTimeout(go, 12)
       else ok()
     }
     go()

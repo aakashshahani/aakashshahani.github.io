@@ -18,18 +18,18 @@ const AT: Record<string, [number, number, 'n' | 's' | 'e' | 'w']> = {
   pokersim: [900, 260, 'n'],
   splatforge: [1200, 260, 'n'],
   highwater: [1500, 260, 'n'],
-  hongkong: [400, 900, 's'],
-  hyderabad: [890, 900, 's'],
-  tampa: [1380, 900, 's'],
+  hongkong: [400, 866, 's'],
+  hyderabad: [890, 866, 's'],
+  tampa: [1380, 866, 's'],
 }
 
-const PATHS: Record<LineId, string> = {
+export const PATHS: Record<LineId, string> = {
   trading: 'M150 330H520',
   data: 'M520 330V545Q520 560 531 571L679 719Q690 730 705 730',
   ml: 'M690 730H1215Q1230 730 1241 719L1430 530',
   agents: 'M1430 530L1400 500Q1390 490 1375 490H1145Q1130 490 1119 479L900 260',
   sim: 'M900 260H1560',
-  airport: 'M340 900H1440',
+  airport: 'M340 866H1440',
 }
 
 
@@ -67,12 +67,12 @@ export function mapSvg({ here, live = false, visited = new Set<string>(), fonts 
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MAP_W} ${MAP_H}" width="${MAP_W}" height="${MAP_H}" ${live ? 'role="group" aria-label="Map of projects. Each station is a project."' : ''}>${fonts ? `<style>${fonts}</style>` : ''}
 <rect width="${MAP_W}" height="${MAP_H}" fill="#fbfbf8"/>
-<path d="M0 812C250 776 420 836 700 818S1180 772 1420 806S1700 800 ${MAP_W} 780V872C1600 850 1440 872 1240 862S760 880 520 868S160 850 0 874Z" fill="#cfe3ec"/>
+<path transform="translate(0 -26)" d="M0 812C250 776 420 836 700 818S1180 772 1420 806S1700 800 ${MAP_W} 780V872C1600 850 1440 872 1240 862S760 880 520 868S160 850 0 874Z" fill="#cfe3ec"/>
 <rect width="${MAP_W}" height="104" fill="#16202e"/>
 <text x="48" y="66" font-family="StationSong,serif" font-weight="700" font-size="46" fill="#fff">路綫圖</text>
 <text x="206" y="64" font-family="StationSans,sans-serif" font-weight="600" font-size="37" fill="#fff">System map</text>
-<text x="${MAP_W - 48}" y="64" text-anchor="end" font-family="StationSans,sans-serif" font-weight="400" font-size="29" fill="#cbd5e1">Every station is something I built. Pick one to ride there.</text>
+<text x="${MAP_W - 48}" y="64" text-anchor="end" font-family="StationSans,sans-serif" font-weight="400" font-size="29" fill="#cbd5e1">Pick a stop</text>
 ${lines}${trains}
-${badge('trading', 60, 208)}${badge('data', 565, 420)}${badge('ml', 850, 610)}${badge('agents', 1150, 380)}${badge('sim', 1545, 290)}${badge('airport', 60, 868)}
+${badge('trading', 60, 208)}${badge('data', 565, 420)}${badge('ml', 850, 610)}${badge('agents', 1150, 380)}${badge('sim', 1545, 290)}${badge('airport', 60, 834)}
 ${stops}</svg>`
 }
