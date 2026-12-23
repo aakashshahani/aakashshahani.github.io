@@ -1,6 +1,6 @@
 /** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
 
-type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market'
+type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market' | 'court'
 export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string }
 
 export const CHATTER: Line[] = [
@@ -51,6 +51,14 @@ export const TREAT: Record<'thanks' | 'pal-finally' | 'pal-best', Line> = {
   thanks: { id: 'thanks', yue: '多謝晒！三個雪糕！', en: 'Many thanks! Three ice creams!', woman: false, where: [] },
   'pal-finally': { id: 'pal-finally', yue: '', en: 'Took you long enough. Thanks, man!', woman: false, where: [] },
   'pal-best': { id: 'pal-best', yue: '', en: 'Okay. You are the best.', woman: false, where: [] },
+}
+
+/** What his friend thinks of the shot. */
+export const SHOT: Record<'in' | 'three' | 'run' | 'out', Line> = {
+  in: { id: 'pal-in', yue: '', en: 'Nice one!', woman: false, where: [] },
+  three: { id: 'pal-three', yue: '', en: 'From there? No way!', woman: false, where: [] },
+  run: { id: 'pal-run', yue: '', en: 'Okay, now you are just showing off.', woman: false, where: [] },
+  out: { id: 'pal-out', yue: '', en: 'Nobody saw that. Go again.', woman: false, where: [] },
 }
 
 /** What a stall says when he orders. */

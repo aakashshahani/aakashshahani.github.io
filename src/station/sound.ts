@@ -407,6 +407,29 @@ export function drum(what: number, near: number) {
     n.start(t); n.stop(t + 0.45)
   }
 }
+/** A basketball: on the ground, the rim, the board, or through the net. */
+export function ball(what: 'floor' | 'rim' | 'board' | 'net', how: number) {
+  if (!on || !ctx) return
+  const t = ctx.currentTime, g = ctx.createGain(), v = 0.12 + how * 0.55
+  g.connect(room)
+  if (what === 'net') {
+    const n = noise(), q = ctx.createBiquadFilter()
+    q.type = 'bandpass'; q.Q.value = 0.8; q.frequency.setValueAtTime(5200, t); q.frequency.exponentialRampToValueAtTime(1500, t + 0.24)
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3)
+    n.connect(q).connect(g); n.start(t); n.stop(t + 0.32)
+    return
+  }
+  const notes = { floor: [[118, 1, 0.13], [232, 0.4, 0.07]], board: [[176, 0.9, 0.12], [410, 0.35, 0.08]], rim: [[528, 0.4, 0.5], [1290, 0.2, 0.36], [2210, 0.1, 0.22]] }[what]
+  for (const [hz, k, secs] of notes) {
+    const o = ctx.createOscillator(), a = ctx.createGain()
+    o.frequency.setValueAtTime(hz * (what === 'floor' ? 1.5 : 1), t); o.frequency.exponentialRampToValueAtTime(hz, t + 0.03)
+    a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(k * v, t + 0.003); a.gain.exponentialRampToValueAtTime(0.0001, t + secs)
+    o.connect(a).connect(g); o.start(t); o.stop(t + secs + 0.02)
+  }
+  const n = noise(), q = ctx.createBiquadFilter(), a = ctx.createGain()
+  q.type = 'lowpass'; q.frequency.value = what === 'rim' ? 3400 : 1300; a.gain.setValueAtTime(v * 0.5, t); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.03)
+  n.connect(q).connect(a).connect(g); n.start(t); n.stop(t + 0.04)
+}
 /** Sticks shaken in a bamboo cup, then one on the floor. */
 export function rattle() {
   if (!on || !ctx) return

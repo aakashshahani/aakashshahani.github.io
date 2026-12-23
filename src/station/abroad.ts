@@ -10,13 +10,14 @@ import type { Traffic } from './traffic'
 import type { Ferry } from './ferry'
 import type { Airliner } from './above'
 import type { Market } from './market'
+import type { Court } from './court'
 import { STOPS } from './stands'
 import { poster } from './signs'
 import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak' | 'market'
+export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -31,6 +32,7 @@ export class Abroad {
   ferry!: Ferry
   peak!: Peak
   market!: Market
+  court!: Court
   spots: Partial<Record<Far, Spot>> = {}
   private coming: Partial<Record<Far, Promise<Spot>>> = {}
   private e: Engine
@@ -43,7 +45,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -139,6 +141,55 @@ export class Abroad {
     const drummer = people.all[people.all.length - 2]
     this.strokes = (dt) => drummer.who.drumming(SKIN, dt)
     return this.open('market', m.root, { ground: m.ground, start: m.start, room: room(-2, 2.2, 0), people })
+  }
+
+  private async roof() {
+    const { Court } = await import('./court')
+    const c = this.court = new Court(this.e)
+    await c.build()
+    c.onHit = (what, how) => { if (this.e.room_ === 'court') sound.ball(what, how) }
+    const [a, b] = c.seats
+    const people = new Passers(this.crowd, [
+      { who: 8, stops: [[2.5, -7.2, 'stand', 0, -0.35]], rest: 'idle', friend: true },
+      { who: 9, stops: [[-5.6, -5.4, 'stand', 0, 0.9]], rest: 'idle', does: ['look', 'talk'], friend: true },
+      { who: 2, stops: [[a.x, a.z, 'stand', 0, a.face]], rest: 'fsit', does: ['flook', 'fhair'] },
+      { who: 5, stops: [[b.x, b.z, 'stand', 0, b.face]], rest: 'sit', does: ['think', 'scratch'] },
+    ])
+    return this.open('court', c.root, { ground: c.ground, start: c.start, room: room(0, 2.4, -1), people })
+  }
+  private hold = new THREE.Vector3()
+  private up = 0
+  private hop = 9
+  /** Take aim, or let go. */
+  shoot() {
+    const { man, court } = this
+    if (court.state === 'held') man.stop()
+    if (court.state === 'aim') this.hop = 0
+    court.press(man.pos)
+    if (court.state !== 'air') this.hop = 9
+  }
+  /** The ball under his arm as he walks, over his head when he aims, and on its way when he lets go. */
+  private play(dt: number) {
+    const { man, court: c } = this, pal = this.spots.court!.people.all[0].who, m = man.move
+    if (c.state === 'aim' && man.moving) c.drop()
+    const aiming = c.state === 'aim', gone = c.state === 'air' || c.state === 'back'
+    this.hop += dt
+    this.up += ((aiming || this.hop < 0.55 ? 1 : 0) - this.up) * (1 - Math.exp(-dt * 11))
+    if (aiming || this.hop < 1.6) { // face the hoop, and look at it
+      const to = Math.atan2(-man.pos.x, -8 - man.pos.z), by = (q: number) => Math.atan2(Math.sin(to - q), Math.cos(to - q)) * (1 - Math.exp(-dt * 8))
+      m.heading += by(m.heading); man.view += by(man.view); man.tilt += (-0.16 - man.tilt) * (1 - Math.exp(-dt * 4)); man.settled = 0
+    }
+    const jump = this.hop < 0.62 ? Math.sin((this.hop / 0.62) * Math.PI) * 0.2 : 0
+    man.root.position.y = man.pos.y + jump
+    const { side, ahead } = man.way(), low = this.hold.copy(man.pos).addScaledVector(side, -0.30).addScaledVector(ahead, 0.13).setY(man.pos.y + 1.0)
+    const high = low.clone().copy(man.pos).addScaledVector(ahead, 0.24).addScaledVector(side, -0.05).setY(man.pos.y + 2.0 + jump)
+    low.lerp(high, this.up)
+    c.step(dt, man.pos, this.hold, this.spots.court!.people.all.map((p) => p.who.move.pos), pal.move.pos)
+    if (!gone || this.up > 0.05) {
+      const b = gone ? this.hold.clone().addScaledVector(ahead, 0.12).setY(this.hold.y + 0.06) : c.ball.position
+      man.reach(1, b.clone().addScaledVector(side, -0.09).addScaledVector(ahead, -0.05 * this.up).setY(b.y - 0.05 - 0.05 * this.up), gone ? this.up : 1)
+      if (this.up > 0.03) man.reach(0, b.clone().addScaledVector(side, 0.12), this.up)
+    } else if (c.state === 'back' && c.near(this.hold) < 1.6) for (const i of [0, 1]) man.reach(i, this.hold.clone().addScaledVector(side, i ? -0.1 : 0.16), 0.7)
   }
 
   private async hill() {
@@ -273,6 +324,7 @@ export class Abroad {
       this.ferry.traffic(this.harbour.ferry, this.harbour.junk, this.across)
       this.ferry.step(dt, this.across, cam)
     } else if (r === 'peak') this.peak.step(dt, cam)
+    else if (r === 'court') this.play(dt)
     else if (r === 'market') {
       this.market.step(dt, cam)
       this.strokes?.(dt)

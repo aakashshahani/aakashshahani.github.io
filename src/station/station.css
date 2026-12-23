@@ -217,6 +217,9 @@
 .st-acts { position: absolute; right: clamp(16px, 4vw, 44px); bottom: 34px; z-index: 20; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .st-acts button { padding: 14px 20px; border: 0; border-radius: 4px; background: #2a3550; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
 .st-acts button:hover { background: #384668; }
+.st-meter { position: absolute; left: 50%; bottom: 112px; width: min(420px, 78vw); height: 22px; transform: translateX(-50%); background: #0d1420e6; border: 2px solid #fff; border-radius: 4px; overflow: hidden; }
+.st-meter i { position: absolute; top: 0; bottom: 0; left: calc(var(--a, .65) * 100%); width: calc(var(--w, .1) * 100%); background: #2fc46b; }
+.st-meter b { position: absolute; top: 0; bottom: 0; left: calc(var(--p, 0) * 100%); width: 5px; margin-left: -2px; background: #ffc23a; }
 .st-acts button.main { background: var(--amber, #ffc15a); color: #1c1a16; }
 .st-acts button.main:hover { background: #ffd07e; }
 .st-keys.up { bottom: 104px; }
