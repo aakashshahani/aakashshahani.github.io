@@ -1,0 +1,367 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import * as THREE from 'three'
+import { profile, resumes } from '../data/content'
+import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
+import { useSeo } from '../lib/useSeo'
+import { onTrade } from '../world/trades'
+import { byId, STATIONS, type Station } from './data'
+import { Hall, Platform } from './dress'
+import { Engine, POSES } from './engine'
+import { mapSvg } from './map'
+import { Directory, Screen } from './Panels'
+import { drawBoard, drawGate, loadFonts } from './signs'
+import * as sound from './sound'
+import './station.css'
+
+type Stage = 'loading' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
+interface World { e: Engine; hall: Hall; plat: Platform }
+
+const BAR = 46 // the strip along the bottom, in pixels
+const wait = (s: number) => new Promise<void>((r) => setTimeout(r, s * 1000))
+const has3d = () => { try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false } }
+const clock = (tz: string) => new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' })
+
+/** Where a flat rectangle in the world lands on the page. */
+function onPage(e: Engine, [x0, y0, x1, y1, z]: number[]) {
+  const c = e.canvas.getBoundingClientRect()
+  const p = (x: number, y: number) => {
+    const v = new THREE.Vector3(x, y, z).project(e.camera)
+    return [((v.x + 1) / 2) * c.width, ((1 - v.y) / 2) * c.height]
+  }
+  const [l, t] = p(x0, y1), [r, b] = p(x1, y0)
+  return { left: l, top: t, width: r - l, height: b - t }
+}
+const MAP_AT = [-2.118, 0.62, 2.118, 3.0, -8.93]
+const SCREEN_AT = [-1.24, 0.72, 1.24, 2.12, -2.93]
+
+export default function StationHome() {
+  useSeo(`${profile.name}, ${profile.role}`, profile.intro)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const world = useRef<World | null>(null)
+  const reduced = usePrefersReducedMotion()
+  const calm = useRef(reduced)
+  const [stage, setStage] = useState<Stage>('loading')
+  const [at, setAt] = useState<Station | null>(null)
+  const [next, setNext] = useState<Station | null>(null)
+  const [dark, setDark] = useState(true)
+  const [list, setList] = useState(false)
+  const [noise, setNoise] = useState(false)
+  const [seen, setSeen] = useState<Set<string>>(new Set())
+  const [tapped, setTapped] = useState(false)
+  const [says, setSays] = useState('')
+  const [box, setBox] = useState<React.CSSProperties>({})
+  const [narrow, setNarrow] = useState(false)
+  const stageNow = useRef(stage)
+  const live = useRef({ price: 0, times: [] as number[], eta: '' })
+  useEffect(() => { calm.current = reduced }, [reduced])
+
+  const to = useCallback((s: Stage) => { stageNow.current = s; setStage(s) }, [])
+  const place = useCallback(() => {
+    const w = world.current
+    if (!w) return
+    w.e.camera.updateMatrixWorld()
+    setNarrow(innerWidth < 820 || innerHeight < 520)
+    setBox(onPage(w.e, stageNow.current === 'map' ? MAP_AT : SCREEN_AT))
+  }, [])
+
+  // the building
+  useEffect(() => {
+    if (!has3d()) { to('flat'); return }
+    let alive = true, raf = 0, last = 0, slow = 0, frames = 0
+    const e = new Engine(canvas.current!)
+    const dpr = Math.min(devicePixelRatio, 2)
+    const size = () => {
+      e.resize(innerWidth, innerHeight - BAR, dpr)
+      if (world.current) { e.step(0); place() }
+    }
+    const loop = (t: number) => {
+      raf = requestAnimationFrame(loop)
+      const dt = Math.min(0.05, (t - last) / 1000 || 0.016)
+      const real = t - last
+      last = t
+      if (document.hidden) return
+      // the screen covers nearly everything in the train: leave the graphics card to the project
+      if (stageNow.current === 'train' && !e.shake && ++frames % 12) return
+      e.step(dt)
+      world.current!.hall.step(dt)
+      e.render()
+      if (stageNow.current !== 'train') {
+        slow = real > 26 ? slow + 1 : Math.max(0, slow - 1)
+        if (slow > 45 && e.scale > 0.5) { e.scale = Math.max(0.5, e.scale - 0.15); slow = 0; size() }
+      }
+    }
+    void (async () => {
+      try {
+        await Promise.all([e.load(), e.loadHall(), loadFonts()])
+        if (!alive) return
+        const w = (world.current = { e, hall: new Hall(e), plat: new Platform(e) })
+        size()
+        e.pose(POSES.hall)
+        await wait(0.4)
+        e.captureAll('hall')
+        e.show('hall')
+        if (import.meta.env.DEV) Object.assign(window, { __st: { ...w, byId, POSES, ready: true } })
+        if (!alive) return
+        raf = requestAnimationFrame(loop)
+        const id = location.hash.slice(1)
+        if (byId(id)) void ride(id)
+        else { to('hall'); setDark(false) }
+      } catch (err) {
+        console.error(err)
+        to('flat')
+      }
+    })()
+    const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse') e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
+    addEventListener('resize', size)
+    addEventListener('pointermove', lean)
+    return () => {
+      alive = false
+      cancelAnimationFrame(raf)
+      removeEventListener('resize', size)
+      removeEventListener('pointermove', lean)
+      e.renderer.dispose()
+      world.current = null
+    }
+    // the building is put up once
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // clocks over the gates, and the live market on the platform's display
+  useEffect(() => {
+    const L = live.current
+    const off = onTrade((t) => { L.price = t.price; L.times.push(t.at) })
+    const tick = () => {
+      const w = world.current
+      if (!w) return
+      const now = performance.now()
+      while (L.times.length && L.times[0] < now - 60_000) L.times.shift()
+      if (w.e.room_ === 'platform' && w.plat.station) {
+        const btc = L.price ? `Live Bitcoin price: $${L.price.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : 'Please stand behind the doors'
+        drawBoard(w.plat.board, w.plat.station, L.eta, btc)
+      }
+      const c = `${clock('Asia/Hong_Kong')}|${clock('America/New_York')}`
+      if (w.e.room_ === 'hall' && w.hall.gate.userData.c !== c) {
+        w.hall.gate.userData.c = c
+        w.hall.gate.userData.redraw((x: CanvasRenderingContext2D, a: number, b: number) => drawGate(x, a, b, c))
+      }
+    }
+    const t = setInterval(tick, 500)
+    return () => { off(); clearInterval(t) }
+  }, [])
+
+  const cut = useCallback(async (change: () => void) => {
+    setDark(true)
+    await wait(0.38)
+    change()
+    await wait(0.08)
+    setDark(false)
+  }, [])
+
+  const tapIn = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'hall') return
+    to('moving')
+    setTapped(true)
+    if (calm.current) {
+      await cut(() => { w.e.pose(POSES.map); to('map'); place() })
+      return
+    }
+    await wait(0.32)
+    sound.tap()
+    const open = w.e.go(POSES.gate, 2.3)
+    void swing(w.e, 0, 1, 0.45, 0.2)
+    await open
+    await w.e.go(POSES.map, 2.6)
+    to('map')
+    place()
+  }, [cut, place, to])
+
+  const ride = useCallback(async (id: string) => {
+    const w = world.current
+    const s = byId(id)
+    if (!w || !s || stageNow.current === 'moving') return
+    const { e, plat } = w
+    const inside = stageNow.current === 'train'
+    to('moving')
+    setList(false)
+    history.replaceState(null, '', `#${id}`)
+    setNext(s)
+    const arrive = () => { setAt(s); setSeen((v) => new Set(v).add(id)) }
+    if (inside) {
+      // already on board: the doors shut and the train runs to the next stop
+      sound.doorChime()
+      sound.announce({ yue: `下一站，${s.zh}。`, cmn: `下一站，${s.zh}。`, en: `Next station, ${s.en}.` })
+      if (!calm.current) {
+        await wait(0.4)
+        sound.train(3)
+        e.shake = 1
+        await wait(2.7)
+        e.shake = 0
+      }
+      plat.set(s)
+      e.captureAll('platform')
+      arrive()
+    } else {
+      await cut(() => {
+        plat.set(s)
+        e.setDoors(0)
+        e.captureAll('platform')
+        e.show('platform')
+        e.train.position.x = calm.current ? 0 : 90
+        e.pose(calm.current ? POSES.inside : POSES.platform)
+      })
+      if (!calm.current) {
+        live.current.eta = '1 min'
+        sound.chime()
+        sound.announce({ yue: '列車即將到達，請先讓車上乘客落車。', cmn: '列车即将到达，请先让车上乘客下车。', en: `The train to ${s.en} is arriving. Please let passengers exit first.` })
+        await wait(0.9)
+        live.current.eta = 'Arriving'
+        sound.train(4.2)
+        await slide(e, 90, 0, 4.2)
+        sound.doorChime()
+        void slideDoors(e, 0, 1, 1.5)
+        await e.go(POSES.door, 1.9)
+        await e.go(POSES.inside, 1.5)
+        e.setDoors(0)
+      }
+      arrive()
+    }
+    setNext(null)
+    to('train')
+    e.step(0)
+    place()
+    requestAnimationFrame(() => document.getElementById('st-title')?.focus({ preventScroll: true }))
+  }, [cut, place, to])
+
+  const toMap = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current === 'moving') return
+    to('moving')
+    setAt(null)
+    history.replaceState(null, '', location.pathname)
+    await cut(() => { w.e.show('hall'); w.e.pose(POSES.map); to('map'); place() })
+  }, [cut, place, to])
+
+  const toHall = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'map') return
+    to('moving')
+    if (calm.current) await cut(() => w.e.pose(POSES.hall))
+    else await w.e.go(POSES.hall, 3)
+    w.e.setGate(2, 0)
+    setTapped(false)
+    to('hall')
+  }, [cut, to])
+
+  const hello = (ev: React.MouseEvent) => {
+    const w = world.current
+    if (!w || stageNow.current !== 'hall') return
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / (innerHeight - BAR)) * 2), w.e.camera)
+    if (ray.intersectObject(w.hall.tia).length) {
+      w.hall.pat()
+      sound.woof()
+      setSays('This is Tia, my dog. Dogs are not allowed on the Hong Kong subway.')
+      setTimeout(() => setSays(''), 5200)
+    } else if (ev.clientY > innerHeight * 0.35 && Math.abs(ev.clientX / innerWidth - 0.5) < 0.16) void tapIn()
+  }
+
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || list) return
+      if (stageNow.current === 'train') void toMap()
+      else if (stageNow.current === 'map') void toHall()
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [list, toHall, toMap])
+
+  const svg = useMemo(() => ({ __html: mapSvg({ live: true, visited: seen }) }), [seen])
+  const pick = (el: EventTarget) => { const id = (el as Element).closest?.('.stop')?.getAttribute('data-id'); if (id) void ride(id) }
+  const after = at ? STATIONS[(STATIONS.indexOf(at) + 1) % STATIONS.length] : null
+
+  if (stage === 'flat') return <main className="st-flat"><h1 className="sr-only">{profile.name}, {profile.role}</h1><Directory /></main>
+  return (
+    <main className="st" data-stage={stage}>
+      <h1 className="sr-only">{profile.name}, {profile.role}</h1>
+      <canvas ref={canvas} onClick={hello} aria-label="A Hong Kong subway station. Tia the dog is lying on a bench by the ticket gates." role="img" />
+
+      {stage === 'map' && !narrow && (
+        <div
+          className="st-map" style={box} dangerouslySetInnerHTML={svg}
+          onClick={(ev) => pick(ev.target)}
+          onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(ev.target) } }}
+        />
+      )}
+      {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void ride(id)} />}
+      {at && (stage === 'train' || stage === 'moving') && (
+        <div className={`st-tv ${narrow ? 'full' : ''} ${next ? 'off' : ''}`} style={narrow ? undefined : box}>
+          <Screen key={at.id} s={at} />
+          {next && <div className="st-next" role="status"><small>下一站 Next station</small><b lang="zh-Hant">{next.zh}</b><span>{next.en}</span></div>}
+        </div>
+      )}
+
+      <div className={`st-dark ${dark ? 'on' : ''}`} aria-hidden>
+        {stage === 'loading' && <div className="st-load"><i /><span>Opening the station</span></div>}
+      </div>
+
+      {stage === 'hall' && (
+        <button className={`st-card ${tapped ? 'go' : ''}`} onClick={() => void tapIn()}>
+          <span className="face"><b lang="zh-Hant">通行證</b><i>Day pass</i><em>14 stops</em></span>
+          <span className="say">Tap in</span>
+        </button>
+      )}
+      {says && <p className="st-says" role="status">{says}</p>}
+
+      <nav className="st-bar" aria-label="Station">
+        <div>
+          {stage === 'train' && <button onClick={() => void toMap()}>Map</button>}
+          {stage === 'map' && <button onClick={() => void toHall()}>Entrance</button>}
+          {stage === 'train' && after && <button className="nx" onClick={() => void ride(after.id)}>Next stop: {after.en}</button>}
+          {(stage === 'hall' || stage === 'map') && <button onClick={() => setList(true)}>All projects on one page</button>}
+        </div>
+        <div>
+          <a href={resumes[0].file} target="_blank" rel="noreferrer">Resume</a>
+          <a href={profile.github} target="_blank" rel="noreferrer">GitHub</a>
+          <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+          <a href={`mailto:${profile.email}`}>Email</a>
+          <button aria-pressed={noise} onClick={() => { sound.setSound(!noise); setNoise(!noise) }}>{noise ? 'Sound on' : 'Sound off'}</button>
+        </div>
+      </nav>
+      {list && <Directory onClose={() => setList(false)} onRide={(id) => void ride(id)} />}
+    </main>
+  )
+}
+
+function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) => void }) {
+  return (
+    <div className="st-strip" data-lenis-prevent>
+      <h2><span lang="zh-Hant">路綫圖</span> Pick a stop</h2>
+      <ul>
+        {STATIONS.map((s) => (
+          <li key={s.id} data-line={s.line}>
+            <button onClick={() => onPick(s.id)}><b lang="zh-Hant">{s.zh}</b><span>{s.en}</span>{seen.has(s.id) && <i>visited</i>}</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Run something every frame for a while. */
+function during(secs: number, f: (k: number) => void) {
+  return new Promise<void>((ok) => {
+    const t0 = performance.now()
+    const go = () => {
+      const k = Math.min(1, (performance.now() - t0) / 1000 / secs)
+      f(k)
+      if (k < 1) requestAnimationFrame(go)
+      else ok()
+    }
+    go()
+  })
+}
+/** A braking train: full speed at first, then an even slow-down to a stop. */
+const slide = (e: Engine, a: number, b: number, secs: number) => during(secs, (k) => { e.train.position.x = b + (a - b) * (1 - k) ** 2.1 })
+const slideDoors = (e: Engine, a: number, b: number, secs: number) => during(secs, (k) => e.setDoors(a + (b - a) * k))
+const swing = async (e: Engine, a: number, b: number, secs: number, delay: number) => { await wait(delay); await during(secs, (k) => e.setGate(2, a + (b - a) * k)) }
