@@ -4,10 +4,10 @@ import { breath } from './night'
 /** The Buddha, modelled as one continuous form: rounded shapes run together the way clay is, and then a skin
  * is laid over it. Metres; he sits on y = 0 and faces +z. */
 
-type V = [number, number, number]
-const ball = (x: number, y: number, z: number, c: V, r: V) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k = Math.sqrt(a * a + b * b + d * d), g = Math.sqrt((a / r[0]) ** 2 + (b / r[1]) ** 2 + (d / r[2]) ** 2); return g < 1e-6 ? -Math.min(...r) : (k * (k - 1)) / g }
-const limb = (x: number, y: number, z: number, a: V, b: V, r: number, q: number) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], h = Math.max(0, Math.min(1, (px * ux + py * uy + pz * uz) / (ux * ux + uy * uy + uz * uz))); return Math.hypot(px - ux * h, py - uy * h, pz - uz * h) - (r + (q - r) * h) }
-const join = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25 }
+export type V = [number, number, number]
+export const ball = (x: number, y: number, z: number, c: V, r: V) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k = Math.sqrt(a * a + b * b + d * d), g = Math.sqrt((a / r[0]) ** 2 + (b / r[1]) ** 2 + (d / r[2]) ** 2); return g < 1e-6 ? -Math.min(...r) : (k * (k - 1)) / g }
+export const limb = (x: number, y: number, z: number, a: V, b: V, r: number, q: number) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], h = Math.max(0, Math.min(1, (px * ux + py * uy + pz * uz) / (ux * ux + uy * uy + uz * uz))); return Math.hypot(px - ux * h, py - uy * h, pz - uz * h) - (r + (q - r) * h) }
+export const join = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25 }
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 function body(x: number, y: number, z: number) {
@@ -70,7 +70,7 @@ function head(x: number, y: number, z: number) {
 }
 
 /** Lay a skin over a form, in cells of one size. Cells far from the surface are skipped in blocks. */
-async function skin(f: (x: number, y: number, z: number) => number, lo: V, hi: V, s: number) {
+export async function skin(f: (x: number, y: number, z: number) => number, lo: V, hi: V, s: number) {
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / s) + 1), [X, Y, Z] = n, B = 6, val = new Float32Array(X * Y * Z).fill(9)
   let since = performance.now()
   for (let k = 0; k < Z; k += B) for (let j = 0; j < Y; j += B) {
