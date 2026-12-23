@@ -552,11 +552,17 @@ export default function StationHome() {
       e.shake = 1
       if (aboard) await wait(0.7)
       const lights = (a: number, b: number, s: number) => during(s, (k) => e.carLight(a + (b - a) * k))
-      await flash(async () => between.show(what))
+      await flash(async () => between.show(what, id))
       const low = what === 'sea' ? 0.035 : 0.12
       void wait(0.9).then(() => lights(1, low, 1.1))
       sound.deep(what, 7)
+      // the ride starts to turn into where it is going
+      const tide = (a: number, b: number, s: number) => during(s, (k) => between.omens.fill(a + (b - a) * k * k * (3 - 2 * k)))
+      const blur = (a: number, b: number, s: number) => during(s, (k) => e.splat(a + (b - a) * k))
+      if (id === 'highwater') void wait(0.8).then(() => tide(0, 0.78, 3.6))
+      if (id === 'splatforge') void wait(0.9).then(() => blur(0, 4.6, 1.5)).then(() => wait(0.7)).then(() => blur(4.6, 1, 4.6)).then(() => blur(1, 0, 1.6))
       await wait(6.4)
+      if (id === 'highwater') await tide(0.78, 0, 1.1)
       await lights(low, 1, 0.35)
       sound.train(1.8)
       await flash(async () => { between.show(null); plat.set(s); e.captureAll('platform'); e.wear(man.mats, e.carRoom) })

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Engine } from './engine'
 import { sign } from './signs'
+import { Omens } from './omens'
 
 /**
  * What passes the train's windows between stations. Trains to the Island cross under Victoria
@@ -47,6 +48,7 @@ export class Between {
   private pod: { m: THREE.Mesh; y: number; z: number; k: number }[] = []
   private signs: { m: THREE.Object3D; v: number }[] = []
   private hull!: THREE.Mesh
+  omens: Omens
   lamp = new THREE.PointLight('#5fd0d8', 0, 9, 1.4)
   speed = 0
   on = false
@@ -58,7 +60,8 @@ export class Between {
     this.street()
     this.lamp.position.set(0, 2.0, 1.2)
     e.platform.add(this.lamp)
-    this.root.add(this.sea, this.neon)
+    this.omens = new Omens(e, this.time)
+    this.root.add(this.sea, this.neon, this.omens.root)
     this.root.visible = false
     e.scene.add(this.root)
   }
@@ -239,7 +242,8 @@ export class Between {
   }
 
   /** Hide the platform and let the other place in. */
-  show(what: 'sea' | 'neon' | null) {
+  show(what: 'sea' | 'neon' | null, to = '') {
+    this.omens.show(what && to)
     this.on = !!what
     this.root.visible = !!what
     this.sea.visible = what === 'sea'

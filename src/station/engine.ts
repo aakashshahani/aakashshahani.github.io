@@ -393,12 +393,24 @@ export class Engine {
   /** The last step works like a camera: bright lights bleed a little, corners fall off, faint grain. */
   private film = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   private lens = new THREE.ShaderMaterial({
-    uniforms: { t: { value: null as THREE.Texture | null }, time: { value: 0 }, px: { value: new THREE.Vector2(1, 1) } },
+    uniforms: { splat: { value: 0 }, t: { value: null as THREE.Texture | null }, time: { value: 0 }, px: { value: new THREE.Vector2(1, 1) } },
     depthTest: false,
     depthWrite: false,
     vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
     fragmentShader: `
-      uniform sampler2D t; uniform vec2 px; uniform float time; varying vec2 u;
+      uniform sampler2D t; uniform vec2 px; uniform float time, splat; varying vec2 u;
+      vec2 h2( vec2 p ) { return fract( sin( vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
+      // the picture rebuilt from soft stretched blobs, each one colour, the way splatforge draws a scene
+      vec3 blobs( float size ) {
+        vec2 p = u / px / size, id = floor( p ); vec3 c = vec3( 0.0 ); float sum = 0.0, best = 0.0;
+        for ( int x = -1; x <= 1; x ++ ) for ( int y = -1; y <= 1; y ++ ) {
+          vec2 q = id + vec2( x, y ), r = h2( q + size ), o = q + 0.5 + ( r - 0.5 ) * 0.8, d = p - o; float a = r.x * 6.2832 + r.y * 3.0;
+          d = vec2( d.x * cos( a ) + d.y * sin( a ), d.y * cos( a ) - d.x * sin( a ) ) * vec2( 1.15 + r.y * 0.6, 2.3 + r.x );
+          float w = exp( -dot( d, d ) * 1.5 ); best = max( best, w ); w = w * w * ( 0.3 + r.y );
+          c += w * textureLod( t, clamp( o * size * px, 0.002, 0.998 ), max( 0.0, log2( size ) - 1.2 ) ).rgb; sum += w;
+        }
+        return c / max( sum, 1e-5 ) * ( 0.30 + 0.85 * smoothstep( 0.05, 0.75, best ) );
+      }
       vec3 soft( float lod ) {
         vec2 s = px * exp2( lod );
         vec3 c = vec3( 0.0 );
@@ -411,6 +423,10 @@ export class Engine {
       }
       void main() {
         vec3 c = texture2D( t, u ).rgb;
+        if ( splat > 0.01 ) { // whole sizes, one melting into the next, so nothing swims
+          float k = floor( splat ), f = smoothstep( 0.0, 1.0, splat - k ), one = 1.0 / ( 900.0 * px.y ); vec3 a = k < 0.5 ? c : blobs( exp2( k + 1.6 ) * one );
+          c = mix( a, blobs( exp2( k + 2.6 ) * one ), f );
+        }
         c += soft( 2.0 ) * 0.035 + soft( 3.5 ) * 0.04 + soft( 5.0 ) * 0.05;
         vec2 d = u - 0.5;
         c *= 1.0 - dot( d, d ) * 0.42;
@@ -421,6 +437,8 @@ export class Engine {
         gl_FragColor.rgb += ( g - 0.5 ) * 0.012;
       }`,
   })
+  /** 0 is the plain picture; 1 to 5 breaks it into larger and larger splats. */
+  splat(v: number) { this.lens.uniforms.splat.value = v }
   private lensScene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens))
   private lensCam = new THREE.Camera()
 
