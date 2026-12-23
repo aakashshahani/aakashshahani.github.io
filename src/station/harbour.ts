@@ -25,22 +25,25 @@ function dice(seed: number) {
 }
 
 const HAZE = new THREE.Color('#1a1a26')
+/** From the world back to the harbour's own metres. Whoever sails across stays where he is and the harbour
+ * moves, so patterns that belong to a place are drawn in these. */
+const home = { value: new THREE.Matrix4() }
 
 /** Lit windows, floor by floor: some offices dark, some warm, some cool, whole floors left on. */
 const towerMaterial = () => new THREE.ShaderMaterial({
   uniforms: { uHaze: { value: HAZE } },
   vertexShader: `
     attribute vec4 look; attribute vec3 tint;
-    varying vec3 vP; flat varying vec3 vN; flat varying vec4 vLook; flat varying vec3 vTint; varying vec3 vW; flat varying float vH;
+    varying vec3 vP; flat varying vec3 vN; flat varying vec4 vLook; flat varying vec3 vTint; varying vec3 vW; flat varying float vH; flat varying float vOut;
     void main() {
-      vec4 w = modelMatrix * instanceMatrix * vec4( position, 1.0 );
+      vOut = length( instanceMatrix[3].xz ); vec4 w = modelMatrix * instanceMatrix * vec4( position, 1.0 );
       vec3 s = vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );
       vP = ( position + vec3( 0.5, 0.0, 0.5 ) ) * s; vN = normal; vLook = look; vTint = tint; vW = w.xyz; vH = s.y;
       gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: `
     uniform vec3 uHaze;
-    varying vec3 vP; flat varying vec3 vN; flat varying vec4 vLook; flat varying vec3 vTint; varying vec3 vW; flat varying float vH;
+    varying vec3 vP; flat varying vec3 vN; flat varying vec4 vLook; flat varying vec3 vTint; varying vec3 vW; flat varying float vH; flat varying float vOut;
     float h( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
     void main() {
       vec3 c = vec3( 0.010, 0.011, 0.015 );
@@ -65,10 +68,10 @@ const towerMaterial = () => new THREE.ShaderMaterial({
         if ( wash > 0.8 ) c += mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.6, 0.78, 1.0 ), step( 0.9, wash ) ) * 0.16 * exp( -( vH - vP.y ) / 34.0 );
         // and along the water many are floodlit whole: bright walls, ribbed by their floors, brighter from the foot or the crown
         float flood = fract( vLook.x * 53.3 );
-        if ( flood > 0.80 && far < 1250.0 ) {
+        if ( flood > 0.80 && vOut < 1250.0 ) {
           vec3 tone = flood > 0.95 ? vec3( 0.50, 0.72, 1.0 ) : flood > 0.88 ? vec3( 0.92, 0.96, 1.0 ) : vec3( 1.0, 0.80, 0.54 );
           float rib = mix( 0.45 + 0.55 * step( 0.38, f.y ), 0.79, clamp( px.y * 1.4 - 0.2, 0.0, 1.0 ) ), up = vP.y / vH;
-          c += tone * rib * ( 0.06 + 0.26 * ( fract( flood * 91.0 ) > 0.5 ? up * up : exp( -up * 2.4 ) ) ) * ( abs( vN.z ) > 0.5 ? 1.0 : 0.45 ) * ( 0.75 + 0.25 * r );
+          c += tone * rib * ( 0.06 + 0.26 * ( fract( flood * 91.0 ) > 0.5 ? up * up : exp( -up * 2.4 ) ) ) * ( abs( vN.z ) > 0.5 ? 1.0 : 0.45 ) * ( 0.75 + 0.25 * r ) * ( 1.0 - 0.72 * pane * ( 1.0 - on ) );
         }
       } else c += vec3( 0.012 );
       float air = 1.0 - exp( -far / 5200.0 );
@@ -80,15 +83,15 @@ const towerMaterial = () => new THREE.ShaderMaterial({
 /** A front of rooms seen through glass: each has a back wall, floor, ceiling and sides at their real
  * depth, so they shift as you walk past. */
 const rooms = (w: number, h: number, shop: boolean) => new THREE.ShaderMaterial({
-  uniforms: { cell: { value: new THREE.Vector2(w, h) }, shop: { value: shop ? 1 : 0 } },
-  vertexShader: 'varying vec3 w; flat varying vec3 n; flat varying float id; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); w = q.xyz; n = normal; id = modelMatrix[3].x; gl_Position = projectionMatrix * viewMatrix * q; }',
-  fragmentShader: `uniform vec2 cell; uniform float shop; varying vec3 w; flat varying vec3 n; flat varying float id;
+  uniforms: { cell: { value: new THREE.Vector2(w, h) }, shop: { value: shop ? 1 : 0 }, home },
+  vertexShader: 'uniform mat4 home; varying vec3 w; flat varying vec3 n; flat varying float id; flat varying vec3 eye; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); w = ( home * q ).xyz; eye = ( home * vec4( cameraPosition, 1.0 ) ).xyz; n = normal; id = floor( ( home * modelMatrix )[3].x + 0.5 ); gl_Position = projectionMatrix * viewMatrix * q; }',
+  fragmentShader: `uniform vec2 cell; uniform float shop; varying vec3 w; flat varying vec3 n; flat varying float id; flat varying vec3 eye;
     float h( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
     void main() {
       if ( abs( n.y ) > 0.5 ) { gl_FragColor = vec4( 0.004, 0.004, 0.005, 1.0 ); return; }
       bool side = abs( n.x ) > 0.5;
       vec2 at = vec2( side ? w.z : w.x, w.y ); vec2 g = at / cell, c = floor( g ), f = fract( g );
-      vec3 e = w - cameraPosition; vec3 dir = normalize( vec3( side ? e.z : e.x, e.y, abs( side ? e.x : e.z ) ) );
+      vec3 e = w - eye; vec3 dir = normalize( vec3( side ? e.z : e.x, e.y, abs( side ? e.x : e.z ) ) );
       float a = h( c + id * 0.37 ), b = h( c * 1.7 + 9.1 + id ), k = h( c + 31.7 );
       // the ray into the room, to whichever wall it meets first
       float D = shop > 0.5 ? 6.0 : 4.5; vec3 o = vec3( f * cell, 0.0 );
@@ -122,10 +125,13 @@ const rooms = (w: number, h: number, shop: boolean) => new THREE.ShaderMaterial(
 export class Harbour {
   root = new THREE.Group()
   private time = { value: 0 }
+  private air = new THREE.HemisphereLight('#3b3650', '#1a1410', 0.8)
+  private eye = new THREE.Vector3()
   drones = new Drones()
   private icons: Hero[] = []
-  private ferry = new THREE.Group()
-  private junk = new THREE.Group()
+  /** what else is on the water. Whoever sails across moves them out of the way: see ferry.ts */
+  ferry = new THREE.Group()
+  junk = new THREE.Group()
   private beams: THREE.Mesh[] = []
   water!: THREE.Mesh
   floor!: THREE.Mesh
@@ -309,16 +315,16 @@ export class Harbour {
   /** The water bends the mirror picture of the city into long broken streaks. */
   private sea(e: Engine) {
     const m = new THREE.ShaderMaterial({
-      uniforms: { t: this.time, uMirror: e.mirrorTex, uSize: e.mirrorSize },
-      vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }',
+      uniforms: { t: this.time, uMirror: e.mirrorTex, uSize: e.mirrorSize, home },
+      vertexShader: 'uniform mat4 home; varying vec3 w; varying vec2 own; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; own = ( home * vec4( w, 1.0 ) ).xz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }',
       fragmentShader: `
-        uniform float t; uniform sampler2D uMirror; uniform vec2 uSize; varying vec3 w;
+        uniform float t; uniform sampler2D uMirror; uniform vec2 uSize; varying vec3 w; varying vec2 own;
         float h( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
         float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + vec2( 1, 1 ) ), f.x ), f.y ); }
         float wave( vec2 p ) { return n( p * 0.55 + vec2( t * 0.5, t * 0.32 ) ) * 0.6 + n( p * vec2( 1.3, 1.7 ) - vec2( t * 0.62, -t * 0.4 ) ) * 0.3 + n( p * 4.1 + t * 0.9 ) * 0.13 + n( p * 0.09 + t * 0.12 ) * 0.9; }
         void main() {
           vec3 v = cameraPosition - w; float far = length( v ); v /= far;
-          vec2 p = w.xz * vec2( 1.0, 0.75 ); float s = 0.12 + far * 0.0016;
+          vec2 p = own * vec2( 1.0, 0.75 ); float s = 0.12 + far * 0.0016;
           float a = wave( p ), dx = ( wave( p + vec2( s, 0.0 ) ) - a ) / s, dz = ( wave( p + vec2( 0.0, s ) ) - a ) / s;
           float calm = 1.0 / ( 1.0 + far * 0.011 );
           vec2 uv = gl_FragCoord.xy / uSize; uv.x = 1.0 - uv.x;
@@ -404,10 +410,10 @@ export class Harbour {
   private shore(e: Engine) {
     const g = this.root
     const stone = new THREE.ShaderMaterial({
-      uniforms: { uMirror: e.mirrorTex, uSize: e.mirrorSize },
-      vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }',
+      uniforms: { uMirror: e.mirrorTex, uSize: e.mirrorSize, home },
+      vertexShader: 'uniform mat4 home; varying vec3 w; varying vec3 v_; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); w = ( home * q ).xyz; v_ = cameraPosition - q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }',
       fragmentShader: `
-        uniform sampler2D uMirror; uniform vec2 uSize; varying vec3 w;
+        uniform sampler2D uMirror; uniform vec2 uSize; varying vec3 w; varying vec3 v_;
         float h( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
         float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + vec2( 1, 1 ) ), f.x ), f.y ); }
         void main() {
@@ -424,7 +430,7 @@ export class Harbour {
           vec3 light = vec3( 1.0, 0.86, 0.66 ) * van * 0.7 + vec3( 1.0, 0.74, 0.47 ) * lamp * 0.42 + vec3( 0.95, 0.98, 1.0 ) * door * 0.85 + vec3( 0.05, 0.055, 0.08 );
           vec3 c = base * light * mix( 1.0, 0.5, wet );
           vec2 uv = gl_FragCoord.xy / uSize; uv.x = 1.0 - uv.x;
-          vec3 v = normalize( cameraPosition - w ); float fr = 0.04 + 0.96 * pow( 1.0 - clamp( v.y, 0.0, 1.0 ), 5.0 );
+          vec3 v = normalize( v_ ); float fr = 0.04 + 0.96 * pow( 1.0 - clamp( v.y, 0.0, 1.0 ), 5.0 );
           vec3 m = vec3( 0.0 ); float lod = mix( 4.6, 1.0, wet );
           for ( int i = 0; i < 5; i ++ ) m += textureLod( uMirror, uv + vec2( ( grain - 0.5 ) * 0.004, float( i ) * mix( 0.03, 0.008, wet ) ), lod ).rgb;
           c += m / 5.0 * fr * mix( 0.45, 1.0, wet ) + m / 5.0 * wet * 0.05;
@@ -464,8 +470,8 @@ export class Harbour {
     const ex = -15, gl = new THREE.MeshStandardMaterial({ color: '#0a1014', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.2, envMapIntensity: 2 })
     const lampW = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4e2').multiplyScalar(4) })
     const inner = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide,
-      vertexShader: 'varying vec3 w; varying vec3 n; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }',
+      side: THREE.DoubleSide, uniforms: { home },
+      vertexShader: 'uniform mat4 home; varying vec3 w; varying vec3 n; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); w = ( home * q ).xyz; n = normal; gl_Position = projectionMatrix * viewMatrix * q; }',
       fragmentShader: `varying vec3 w; varying vec3 n; void main() {
         vec2 q = abs( n.x ) > 0.5 ? w.zy : w.xy; vec2 f = abs( fract( q / vec2( 0.6, 0.3 ) ) - 0.5 );
         float joint = smoothstep( 0.485, 0.495, max( f.x, f.y ) );
@@ -522,7 +528,7 @@ export class Harbour {
     }
     const far = new THREE.DirectionalLight('#8f9bd8', 0.55) // the city across the water, on his front
     far.position.set(40, 14, -60)
-    g.add(far, new THREE.HemisphereLight('#3b3650', '#1a1410', 0.8))
+    g.add(far, far.target, this.air) // its target goes along, or its direction would change as the harbour moves
     // the ground behind, a hedge, and the lit shopfronts of the dockside
     add(new THREE.PlaneGeometry(400, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0c0b0d' }), 0, -0.02, 39)
     add(new THREE.BoxGeometry(190, 0.75, 1.1), env('#0f1a10', 0.95), 50, 0.37, 9.9)
@@ -550,8 +556,9 @@ export class Harbour {
     const top = new THREE.Vector3(), foot = new THREE.Vector3()
     let best: { name: string; x: number; y: number } | null = null, near = 1e9
     for (const q of this.icons) {
-      const d = Math.hypot(q.x, q.z)
-      top.set(q.x, q.h, q.z).project(c); foot.set(q.x, 0, q.z).project(c)
+      top.set(q.x, q.h, q.z).applyMatrix4(this.root.matrixWorld); foot.set(q.x, 0, q.z).applyMatrix4(this.root.matrixWorld)
+      const d = Math.hypot(top.x - c.position.x, top.z - c.position.z)
+      top.project(c); foot.project(c)
       if (top.z > 1 || d > near) continue
       const half = Math.max(0.012, Math.abs(top.y - foot.y) * (q.w / q.h) * 0.5 / (c as THREE.PerspectiveCamera).aspect)
       if (Math.abs(x - top.x) < half && y < top.y + 0.02 && y > foot.y) { best = { name: q.name, x: top.x, y: top.y }; near = d }
@@ -565,7 +572,11 @@ export class Harbour {
   /** For whoever has stamped all six stations. */
   fireworks() { if (!this.shells.points.parent) this.root.add(this.shells.points, this.shells.lamp); this.shells.start() }
 
-  step(dt: number, eye: THREE.Vector3) {
+  step(dt: number, camera: THREE.Vector3) {
+    this.root.updateMatrixWorld()
+    home.value.copy(this.root.matrixWorld).invert()
+    const eye = this.eye.copy(camera).applyMatrix4(home.value)
+    this.air.position.set(0, 1, 0).applyMatrix4(home.value) // a sky light shines from where it stands to the world's middle
     this.time.value += dt
     this.street.step(dt, eye.x, eye.z)
     this.shells.step(dt)

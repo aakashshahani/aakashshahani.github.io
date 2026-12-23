@@ -7,7 +7,9 @@ const BAY = 6
 const BAYS = 11 // platform bays, the middle one is where you stand
 const CARS = 9 // train bays
 
-export type Place = 'harbour' | 'hall' | 'platform'
+export type Place = 'harbour' | 'hall' | 'platform' | 'night' | 'ferry' | 'peak'
+/** under the sky: things are far away, and there is no ceiling */
+export const open = (p: Place) => p !== 'hall' && p !== 'platform'
 export interface Pose {
   p: [number, number, number]
   t: [number, number, number]
@@ -190,12 +192,15 @@ export class Engine {
   /** Show one room and hide the other. */
   room_: Place = 'hall'
   harbour: THREE.Object3D | null = null
+  /** places that are fetched later (see abroad.ts) */
+  places: Partial<Record<Place, THREE.Object3D>> = {}
   show(which: Place) {
     this.room_ = which
-    if (this.harbour) this.harbour.visible = which === 'harbour'
+    if (this.harbour) this.harbour.visible = which === 'harbour' || which === 'ferry' // the harbour goes by the boat
+    for (const [p, root] of Object.entries(this.places)) root.visible = p === which
     // far things need a coarser depth scale
-    this.camera.near = which === 'harbour' ? 0.25 : 0.05
-    this.camera.far = which === 'harbour' ? 12000 : 120
+    this.camera.near = !open(which) ? 0.05 : which === 'harbour' ? 0.25 : 0.12
+    this.camera.far = open(which) ? 12000 : 120
     this.hall.visible = which === 'hall'
     this.platform.visible = which === 'platform'
   }
@@ -232,7 +237,7 @@ export class Engine {
   /** Photograph the surroundings once, for everything shiny. */
   capture(room: Room, apply: THREE.Material[]) {
     const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
-    const cam = new THREE.CubeCamera(0.05, this.room_ === 'harbour' ? 9000 : 60, rt)
+    const cam = new THREE.CubeCamera(0.05, open(this.room_) ? 9000 : 60, rt)
     cam.position.copy(room.probe)
     const tm = this.renderer.toneMapping
     this.renderer.toneMapping = THREE.NoToneMapping
@@ -258,7 +263,7 @@ export class Engine {
    * in does not stall. A stand-in reflection keeps them from being built twice. */
   private stand: THREE.Texture | null = null
   async warm(which: Place, guest?: THREE.Object3D, unseen = false) {
-    const root = which === 'harbour' ? this.harbour : which === 'hall' ? this.hall : this.platform
+    const root = this.places[which] ?? (which === 'harbour' ? this.harbour : which === 'hall' ? this.hall : this.platform)
     if (!root) return
     if (!this.stand) {
       const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType })
@@ -564,6 +569,8 @@ export class Engine {
   private lensCam = new THREE.Camera()
 
   private below = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.002)
+  /** how high the mirror lies: the floor, or the water below a deck */
+  level = 0
   private cut = new THREE.Plane()
   private q = new THREE.Vector4()
   render() {
@@ -571,11 +578,12 @@ export class Engine {
     const c = this.camera, m = this.mirrorCam
     c.updateMatrixWorld()
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion)
-    m.position.set(c.position.x, -c.position.y, c.position.z)
+    m.position.set(c.position.x, 2 * this.level - c.position.y, c.position.z)
     m.up.set(0, -1, 0)
     m.lookAt(m.position.x + dir.x, m.position.y - dir.y, m.position.z + dir.z)
     m.projectionMatrix.copy(c.projectionMatrix)
     m.projectionMatrixInverse.copy(c.projectionMatrixInverse)
+    this.below.constant = -this.level - 0.002
     // cut off what is under the floor by tilting the near plane onto it. A clipping plane would do the
     // same, but every shader in the scene would have to be built twice
     m.updateMatrixWorld()
