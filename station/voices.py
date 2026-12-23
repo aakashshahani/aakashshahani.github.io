@@ -48,7 +48,7 @@ PALS = {
     "pal-icecream": ("You're buying the ice cream.", "am_puck"), "pal-jacket": ("Leather jacket? In this humidity?", "am_puck"), "pal-wake": ("Wake me up at the last stop.", "am_puck"),
     "pal-finally": ("Took you long enough. Thanks, man!", "am_michael"), "pal-best": ("Okay. You are the best.", "am_puck"),
     "pal-tram": ("We should have taken a taxi.", "am_michael"), "pal-seats": ("Best seats in the city, man.", "am_michael"), "pal-view": ("Okay. This never gets old.", "am_michael"),
-    "pal-food": ("I could eat everything on this street.", "am_puck"), "pal-luck": ("My fortune said to eat more.", "am_michael"),
+    "pal-in": ("Nice one!", "am_michael"), "pal-three": ("From there? No way!", "am_michael"), "pal-run": ("Okay, now you are just showing off.", "am_michael"), "pal-out": ("Nobody saw that. Go again.", "am_puck"), "pal-food": ("I could eat everything on this street.", "am_puck"), "pal-luck": ("My fortune said to eat more.", "am_michael"),
     "pal-noodles": ("One bowl of noodles, and then we go.", "am_puck"), "pal-hair": ("My hair did not need this wind.", "am_puck"), "pal-carry": ("Next time, you are carrying me up here.", "am_puck"),
 }
 
