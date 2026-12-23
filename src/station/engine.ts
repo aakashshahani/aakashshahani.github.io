@@ -311,6 +311,8 @@ export class Engine {
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
         gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0)
+        // no width and height here: Firefox hands over the whole picture with the first strip and refuses the rest
+        // (harmless), but given a size it pastes the top strip again and again
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, s)
         y += s.height
         s.close()
