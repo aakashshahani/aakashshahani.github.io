@@ -5,7 +5,6 @@ import type { Engine, Pose } from './engine'
 /** The man in black, who walks through all of this, and the passengers in the train. */
 
 const loader = new GLTFLoader()
-const UP = new THREE.Vector3(0, 1, 0)
 
 /** A soft dark patch, so feet meet the floor. */
 function shade(w: number, d: number) {
@@ -74,10 +73,11 @@ export class Walker extends Person {
   private path: THREE.Vector2[] = []
   private done: (() => void) | null = null
   private pace = 1.45
+  /** going where someone clicked: mind the furniture */
+  private careful = false
   on = false
   stepped = 0
   onStep: (() => void) | null = null
-  open = new Set<string>()
 
   async ready() {
     await this.load('man', 1.15)
@@ -105,8 +105,9 @@ export class Walker extends Person {
   }
 
   /** Walk through these spots, one after another. Resolves on arrival; any key takes over. */
-  walk(spots: [number, number][], pace = 1.45) {
+  walk(spots: [number, number][], pace = 1.45, careful = false) {
     this.done?.()
+    this.careful = careful
     this.path = spots.map(([x, z]) => new THREE.Vector2(x, z))
     this.pace = pace
     return new Promise<void>((ok) => { this.done = ok })
@@ -149,11 +150,11 @@ export class Walker extends Person {
     if (this.speed > 0.02) {
       const go = this.speed * dt
       const nx = this.pos.x + Math.sin(this.heading) * go, nz = this.pos.z + Math.cos(this.heading) * go
-      const guided = this.path.length > 0 && this.done
+      const guided = this.path.length > 0 && !this.careful
       if (guided || this.free(nx, nz)) this.pos.set(nx, 0, nz)
       else if (this.free(nx, this.pos.z)) this.pos.x = nx
       else if (this.free(this.pos.x, nz)) this.pos.z = nz
-      else this.speed = 0
+      else { this.speed = 0; if (this.path.length) this.stop() }
       this.pos.y = this.ground.height?.(this.pos.x, this.pos.z) ?? 0
       this.stepped += go
       if (this.stepped > 0.72) { this.stepped = 0; this.onStep?.() }
@@ -211,4 +212,3 @@ export class Crowd {
   }
   step(dt: number) { for (const p of this.people) p.mixer.update(dt) }
 }
-export { UP }

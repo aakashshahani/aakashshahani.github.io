@@ -129,7 +129,7 @@ export class Harbour {
       for (const s of [-1, 1]) for (let i = 0; i < 5; i++) this.line([x + s * (20 - i * 1.6), 60, z + 21], [x + s * (20 - i * 1.6), 262, z + 21], '#ffb52e', 1.5)
       this.line([x, 322, z], [x, 374, z], '#cfd8ff', 2)
       for (let i = 0; i < 4; i++) this.line([x - 2.5, 326 + i * 8, z], [x + 2.5, 326 + i * 8, z], '#ff5fa0', 2.4)
-      this.glow.push({ x, y: 300, z: z + 40, w: 190, h: 190, c: new THREE.Color('#ffb35a').multiplyScalar(0.5) })
+      this.glow.push({ x, y: 300, z: z + 6, w: 190, h: 190, c: new THREE.Color('#ffb35a').multiplyScalar(0.5) })
     }
     // Bank of China: four shafts of different heights, edged and crossed in white
     {
@@ -152,7 +152,7 @@ export class Harbour {
       for (const [w, y0, y1] of [[57, 0, 150], [54, 150, 250], [50, 250, 330], [45, 330, 378], [38, 378, 398]]) this.box(x, z, w, w, y0, y1, { lit: 0.72, cool: 0.75, bay: 2.4, tint: '#8a93a8' })
       for (let i = 0; i < 9; i++) { const u = (i - 4) / 4; this.line([x + u * 21, 384, z + 20], [x + u * 13, 412 - u * u * 8, z + 12], '#ffffff', 3) }
       for (const s of [-1, 1]) this.line([x + s * 28.6, 6, z + 28.6], [x + s * 27, 250, z + 27], '#dfe8ff', 0.8)
-      this.glow.push({ x, y: 392, z: z + 40, w: 260, h: 210, c: new THREE.Color('#e8efff').multiplyScalar(0.8) })
+      this.glow.push({ x, y: 392, z: z + 6, w: 260, h: 210, c: new THREE.Color('#e8efff').multiplyScalar(0.8) })
       const [a, b] = at(22.2846, 114.1578)
       this.box(a, b, 44, 40, 0, 188, { lit: 0.7, cool: 0.8, bay: 2.4, tint: '#8a93a8' }); this.box(a, b, 32, 30, 188, 210, { lit: 0.95, cool: 0.9 })
     }
@@ -162,7 +162,7 @@ export class Harbour {
       this.box(x, z, 44, 44, 0, 292, { lit: 0.25, cool: 0.9 }); this.box(x, z, 44, 44, 0, 290, { turn: Math.PI / 4, lit: 0.2, cool: 0.9 })
       for (let i = 0; i < 46; i++) { const c = new THREE.Color().setHSL(0.56 + 0.2 * Math.sin(i * 0.11), 0.95, 0.5); this.line([x - 25, 60 + i * 5, z + 31], [x + 25, 60 + i * 5, z + 31], `#${c.getHexString()}`, 1.1) }
       this.line([x, 292, z], [x, 346, z], '#8fd0ff', 2)
-      this.glow.push({ x, y: 230, z: z + 40, w: 170, h: 330, c: new THREE.Color('#3f7bff').multiplyScalar(0.4) })
+      this.glow.push({ x, y: 230, z: z + 6, w: 170, h: 330, c: new THREE.Color('#3f7bff').multiplyScalar(0.4) })
     }
     // Cheung Kong Center: a plain block with a grid of small lights
     { const [x, z] = at(22.2795, 114.1602); this.box(x, z, 47, 47, 0, 283, { lit: 0.62, cool: 0.55, bay: 4.6, tint: '#59606e' }); this.roofSign(x, 287, z + 24, 40, 5, '#dfe8ff') }
@@ -253,7 +253,7 @@ export class Harbour {
     const map = new THREE.CanvasTexture(el)
     for (const q of this.glow) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: q.c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
-      s.position.set(q.x, q.y, q.z); s.scale.set(q.w, q.h, 1)
+      s.position.set(q.x, q.y, q.z).multiplyScalar(0.985); s.scale.set(q.w, q.h, 1)
       this.root.add(s)
     }
     // searchlights from the roofs: the nightly light show

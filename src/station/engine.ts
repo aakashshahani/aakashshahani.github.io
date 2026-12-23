@@ -7,6 +7,7 @@ const BAY = 6
 const BAYS = 11 // platform bays, the middle one is where you stand
 const CARS = 9 // train bays
 
+export type Place = 'harbour' | 'hall' | 'platform'
 export interface Pose {
   p: [number, number, number]
   t: [number, number, number]
@@ -21,8 +22,13 @@ export const POSES = {
   map: { p: [0, 1.81, -5.35], t: [0, 1.81, -9], fov: 46 },
   platform: { p: [-2.3, 1.58, 2.5], t: [4.4, 1.5, 0.1], fov: 56 },
   door: { p: [0, 1.52, 2.3], t: [0, 1.44, -2.9], fov: 50 },
+  window: { p: [0.62, 1.42, -2.5], t: [-0.12, 1.5, 0.4], fov: 60 },
+  city: { p: [0.4, 2.2, -2.5], t: [330, 92, -560], fov: 40 },
   inside: { p: [0, 1.36, -0.98], t: [0, 1.3, -2.95], fov: 55 },
 } satisfies Record<string, Pose>
+
+/** A fixed place to look from, or one that moves, like over someone's shoulder. */
+export type View = Pose | (() => Pose)
 
 /** The most pixels drawn per frame. Above this a sharper picture costs more than it shows. */
 const PIXELS = 1.9e6
@@ -165,9 +171,14 @@ export class Engine {
   }
 
   /** Show one room and hide the other. */
-  room_: 'hall' | 'platform' = 'hall'
-  show(which: 'hall' | 'platform') {
+  room_: Place = 'hall'
+  harbour: THREE.Object3D | null = null
+  show(which: Place) {
     this.room_ = which
+    if (this.harbour) this.harbour.visible = which === 'harbour'
+    // far things need a coarser depth scale
+    this.camera.near = which === 'harbour' ? 0.25 : 0.05
+    this.camera.far = which === 'harbour' ? 12000 : 120
     this.hall.visible = which === 'hall'
     this.platform.visible = which === 'platform'
   }
@@ -191,6 +202,11 @@ export class Engine {
   }
 
   private envs = new Map<Room, THREE.Texture>()
+  /** Someone who walks from room to room is lit by whichever one they are in. */
+  wear(mats: THREE.MeshStandardMaterial[], room: Room) {
+    const env = this.envs.get(room)
+    if (env) for (const m of mats) { if (!m.envMap) m.needsUpdate = true; m.envMap = env }
+  }
   /** Photograph the surroundings once, for everything shiny. */
   capture(room: Room, apply: THREE.Material[]) {
     const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
@@ -250,7 +266,7 @@ export class Engine {
   }
 
   private from: Pose = POSES.hall
-  private to: Pose = POSES.hall
+  private to: View = POSES.hall
   private k = 1
   private secs = 1
   private done: (() => void) | null = null
@@ -266,7 +282,7 @@ export class Engine {
   shake = 0
 
   /** Walk the camera to a place. Resolves on arrival. */
-  go(to: Pose, secs: number) {
+  go(to: View, secs: number) {
     this.done?.()
     this.from = this.now
     this.to = to
@@ -274,8 +290,12 @@ export class Engine {
     this.secs = secs
     return new Promise<void>((ok) => { this.done = ok })
   }
-  pose(q: Pose) {
-    this.from = this.to = this.now = q
+  pose(v: View) {
+    const q = typeof v === 'function' ? v() : v
+    this.done?.()
+    this.done = null
+    this.to = v
+    this.from = this.now = q
     this.k = 1
     this.apply()
   }
@@ -301,11 +321,11 @@ export class Engine {
     this.looking.lerp(this.look, 1 - Math.exp(-dt * 9))
     if (this.k < 1) {
       this.k = Math.min(1, this.k + (dt * hurry) / this.secs)
-      const e = smooth(this.k), a = this.from, b = this.to
+      const e = smooth(this.k), a = this.from, b = typeof this.to === 'function' ? this.to() : this.to
       const v = (u: [number, number, number], w: [number, number, number]) => u.map((n, i) => mix(n, w[i], e)) as [number, number, number]
       this.now = { p: v(a.p, b.p), t: v(a.t, b.t), fov: mix(a.fov, b.fov, e) }
       if (this.k === 1) { const d = this.done; this.done = null; d?.() }
-    }
+    } else if (typeof this.to === 'function') this.now = this.to()
     this.apply()
   }
 

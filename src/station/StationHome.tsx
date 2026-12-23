@@ -4,23 +4,51 @@ import * as THREE from 'three'
 import { profile, resumes } from '../data/content'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 import { useSeo } from '../lib/useSeo'
-import { byId, STATIONS, type Station } from './data'
+import { Between } from './between'
+import { byId, LINES, START, STATIONS, type Station } from './data'
 import { Hall, Platform } from './dress'
 import { Engine, POSES } from './engine'
+import { Harbour } from './harbour'
 import { mapSvg } from './map'
 import { Caption, Directory, Screen } from './Panels'
+import { Crowd, Walker, type Ground } from './people'
 import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
 import './station.css'
 
-type Stage = 'loading' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
-interface World { e: Engine; hall: Hall; plat: Platform }
+type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
+interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd }
 
 /** A click while something is moving hurries it along. */
 let hurry = 1
 const wait = (s: number) => during(s, () => {})
 const has3d = () => { try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false } }
-const clock = (tz: string) => new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' })
+const clock = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit' })
+
+// where he can walk, room by room
+const STAIR = -15.6
+const QUAY: Ground = {
+  edges: [-19.4, 15, -2.62, 6.1], camera: [-22, 18, -2.8, 6.4], back: 3.0, roof: 6,
+  blocks: [[-23, -15, -0.8, -0.6], [-23, -15, 3.4, 3.6], [-30, -14.9, -2.6, -0.7], [-30, -14.9, 3.5, 7]],
+  height: (x) => (x < STAIR ? Math.floor((x - STAIR) / 0.3) * 0.16 : 0),
+}
+const LANES = [0, 1, 2, 3, 4].map((i) => [(i - 2) * 0.88 - 0.31, (i - 2) * 0.88 + 0.31, 2.52, 2.74] as [number, number, number, number])
+const HALL: Ground = {
+  edges: [-6.1, 6.1, -8.4, 13.9], camera: [-6.2, 6.2, -8.6, 14.6], back: 2.75, roof: 3.0,
+  blocks: [
+    [-4.95, -4.15, 4.95, 5.75], [4.15, 4.95, 4.95, 5.75], [-3.2, -1.15, 9.5, 10.35], [1.15, 3.2, 9.5, 10.35], [-2.42, -1.9, 10.35, 10.68], [-1.0, -0.64, 9.6, 9.9],
+    [-6.5, -2.33, 2.6, 2.7], [2.33, 6.5, 2.6, 2.7], ...[0, 1, 2, 3, 4, 5].map((i) => [(i - 2.5) * 0.88 - 0.02, (i - 2.5) * 0.88 + 0.02, 1.9, 3.4] as [number, number, number, number]), ...LANES,
+  ],
+}
+const DOOR: [number, number, number, number] = [-0.55, 0.55, -0.45, 0.25]
+const PLATFORM: Ground = {
+  edges: [-27, 27, -2.3, 4.3], camera: [-28, 28, 0.35, 4.9], back: 2.5, roof: 2.35,
+  blocks: [[-40, -0.55, -0.45, 0.25], [0.55, 40, -0.45, 0.25], ...[-21, -15, -9, -3, 3, 9, 15, 21].map((x) => [x - 0.42, x + 0.42, 2.94, 3.76] as [number, number, number, number]), DOOR],
+}
+const CAR: Ground = {
+  edges: [-26, 26, -2.2, -0.62], camera: [-27, 27, -2.55, -0.45], back: 1.5, roof: 1.98,
+  blocks: Array.from({ length: 9 }, (_, i) => (i - 4) * 6).flatMap((x) => [[x + 1.2, x + 4.8, -0.95, -0.2], [x + 1.6, x + 4.4, -3, -2.12]] as [number, number, number, number][]),
+}
 
 /** Where a flat rectangle in the world lands on the page. */
 function onPage(e: Engine, [x0, y0, x1, y1, z]: number[]) {
@@ -60,26 +88,31 @@ function pin(el: HTMLElement, e: Engine, { width: w, height: h }: { width: numbe
 }
 const MAP_AT = [-2.118, 0.62, 2.118, 3.0, -8.93]
 const SCREEN_AT = [-1.24, 0.72, 1.24, 2.12, -2.93]
+const KEYS: Record<string, string> = { w: 'w', a: 'a', s: 's', d: 'd', arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd', shift: 'shift' }
 
 export default function StationHome() {
   useSeo(`${profile.name}, ${profile.role}`, profile.intro)
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
+  const inside = useRef<Promise<void> | null>(null)
   const reduced = usePrefersReducedMotion()
   const calm = useRef(reduced)
   const [stage, setStage] = useState<Stage>('loading')
   const [at, setAt] = useState<Station | null>(null)
   const [next, setNext] = useState<Station | null>(null)
   const [dark, setDark] = useState(true)
+  const [late, setLate] = useState(false)
   const [list, setList] = useState(false)
   const [info, setInfo] = useState(false)
   const [noise, setNoise] = useState(() => localStorage.getItem('station-sound') !== 'off')
   const [seen, setSeen] = useState<Set<string>>(new Set())
-  const [tapped, setTapped] = useState(false)
   const [says, setSays] = useState('')
   const [box, setBox] = useState<React.CSSProperties>({})
   const [narrow, setNarrow] = useState(false)
+  const [roam, setRoam] = useState(false) // walking about in the train
+  const [walked, setWalked] = useState(false)
   const stageNow = useRef(stage)
+  const roamNow = useRef(false)
   const eta = useRef('1 min')
   const tv = useRef<HTMLDivElement>(null)
   const rest = useRef({ width: 0, height: 0 })
@@ -88,8 +121,14 @@ export default function StationHome() {
   const to = useCallback((s: Stage) => {
     stageNow.current = s
     hurry = 1
-    const e = world.current?.e
-    if (e && s !== 'hall') { e.lean.set(0, 0); e.look.set(0, 0) }
+    const w = world.current
+    if (w) {
+      if (s !== 'hall' && s !== 'harbour') { w.e.lean.set(0, 0); w.e.look.set(0, 0) }
+      w.man.on = s === 'harbour' || s === 'hall'
+      w.man.keys.clear()
+    }
+    roamNow.current = false
+    setRoam(false)
     setStage(s)
   }, [])
   const place = useCallback(() => {
@@ -102,7 +141,92 @@ export default function StationHome() {
     setBox(stageNow.current === 'map' ? at : { width: at.width, height: at.height })
   }, [])
 
-  // the building
+  const cut = useCallback(async (change: () => void | Promise<void>) => {
+    setDark(true)
+    await wait(0.38)
+    await change()
+    await wait(0.08)
+    setDark(false)
+  }, [])
+
+  /** Put him in the entrance hall, just inside the doors. */
+  const enter = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'harbour') return
+    to('moving')
+    sound.harbour(false)
+    await cut(async () => {
+      setLate(true)
+      await inside.current
+      setLate(false)
+      const { e, man } = w
+      e.show('hall')
+      e.hall.add(man.root)
+      e.wear(man.mats, e.hallRoom)
+      man.put(0, 13.2, Math.PI, HALL)
+      e.pose(() => man.shot())
+    })
+    to('hall')
+    void w.man.walk([[0.35, 10.6]], 1.4)
+  }, [cut, to])
+
+  const toMap = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current === 'moving' || stageNow.current === 'map') return
+    const from = stageNow.current
+    to('moving')
+    setAt(null)
+    history.replaceState(null, '', location.pathname)
+    const { e, man } = w
+    if (from === 'hall' && !calm.current) {
+      await Promise.all([man.walk([[1.75, -6.4]]), e.go(POSES.map, 1.7)])
+    } else {
+      await cut(async () => {
+        await inside.current
+        w.between.show(null)
+        e.show('hall')
+        e.hall.add(man.root)
+        e.wear(man.mats, e.hallRoom)
+        man.put(1.75, -6.4, Math.PI, HALL)
+        e.pose(POSES.map)
+      })
+    }
+    to('map')
+    place()
+  }, [cut, place, to])
+
+  /** Touch the card to the nearest gate and go through. */
+  const gate = useRef(-1)
+  const open = useCallback(async (lane: number) => {
+    const w = world.current
+    if (!w || gate.current >= 0) return
+    gate.current = lane
+    sound.tap()
+    HALL.blocks = HALL.blocks.filter((b) => b !== LANES[lane])
+    await swing(w.e, lane, 0, 1, 0.4)
+    await wait(3.2)
+    const shut = () => { gate.current = -1; HALL.blocks.push(LANES[lane]); void swing(w.e, lane, 1, 0, 0.4) }
+    const clear = setInterval(() => { if (w.man.pos.z < 1.6 || w.man.pos.z > 3.8 || w.e.room_ !== 'hall') { clearInterval(clear); shut() } }, 300)
+  }, [])
+  const tapIn = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'hall') return
+    if (calm.current) { void toMap(); return }
+    const { man } = w
+    to('moving')
+    if (man.pos.z > 3.4) {
+      const lane = Math.max(1, Math.min(4, Math.round(man.pos.x / 0.88) + 2)), x = (lane - 2) * 0.88
+      const past = Math.abs(man.pos.x) > 1.1 && man.pos.z > 9.2 ? [[Math.sign(man.pos.x) * 0.4, 9.0]] as [number, number][] : []
+      await man.walk([...past, [x, 4.1]], 1.7)
+      void open(lane)
+      await wait(0.3)
+      await man.walk([[x, 1.2]], 1.6)
+    }
+    stageNow.current = 'hall'
+    void toMap()
+  }, [open, to, toMap])
+
+  // the world
   useEffect(() => {
     if (!has3d()) { to('flat'); return }
     let alive = true, raf = 0, last = 0, slow = 0, frames = 0
@@ -114,15 +238,22 @@ export default function StationHome() {
     }
     const loop = (t: number) => {
       raf = requestAnimationFrame(loop)
+      const w = world.current!
       const dt = Math.min(0.05, (t - last) / 1000 || 0.016)
       const real = t - last
       last = t
       if (document.hidden) return
       // standing still in the train or at the map, leave the graphics card to the project
-      const still = !e.settling && (stageNow.current === 'train' || stageNow.current === 'map')
-      if (still && ++frames % (stageNow.current === 'train' ? 12 : 3)) return
-      e.step(dt, hurry)
-      world.current!.hall.step(dt)
+      const s = stageNow.current
+      const still = !e.settling && !roamNow.current && (s === 'train' || s === 'map')
+      if (still && ++frames % (s === 'train' ? 12 : 3)) return
+      const step = still ? dt * (s === 'train' ? 12 : 3) : dt
+      w.man.step(Math.min(0.1, step), hurry)
+      watch(w)
+      e.step(step, hurry)
+      if (e.room_ === 'harbour') w.harbour.step(step, e.camera.position)
+      if (e.room_ === 'hall') w.hall?.step(step)
+      if (e.room_ === 'platform') { w.crowd?.step(step); w.between?.step(step) }
       e.render()
       if (tv.current) pin(tv.current, e, rest.current)
       if (!still) {
@@ -130,90 +261,195 @@ export default function StationHome() {
         if (slow > 24 && e.scale > 0.55) { e.scale = Math.max(0.55, e.scale - 0.15); slow = 0; size() }
       }
     }
+    /** Things that happen because of where he is. */
+    let greeted = false
+    const watch = (w: World) => {
+      const { man } = w, s = stageNow.current, p = man.pos
+      if (s === 'harbour' && p.x < STAIR - 1.6) void enter()
+      if (s === 'hall') {
+        const lane = Math.round(p.x / 0.88) + 2
+        if (lane > 0 && lane < 5 && gate.current < 0 && ((p.z < 4.3 && p.z > 3.3 && Math.cos(man.heading) < -0.4) || (p.z > 1.2 && p.z < 1.95 && Math.cos(man.heading) > 0.4))) void open(lane)
+        if (p.z < -5.6 && Math.abs(p.x) < 3 && Math.cos(man.heading) < -0.5) void toMap()
+        const near = Math.hypot(p.x + 1.5, p.z - 10.9) < 1.25
+        if (near && !greeted) { greeted = true; w.hall.pat(); sound.woof(); setSays(TIA); setTimeout(() => setSays(''), 5200) }
+        if (Math.hypot(p.x + 1.5, p.z - 10.9) > 3) greeted = false
+      }
+    }
     void (async () => {
       try {
-        await Promise.all([e.load(), e.loadHall(), loadFonts()])
+        const man = new Walker()
+        await Promise.all([man.ready(), loadFonts()])
         if (!alive) return
-        const w = (world.current = { e, hall: new Hall(e), plat: new Platform(e) })
+        man.root.name = 'man'
+        man.onStep = () => sound.step(e.room_ === 'harbour' ? 'out' : 'in')
+        const harbour = new Harbour(e)
+        e.harbour = harbour.root
+        const w = (world.current = { e, man, harbour } as World)
+        harbour.root.add(man.root)
+        man.put(0, -1.55, Math.PI - 0.62, QUAY)
+        e.show('harbour')
+        const air = { probe: new THREE.Vector3(0, 1.5, 0), min: new THREE.Vector3(), max: new THREE.Vector3() }
+        man.root.visible = false
+        const lit = new Set<THREE.MeshStandardMaterial>(man.mats)
+        harbour.root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) lit.add(o.material) })
         size()
-        e.pose(calm.current ? POSES.hall : POSES.tia)
-        await wait(0.4)
-        e.captureAll('hall')
-        // get the platform ready too, so the first ride does not stutter
-        w.plat.set(STATIONS[0])
-        e.captureAll('platform')
-        e.platform.visible = true
-        await e.renderer.compileAsync(e.scene, e.camera)
-        e.show('hall')
-        if (import.meta.env.DEV) Object.assign(window, { __st: { ...w, byId, POSES, ready: true } })
-        if (!alive) return
+        e.capture(air, [...lit])
+        man.root.visible = true
+        // the station is put up while you look at the water
+        inside.current = (async () => {
+          await Promise.all([e.load(), e.loadHall()])
+          if (!alive) return
+          w.hall = new Hall(e)
+          w.plat = new Platform(e)
+          w.between = new Between(e)
+          const room = e.room_
+          const here = man.root.visible
+          man.root.visible = false
+          e.captureAll('hall')
+          w.plat.set(START)
+          e.captureAll('platform')
+          man.root.visible = here
+          e.show(room)
+          w.crowd = await new Crowd().load(e)
+          for (const p of w.crowd.people) e.wear(p.mats, e.carRoom)
+          await e.renderer.compileAsync(e.scene, e.camera)
+        })()
+        if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)
         const id = location.hash.slice(1)
-        if (byId(id)) void ride(id)
-        else {
-          setDark(false)
-          if (!calm.current) {
-            // it opens on Tia, then walks back until the whole hall is in view
-            to('moving')
-            await wait(1.5)
-            await e.go(POSES.hall, 2.6)
-          }
-          if (alive) to('hall')
-        }
+        if (byId(id)) { await inside.current; void ride(id); return }
+        e.pose(calm.current ? () => man.shot() : POSES.city)
+        setDark(false)
+        if (!calm.current) {
+          // the city first; its windows come on and spell a name; then him, watching
+          to('moving')
+          await wait(0.6)
+          await during(3.4, (k) => harbour.write(k * 1.15))
+          await wait(0.5)
+          await e.go(() => man.shot(), 3.4)
+        } else harbour.write(1.15)
+        if (alive) to('harbour')
       } catch (err) {
         console.error(err)
         to('flat')
       }
     })()
-    const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse' && stageNow.current !== 'train' && stageNow.current !== 'map') e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
+    const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse' && (stageNow.current === 'hall' || stageNow.current === 'harbour')) e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
+    const lost = (ev: Event) => { ev.preventDefault(); to('flat') }
+    const el = canvas.current!
+    el.addEventListener('webglcontextlost', lost)
     addEventListener('resize', size)
     addEventListener('pointermove', lean)
     return () => {
       alive = false
       cancelAnimationFrame(raf)
+      el.removeEventListener('webglcontextlost', lost)
       removeEventListener('resize', size)
       removeEventListener('pointermove', lean)
+      sound.harbour(false)
       e.renderer.dispose()
       world.current = null
     }
-    // the building is put up once
+    // the world is put up once
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // sound is on unless it was turned off, but a browser only allows it after a click or a key
   useEffect(() => {
     if (!noise) return
-    const begin = () => { sound.setSound(true); off() }
+    const begin = () => { sound.setSound(true); if (world.current?.e.room_ === 'harbour') { sound.harbour(true); sound.horn() } off() }
     const off = () => { removeEventListener('pointerdown', begin); removeEventListener('keydown', begin) }
     addEventListener('pointerdown', begin)
     addEventListener('keydown', begin)
     return off
   }, [noise])
 
-  // in the train, drag to look around
-  const grab = useRef<{ x: number; y: number; lx: number; ly: number } | null>(null)
+  const watchScreen = useCallback(async () => {
+    const w = world.current
+    if (!w || !roamNow.current) return
+    w.man.on = false
+    w.man.keys.clear()
+    w.man.orbit = w.man.tilt = 0
+    void w.man.walk([[-1.05, -1.5], [-1.0, -1.62]], 1.6)
+    await w.e.go(POSES.inside, 0.9)
+    roamNow.current = false
+    setRoam(false)
+  }, [])
+  const wander = useCallback(() => {
+    const w = world.current
+    if (!w || stageNow.current !== 'train' || roamNow.current) return
+    roamNow.current = true
+    setRoam(true)
+    w.man.ground = CAR
+    w.man.view = w.man.heading
+    w.man.on = true
+    w.e.look.set(0, 0)
+    void w.e.go(() => w.man.shot(), 0.9)
+  }, [])
+
+  // walk with the keys, turn by dragging, or click where to go
+  useEffect(() => {
+    const down = (ev: KeyboardEvent) => {
+      const w = world.current, k = KEYS[ev.key.toLowerCase()]
+      if (!w || !k || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement).closest?.('input,textarea,.st-tv,.st-dir')) return
+      if (stageNow.current === 'train' && !roamNow.current && k !== 'shift') wander()
+      if (!w.man.on) return
+      ev.preventDefault()
+      w.man.keys.add(k)
+      if (k !== 'shift') setWalked(true)
+    }
+    const up = (ev: KeyboardEvent) => { const k = KEYS[ev.key.toLowerCase()]; if (k) world.current?.man.keys.delete(k) }
+    const clear = () => world.current?.man.keys.clear()
+    addEventListener('keydown', down)
+    addEventListener('keyup', up)
+    addEventListener('blur', clear)
+    return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear) }
+  }, [wander])
+  const grab = useRef<{ x: number; y: number; a: number; b: number; far: number } | null>(null)
   const drag = {
     onPointerDown: (ev: React.PointerEvent) => {
-      const e = world.current?.e
-      if (!e || stageNow.current !== 'train') return
-      grab.current = { x: ev.clientX, y: ev.clientY, lx: e.look.x, ly: e.look.y }
+      const w = world.current
+      if (stageNow.current === 'moving') { hurry = 5; return }
+      if (!w || (stageNow.current === 'train' ? false : !w.man.on)) return
+      const pov = stageNow.current === 'train' && !roamNow.current
+      grab.current = { x: ev.clientX, y: ev.clientY, a: pov ? w.e.look.x : w.man.orbit, b: pov ? w.e.look.y : w.man.tilt, far: 0 }
       ev.currentTarget.setPointerCapture(ev.pointerId)
     },
     onPointerMove: (ev: React.PointerEvent) => {
-      const g = grab.current, e = world.current?.e
-      if (!g || !e) return
-      e.look.set(g.lx + ((ev.clientX - g.x) / innerWidth) * 2.6, Math.max(-0.45, Math.min(0.45, g.ly + ((ev.clientY - g.y) / innerHeight) * 1.1)))
+      const g = grab.current, w = world.current
+      if (!g || !w) return
+      const dx = (ev.clientX - g.x) / innerWidth, dy = (ev.clientY - g.y) / innerHeight
+      g.far = Math.max(g.far, Math.abs(dx) + Math.abs(dy))
+      if (g.far < 0.006) return
+      if (stageNow.current === 'train' && !roamNow.current) w.e.look.set(g.a + dx * 2.6, Math.max(-0.45, Math.min(0.45, g.b + dy * 1.1)))
+      else { w.man.orbit = g.a + dx * 3.6; w.man.tilt = Math.max(-0.5, Math.min(0.75, g.b + dy * 1.2)) }
     },
-    onPointerUp: () => { grab.current = null },
+    onPointerUp: (ev: React.PointerEvent) => {
+      const g = grab.current, w = world.current
+      grab.current = null
+      if (!g || !w || g.far > 0.006 || !w.man.on) return
+      const ray = new THREE.Raycaster()
+      ray.setFromCamera(new THREE.Vector2((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2), w.e.camera)
+      if (stageNow.current === 'hall' && ray.intersectObject(w.hall.tia).length) {
+        w.hall.pat()
+        sound.woof()
+        setSays(TIA)
+        setTimeout(() => setSays(''), 5200)
+        void w.man.walk([[-0.35, 11.3], [-1.15, 11.35], [-1.35, 11.1]])
+        return
+      }
+      const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3())
+      if (hit && hit.distanceTo(w.man.pos) < 30) { void w.man.walk([[hit.x, hit.z]], 1.5, true); setWalked(true) }
+    },
     onPointerCancel: () => { grab.current = null },
   }
 
-  // clocks over the gates, and the display on the platform
+  // the clock over the gates, and the display on the platform
   useEffect(() => {
     const t = setInterval(() => {
       const w = world.current
-      if (!w) return
-      const now = w.e.room_ === 'hall' ? `${clock('Asia/Hong_Kong')}|${clock('America/New_York')}` : `${w.plat.station.id}|${eta.current}`
+      if (!w?.plat || w.e.room_ === 'harbour') return
+      const now = w.e.room_ === 'hall' ? clock() : `${w.plat.station.id}|${w.plat.station.toward.en}|${eta.current}`
       const sign = w.e.room_ === 'hall' ? w.hall.gate : w.plat.board
       if (sign.userData.now === now) return
       sign.userData.now = now
@@ -227,135 +463,122 @@ export default function StationHome() {
   const { hash } = useLocation()
   useEffect(() => { if (['#work', '#experience', '#journey', '#contact'].includes(hash)) setList(true) }, [hash])
 
-  const cut = useCallback(async (change: () => void) => {
-    setDark(true)
-    await wait(0.38)
-    change()
-    await wait(0.08)
-    setDark(false)
-  }, [])
-
-  const tapIn = useCallback(async () => {
-    const w = world.current
-    if (!w || stageNow.current !== 'hall') return
-    to('moving')
-    setTapped(true)
-    if (calm.current) {
-      await cut(() => { w.e.pose(POSES.map); to('map'); place() })
-      return
-    }
-    await wait(0.32)
-    sound.tap()
-    const open = w.e.go(POSES.gate, 1.5)
-    void swing(w.e, 0, 1, 0.45, 0.2)
-    await open
-    await w.e.go(POSES.map, 1.7)
-    to('map')
-    place()
-  }, [cut, place, to])
-
   const ride = useCallback(async (id: string) => {
     const w = world.current
     const s = byId(id)
     if (!w || !s || stageNow.current === 'moving') return
-    const { e, plat } = w
-    const inside = stageNow.current === 'train'
+    const { e, man, plat, between } = w
+    const aboard = stageNow.current === 'train'
+    const from = aboard ? plat.station : START
     to('moving')
     setList(false)
     history.replaceState(null, '', `#${id}`)
-    setNext(s)
-    const arrive = () => { setAt(s); setSeen((v) => new Set(v).add(id)) }
-    if (inside) {
-      // already on board: the doors shut and the train runs to the next stop
-      sound.doorChime()
-      sound.announce({ yue: `下一站，${s.zh}。`, cmn: `下一站，${s.zh}。`, en: `Next station, ${s.en}.` })
-      if (!calm.current) {
-        sound.train(1.8)
-        e.shake = 1
-        await wait(1.8)
-        e.shake = 0
-      }
-      plat.set(s)
-      e.captureAll('platform')
-      arrive()
-    } else {
-      await cut(() => {
-        plat.set(s)
-        e.setDoors(0)
-        e.captureAll('platform')
-        e.show('platform')
-        e.train.position.x = calm.current ? 0 : 60
-        e.pose(calm.current ? POSES.inside : POSES.platform)
+    const inCar = () => { man.put(-1.0, -1.62, Math.PI, CAR); e.pose(POSES.inside) }
+    if (calm.current) {
+      await cut(async () => {
+        await inside.current
+        e.show('platform'); e.platform.add(man.root); e.wear(man.mats, e.carRoom)
+        e.train.position.x = 0; e.setDoors(0); plat.set(s); e.captureAll('platform'); inCar()
       })
-      if (!calm.current) {
+    } else {
+      setNext(s)
+      if (!aboard) {
+        // the platform at Tsim Sha Tsui: the train comes in and he gets on
+        await cut(async () => {
+          await inside.current
+          man.root.visible = false
+          plat.set({ ...START, toward: s.toward.en === 'Tsuen Wan' ? s.toward : START.toward })
+          e.setDoors(0)
+          e.captureAll('platform')
+          man.root.visible = true
+          e.show('platform')
+          e.platform.add(man.root)
+          e.wear(man.mats, e.room)
+          e.train.position.x = 62
+          man.put(-0.9, 1.75, Math.PI / 2 + 0.12, PLATFORM)
+          e.pose(() => man.shot())
+        })
+        const way = plat.station.toward
         eta.current = '1 min'
         sound.chime()
-        sound.announce({ yue: `往${s.zh}列車即將到達，請先讓車上乘客落車。`, cmn: `往${s.zh}列车即将到达，请先让车上乘客下车。`, en: `The train to ${s.en} is arriving. Please let passengers exit first.` })
+        sound.announce({ yue: `往${way.zh}列車即將到達，請先讓車上乘客落車。`, cmn: `往${way.zh}列车即将到达，请先让车上乘客下车。`, en: `The train to ${way.en} is arriving. Please let passengers exit first.` })
+        void man.walk([[-0.25, 1.65]], 0.9)
         eta.current = 'Arriving'
-        sound.train(2.5)
-        await slide(e, 60, 0, 2.5)
+        sound.train(3)
+        await slide(e, 62, 0, 3)
         sound.doorChime()
         void slideDoors(e, 0, 1, 1.1)
-        await e.go(POSES.door, 1.2)
-        await e.go(POSES.inside, 1.1)
-        e.setDoors(0)
+        await wait(0.55)
+        const board = man.walk([[0, 1.0], [0, -1.05], [-0.28, -1.0]], 1.5)
+        await wait(0.95)
+        void e.go(POSES.window, 1.5)
+        await board
+        e.wear(man.mats, e.carRoom)
+        man.ground = CAR
+        sound.doorChime()
+        await slideDoors(e, 1, 0, 0.8)
+      } else {
+        man.ground = CAR
+        sound.doorChime()
+        void man.walk([[-0.6, -1.3], [-0.28, -1.0]], 1.3)
+        await e.go(POSES.window, 1.1)
       }
-      arrive()
+      // under the harbour, or under Nathan Road
+      const south = (q: Station) => q.line === 'island' || q.id === 'tickforge'
+      const what = south(s) !== south(from) || (south(s) && south(from) && aboard) ? 'sea' : 'neon'
+      void man.walk([[-0.28, -0.86], [-0.27, -0.8]], 0.5)
+      sound.announce({ yue: `下一站，${s.zh}。`, cmn: `下一站，${s.zh}。`, en: `Next station, ${s.en}.` })
+      sound.train(1.6, true)
+      e.shake = 1
+      await wait(0.7)
+      await flash(async () => between.show(what))
+      sound.deep(what, 7)
+      await wait(6.4)
+      sound.train(1.8)
+      await flash(async () => { between.show(null); plat.set(s); man.root.visible = false; e.captureAll('platform'); man.root.visible = true; e.wear(man.mats, e.carRoom) })
+      e.shake = 0
+      await wait(0.5)
+      sound.doorChime()
+      void man.walk([[-0.95, -1.45], [-1.0, -1.62]], 1.5)
+      await e.go(POSES.inside, 1.3)
     }
+    setAt(s)
+    setSeen((v) => new Set(v).add(id))
     setNext(null)
     to('train')
     e.step(0)
     place()
     requestAnimationFrame(() => document.getElementById('st-title')?.focus({ preventScroll: true }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cut, place, to])
+  /** The dark of a tunnel mouth, for a moment. */
+  const flash = async (change: () => Promise<void>) => { setDark(true); await wait(0.3); await change(); setDark(false) }
 
-  const toMap = useCallback(async () => {
+  /** Walk him to the station without steering. */
+  const goIn = useCallback(async () => {
     const w = world.current
-    if (!w || stageNow.current === 'moving') return
-    to('moving')
-    setAt(null)
-    history.replaceState(null, '', location.pathname)
-    await cut(() => { w.e.show('hall'); w.e.pose(POSES.map); to('map'); place() })
-  }, [cut, place, to])
-
-  const toHall = useCallback(async () => {
-    const w = world.current
-    if (!w || stageNow.current !== 'map') return
-    to('moving')
-    if (calm.current) await cut(() => w.e.pose(POSES.hall))
-    else await w.e.go(POSES.hall, 2)
-    w.e.setGate(2, 0)
-    setTapped(false)
-    to('hall')
-  }, [cut, to])
-
-  const hello = (ev: React.MouseEvent) => {
-    const w = world.current
-    if (stageNow.current === 'moving') hurry = 6
-    if (!w || stageNow.current !== 'hall') return
-    const ray = new THREE.Raycaster()
-    ray.setFromCamera(new THREE.Vector2((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2), w.e.camera)
-    if (ray.intersectObject(w.hall.tia).length) {
-      w.hall.pat()
-      sound.woof()
-      setSays('This is Tia, my dog. The Hong Kong subway does not normally allow dogs.')
-      if (!calm.current) void w.e.go(POSES.tia, 1.6)
-      setTimeout(() => {
-        setSays('')
-        if (stageNow.current === 'hall' && !calm.current) void w.e.go(POSES.hall, 1.8)
-      }, 5200)
-    } else if (ev.clientY > innerHeight * 0.35 && Math.abs(ev.clientX / innerWidth - 0.5) < 0.16) void tapIn()
-  }
+    if (!w || stageNow.current !== 'harbour') return
+    if (calm.current) { void enter(); return }
+    sound.tap()
+    await w.man.walk([[Math.min(w.man.pos.x, 0) - 1.2, 0.4], [-13.4, 1.4], [-18.6, 1.4]], 1.9)
+  }, [enter])
 
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape' || list) return
-      if (stageNow.current === 'train') void toMap()
-      else if (stageNow.current === 'map') void toHall()
+      if (roamNow.current) void watchScreen()
+      else if (stageNow.current === 'train') void toMap()
+      else if (stageNow.current === 'map') {
+        const w = world.current!
+        to('hall')
+        w.man.put(w.man.pos.x, w.man.pos.z, Math.PI * 0.12, HALL)
+        void w.e.go(() => w.man.shot(), 1.2)
+        void w.man.walk([[1.2, -3.6]])
+      }
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [list, toHall, toMap])
+  }, [list, to, toMap, watchScreen])
 
   const svg = useMemo(() => ({ __html: mapSvg({ live: true, visited: seen }) }), [seen])
   const pick = (el: EventTarget) => { const id = (el as Element).closest?.('.stop')?.getAttribute('data-id'); if (id) void ride(id) }
@@ -363,9 +586,9 @@ export default function StationHome() {
 
   if (stage === 'flat') return <main className="st-flat"><h1 className="sr-only">{profile.name}, {profile.role}</h1><Directory /></main>
   return (
-    <main className="st" data-stage={stage}>
+    <main className="st" data-stage={stage} data-roam={roam || undefined}>
       <h1 className="sr-only">{profile.name}, {profile.role}</h1>
-      <canvas ref={canvas} onClick={hello} {...drag} aria-label="A Hong Kong subway station. Tia the dog is lying on a bench by the ticket gates." role="img" />
+      <canvas ref={canvas} {...drag} aria-label="A man in black walks from Victoria Harbour at night into a Hong Kong subway station." role="img" />
 
       {stage === 'map' && !narrow && (
         <div
@@ -375,25 +598,27 @@ export default function StationHome() {
         />
       )}
       {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void ride(id)} />}
-      {at && (stage === 'train' || stage === 'moving') && (
-        <div ref={narrow ? undefined : tv} className={`st-tv ${narrow ? 'full' : ''} ${next ? 'off' : ''}`} style={narrow ? undefined : box}>
+      {at && stage === 'train' && (
+        <div ref={narrow ? undefined : tv} hidden={roam} className={`st-tv ${narrow ? 'full' : ''}`} style={narrow ? undefined : box}>
           <Screen key={at.id} s={at} />
-          {next && <div className="st-next" role="status"><small>下一站 Next station</small><b lang="zh-Hant">{next.zh}</b><span>{next.en}</span></div>}
         </div>
       )}
-
-      {at && stage === 'train' && <Caption key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} />}
+      {at && stage === 'train' && !roam && <Caption key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} />}
+      {roam && <button className="st-go" onClick={() => void watchScreen()}>Back to the screen</button>}
+      {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站 {next.zh}</span> Next station: {next.en}</p>}
 
       <div className={`st-dark ${dark ? 'on' : ''}`} aria-hidden>
-        {stage === 'loading' && <div className="st-load"><i /><span>Opening the station</span></div>}
+        {(stage === 'loading' || late) && <div className="st-load"><i /><span>{late ? 'Opening the station' : 'Hong Kong'}</span></div>}
       </div>
 
-      {stage === 'hall' && (
-        <button className={`st-card ${tapped ? 'go' : ''}`} onClick={() => void tapIn()}>
-          <span className="face"><b lang="zh-Hant">全日通</b><i>Day pass</i><em>9 stops</em></span>
-          <span className="say">Tap in</span>
-        </button>
+      {stage === 'harbour' && (
+        <>
+          <div className="st-who"><p>{profile.name}</p><p>{profile.role}</p></div>
+          <button className="st-go" onClick={() => void goIn()}>Walk into the station</button>
+          {!walked && <p className="st-keys">Or walk him yourself: W A S D or the arrow keys. Drag to look around.</p>}
+        </>
       )}
+      {stage === 'hall' && <button className="st-go" onClick={() => void tapIn()}>Tap in</button>}
       {says && <p className="st-says" role="status">{says}</p>}
 
       {stage !== 'loading' && (
@@ -411,10 +636,11 @@ export default function StationHome() {
           )}
         </nav>
       )}
-      {list && <Directory onClose={() => setList(false)} onRide={(id) => void ride(id)} />}
+      {list && <Directory onClose={() => setList(false)} onRide={(id) => { if (stageNow.current === 'moving') return; void ride(id) }} />}
     </main>
   )
 }
+const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
 function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) => void }) {
   return (
@@ -422,8 +648,8 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
       <h2><span lang="zh-Hant">路綫圖</span> Pick a stop</h2>
       <ul>
         {STATIONS.map((s) => (
-          <li key={s.id} data-line={s.line}>
-            <button onClick={() => onPick(s.id)}><b lang="zh-Hant">{s.zh}</b><span>{s.en}</span>{seen.has(s.id) && <i>visited</i>}</button>
+          <li key={s.id} style={{ '--c': LINES[s.line].color } as React.CSSProperties}>
+            <button onClick={() => onPick(s.id)}><b lang="zh-Hant">{s.zh}</b><span>{s.project}<small>{s.en}</small></span>{seen.has(s.id) && <i>visited</i>}</button>
           </li>
         ))}
       </ul>
@@ -449,4 +675,4 @@ function during(secs: number, f: (k: number) => void) {
 /** A braking train: full speed at first, then an even slow-down to a stop. */
 const slide = (e: Engine, a: number, b: number, secs: number) => during(secs, (k) => { e.train.position.x = b + (a - b) * (1 - k) ** 2.1 })
 const slideDoors = (e: Engine, a: number, b: number, secs: number) => during(secs, (k) => e.setDoors(a + (b - a) * k))
-const swing = async (e: Engine, a: number, b: number, secs: number, delay: number) => { await wait(delay); await during(secs, (k) => e.setGate(2, a + (b - a) * k)) }
+const swing = (e: Engine, lane: number, a: number, b: number, secs: number) => during(secs, (k) => e.setGate(lane, a + (b - a) * k))
