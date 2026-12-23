@@ -24,12 +24,12 @@
 .st-quick:hover { background: #26324a; }
 
 /* the one thing to press, and the quick way beside it */
-.st-go { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 20; display: flex; gap: 10px; animation: st-in .6s; }
+.st-go { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 20; display: flex; gap: 10px; }
 .st-go button { height: 54px; padding: 0 26px; border: 0; border-radius: 4px; background: var(--lamp); color: var(--ink) !important; font-size: 21px !important; font-weight: 700 !important; box-shadow: 0 8px 26px rgb(0 0 0 / .4); }
 .st-go button:hover { background: #ffd587; }
 .st-go .map { padding: 0 20px; background: #2b3850; color: #fff !important; font-size: 18px !important; font-weight: 600 !important; }
 .st-go .map:hover { background: #3a4a68; }
-.st-who { position: absolute; left: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 11; color: #fff; text-shadow: 0 1px 14px rgb(0 0 0 / .75); pointer-events: none; animation: st-in 1s; }
+.st-who { position: absolute; left: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 11; color: #fff; text-shadow: 0 1px 14px rgb(0 0 0 / .75); pointer-events: none; }
 .st-who p { margin: 0; font-size: 21px; line-height: 1.35; }
 .st-who p:first-child { font-size: clamp(34px, 3.6vw, 54px); font-weight: 600; line-height: 1.1; }
 .st-keys { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 98px; z-index: 11; margin: 0; max-width: 21em; text-align: right; color: #fff; font-size: 16px; line-height: 1.35; text-shadow: 0 1px 10px #000; pointer-events: none; animation: st-in 1s .6s both; }
@@ -95,6 +95,15 @@
 
 .st-dark { position: absolute; inset: 0; z-index: 25; background: #050506; opacity: 0; pointer-events: none; transition: opacity .36s; display: grid; place-content: center; }
 .st-dark.on { opacity: 1; }
+/* while the city is being built you look at a picture of it, and it comes to life in place */
+.st-dark.still { transition-duration: .9s; }
+.st[data-stage='loading'] .st-dark.still { transition-duration: 0s; }
+.st-dark img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.st-dark.still .st-load { position: absolute; inset: auto 0 0; }
+.st-dark.still .st-load i { width: 100%; height: 4px; border-radius: 0; }
+.st-dark.still .st-load i::after { width: 16px; height: 16px; top: -6px; border-width: 4px; box-sizing: border-box; animation-name: st-run-wide; animation-duration: 2.4s; }
+@keyframes st-run-wide { to { left: calc(100% - 16px) } }
+.st[data-stage='loading'] :is(.st-who, .st-go, .st-exit) { z-index: 26; }
 .st-load { display: grid; gap: 16px; justify-items: center; color: #cbd5e1; font-size: 19px; }
 .st-load i { width: 260px; height: 9px; border-radius: 9px; background: #d23a2e; position: relative; }
 .st-load i::after { content: ''; position: absolute; top: -8px; left: 0; width: 25px; height: 25px; border-radius: 50%; background: #fff; border: 6px solid #d23a2e; animation: st-run 1.5s ease-in-out infinite alternate; }

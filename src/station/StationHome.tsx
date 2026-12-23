@@ -157,6 +157,10 @@ export default function StationHome() {
   const [roam, setRoam] = useState(false) // walking about in the train
   const [walked, setWalked] = useState(false)
   const [opening, setOpening] = useState(false) // the first look at the city, before you can walk
+  /** which button was pressed before there was anything to walk into */
+  const [asked, setAsked] = useState<'in' | 'map' | null>(null)
+  /** the first view, as a picture, until the real one is there. A link to one project skips the harbour */
+  const [still] = useState(() => !byId(location.hash.slice(1)))
   const keen = useRef<'' | 'in' | 'map'>('') // what was asked for meanwhile
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
@@ -556,10 +560,10 @@ export default function StationHome() {
         raf = requestAnimationFrame(loop)
         const id = location.hash.slice(1)
         if (byId(id)) { await inside.current; void ride(id); return }
-        e.pose(calm.current ? () => man.shot() : POSES.causeway)
+        e.pose(calm.current || keen.current ? () => man.shot() : POSES.causeway)
         for (let i = 0; i < 3; i++) await e.rest() // the first few pictures take longest; draw them behind the curtain
         setDark(false)
-        if (!calm.current) {
+        if (!calm.current && !keen.current) {
           // the city first, as the drones lift off; then him, watching
           to('moving')
           setOpening(true)
@@ -852,6 +856,7 @@ export default function StationHome() {
   useEffect(() => { act.current = { in: () => void goIn(), map: () => void toMap() } }, [goIn, toMap])
   /** Asked for before the opening is over: finish it quickly, then go. */
   const want = (what: 'in' | 'map') => {
+    if (stageNow.current === 'loading') { keen.current = what; setAsked(what); return }
     if (stageNow.current !== 'moving') { act.current[what](); return }
     keen.current = what
     hurry = 7
@@ -911,29 +916,30 @@ export default function StationHome() {
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站</span> Next stop: {next.project}</p>}
       {next && stage === 'moving' && <button className="st-skip" onClick={() => { hurry = 12 }}>Skip the ride</button>}
 
-      <div className={`st-dark ${dark ? 'on' : ''}`} aria-hidden>
-        {(stage === 'loading' || late) && <div className="st-load"><i /><span>{late ? 'Opening the station' : 'Hong Kong'}</span></div>}
+      <div className={`st-dark ${dark ? 'on' : ''} ${still && (stage === 'loading' || opening) ? 'still' : ''}`} aria-hidden>
+        {still && (stage === 'loading' || opening) && <img src="/station/first.webp" alt="" />}
+        {(stage === 'loading' || late) && <div className="st-load"><i />{(late || !still) && <span>{late ? 'Opening the station' : 'Hong Kong'}</span>}</div>}
       </div>
 
       {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
 
-      {(opening || stage === 'harbour') && (
+      {((stage === 'loading' && still) || opening || stage === 'harbour') && (
         <>
           <div className="st-who"><p>{profile.name}</p><p>{profile.role}</p></div>
-          {!walked && !opening && <p className="st-keys"><span>Or walk him yourself: W A S D or the arrow keys. Drag to look around.</span><span>Or tap where he should go. Drag to look around.</span></p>}
+          {!walked && stage === 'harbour' && <p className="st-keys"><span>Or walk him yourself: W A S D or the arrow keys. Drag to look around.</span><span>Or tap where he should go. Drag to look around.</span></p>}
         </>
       )}
-      {(opening || stage === 'harbour' || stage === 'hall') && (
+      {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
         <div className="st-go">
-          <button className="map" onClick={() => want('map')}>Straight to the map</button>
-          <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Tap in' : 'Walk into the station'}</button>
+          <button className="map" onClick={() => want('map')}>{asked === 'map' && stage === 'loading' ? 'One moment' : 'Straight to the map'}</button>
+          <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Tap in' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
         </div>
       )}
       {tag && stage === 'harbour' && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
       {talk && <p ref={bubble} key={talk.id} className="st-talk">{talk.yue && <b lang="zh-Hant">{talk.yue}</b>}{talk.en}</p>}
       {says && <p className="st-says" role="status">{says}</p>}
 
-      {stage !== 'loading' && (
+      {(stage !== 'loading' || still) && (
         <nav className="st-exit" aria-label="Resume and contact" onKeyDown={(ev) => { if (ev.key === 'Escape' && info) { ev.stopPropagation(); setInfo(false) } }}>
           <button className="sign" aria-expanded={info} onClick={() => setInfo(!info)}><b lang="zh-Hant">出</b><span>Resume<i> and contact</i></span></button>
           {info && (
