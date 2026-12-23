@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Engine } from './engine'
 import { sign } from './signs'
 import { Drones } from './drones'
+import { Fireworks } from './fireworks'
 import { landmarks, type Hero } from './landmarks'
 
 /**
@@ -256,9 +257,9 @@ export class Harbour {
       const m = new THREE.Mesh(cone, new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(col) } },
         vertexShader: 'varying vec2 u; void main() { u = uv; vec3 p = position; p.x *= mix( 0.12, 1.0, uv.y ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1.0 ); }',
-        fragmentShader: 'uniform vec3 c; varying vec2 u; void main() { float a = pow( 1.0 - abs( u.x * 2.0 - 1.0 ), 1.6 ) * pow( 1.0 - u.y, 1.7 ); gl_FragColor = vec4( c * a * 0.17, 1.0 ); }',
+        fragmentShader: 'uniform vec3 c; varying vec2 u; void main() { float a = pow( 1.0 - abs( u.x * 2.0 - 1.0 ), 1.6 ) * pow( 1.0 - u.y, 1.7 ); gl_FragColor = vec4( c * a * 0.10, 1.0 ); }',
       }))
-      m.position.set(x, h, z); m.scale.set(80, 950, 1); m.userData = { tilt }
+      m.position.set(x, h, z); m.scale.set(17, 620, 1); m.userData = { tilt }
       this.beams.push(m); this.root.add(m)
     }
   }
@@ -550,8 +551,13 @@ export class Harbour {
     return best
   }
 
+  private shells = new Fireworks()
+  /** For whoever has stamped all six stations. */
+  fireworks() { if (!this.shells.points.parent) this.root.add(this.shells.points, this.shells.lamp); this.shells.start() }
+
   step(dt: number, eye: THREE.Vector3) {
     this.time.value += dt
+    this.shells.step(dt)
     this.drones.step(dt)
     const t = this.time.value
     this.ferry.position.x = -210 + ((t * 5.2 + 130) % 460)

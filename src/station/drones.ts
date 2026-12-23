@@ -14,7 +14,7 @@ const LOOP = 66, SPEED = 0.34, FROM = 2.35
 const PATH = `
   vec3 path( float u ) {
     float n = cos( u );
-    return RIGHT * ( 25.0 + 205.0 * sin( u ) ) + AWAY * ( 345.0 - 175.0 * n ) + vec3( 0.0, 78.0 - 31.0 * n + 8.0 * sin( u * 3.0 ) + 5.5 * sin( u * 8.0 - t * 1.6 ), 0.0 );
+    return RIGHT * ( 15.0 + 190.0 * sin( u ) ) + AWAY * ( 420.0 - 80.0 * n ) + vec3( 0.0, 110.0 - 12.0 * n + 8.0 * sin( u * 3.0 ) + 5.5 * sin( u * 8.0 - t * 1.6 ), 0.0 );
   }`
 
 type V3 = [number, number, number]
@@ -108,14 +108,14 @@ export class Drones {
         void main() {
           vec3 rest = RIGHT * position.x + AWAY * ( 215.0 + position.z ) + vec3( 0.0, -1.7, 0.0 );
           // its place on the dragon: a point on the path, and the way the path runs there
-          float at = u - body.x * 1.62;
+          float at = u - body.x * 0.86;
           vec3 p = path( at ), T = normalize( path( at + 0.012 ) - path( at - 0.012 ) ), B = normalize( cross( T, vec3( 0.0, 1.0, 0.0 ) ) ), U = cross( B, T );
-          vec3 q = body.yzw;
+          vec3 q = body.yzw * 0.5;
           q.y += own.y * sin( t * 3.1 + body.y * 0.13 + body.w * 0.2 ); q.z += own.y * 0.7 * sin( t * 2.6 + body.y * 0.16 + body.z * 0.3 );
           vec3 dragon = p + T * q.x + B * q.y + U * q.z;
           // Tia, facing you, her tail going
-          vec2 d = dog.xy; float tail = smoothstep( -52.0, -92.0, d.x ); float w = 0.30 * sin( t * 7.0 ) * tail; vec2 o = d - vec2( -52.0, -4.0 ); d += tail * ( vec2( o.x * cos( w ) - o.y * sin( w ), o.x * sin( w ) + o.y * cos( w ) ) - o );
-          vec3 tia = AWAY * ( 430.0 + dog.z ) + RIGHT * ( d.x - 20.0 ) + vec3( 0.0, 104.0 + d.y, 0.0 );
+          vec2 d = dog.xy; float tail = smoothstep( -32.0, -57.0, d.x ); float w = 0.30 * sin( t * 7.0 ) * tail; vec2 o = d - vec2( -32.0, -2.5 ); d += tail * ( vec2( o.x * cos( w ) - o.y * sin( w ), o.x * sin( w ) + o.y * cos( w ) ) - o );
+          vec3 tia = AWAY * ( 430.0 + dog.z ) + RIGHT * ( d.x - 6.0 ) + vec3( 0.0, 121.0 + d.y, 0.0 );
           float a = turn( k.x, own.x ), b = turn( k.y, own.z ), e = clamp( k.z, 0.0, 1.0 );
           vec3 swirl = vec3( sin( own.x * 40.0 + t ), 0.6 + sin( own.z * 50.0 + t * 0.8 ), cos( own.w * 60.0 + t * 0.9 ) );
           vec3 z = mix( rest, dragon, a ) + swirl * 16.0 * sin( 3.14159 * a );
@@ -163,7 +163,7 @@ export class Drones {
     const step = Math.sqrt((area / N) * 1.1547) * 1.004, spots: [number, number][] = []
     for (let r = 0, b = y0; b <= y1; r++, b += step * 0.866) for (let a = x0 + (r % 2) * step * 0.5; a <= x1; a += step) if (solid(Math.round(a), Math.round(b))) spots.push([a, b])
     const at = g.getAttribute('dog') as THREE.BufferAttribute, col = g.getAttribute('dogCol') as THREE.BufferAttribute
-    const k = 205 / (x1 - x0), c = new THREE.Color()
+    const k = 126 / (x1 - x0), c = new THREE.Color()
     for (let i = 0; i < N; i++) {
       // stepping by a prime sends neighbours on the dragon to different parts of her
       const j = (i * 4801) % N, [a, b] = spots[j % spots.length], o = (Math.round(b) * im.width + Math.round(a)) * 4
@@ -192,8 +192,8 @@ export class Drones {
     this.u.u.value = FROM + at * SPEED
     this.u.k.value.set(ramp(1.2, 7.5), ramp(33, 38.5), ramp(51, 57))
     this.u.lit.value = s(at, 0, 1.2) * (1 - s(at, 57, 58))
-    const u = this.u.u.value, n = Math.cos(u), hot = s(at, 5, 8) * (1 - s(at, 33, 36))
-    this.lamp.position.set(0, 78 - 31 * n, 0).addScaledVector(RIGHT, 25 + 205 * Math.sin(u)).addScaledVector(AWAY, 345 - 175 * n)
-    this.lamp.intensity = 60000 * hot
+    const u = this.u.u.value, hot = s(at, 5, 8) * (1 - s(at, 33, 36))
+    this.lamp.position.set(0, 140, 0).addScaledVector(RIGHT, 15 + 190 * Math.sin(u)).addScaledVector(AWAY, 340)
+    this.lamp.intensity = 52000 * hot
   }
 }
