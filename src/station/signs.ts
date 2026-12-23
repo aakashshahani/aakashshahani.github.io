@@ -1,0 +1,321 @@
+import * as THREE from 'three'
+import { LINES, STATIONS, type Station } from './data'
+import { projects } from '../data/content'
+import { MAP_H, MAP_W, mapSvg } from './map'
+
+/** Every sign in the station is drawn here onto a canvas, so all text stays sharp and editable. */
+
+const SONG = '"StationSong", serif'
+const SANS = '"StationSans", sans-serif'
+const NAVY = '#141c29'
+const INK = '#1d2023'
+const EXIT = '#0b8a4b'
+
+export async function loadFonts() {
+  const face = (n: string, f: string, w: string) => new FontFace(n, `url(/station/fonts/${f}.woff2)`, { weight: w }).load().then((x) => document.fonts.add(x))
+  await Promise.all([face('StationSong', 'song', '700'), face('StationSans', 'sans', '400 700')])
+}
+
+type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void
+
+export function sign(w: number, h: number, draw: Draw) {
+  const el = document.createElement('canvas')
+  el.width = w
+  el.height = h
+  const c = el.getContext('2d')!
+  draw(c, w, h)
+  const t = new THREE.CanvasTexture(el)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 8
+  t.userData = { redraw: (d: Draw) => { d(c, w, h); t.needsUpdate = true } }
+  return t
+}
+
+function text(c: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, font: string, color: string, weight = 600, align: CanvasTextAlign = 'left') {
+  c.font = `${weight} ${size}px ${font}`
+  c.fillStyle = color
+  c.textAlign = align
+  c.textBaseline = 'alphabetic'
+  c.fillText(s, x, y)
+  return c.measureText(s).width
+}
+
+function arrow(c: CanvasRenderingContext2D, x: number, y: number, r: number, turn: number, color: string) {
+  c.save()
+  c.translate(x, y)
+  c.rotate(turn)
+  c.strokeStyle = color
+  c.lineWidth = r * 0.26
+  c.lineCap = 'butt'
+  c.lineJoin = 'miter'
+  c.beginPath()
+  c.moveTo(-r, 0)
+  c.lineTo(r * 0.82, 0)
+  c.moveTo(r * 0.1, -r * 0.76)
+  c.lineTo(r * 0.88, 0)
+  c.lineTo(r * 0.1, r * 0.76)
+  c.stroke()
+  c.restore()
+}
+
+function exitBox(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  c.fillStyle = EXIT
+  c.fillRect(x, y, s, s)
+  text(c, '出', x + s / 2, y + s * 0.62, s * 0.58, SONG, '#fff', 700, 'center')
+  text(c, 'EXIT', x + s / 2, y + s * 0.9, s * 0.24, SANS, '#fff', 700, 'center')
+}
+
+export const onLine = (s: Station) => STATIONS.filter((x) => x.line === s.line || x.also === s.line)
+export const platformNo = (s: Station) => (STATIONS.indexOf(s) % 2) + 1
+
+/** The glowing band above the platform doors: 6 m by 0.63 m. */
+export function band(s: Station) {
+  return sign(4096, 430, (c, w, h) => {
+    const l = LINES[s.line]
+    c.fillStyle = '#fdfdfb'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = l.color
+    c.fillRect(0, h - 40, w, 26)
+    const stops = onLine(s)
+    const end = stops[stops.length - 1] === s ? stops[0] : stops[stops.length - 1]
+    // left: where this platform goes
+    const zh = `${l.zh}往${end.zh}`
+    const a = text(c, zh, 90, 190, 128, SONG, INK, 700)
+    const b = text(c, `${l.en} to ${end.en}`, 92, 292, 70, SANS, INK, 500)
+    const x = 90 + Math.max(a, b) + 130
+    c.fillStyle = l.color
+    c.beginPath()
+    c.arc(x, 195, 92, 0, 7)
+    c.fill()
+    text(c, String(platformNo(s)), x, 247, 146, SANS, '#fff', 600, 'center')
+    // right: the line
+    const x0 = Math.max(2260, x + 260), x1 = w - 190, y = 236
+    c.strokeStyle = l.color
+    c.lineWidth = 20
+    c.beginPath()
+    c.moveTo(x0, y)
+    c.lineTo(x1, y)
+    c.stroke()
+    stops.forEach((q, i) => {
+      const px = stops.length === 1 ? x0 : x0 + ((x1 - x0) * i) / (stops.length - 1)
+      const me = q === s
+      if (me) {
+        c.font = `700 62px ${SONG}`
+        const tw = Math.max(c.measureText(q.zh).width, 0)
+        c.font = `600 40px ${SANS}`
+        const bw = Math.max(tw, c.measureText(q.en).width) + 44
+        c.fillStyle = NAVY
+        c.fillRect(px - bw / 2, y - 188, bw, 142)
+      }
+      c.fillStyle = me ? NAVY : '#fff'
+      c.strokeStyle = me ? NAVY : l.color
+      c.lineWidth = 12
+      c.beginPath()
+      c.arc(px, y, 21, 0, 7)
+      c.fill()
+      c.stroke()
+      const up = me || i % 2 === 0
+      text(c, q.zh, px, up ? y - 112 : y + 78, 62, SONG, me ? '#fff' : INK, 700, 'center')
+      text(c, q.en, px, up ? y - 62 : y + 124, 40, SANS, me ? '#fff' : INK, 600, 'center')
+    })
+  })
+}
+
+/** Station name for a column: characters stacked, English running up the side. */
+export function column(s: Station) {
+  return sign(512, 1536, (c, w, h) => {
+    c.clearRect(0, 0, w, h)
+    const n = s.zh.length
+    const size = Math.min(330, (h - 60) / n / 1.08)
+    const y0 = (h - n * size * 1.08) / 2
+    ;[...s.zh].forEach((ch, i) => text(c, ch, 205, y0 + size * (0.88 + i * 1.08), size, SONG, s.ink, 700, 'center'))
+    c.save()
+    c.translate(455, h / 2)
+    c.rotate(Math.PI / 2)
+    text(c, s.en, 0, 24, 84, SANS, s.ink, 600, 'center')
+    c.restore()
+  })
+}
+
+/** Station name on the back wall: 5 m by 1.1 m. */
+export function wall(s: Station) {
+  return sign(2560, 563, (c, w, h) => {
+    c.clearRect(0, 0, w, h)
+    const a = text(c, s.zh, 0, -999, 420, SONG, s.ink, 700)
+    const b = text(c, s.en, 0, -999, 210, SANS, s.ink, 600)
+    const x = (w - a - b - 90) / 2
+    text(c, s.zh, x, 430, 420, SONG, s.ink, 700)
+    text(c, s.en, x + a + 90, 420, 210, SANS, s.ink, 600)
+  })
+}
+
+/** Dark hanging sign: way out and the platform number. 1.9 m by 0.42 m. */
+export function hanging(s: Station, flip = false) {
+  return sign(1520, 336, (c, w, h) => {
+    c.fillStyle = NAVY
+    c.fillRect(0, 0, w, h)
+    exitBox(c, flip ? w - 290 : 46, 46, 244)
+    arrow(c, flip ? w - 420 : 420, h / 2, 74, flip ? 0 : Math.PI, '#fff')
+    const x = flip ? 60 : w - 250
+    c.fillStyle = LINES[s.line].color
+    c.beginPath()
+    c.arc(x + 95, h / 2, 96, 0, 7)
+    c.fill()
+    text(c, String(platformNo(s)), x + 95, h / 2 + 53, 150, SANS, '#fff', 600, 'center')
+    const tx = flip ? x + 235 : 560
+    text(c, s.zh, tx, 168, 118, SONG, '#fff', 700)
+    text(c, s.en, tx, 252, 72, SANS, '#fff', 500)
+  })
+}
+
+/** Next-train display, redrawn as things change. 1.5 m by 0.5 m. */
+export function board() {
+  return sign(1200, 400, (c, w, h) => { c.fillStyle = '#05070b'; c.fillRect(0, 0, w, h) })
+}
+export function drawBoard(t: THREE.Texture, s: Station, eta: string, foot: string) {
+  ;(t.userData.redraw as (d: Draw) => void)((c, w, h) => {
+    c.fillStyle = '#05070b'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = LINES[s.line].color
+    c.fillRect(0, 0, 26, h)
+    const stops = onLine(s)
+    const end = stops[stops.length - 1] === s ? stops[0] : stops[stops.length - 1]
+    text(c, end.zh, 76, 132, 104, SONG, '#fff', 700)
+    text(c, end.en, 80, 206, 58, SANS, '#cfd8e6', 500)
+    text(c, eta, w - 60, 150, 116, SANS, '#ffc35a', 600, 'right')
+    c.fillStyle = '#1b2433'
+    c.fillRect(26, 262, w - 26, 4)
+    text(c, foot, 80, 344, 56, SANS, '#8fe3b4', 500)
+  })
+}
+
+/** Arrows on the floor at the doors: 1.9 m by 0.46 m, seen from the platform. */
+export function doorArrows() {
+  return sign(1216, 294, (c, w, h) => {
+    c.fillStyle = '#1b2333'
+    c.fillRect(0, 0, w, h)
+    arrow(c, 190, h / 2, 74, -Math.PI / 2 + 0.5, '#f2f4f5')
+    arrow(c, w - 190, h / 2, 74, -Math.PI / 2 - 0.5, '#f2f4f5')
+    arrow(c, w / 2, h / 2, 84, Math.PI / 2, '#25b467')
+  })
+}
+
+/** The long sign over the ticket gates: 6.5 m by 0.5 m. */
+export function gateSign(clock: string) {
+  return sign(4096, 315, (c) => drawGate(c, 4096, 315, clock))
+}
+export function drawGate(c: CanvasRenderingContext2D, w: number, h: number, clock: string) {
+  c.fillStyle = NAVY
+  c.fillRect(0, 0, w, h)
+  text(c, 'Aakash Shahani', 90, 172, 158, SANS, '#fff', 600)
+  text(c, 'Software and ML engineer', 94, 262, 70, SANS, '#b9c5d6', 400)
+  const x = 2020
+  text(c, '入閘', x, 172, 128, SONG, '#fff', 700, 'center')
+  text(c, 'To trains', x, 258, 68, SANS, '#fff', 500, 'center')
+  arrow(c, x - 270, h / 2, 80, -Math.PI / 2, '#3ddc84')
+  arrow(c, x + 270, h / 2, 80, -Math.PI / 2, '#3ddc84')
+  const [hk, tpa] = clock.split('|')
+  text(c, '香港', 2960, 142, 78, SONG, '#fff', 700)
+  text(c, hk, 3150, 144, 84, SANS, '#ffc35a', 600)
+  text(c, '坦帕', 2960, 250, 78, SONG, '#fff', 700)
+  text(c, tpa, 3150, 252, 84, SANS, '#ffc35a', 600)
+  exitBox(c, w - 290, 38, 238)
+  arrow(c, w - 390, h / 2, 62, 0, '#fff')
+}
+
+/** No dogs. Except one. 0.42 m by 0.56 m. */
+export function noDogs() {
+  return sign(630, 840, (c, w, h) => {
+    c.fillStyle = '#fdfdfb'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = NAVY
+    c.fillRect(0, 0, w, 26)
+    const x = w / 2, y = 268
+    c.fillStyle = INK
+    c.save()
+    c.translate(x, y + 8)
+    c.scale(1.12, 1.12)
+    c.beginPath() // a small dog, side on
+    c.ellipse(0, 10, 82, 40, 0, 0, 7)
+    c.fill()
+    for (const lx of [-66, -40, 38, 62]) { c.beginPath(); c.roundRect(lx - 10, 20, 20, 78, 9); c.fill() }
+    c.beginPath(); c.ellipse(84, -34, 38, 33, 0.1, 0, 7); c.fill()
+    c.beginPath(); c.ellipse(114, -24, 24, 16, 0.15, 0, 7); c.fill()
+    c.beginPath(); c.ellipse(64, -30, 17, 38, 0.35, 0, 7); c.fill()
+    c.lineWidth = 17; c.lineCap = 'round'; c.strokeStyle = INK
+    c.beginPath(); c.moveTo(-74, -4); c.quadraticCurveTo(-116, -30, -104, -66); c.stroke()
+    c.restore()
+    c.strokeStyle = '#d3202a'
+    c.lineWidth = 30
+    c.beginPath(); c.arc(x, y, 182, 0, 7); c.stroke()
+    c.beginPath(); c.moveTo(x - 128, y - 128); c.lineTo(x + 128, y + 128); c.stroke()
+    text(c, '不准攜帶狗隻', x, 566, 78, SONG, INK, 700, 'center')
+    text(c, 'No dogs allowed', x, 638, 58, SANS, INK, 600, 'center')
+    c.save()
+    c.translate(x + 4, 752)
+    c.rotate(-0.05)
+    c.font = '700 74px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive'
+    c.fillStyle = '#1d4fb8'
+    c.textAlign = 'center'
+    c.fillText('except Tia', 0, 0)
+    c.lineWidth = 7
+    c.strokeStyle = '#1d4fb8'
+    c.beginPath(); c.moveTo(-165, 26); c.quadraticCurveTo(0, 44, 172, 18); c.stroke()
+    c.restore()
+  })
+}
+
+const ART: Record<string, string> = {
+  highwater: '/demos/posters/highwater.webp', pokersim: '/demos/posters/pokersim.webp', scholarlens: '/demos/posters/scholarlens.webp', splatforge: '/demos/posters/splatforge.webp',
+  tickforge: '/projects/tickforge.webp', fraudguard: '/projects/fraudguard.webp', newsrec: '/projects/newsrec.webp', proteinbind: '/projects/proteinbind.png', tradepulse: '/projects/tradepulse.gif', urbanflow: '/projects/urbanflow.png',
+}
+const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
+
+/** A lit advert for one project, 1.76 m by 1.7 m. */
+export function advert(s: Station) {
+  const p = projects.find((x) => x.id === s.id)!
+  const W = 1024, H = 990
+  const paint = (pic?: HTMLImageElement): Draw => (c) => {
+    c.fillStyle = '#0b0f15'
+    c.fillRect(0, 0, W, H)
+    const top = 640
+    if (pic) {
+      const k = Math.max(W / pic.width, top / pic.height)
+      c.save()
+      c.beginPath(); c.rect(0, 0, W, top); c.clip()
+      c.drawImage(pic, (W - pic.width * k) / 2, Math.min(0, (top - pic.height * k) * 0.35), pic.width * k, pic.height * k)
+      c.restore()
+    }
+    c.fillStyle = '#fdfdfb'
+    c.fillRect(0, top, W, H - top)
+    c.fillStyle = LINES[s.line].color
+    c.fillRect(0, top, W, 14)
+    const a = text(c, s.zh, 48, top + 122, 92, SONG, INK, 700)
+    text(c, p.name, 48 + a + 30, top + 118, 76, SANS, INK, 700)
+    c.font = `500 42px ${SANS}`
+    let line = '', y = top + 196
+    for (const word of p.tagline.split(' ')) {
+      if (c.measureText(`${line} ${word}`).width > W - 96) { text(c, line, 48, y, 42, SANS, '#3a4048', 500); y += 52; line = word } else line = line ? `${line} ${word}` : word
+    }
+    text(c, line, 48, y, 42, SANS, '#3a4048', 500)
+    text(c, p.metrics[0].value, 48, H - 40, 52, SANS, LINES[s.line].color, 700)
+  }
+  const t = sign(W, H, paint())
+  img(ART[s.id]).then((pic) => (t.userData.redraw as (d: Draw) => void)(paint(pic))).catch(() => {})
+  return t
+}
+
+/** The hall's lit map: the same drawing as the live one, with its fonts carried inside it. */
+export async function mapPicture() {
+  const b64 = async (f: string) => {
+    const b = new Uint8Array(await (await fetch(`/station/fonts/${f}.woff2`)).arrayBuffer())
+    let s = ''
+    for (const x of b) s += String.fromCharCode(x)
+    return btoa(s)
+  }
+  const [song, sans] = await Promise.all([b64('song'), b64('sans')])
+  const fonts = `@font-face{font-family:StationSong;src:url(data:font/woff2;base64,${song})}@font-face{font-family:StationSans;font-weight:400 700;src:url(data:font/woff2;base64,${sans})}`
+  const pic = await img(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(mapSvg({ fonts }))}`)
+  await new Promise((r) => setTimeout(r, 60)) // the inner fonts settle a moment after the picture loads
+  return sign(MAP_W, MAP_H, (c, w, h) => c.drawImage(pic, 0, 0, w, h))
+}
