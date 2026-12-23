@@ -9,6 +9,22 @@ import { loadMoves, Mover, turnTo } from './moves'
 
 export const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
+const coming = new Map<string, Promise<ArrayBuffer>>()
+/** Start fetching these now, before there is anything to put them in. */
+export function send(...urls: string[]) {
+  for (const u of urls) if (!coming.has(u)) {
+    const p = fetch(u).then((r) => { if (!r.ok) throw new Error(`${r.status} ${u}`); return r.arrayBuffer() })
+    p.catch(() => coming.delete(u))
+    coming.set(u, p)
+  }
+}
+export async function fetched(url: string) {
+  send(url)
+  const data = await coming.get(url)!
+  coming.delete(url)
+  return loader.parseAsync(data, '')
+}
+
 /** A soft dark patch, so feet meet the floor. */
 export function shade(w: number, d: number) {
   const el = document.createElement('canvas')
@@ -38,7 +54,7 @@ export class Person {
 
   async load(file: string, light = 1, woman = false) {
     this.file = file
-    const [gltf] = await Promise.all([loader.loadAsync(`/station/people/${file}.glb`), loadMoves()])
+    const [gltf] = await Promise.all([fetched(`/station/people/${file}.glb`), loadMoves()])
     this.woman = woman
     gltf.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
@@ -118,14 +134,19 @@ export class Person {
     this.stand()
     return this
   }
+  /** how far below the hips each body's soles are: going over every point takes a while, once is enough */
+  private static soles = new Map<string, number>()
   /** Find the soles and stand them on the ground. */
   stand() {
     this.move.animate(0.001)
+    const known = Person.soles.get(this.file)
+    if (known !== undefined) { this.body.position.y = known; return this }
     this.root.updateMatrixWorld(true)
     let sole = Infinity
     this.body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); sole = Math.min(sole, o.boundingBox!.clone().applyMatrix4(o.matrixWorld).min.y) } })
     sole -= this.root.position.y
     if (Math.abs(sole) < 0.8) this.body.position.y -= sole
+    Person.soles.set(this.file, this.body.position.y)
     return this
   }
   /** A phone in the right hand, its screen lit. */
@@ -400,6 +421,9 @@ const CAST: { file: string; woman: boolean; at: [number, number, number]; rest: 
   { file: 'f0', woman: false, at: [-2.86, -2.62, 0], rest: 'sit', arms: 'text', does: [] },
   { file: 'f1', woman: false, at: [-2.3, -2.62, 0], rest: 'sit2', does: ['yawn', 'think', 'scratch'] },
 ]
+
+/** Everything the station needs once the harbour is showing. */
+export const later = () => send('/station/platform.glb', '/station/hall.glb', ...CAST.map((c) => `/station/people/${c.file}.glb`))
 
 /** People on their way somewhere. */
 export class Crowd {

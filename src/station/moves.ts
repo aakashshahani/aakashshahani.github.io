@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { loader } from './people'
+import { fetched } from './people'
 
 /**
  * Everyone's movements, from one set of recordings. A walk is played at the pace it was recorded at:
@@ -16,7 +16,7 @@ const lead: Record<string, number> = {}
 
 export async function loadMoves() {
   if (clips) return
-  const gltf = await loader.loadAsync('/station/people/moves.glb')
+  const gltf = await fetched('/station/people/moves.glb')
   const all = new Map<string, THREE.AnimationClip>()
   for (const c of gltf.animations) {
     // every body has its own bone lengths, so only turning is shared, and the height of the hips

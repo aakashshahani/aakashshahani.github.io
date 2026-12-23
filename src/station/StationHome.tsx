@@ -11,7 +11,7 @@ import { Engine, POSES } from './engine'
 import { Harbour } from './harbour'
 import { mapSvg } from './map'
 import { Caption, Directory, Screen } from './Panels'
-import { Crowd, Passers, Walker, type Ground, type Stop } from './people'
+import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
 import { drawBoard, drawGate, loadFonts } from './signs'
@@ -372,6 +372,9 @@ export default function StationHome() {
 
   // the world
   useEffect(() => {
+    // setting up the graphics keeps the page busy for a second: the downloads go on meanwhile
+    send('/station/people/man.glb', '/station/people/moves.glb')
+    const fonts = loadFonts()
     const e = engine(canvas.current!)
     if (!e) { to('flat'); return }
     if (localStorage.getItem('station-sound') !== 'off') sound.ready()
@@ -460,8 +463,9 @@ export default function StationHome() {
     void (async () => {
       try {
         const man = new Walker()
-        await Promise.all([man.ready(), loadFonts()])
+        await Promise.all([man.ready(), fonts])
         if (!alive) return
+        later()
         man.root.name = 'man'
         man.onStep = () => sound.step(e.room_ === 'harbour' ? 'out' : 'in')
         const harbour = new Harbour(e)

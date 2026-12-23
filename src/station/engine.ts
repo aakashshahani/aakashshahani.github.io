@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { loader } from './people'
+import { fetched } from './people'
 import { cabMaterials, glass, lightmap, materials, patch, pictures, strips, type MaterialSet, type Room } from './materials'
 
 export const EXPOSURE = 2.15
@@ -80,7 +80,7 @@ export class Engine {
   }
 
   async load() {
-    const gltf = await loader.loadAsync('/station/platform.glb')
+    const gltf = await fetched('/station/platform.glb')
     const light = lightmap('platform')
     this.lights.push(light)
     this.mats = materials(light, this.room, this.mirrorTex, this.mirrorSize)
@@ -126,7 +126,7 @@ export class Engine {
   hallMats!: MaterialSet
   flaps: THREE.Mesh[] = []
   async loadHall() {
-    const gltf = await loader.loadAsync('/station/hall.glb')
+    const gltf = await fetched('/station/hall.glb')
     const light = lightmap('hall')
     this.lights.push(light)
     this.hallMats = materials(light, this.hallRoom, this.mirrorTex, this.mirrorSize)
