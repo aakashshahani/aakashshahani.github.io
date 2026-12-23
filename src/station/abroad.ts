@@ -130,6 +130,7 @@ export class Abroad {
       { who: 0, stops: [[-13.3, 4.15, 'stand', 0, Math.PI - 0.1]], rest: 'idle', does: ['look', 'talk'] },
       { who: 6, stops: [[-7.0, -4.15, 'stand', 0, 0.1]], rest: 'fidle', does: ['ftalk'] },
       { who: 3, stops: [[5.6, -5.32, 'stand', 0, 0]], rest: 'text', does: [] },
+      { who: 5, stops: [[-6.75, 4.1, 'stand', 0, Math.PI - 0.15]], rest: 'idle', does: ['look', 'talk'] },
       sit(1, 12, 'sit', ['think']), sit(5, 13, 'fidget', ['think']), sit(7, 14, 'sit', ['scratch', 'think']), sit(2, 15, 'fsit', ['flook', 'fthink']),
       sit(8, 5, 'sit', ['think', 'yawn'], true), sit(9, 7, 'sit2', ['think'], true),
       { who: 4, stops: [[10.5, -3.42, 'stand', 0, 0]], rest: 'fidle' }, // on the drum

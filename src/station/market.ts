@@ -24,6 +24,7 @@ const CELLS: Record<string, { at: Cell; draw: Draw }> = {
   mahjong: { at: [0, 832, 512, 256], draw: (c, w, h) => { tube(c, '#3aa0ff', frame(14, 14, w - 28, h - 28, 30), 7); words(c, '麻雀', w / 2, h / 2 + 6, 160, '#ff5a4a') } },
   temple: { at: [1536, 640, 256, 704], draw: paper('#5a0d10', (c, w, h) => { [...'天后廟'].forEach((ch, i) => put(c, ch, w / 2, 134 + i * 218, 178, '#ffd76a')); void h }, '#d9a441') },
   menu: { at: [1536, 0, 512, 640], draw: paper('#f6efd8', (c, w) => { put(c, '餐牌', w / 2, 66, 78, '#b3141a'); for (const [i, [a, b]] of [['熱奶茶', '$20'], ['凍檸茶', '$22'], ['菠蘿油', '$15'], ['蛋撻', '$9'], ['西多士', '$26']].entries()) { put(c, a, w * 0.36, 178 + i * 96, 74, '#26201a'); put(c, b, w * 0.82, 178 + i * 96, 62, '#b3141a', SANS) } }, '#b3141a') },
+  dimsum: { at: [0, 1520, 768, 256], draw: paper('#b3141a', (c, w, h) => { put(c, '點心', w * 0.32, h * 0.42, 164, '#ffe08a'); put(c, 'DIM SUM', w * 0.32, h * 0.85, 48, '#fdf6dc', SANS); for (let i = 0; i < 3; i++) { const x = w * 0.77 + (i - 1) * 62, y = h * 0.45 + (i === 1 ? -34 : 22); c.fillStyle = '#c89a52'; c.beginPath(); c.arc(x, y, 50, 0, 7); c.fill(); c.fillStyle = '#f7ecd0'; c.beginPath(); c.arc(x, y, 41, 0, 7); c.fill(); for (let k = 0; k < 3; k++) { const a = k * 2.09 + i; c.fillStyle = i === 1 ? '#f3c02c' : '#ffd9cf'; c.beginPath(); c.arc(x + Math.cos(a) * 18, y + Math.sin(a) * 18, 14, 0, 7); c.fill() } } }, '#ffd23c') },
   left: { at: [1792, 640, 128, 704], draw: strip('國泰民安') },
   right: { at: [1920, 640, 128, 704], draw: strip('風調雨順') },
   ...Object.fromEntries(['炒蜆', '煲仔飯', '乾炒牛河', '椒鹽魷魚', '避風塘炒蟹'].map((s, i) => [`dish${i}`, { at: [512 + i * 128, 832, 128, 512] as Cell, draw: paper(i % 2 ? '#f7d23a' : '#f4f1e6', (c: C, w: number, h: number) => [...s].forEach((ch, j) => put(c, ch, w / 2, 24 + ((h - 48) / 5) * (j + 0.5) + ((5 - s.length) * (h - 48)) / 10, 82, '#b3141a'))) }])),
@@ -87,7 +88,7 @@ export class Market {
   async build() {
     let since = performance.now()
     const run = async (all: (() => void)[]) => { for (const j of all) { j(); if (performance.now() - since > 12) { await breath(); since = performance.now() } } }
-    await run([() => this.houses(1), () => this.houses(-1), () => this.overhead(), () => this.waffles(), () => this.tea(), () => this.fish(), () => this.wok(), () => this.mahjong(), () => this.temple(), () => this.coils(), () => this.odds()])
+    await run([() => this.houses(1), () => this.houses(-1), () => this.overhead(), () => this.waffles(), () => this.steamers(), () => this.tea(), () => this.fish(), () => this.wok(), () => this.mahjong(), () => this.temple(), () => this.coils(), () => this.odds()])
     let c!: C
     const art = sign(ART.w, ART.h, (q) => { c = q; q.fillStyle = '#000'; q.fillRect(0, 0, ART.w, ART.h) })
     await run(Object.values(CELLS).map(({ at, draw }) => () => { c.save(); c.beginPath(); c.rect(...at); c.clip(); c.translate(at[0], at[1]); draw(c, at[2], at[3]); c.restore() }))
@@ -227,6 +228,37 @@ export class Market {
     }
     this.steam.push([x + 0.75, 1.15, z + 0.3, 0.55])
     for (let i = 0; i < 3; i++) B.box(x - 1.15 + i * 0.36, 0.2, 4.9 - (i % 2) * 0.2, 0.34, 0.4, 0.34, hue('#a08050', 0.7), CARTON, i)
+  }
+
+  // -------------------------------------------------------------- dim sum
+  /** A bamboo steamer, and what is in it if the lid is off: 1 prawn dumplings, 2 pork ones, 3 buns. */
+  private basket(x: number, y: number, z: number, r: number, fill = 0) {
+    const B = this.solid, cane = hue('#c8964e', 0.62), dark = hue('#8a5e2a', 0.6)
+    this.turn(x, y, z, [[r, 0], [r, 0.075]], cane, 20, BAMBOO); this.turn(x, y + 0.02, z, [[r + 0.004, 0], [r + 0.004, 0.012]], dark, 20); this.turn(x, y + 0.055, z, [[r + 0.004, 0], [r + 0.004, 0.01]], dark, 20)
+    if (!fill) { this.turn(x, y + 0.075, z, [[r + 0.006, 0], [r + 0.006, 0.02], [r * 0.6, 0.045], [0.01, 0.052]], hue('#d8ac64', 0.7), 20, BAMBOO); for (let i = 0; i < 6; i++) { const a = (i / 6) * 3.1416; B.rod([x - Math.cos(a) * r * 0.9, y + 0.105, z - Math.sin(a) * r * 0.9], [x + Math.cos(a) * r * 0.9, y + 0.105, z + Math.sin(a) * r * 0.9], 0.004, dark, 4) } return }
+    if (fill > 3) return // another stands on it
+    this.disc(x, y + 0.045, z, r * 0.95, hue('#efe2c2', 0.9), 20)
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.571 + x * 3, px = x + Math.cos(a) * r * 0.48, pz = z + Math.sin(a) * r * 0.48, k = r / 0.15
+      if (fill === 1) { this.turn(px, y + 0.045, pz, [[0.034 * k, 0], [0.04 * k, 0.016 * k], [0.026 * k, 0.034 * k], [0.004, 0.04 * k]], hue('#ffdccb', 0.95), 9, METAL); for (let j = 0; j < 5; j++) { const q = a + (j - 2) * 0.35; B.rod([px + Math.cos(q) * 0.034 * k, y + 0.05, pz + Math.sin(q) * 0.034 * k], [px, y + 0.045 + 0.04 * k, pz], 0.004 * k, hue('#fff0e4', 0.95), 4) } }
+      else if (fill === 2) { this.turn(px, y + 0.045, pz, [[0.03 * k, 0], [0.036 * k, 0.034 * k], [0.033 * k, 0.042 * k]], hue('#f0b92a', 0.95), 10); this.ball(px, y + 0.045 + 0.04 * k, pz, 0.026 * k, hue('#c98a5e', 0.8), 8, 0, 0.5); this.ball(px, y + 0.045 + 0.053 * k, pz, 0.009 * k, hue('#ff7a1e', 1), 6, METAL) }
+      else { this.ball(px, y + 0.045 + 0.018 * k, pz, 0.042 * k, hue('#fbf6ea', 0.95), 10, 0, 0.8); this.ball(px, y + 0.045 + 0.05 * k, pz, 0.012 * k, hue('#a8342a', 0.8), 6) }
+    }
+  }
+  private steamers() {
+    const B = this.solid, x = -7.7, z = 3.35, steel = hue('#b4b8ba', 0.62)
+    B.box(x, 0.46, z + 0.2, 2.9, 0.92, 0.95, hue('#e8e2d2', 0.7), WHITE_TILE); B.box(x, 0.94, z + 0.1, 3.0, 0.05, 1.15, steel, METAL)
+    this.canopy(x - 1.6, x + 1.6, 1, 4.6, 2.72, 2.75, '#d8901e')
+    this.face('dimsum', x, 3.18, 2.95, 2.7, 0.9, 'z', -1, 0, 1.1); B.box(x, 3.18, 3.03, 2.8, 1.0, 0.12, hue('#5a1410'), METAL)
+    this.tubeLamp(x, 2.24, 3.3, 2.2, '#fff0cc'); this.shine(x, 1.9, 2.9, '#ffe2b0', 2.2, 6); this.shine(x, 3.1, 2.2, '#ff5a3a', 0.6, 5)
+    // towers of baskets over the boiler, the top ones open towards the lane
+    for (const [i, n] of [5, 8, 6, 9].entries()) { const a = x - 1.2 + i * 0.44; B.box(a, 1.0, z + 0.35, 0.4, 0.08, 0.4, steel, METAL); for (let k = 0; k < n; k++) this.basket(a, 1.04 + k * 0.077, z + 0.35, 0.18, k < n - 1 ? 9 : i % 2 ? 0 : 3); this.steam.push([a, 1.1 + n * 0.077, z + 0.32, 0.6]) }
+    // and one of each to look at, tipped up on a step
+    for (let i = 0; i < 3; i++) { this.basket(x + 0.72 + i * 0.36, 1.0, z - 0.14, 0.15, 1 + (i % 3)); this.steam.push([x + 0.72 + i * 0.36, 1.1, z - 0.1, 0.24]) }
+    for (let i = 0; i < 4; i++) this.basket(x - 1.2 + i * 0.36, 0.97, z - 0.2, 0.15, 1 + ((i + 1) % 3))
+    // sauces, chopsticks in a tin
+    for (const [i, c] of ['#b3241a', '#2a1a10', '#d8a02a'].entries()) this.turn(x + 0.74 + i * 0.13, 0.97, z + 0.3, [[0.04, 0], [0.04, 0.12], [0.016, 0.17], [0.014, 0.21]], hue(c, 0.8), 10, METAL)
+    this.turn(x + 1.3, 0.97, z + 0.28, [[0.05, 0], [0.05, 0.13]], hue('#c8302a', 0.8), 12, METAL); for (let i = 0; i < 9; i++) B.rod([x + 1.3, 1.0, z + 0.28], [x + 1.3 + this.r() * 0.07 - 0.035, 1.24, z + 0.28 + this.r() * 0.07 - 0.035], 0.004, hue('#d8b070', 0.8), 4)
   }
 
   // -------------------------------------------------------------- milk tea

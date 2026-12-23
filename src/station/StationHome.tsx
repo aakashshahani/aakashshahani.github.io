@@ -468,7 +468,7 @@ export default function StationHome() {
     w.man.stop()
     if (id !== 'temple') {
       w.man.carry(id as 'waffle')
-      const from = w.far.spots.market!.people.all[id === 'tea' ? 1 : 0].who.move
+      const from = w.far.spots.market!.people.all[{ waffle: 0, tea: 1, dimsum: 3 }[id]!].who.move
       from.gesture(id === 'tea' ? 'ftalk' : 'talk')
       order.current(SOLD[id], from.pos)
       return

@@ -216,7 +216,7 @@ export class Person {
       stick.lookAt(b.copy(a).addScaledVector(ahead, 0.3).addScaledVector(side, -k * 0.1).setY(a.y - 0.02 - 0.5 * (0.29 - high)))
     })
   }
-  carry(what: 'waffle' | 'tea' | '') {
+  carry(what: 'waffle' | 'tea' | 'dimsum' | '') {
     const hand = this.body.getObjectByName('Bip01_R_Hand')
     if (!hand) return
     this.cornet?.removeFromParent()
@@ -225,6 +225,10 @@ export class Person {
     const g = new THREE.Group(), mat = (c: string, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: c, emissiveIntensity: 0.12 })
     if (what === 'tea') {
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.0, 13, 18), mat('#b06a34', 0.25)), new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.3, 1.6, 18).translate(0, 7, 0), mat('#efece4', 0.4)), new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 12, 8).rotateZ(0.12).translate(0.6, 11, 0), mat('#d8302a', 0.4)))
+    } else if (what === 'dimsum') {
+      const cane = Object.assign(mat('#c8964e', 0.8), { side: THREE.DoubleSide })
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 6, 24, 1, true), cane), new THREE.Mesh(new THREE.CylinderGeometry(8.8, 8.8, 0.8, 24).translate(0, -1, 0), mat('#e8d6ac', 0.9)))
+      for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4, b = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 8).scale(1, 0.75, 1), mat(i % 2 ? '#f0b92a' : '#ffe0d2', 0.45)); b.position.set(Math.cos(a) * 4.5, 1, Math.sin(a) * 4.5); g.add(b) }
     } else {
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(6.4, 2.6, 15, 16, 1, true).translate(0, -2, 0), Object.assign(mat('#efe6d2', 0.9), { side: THREE.DoubleSide })))
       const one = new THREE.SphereGeometry(1.7, 9, 7), gold = mat('#e29a34', 0.55)

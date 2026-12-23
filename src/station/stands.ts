@@ -2,6 +2,7 @@
 export const STOPS: { id: string; x: number; z: number; zh: string; en: string; note: string; act?: string }[] = [
   { id: 'waffle', x: -13, z: 1.9, zh: '雞蛋仔', en: 'Egg waffles', note: 'Batter cooked between two irons full of small round hollows, then folded hot into a paper bag.', act: 'Order one' },
   { id: 'tea', x: -7.5, z: -1.9, zh: '港式奶茶', en: 'Milk tea', note: 'Strong black tea, poured again and again through a cloth bag, then over evaporated milk.', act: 'Order one' },
+  { id: 'dimsum', x: -7.7, z: 1.9, zh: '點心', en: 'Dim sum', note: 'Prawn dumplings, pork dumplings and buns, steamed in bamboo baskets and shared.', act: 'Order one' },
   { id: 'fish', x: -2.4, z: 1.9, zh: '金魚', en: 'Goldfish', note: 'Sold in bags of water, hung up on the wall. People keep them for luck.' },
   { id: 'wok', x: 3.6, z: -1.9, zh: '大牌檔', en: 'Dai pai dong', note: 'A kitchen in the open air: folding tables, plastic stools and a very hot wok.' },
   { id: 'mahjong', x: 7.6, z: 1.9, zh: '麻雀', en: 'Mahjong', note: 'Four players and 144 tiles. Hong Kong lists the carving of the tiles among its traditions.' },

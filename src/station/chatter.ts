@@ -56,6 +56,7 @@ export const TREAT: Record<'thanks' | 'pal-finally' | 'pal-best', Line> = {
 /** What a stall says when he orders. */
 export const SOLD: Record<string, Line> = {
   waffle: { id: 'hot-waffle', yue: '新鮮熱辣雞蛋仔！', en: 'Egg waffles, fresh and hot!', woman: false, where: [] },
+  dimsum: { id: 'har-gow', yue: '蝦餃燒賣，啱啱蒸好！', en: 'Prawn and pork dumplings, just steamed!', woman: false, where: [] },
   tea: { id: 'iced-tea', yue: '凍奶茶一杯，多謝！', en: 'One iced milk tea, thank you!', woman: true, where: [] },
 }
 
