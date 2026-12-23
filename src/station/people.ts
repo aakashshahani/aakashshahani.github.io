@@ -64,7 +64,35 @@ export class Person {
     })
     return who.dress(body)
   }
+  /** 1 is there, 0 is not: whoever is in the camera's way melts out of it, dot by dot. */
+  clear = { value: 1 }
+  private melt() {
+    for (const m of this.mats) {
+      m.onBeforeCompile = (s) => {
+        s.uniforms.clear = this.clear
+        s.fragmentShader = 'uniform float clear;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          if ( clear < 0.99 && fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) >= clear ) discard;`)
+      }
+      m.customProgramCacheKey = () => 'melt'
+    }
+  }
+  /** Is this person between the camera and him, or against the lens? */
+  yield(dt: number, him?: Walker) {
+    let to = 1
+    if (him?.on) {
+      const c = him.lens, p = this.move.pos, h = him.pos
+      const lx = h.x - c.x, lz = h.z - c.z, l = Math.hypot(lx, lz) || 1, x = p.x - c.x, z = p.z - c.z
+      const along = (x * lx + z * lz) / l, off = Math.abs(x * lz - z * lx) / l
+      if (Math.hypot(x, z) < 0.95) to = 0
+      else if (along > 0 && along < l - 0.3 && off < 0.42) to = 0.22
+    }
+    const c = this.clear
+    c.value += (to - c.value) * (1 - Math.exp(-dt * 11))
+    if (to === 1 && c.value > 0.985) c.value = 1
+    this.root.visible = c.value > 0.03
+  }
   private dress(rig: THREE.Object3D) {
+    this.melt()
     this.body.add(rig)
     this.root.add(this.body)
     this.move = new Mover(rig, this.woman)
@@ -149,6 +177,9 @@ export class Walker extends Person {
   private was = 0
   private bored = 6
   private wide = 0
+  private held = ''
+  private course = 0
+  private swing = 0
   private eyes = new THREE.Vector3()
   /** where people look when they look at him */
   get head() { return this.eyes.set(this.pos.x, this.pos.y + 1.66, this.pos.z) }
@@ -165,7 +196,7 @@ export class Walker extends Person {
     this.ground = ground
     this.move.pos.set(x, ground.height?.(x, z) ?? 0, z)
     this.move.heading = this.view = heading
-    this.orbit = this.tilt = this.move.speed = this.move.spin = 0
+    this.swing = this.orbit = this.tilt = this.move.speed = this.move.spin = 0
     this.eye.copy(this.pos)
     this.film(1)
     this.place()
@@ -197,11 +228,17 @@ export class Walker extends Person {
     const f = Number(k.has('w')) - Number(k.has('s')), r = Number(k.has('d')) - Number(k.has('a'))
     let want = 0, aim = m.heading
     const steered = this.on && (f || r)
-    if (steered) {
+    if (!steered) this.held = ''
+    else {
       if (this.path.length) this.stop()
-      aim = this.view + this.orbit + Math.atan2(-r, f)
+      // the keys choose a way to go as seen when they are pressed. He keeps to it while the camera comes
+      // round behind him; forward and a side together walk a curve
+      if (this.held !== `${f}${r}`) { this.held = `${f}${r}`; this.course = this.view + this.orbit + Math.atan2(-r, f) }
+      else this.course += this.orbit - (f > 0 ? r * 1.15 * dt : 0)
+      aim = this.course
       want = k.has('shift') ? RUN : WALK
-    } else if (this.path.length) {
+    }
+    if (!steered && this.path.length) {
       const to = this.path[0], last = this.path.length === 1
       const dx = to.x - this.pos.x, dz = to.y - this.pos.z, d = Math.hypot(dx, dz)
       // corners are cut a little, the last spot is reached
@@ -229,7 +266,7 @@ export class Walker extends Person {
     this.was = m.speed
     this.bank += (THREE.MathUtils.clamp(-m.spin * m.speed * 0.022, -0.13, 0.13) - this.bank) * Math.min(1, dt * 7)
     this.pitch += (THREE.MathUtils.clamp(push * 0.016, -0.05, 0.07) - this.pitch) * Math.min(1, dt * 6)
-    this.camera(dt, hurry, !!steered, f)
+    this.camera(dt, hurry)
     this.place()
     this.body.rotation.set(this.pitch, 0, this.bank)
   }
@@ -250,13 +287,14 @@ export class Walker extends Person {
     else { this.move.speed *= 0.8; if (this.path.length) this.stop() }
   }
 
-  /** The camera is on a loose string: it trails him, and comes round behind him only once left alone. */
-  private camera(dt: number, hurry: number, steered: boolean, f: number) {
+  /** The camera is on a loose string: it trails him and swings round behind him, unless it is being turned by hand. */
+  private camera(dt: number, hurry: number) {
     this.settled += dt
     let t = turnTo(this.view + this.orbit, this.heading)
-    if (Math.abs(t) > 2.3 && steered && f <= 0) t = 0 // walking towards the camera: let him
-    const follow = THREE.MathUtils.smoothstep(this.settled, 0.8, 2.2) * Math.min(1, this.speed) * (steered ? 1.25 : 1.7)
-    const by = t * Math.min(1, dt * follow * hurry)
+    if (Math.abs(t) > 2 && t * this.swing < 0) t += Math.sign(this.swing) * Math.PI * 2 // half way round: keep going the same way
+    const ask = THREE.MathUtils.clamp(t * 2.5, -2.9, 2.9) * THREE.MathUtils.smoothstep(this.settled, 0.7, 1.9) * THREE.MathUtils.smoothstep(this.speed, 0.1, 1.1)
+    this.swing += (ask - this.swing) * (1 - Math.exp(-dt * 6 * hurry))
+    const by = this.swing * dt * hurry
     // the dragged part is folded into the view, so nothing jumps
     this.view += this.orbit + by
     this.orbit = 0
@@ -268,6 +306,7 @@ export class Walker extends Person {
   }
 
   private cam = new THREE.Vector3()
+  get lens() { return this.cam }
   private mark = new THREE.Vector3()
   /** Over his shoulder. */
   shot(): Pose {
@@ -284,7 +323,9 @@ export class Walker extends Person {
     let cz = THREE.MathUtils.clamp(p.z - Math.cos(a) * b + rz * side, z0, z1)
     let roof = g.roof
     if (g.lens) [cx, cz, roof] = g.lens(cx, cz, p.x, p.z)
-    const y = Math.min(roof, Math.max(0.35, p.y + 1.62 + this.tilt * b * 0.8))
+    // with no room to swing round him, it goes over his head instead
+    const tight = 1 - THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.5, b * 0.72)
+    const y = Math.min(roof, Math.max(0.35, p.y + 1.62 + this.tilt * b * 0.8 + tight * 0.95))
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k; this.cam.z += (cz - this.cam.z) * k
     this.mark.set(p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6)
   }
@@ -342,6 +383,7 @@ export class Crowd {
       const near = him && him.moving && Math.hypot(him.pos.x - c.at[0], him.pos.z - c.at[1]) < 2.1
       p.move.gaze = near ? him.head : null
       p.move.animate(dt)
+      p.yield(dt, him)
       const s = Math.sin(c.at[2]), k = this.lean * 0.05
       p.body.rotation.set(k * s, 0, -k * Math.cos(c.at[2]))
     })
@@ -424,6 +466,7 @@ export class Passers {
       m.gaze = away < 2.6 ? man.head : null
       m.animate(dt || 0.01)
       p.who.place()
+      p.who.yield(dt, man)
     }
     man.others = all.map((p) => p.who.move.pos)
   }
