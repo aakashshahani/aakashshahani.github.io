@@ -219,7 +219,7 @@ export default function StationHome() {
       if (!calm.current) {
         eta.current = '1 min'
         sound.chime()
-        sound.announce({ yue: '列車即將到達，請先讓車上乘客落車。', cmn: '列车即将到达，请先让车上乘客下车。', en: `The train to ${s.en} is arriving. Please let passengers exit first.` })
+        sound.announce({ yue: `往${s.zh}列車即將到達，請先讓車上乘客落車。`, cmn: `往${s.zh}列车即将到达，请先让车上乘客下车。`, en: `The train to ${s.en} is arriving. Please let passengers exit first.` })
         eta.current = 'Arriving'
         sound.train(2.5)
         await slide(e, 60, 0, 2.5)
@@ -267,7 +267,7 @@ export default function StationHome() {
     if (ray.intersectObject(w.hall.tia).length) {
       w.hall.pat()
       sound.woof()
-      setSays('This is Tia, my dog. Dogs are not allowed on the Hong Kong subway.')
+      setSays('This is Tia, my dog. The Hong Kong subway does not normally allow dogs.')
       if (!calm.current) void w.e.go(POSES.tia, 1.6)
       setTimeout(() => {
         setSays('')
@@ -317,7 +317,7 @@ export default function StationHome() {
 
       {stage === 'hall' && (
         <button className={`st-card ${tapped ? 'go' : ''}`} onClick={() => void tapIn()}>
-          <span className="face"><b lang="zh-Hant">通行證</b><i>Day pass</i><em>14 stops</em></span>
+          <span className="face"><b lang="zh-Hant">全日通</b><i>Day pass</i><em>9 stops</em></span>
           <span className="say">Tap in</span>
         </button>
       )}

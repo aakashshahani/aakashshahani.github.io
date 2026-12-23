@@ -269,7 +269,7 @@ export function noDogs() {
     c.lineWidth = 30
     c.beginPath(); c.arc(x, y, 182, 0, 7); c.stroke()
     c.beginPath(); c.moveTo(x - 128, y - 128); c.lineTo(x + 128, y + 128); c.stroke()
-    text(c, '不准攜帶狗隻', x, 566, 78, SONG, INK, 700, 'center')
+    text(c, '不准攜犬進入', x, 566, 78, SONG, INK, 700, 'center')
     text(c, 'No dogs allowed', x, 638, 58, SANS, INK, 600, 'center')
     c.save()
     c.translate(x + 4, 752)
@@ -287,7 +287,7 @@ export function noDogs() {
 
 const ART: Record<string, string> = {
   highwater: '/demos/posters/highwater.webp', pokersim: '/demos/posters/pokersim.webp', scholarlens: '/demos/posters/scholarlens.webp', splatforge: '/demos/posters/splatforge.webp',
-  tickforge: '/projects/tickforge.webp', fraudguard: '/projects/fraudguard.webp', newsrec: '/projects/newsrec.webp', proteinbind: '/projects/proteinbind.png', tradepulse: '/projects/tradepulse.gif', urbanflow: '/projects/urbanflow.png',
+  tickforge: '/projects/tickforge.webp', urbanflow: '/projects/urbanflow.png',
 }
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 

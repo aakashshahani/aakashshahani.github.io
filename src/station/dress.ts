@@ -112,7 +112,7 @@ export class Platform {
     const others = STATIONS.filter((x) => x.kind === 'project' && x.id !== s.id).sort((a, b) => Number(b.line === s.line) - Number(a.line === s.line))
     const order = [2, 3, 1, 4, 0, 5]
     order.forEach((slot, i) => {
-      const o = others[i]
+      const o = others[i % others.length] // adverts repeat, as they do in a station
       if (!this.adArt.has(o.id)) this.adArt.set(o.id, S.advert(o))
       this.ads[slot].map = this.adArt.get(o.id)!
       this.ads[slot].needsUpdate = true
@@ -128,8 +128,9 @@ export class Hall {
     this.gate = S.gateSign('00:00|00:00') as THREE.CanvasTexture
     plane(g, 6.56, 0.505, lit(this.gate), [0, 2.79, 2.7245])
     const projects = STATIONS.filter((s) => s.kind === 'project')
+    const art = projects.map(S.advert)
     const spots: [number, number][] = [[-1, 7.8], [1, 7.8], [-1, 5.4], [1, 5.4], [-1, -1.8], [1, -1.8], [-1, -4.2], [1, -4.2], [-1, -6.6], [1, -6.6]]
-    spots.forEach(([side, z], i) => plane(g, 1.755, 1.695, lit(S.advert(projects[i]), 0.95), [side * 6.42, 1.52, z], (-side * Math.PI) / 2))
+    spots.forEach(([side, z], i) => plane(g, 1.755, 1.695, lit(art[i % art.length], 0.95), [side * 6.42, 1.52, z], (-side * Math.PI) / 2))
     S.mapPicture().then((t) => plane(g, 4.236, 2.38, lit(t, 0.98), [0, 1.81, -8.93]))
     this.addRunners(g)
     const tag = (zh: string, en: string) => S.sign(900, 200, (c, w, h) => {
@@ -144,7 +145,7 @@ export class Hall {
       c.font = '700 104px "StationSong", serif'
       c.fillText(zh, x, 136)
     })
-    for (const [x, zh, en] of [[-4.3, '往列車', 'To trains'], [4.3, '往機場', 'To airport']] as const) plane(g, 1.8, 0.4, lit(tag(zh, en)), [x, 2.78, -8.93])
+    for (const [x, zh, en] of [[-4.3, '往月台', 'To platforms'], [4.3, '往機場', 'To airport']] as const) plane(g, 1.8, 0.4, lit(tag(zh, en)), [x, 2.78, -8.93])
     // the notice stands on the floor beside the seats
     const post = new THREE.MeshBasicMaterial({ color: '#4b4e52' })
     const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {

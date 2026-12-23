@@ -102,7 +102,7 @@
 .st-strip h2 { margin: 0 0 12px; font-size: 24px; font-weight: 600; }
 .st-strip ul { list-style: none; margin: 0; padding: 0; }
 .st-strip li { position: relative; border-left: 9px solid var(--c); margin-left: 12px; --c: #d23a2e; }
-.st-strip li[data-line='data'] { --c: #e39a1c } .st-strip li[data-line='ml'] { --c: #2470c2 } .st-strip li[data-line='agents'] { --c: #84479b } .st-strip li[data-line='sim'] { --c: #138a5c } .st-strip li[data-line='airport'] { --c: #0d8690 }
+.st-strip li[data-line='ai'] { --c: #84479b } .st-strip li[data-line='solid'] { --c: #138a5c } .st-strip li[data-line='airport'] { --c: #0d8690 }
 .st-strip li::before { content: ''; position: absolute; left: -17px; top: 14px; width: 25px; height: 25px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 6px solid var(--c); }
 .st-strip button { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 12px 8px 12px 26px; border: 0; background: none; text-align: left; font-size: 19px; }
 .st-strip button b { font-size: 21px; min-width: 4.2em; }

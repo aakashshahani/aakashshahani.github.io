@@ -7,28 +7,21 @@ export const MAP_W = 1780
 export const MAP_H = 1000
 
 const AT: Record<string, [number, number, 'n' | 's' | 'e' | 'w']> = {
-  tickforge: [205, 330, 's'],
-  tradepulse: [520, 330, 'n'],
-  urbanflow: [520, 560, 'w'],
-  fraudguard: [690, 730, 's'],
-  newsrec: [960, 730, 's'],
-  proteinbind: [1230, 730, 's'],
-  scholarlens: [1430, 530, 'e'],
-  jobhunt: [1130, 490, 's'],
-  pokersim: [900, 260, 'n'],
-  splatforge: [1200, 260, 'n'],
-  highwater: [1500, 260, 'n'],
+  tickforge: [260, 300, 's'],
+  urbanflow: [520, 300, 's'],
+  scholarlens: [875, 560, 's'],
+  pokersim: [1145, 430, 'e'],
+  splatforge: [1275, 300, 'n'],
+  highwater: [1560, 300, 'n'],
   hongkong: [400, 866, 's'],
   hyderabad: [890, 866, 's'],
   tampa: [1380, 866, 's'],
 }
 
 export const PATHS: Record<LineId, string> = {
-  trading: 'M150 330H520',
-  data: 'M520 330V545Q520 560 531 571L679 719Q690 730 705 730',
-  ml: 'M690 730H1215Q1230 730 1241 719L1430 530',
-  agents: 'M1430 530L1400 500Q1390 490 1375 490H1145Q1130 490 1119 479L900 260',
-  sim: 'M900 260H1560',
+  city: 'M200 300H600Q615 300 626 311L875 560',
+  ai: 'M875 560H1000Q1015 560 1026 549L1275 300',
+  solid: 'M1275 300H1620',
   airport: 'M340 866H1440',
 }
 
@@ -53,7 +46,7 @@ export function mapSvg({ here, live = false, visited = new Set<string>(), fonts 
       : `<circle cx="${x}" cy="${y}" r="14.5" fill="#fff" stroke="${c}" stroke-width="7"/>`
     const dx = side === 'e' ? 38 : side === 'w' ? -38 : 0
     const anchor = side === 'e' ? 'start' : side === 'w' ? 'end' : 'middle'
-    const zy = side === 'n' ? y - 68 : side === 's' ? y + 64 : y - 2
+    const zy = side === 'n' ? y - 68 : side === 's' ? y + 64 : y + 26
     const seen = visited.has(s.id) ? `<path d="M${x - 7} ${y}l5 5 9-10" fill="none" stroke="${inter ? '#fff' : c}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''
     const label = `<text x="${x + dx}" y="${zy}" text-anchor="${anchor}" font-family="StationSong,serif" font-weight="700" font-size="37" fill="#1d2023">${esc(s.zh)}</text><text x="${x + dx}" y="${zy + 33}" text-anchor="${anchor}" font-family="StationSans,sans-serif" font-weight="600" font-size="27" fill="#1d2023">${esc(s.en)}</text>`
     const attrs = live ? `class="stop" data-id="${s.id}" role="button" tabindex="0" aria-label="${esc(s.en)}, ${LINES[s.line].en}"` : ''
@@ -73,6 +66,6 @@ export function mapSvg({ here, live = false, visited = new Set<string>(), fonts 
 <text x="206" y="64" font-family="StationSans,sans-serif" font-weight="600" font-size="37" fill="#fff">System map</text>
 <text x="${MAP_W - 48}" y="64" text-anchor="end" font-family="StationSans,sans-serif" font-weight="400" font-size="29" fill="#cbd5e1">Pick a stop</text>
 ${lines}${trains}
-${badge('trading', 60, 208)}${badge('data', 565, 420)}${badge('ml', 850, 610)}${badge('agents', 1150, 380)}${badge('sim', 1545, 290)}${badge('airport', 60, 834)}
+${badge('city', 200, 172)}${badge('ai', 870, 420)}${badge('solid', 1500, 350)}${badge('airport', 60, 834)}
 ${stops}</svg>`
 }
