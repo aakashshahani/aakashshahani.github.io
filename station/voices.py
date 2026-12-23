@@ -34,10 +34,10 @@ LINES = {
 # what passers-by say, and what to do to the one Cantonese voice (a man's, about 120 Hz): pitch, size of the mouth
 WOMAN, WOMAN2, MAN, MAN2 = (1.72, 1.16), (1.85, 1.19), (0.94, 0.97), (1.14, 1.03)
 TALK = {
-    "excuse": ("唔該借借！", WOMAN), "eaten": ("食咗飯未呀？", MAN), "dragon": ("嘩，條龍好靚呀！", WOMAN2), "supper": ("收工未呀？去食宵夜囉。", MAN2),
+    "excuse": ("唔該借借！", WOMAN), "eaten": ("食咗飯未呀？", MAN), "dragon": ("嘩，條龍好靚呀！", WOMAN2), "supper": ("收工未呀？一齊去食宵夜啦！", MAN2),
     "photo": ("快啲影相啦！", WOMAN), "octopus": ("你張八達通增咗值未呀？", WOMAN), "dog": ("嗰隻狗仔好得意呀！", WOMAN2), "rush": ("趕時間呀，行快啲啦！", MAN2),
-    "cold": ("嘩，冷氣好凍呀。", WOMAN), "fares": ("吓，又加價？", MAN), "tired": ("好攰呀，想返屋企瞓覺。", MAN), "late": ("慘啦，又遲到。", WOMAN2),
-    "yumcha": ("聽日去飲茶囉！", MAN2), "goon": ("加油呀！", WOMAN2), "tea": ("我要凍檸茶，少甜。", WOMAN), "typhoon": ("掛八號波，唔使返工啦！", MAN),
+    "cold": ("冷氣好凍呀！", WOMAN), "fares": ("咩話？又加價呀？", MAN), "tired": ("好攰呀，想返屋企瞓覺。", MAN), "late": ("死啦，又遲到呀！", WOMAN2),
+    "yumcha": ("聽日去飲茶囉！", MAN2), "goon": ("加油呀！", WOMAN2), "tea": ("我要凍檸茶，少甜。", WOMAN), "typhoon": ("八號風球，唔使返工啦！", MAN),
 }
 
 
@@ -95,7 +95,7 @@ if WHAT == "yue":
         best = None
         for take in range(12):
             wav = RAW / f"{key}.{take}.wav"
-            tts.synthesize(text, str(wav), quality="duration_filter", max_attempts=2)
+            tts.synthesize(text.replace("邨", "村"), str(wav), quality="duration_filter", max_attempts=2)
             save(key, wav, voice)
             got = "".join(s.text for s in ear.transcribe(str(OUT / f"{key}.mp3"), language="zh", beam_size=5)[0])
             miss = far(spoken(text), spoken(got))

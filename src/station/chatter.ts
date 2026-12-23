@@ -7,7 +7,7 @@ export const CHATTER: Line[] = [
   { id: 'dragon', yue: '嘩，條龍好靚呀！', en: 'Wow, look at that dragon!', woman: true, where: ['harbour'] },
   { id: 'photo', yue: '快啲影相啦！', en: 'Quick, take a photo!', woman: true, where: ['harbour'] },
   { id: 'eaten', yue: '食咗飯未呀？', en: 'Have you eaten yet?', woman: false, where: ['harbour', 'hall', 'stop'] },
-  { id: 'supper', yue: '收工未呀？去食宵夜囉。', en: 'Off work yet? Let\u2019s get a late-night bite.', woman: false, where: ['harbour', 'stop'] },
+  { id: 'supper', yue: '收工未呀？一齊去食宵夜啦！', en: 'Off work yet? Let\u2019s get a late-night bite.', woman: false, where: ['harbour', 'stop'] },
   { id: 'yumcha', yue: '聽日去飲茶囉！', en: 'Dim sum tomorrow!', woman: false, where: ['harbour', 'hall'] },
   { id: 'goon', yue: '加油呀！', en: 'Go, go, go!', woman: true, where: ['harbour', 'hall', 'stop'], running: true },
   { id: 'rush', yue: '趕時間呀，行快啲啦！', en: 'I\u2019m in a hurry, walk faster!', woman: false, where: ['hall', 'stop'] },
@@ -15,11 +15,11 @@ export const CHATTER: Line[] = [
   { id: 'dog', yue: '嗰隻狗仔好得意呀！', en: 'That little dog is so cute!', woman: true, where: ['hall'] },
   { id: 'excuse', yue: '唔該借借！', en: 'Excuse me, coming through!', woman: true, where: ['hall', 'stop', 'car'] },
   { id: 'tea', yue: '我要凍檸茶，少甜。', en: 'Iced lemon tea, less sweet.', woman: true, where: ['stop', 'harbour'] },
-  { id: 'late', yue: '慘啦，又遲到。', en: 'Oh no, late again.', woman: true, where: ['stop', 'car'] },
-  { id: 'cold', yue: '嘩，冷氣好凍呀。', en: 'Wow, this air con is freezing.', woman: true, where: ['car'] },
+  { id: 'late', yue: '死啦，又遲到呀！', en: 'Oh no, late again.', woman: true, where: ['stop', 'car'] },
+  { id: 'cold', yue: '冷氣好凍呀！', en: 'This air con is freezing!', woman: true, where: ['car'] },
   { id: 'tired', yue: '好攰呀，想返屋企瞓覺。', en: 'So tired. I want to go home and sleep.', woman: false, where: ['car'] },
-  { id: 'typhoon', yue: '掛八號波，唔使返工啦！', en: 'Typhoon signal 8. No work today!', woman: false, where: ['car', 'stop'], at: 'highwater' },
-  { id: 'fares', yue: '吓，又加價？', en: 'What, the fares went up again?', woman: false, where: ['car', 'hall'] },
+  { id: 'typhoon', yue: '八號風球，唔使返工啦！', en: 'Typhoon signal 8. No work today!', woman: false, where: ['car', 'stop'], at: 'highwater' },
+  { id: 'fares', yue: '咩話？又加價呀？', en: 'What? The fares went up again?', woman: false, where: ['car', 'hall'] },
 ]
 
 interface Body { x: number; z: number }
