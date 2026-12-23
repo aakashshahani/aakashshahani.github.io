@@ -12,10 +12,10 @@ import { sign } from './signs'
  * coarse box of light (one point a metre), and all the shaders read their light from that box.
  */
 
-type C = CanvasRenderingContext2D
-type Cell = [number, number, number, number]
-type Three = [number, number, number]
-const SONG = '"StationSong", "Noto Serif TC", "PMingLiU", serif', SANS = '"StationSans", sans-serif'
+export type C = CanvasRenderingContext2D
+export type Cell = [number, number, number, number]
+export type Three = [number, number, number]
+export const SONG = '"StationSong", "Noto Serif TC", "PMingLiU", serif', SANS = '"StationSans", sans-serif'
 const RED = '#ff3b30', GREEN = '#2dff9a', BLUE = '#3aa0ff', PINK = '#ff4fa3', GOLD = '#ffb52e', WHITE = '#ffe9cf', CYAN = '#4fe9ff'
 const FRONT = 10.4
 export const KERB = 6.4, UP = 0.12
@@ -24,23 +24,23 @@ const CROSS = -12, TRAM = 10
 /** the hole in the pavement where the stairs go down to the trains */
 const HOLE = { x0: -28.4, x1: -23.2, z0: 6.95, z1: 8.75 }
 
-function dice(seed: number) {
+export function dice(seed: number) {
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
 }
 const known = new Map<string, Three>()
 /** A colour as light, not as a screen number. */
-function hue(c: string, k = 1): Three {
+export function hue(c: string, k = 1): Three {
   let v = known.get(c)
   if (!v) known.set(c, (v = new THREE.Color(c).toArray() as Three))
   return [v[0] * k, v[1] * k, v[2] * k]
 }
 /** Let the page breathe. */
-const breath = () => new Promise<void>((ok) => setTimeout(ok))
+export const breath = () => new Promise<void>((ok) => setTimeout(ok))
 
 // ---------------------------------------------------------------- shapes
 
 /** Collects boxes and planes into one large mesh. Buffers that double are many times quicker than merging thousands of small geometries. */
-class Bag {
+export class Bag {
   p = new Float32Array(3 * 4096); n = new Int8Array(3 * 4096); c = new Float32Array(3 * 4096); u = new Float32Array(2 * 4096); k = new Float32Array(4 * 4096)
   i = new Uint32Array(8192)
   v = 0
@@ -115,7 +115,7 @@ class Bag {
 // ---------------------------------------------------------------- the box of light
 
 const BOX = { x: -64, y: 0, z: -14, w: 128, h: 32, d: 28 }
-class Glow {
+export class Glow {
   private rgb = new Float32Array(BOX.w * BOX.h * BOX.d * 3)
   private way = new Float32Array(BOX.w * BOX.h * BOX.d * 3)
   add(x: number, y: number, z: number, c: Three, k: number, reach = 9) {
@@ -152,7 +152,7 @@ class Glow {
 
 // ---------------------------------------------------------------- shaders
 
-const NOISE = `
+export const NOISE = `
   float h1( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
   float h0( float x ) { return fract( sin( x * 91.17 ) * 4375.85 ); }
   float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h1( i ), h1( i + vec2( 1, 0 ) ), f.x ), mix( h1( i + vec2( 0, 1 ) ), h1( i + vec2( 1, 1 ) ), f.x ), f.y ); }`
@@ -176,18 +176,18 @@ export const LIGHT = `
     return lit( q ) * step( 0.0, k ) * exp( -max( q.y - 14.0, 0.0 ) * 0.1 );
   }`
 const PLACE = 'varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k; attribute vec4 look; attribute vec3 color;'
-const SEEN = 'varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k;'
+export const SEEN = 'varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k;'
 
 /** Kinds of surface. */
-const PLASTER = 1, TILES = 2, SHUTTER = 3, METAL = 4, COOLER = 5, CLOTH = 6, ROOM = 7, GOODS = 8, LAMP = 9, BAMBOO = 10, AWNING = 11, STACK = 12, CARTON = 13, GOLDEN = 14, WHITE_TILE = 15
+export const PLASTER = 1, TILES = 2, SHUTTER = 3, METAL = 4, COOLER = 5, CLOTH = 6, ROOM = 7, GOODS = 8, LAMP = 9, BAMBOO = 10, AWNING = 11, STACK = 12, CARTON = 13, GOLDEN = 14, WHITE_TILE = 15
 
-const SOLID_V = `${PLACE} uniform float t;
+export const SOLID_V = `${PLACE} uniform float t;
   void main() {
     vec3 p = position;
     if ( abs( look.x - ${CLOTH}.0 ) < 0.5 ) { float s = ( 1.0 - uv.y ); p.z += ( sin( t * 1.1 + look.y * 6.3 + p.x * 1.7 ) + 0.5 * sin( t * 2.3 + look.y * 11.0 ) ) * 0.07 * s; p.x += sin( t * 0.8 + look.y * 9.0 ) * 0.03 * s; }
     w = ( modelMatrix * vec4( p, 1.0 ) ).xyz; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
   }`
-const SOLID_F = `${SEEN} ${LIGHT} ${NOISE}
+export const SOLID_F = `${SEEN} ${LIGHT} ${NOISE}
   void main() {
     vec3 V = normalize( cameraPosition - w ), N = normalize( n ); if ( dot( N, V ) < 0.0 ) N = -N;
     int kind = int( k.x + 0.5 ); vec3 a = c; float gloss = 0.05, d = distance( w, cameraPosition ), near = 1.0 - smoothstep( 14.0, 40.0, d );
@@ -300,7 +300,7 @@ const WINDOW_F = `${SEEN} ${LIGHT} ${NOISE}
   }`
 
 /** A wet surface that shows the engine's mirror picture, bent by ripples and smeared where it is only damp. */
-const WET = `
+export const WET = `
   uniform sampler2D uMirror; uniform mat4 projectionMatrix;
   vec3 seen( vec3 p, vec3 N, vec3 V, float lod, float smear ) {
     vec3 r = reflect( -V, N ); r.y = max( r.y, 0.02 ); vec3 q = p + r * 7.0; q.y = -q.y;
@@ -318,7 +318,7 @@ const WET = `
     f -= ( vec2( h0( s * 5.0 ), h0( s * 9.0 ) ) - 0.5 ) * 0.4; float r = length( f );
     return f / max( r, 0.01 ) * sin( ( r - k * 0.42 ) * 70.0 ) * exp( -abs( r - k * 0.42 ) * 26.0 ) * ( 1.0 - k );
   }`
-const FLAT_V = 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }'
+export const FLAT_V = 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }'
 const ROAD_F = `varying vec3 w; ${LIGHT} ${NOISE} ${WET} uniform sampler2D uArt;
   float rail( float z ) { float r = abs( abs( abs( z ) - 1.5 ) - 0.5335 ); return r; }
   float band( float x, float half_, float px ) { return 1.0 - smoothstep( half_, half_ + px, abs( x ) ); }
@@ -389,7 +389,7 @@ const PAVE_F = `varying vec3 w; ${LIGHT} ${NOISE} ${WET}
   }`
 
 /** Signs. look: which tube set (its phase), brightness, colour order, fault. */
-const SIGN_V = `${PLACE} void main() { w = position; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+export const SIGN_V = `${PLACE} void main() { w = position; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
 const POWER = `
   uniform float t;
   float power( vec4 k, vec2 u ) {
@@ -403,15 +403,15 @@ const POWER = `
 
 // ---------------------------------------------------------------- what is written on the signs
 
-function tube(c: C, color: string, draw: (c: C) => void, w = 7) {
+export function tube(c: C, color: string, draw: (c: C) => void, w = 7) {
   c.lineJoin = c.lineCap = 'round'
   c.strokeStyle = color
   c.save(); c.shadowColor = color; c.shadowBlur = 20; c.globalAlpha = 0.9; c.lineWidth = w; draw(c); c.stroke(); c.restore()
   c.save(); c.globalAlpha = 0.8; c.strokeStyle = '#fff'; c.lineWidth = w * 0.32; draw(c); c.stroke(); c.restore()
 }
 const poly = (...p: [number, number][]) => (c: C) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))) }
-const ring = (x: number, y: number, r: number, a = 0, b = Math.PI * 2) => (c: C) => { c.beginPath(); c.arc(x, y, r, a, b) }
-const frame = (x: number, y: number, w: number, h: number, r = 18) => (c: C) => { c.beginPath(); c.roundRect(x, y, w, h, r) }
+export const ring = (x: number, y: number, r: number, a = 0, b = Math.PI * 2) => (c: C) => { c.beginPath(); c.arc(x, y, r, a, b) }
+export const frame = (x: number, y: number, w: number, h: number, r = 18) => (c: C) => { c.beginPath(); c.roundRect(x, y, w, h, r) }
 const curve = (d: string) => (c: C) => {
   c.beginPath()
   for (const [, k, n] of d.matchAll(/([MQCL])([^MQCL]*)/g)) {
@@ -421,7 +421,7 @@ const curve = (d: string) => (c: C) => {
   }
 }
 /** Letters outlined in tube, over the painted letters the tube is fixed to. */
-function words(c: C, s: string, x: number, y: number, size: number, color: string, down = false, font = SONG, gap = 1.08, fill = 0.24) {
+export function words(c: C, s: string, x: number, y: number, size: number, color: string, down = false, font = SONG, gap = 1.08, fill = 0.24) {
   c.font = `700 ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
   const one = (ch: string, px: number, py: number) => {
     c.save(); c.shadowColor = color; c.shadowBlur = 18; c.strokeStyle = color; c.lineWidth = Math.max(5, size * 0.05); c.strokeText(ch, px, py); c.fillStyle = color; c.globalAlpha = fill; c.fillText(ch, px, py); c.restore()
@@ -498,7 +498,7 @@ const board = (paper: string, draw: (c: C, w: number, h: number) => void, rim = 
   if (rim) { c.strokeStyle = rim; c.lineWidth = 12; c.strokeRect(14, 14, w - 28, h - 28) }
   draw(c, w, h)
 }
-const put = (c: C, s: string, x: number, y: number, size: number, color: string, font = SONG, width = 1e4) => { c.font = `700 ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(s, x, y, width) }
+export const put = (c: C, s: string, x: number, y: number, size: number, color: string, font = SONG, width = 1e4) => { c.font = `700 ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(s, x, y, width) }
 const tall = (paper: string, ink: string, s: string, rim: string) => board(paper, (c, w, h) => [...s].forEach((ch, i) => put(c, ch, w / 2, (h / s.length) * (i + 0.52), 212, ink)), rim)
 const wide = (paper: string, ink: string, s: string, en: string, size: number, rim = '') => board(paper, (c, w, h) => { put(c, s, w / 2, h * 0.41, size, ink, SONG, w - 50); put(c, en, w / 2, h * 0.83, h * 0.17, ink, SANS, w - 60) }, rim)
 const BOARDS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => void; glow: string }> = {
