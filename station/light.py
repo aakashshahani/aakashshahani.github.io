@@ -33,12 +33,27 @@ def guide(path, size):
 
     ids = Image.new("RGB", (size, size))
     facing = Image.new("RGB", (size, size), (128, 128, 128))
-    di, df = ImageDraw.Draw(ids), ImageDraw.Draw(facing)
+    pieces = Image.new("I", (size, size))
+    di, df, dp = ImageDraw.Draw(ids), ImageDraw.Draw(facing), ImageDraw.Draw(pieces)
+    first = 1
     for k, mesh in enumerate(g["meshes"]):
         for prim in mesh["primitives"]:
             at = prim["attributes"]
             pos, nor, uv = read(at["POSITION"]), read(at["NORMAL"]), read(at["TEXCOORD_1"]) * size
-            for tri in read(prim["indices"]).reshape(-1, 3):
+            tris = read(prim["indices"]).reshape(-1, 3).astype(int)
+            # triangles that touch on the light picture are one piece, however it curves
+            _, spot = np.unique(np.round(uv * 8).astype(np.int64), axis=0, return_inverse=True)
+            spot = spot.reshape(-1)
+            piece = np.arange(spot.max() + 1)
+            while True:
+                low = piece[spot[tris]].min(1)
+                new = piece.copy()
+                np.minimum.at(new, spot[tris].reshape(-1), np.repeat(low, 3))
+                if (new == piece).all():
+                    break
+                piece = new
+            for tri in tris:
+                dp.polygon([tuple(v) for v in uv[tri]], fill=int(first + piece[spot[tri[0]]]))
                 nn = nor[tri].mean(0)
                 nn = nn / (np.linalg.norm(nn) + 1e-9)
                 key = hash((k, *np.round(nn * 4).astype(int).tolist(), round(float(pos[tri[0]] @ nn) * 50)))
@@ -47,7 +62,8 @@ def guide(path, size):
                 di.polygon(q, fill=c, outline=c)
                 m = tuple(int(v) for v in nn * 127 + 128)
                 df.polygon(q, fill=m, outline=m)
-    return np.asarray(ids, np.float32) / 255, (np.asarray(facing, np.float32) - 128) / 127
+            first += len(piece)
+    return np.asarray(ids, np.float32) / 255, (np.asarray(facing, np.float32) - 128) / 127, np.asarray(pieces)
 
 
 def denoise(a, albedo, normal):
@@ -75,14 +91,45 @@ def denoise(a, albedo, normal):
     return out
 
 
+def box(x, r):
+    """The sum over a square of 2r+1 pixels, the same cost for any r."""
+    for ax in (0, 1):
+        c = np.cumsum(np.pad(x, [(r + 1, r) if i == ax else (0, 0) for i in range(x.ndim)]), axis=ax, dtype=np.float64)
+        n = x.shape[ax]
+        x = np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), axis=ax) - np.take(c, np.arange(n), axis=ax)
+    return x
+
+
+def smooth(a, flat, r=26, k=0.12):
+    """The denoiser leaves faint smudges a few dozen pixels wide on big plain surfaces. Take out
+    anything that is weak next to the light around it, and keep strong changes: shadows, and
+    the glow beside a lamp. Each surface is done on its own, so nothing leaks across an edge."""
+    out = a.copy()
+    keys, count = np.unique(flat[flat > 0], return_counts=True)
+    for key in keys[count > (4 * r) ** 2]:
+        ys, xs = np.nonzero(flat == key)
+        cut = np.s_[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+        m = (flat[cut] == key).astype(np.float64)[..., None]
+        x = a[cut] * m
+        n = np.maximum(box(m, r), 1)
+        mean = box(x, r) / n
+        var = np.maximum(box(x * x, r) / n - mean**2, 0)
+        keep = var / (var + (k * mean) ** 2 + 1e-9)
+        res = box(keep * m, r) / n * a[cut] + box((1 - keep) * mean * m, r) / n
+        out[cut] = np.where(m > 0, res, out[cut])
+    return out
+
+
 name = sys.argv[1]
 a = np.load(HERE / "out" / f"{name}_light.npy").astype(np.float32)
-a = np.clip(denoise(a, *guide(HERE / "out" / f"{name}.glb", a.shape[0])), 0, SCALE) / SCALE
+ids, facing, pieces = guide(HERE / "out" / f"{name}.glb", a.shape[0])
+a = np.clip(smooth(denoise(a, ids, facing), pieces), 0, SCALE) / SCALE
 s = np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
 s += np.random.default_rng(0).uniform(-0.5, 0.5, s.shape) / 255  # break up banding on the smooth walls
 pub = HERE.parent / "public" / "station"
 out = pub / f"{name}_light.webp"
 Image.fromarray((np.clip(s, 0, 1) * 255 + 0.5).astype(np.uint8)).save(out, quality=92, method=6)
-(pub / f"{name}.glb").write_bytes((HERE / "out" / f"{name}.glb").read_bytes())
+if "--light" not in sys.argv:
+    (pub / f"{name}.glb").write_bytes((HERE / "out" / f"{name}.glb").read_bytes())
 lit = a[a > 0]
 print(out.name, out.stat().st_size // 1024, "KB, light percentiles", np.percentile(lit, [5, 50, 95, 99.5]).round(3))

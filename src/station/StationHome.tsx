@@ -337,10 +337,11 @@ export default function StationHome() {
           // the city first; its windows come on and spell a name; then him, watching
           to('moving')
           await wait(0.6)
+          harbour.drones.start()
           await during(3.4, (k) => harbour.write(k * 1.15))
           await wait(0.5)
           await e.go(() => man.shot(), 3.4)
-        } else harbour.write(1.15)
+        } else { harbour.write(1.15); harbour.drones.draw(45) }
         if (alive) to('harbour')
       } catch (err) {
         console.error(err)

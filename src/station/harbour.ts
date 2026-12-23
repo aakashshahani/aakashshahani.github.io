@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Engine } from './engine'
 import { sign } from './signs'
+import { Drones } from './drones'
 
 /**
  * Victoria Harbour at night from the promenade at Tsim Sha Tsui East, looking south.
@@ -127,6 +128,7 @@ export class Harbour {
   root = new THREE.Group()
   private time = { value: 0 }
   private reveal = { value: 0 }
+  drones = new Drones()
   private ferry = new THREE.Group()
   private junk = new THREE.Group()
   private beams: THREE.Mesh[] = []
@@ -142,6 +144,7 @@ export class Harbour {
     this.sea(e)
     this.boats()
     this.shore(e)
+    this.root.add(this.drones.points, this.drones.lamp)
     this.root.visible = false
     e.scene.add(this.root)
   }
@@ -600,6 +603,7 @@ export class Harbour {
 
   step(dt: number, eye: THREE.Vector3) {
     this.time.value += dt
+    this.drones.step(dt)
     const t = this.time.value
     this.ferry.position.x = -210 + ((t * 5.2 + 130) % 460)
     this.ferry.position.y = -2.5 + Math.sin(t * 0.9) * 0.08
