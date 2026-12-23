@@ -10,7 +10,7 @@ import { sign } from './signs'
 
 type P2 = [number, number]
 type V3 = [number, number, number]
-export interface Hero { x: number; z: number; w: number; h: number }
+export interface Hero { x: number; z: number; w: number; h: number; name: string }
 
 interface Skin { floor?: number; bay?: number; lit?: number; cool?: number; tint?: string; wash?: string; foot?: number; crown?: number; all?: number; kind?: 'windows' | 'fins' | 'holes' | 'dots' | 'bars' | 'glow' }
 const KIND = { windows: 0, fins: 1, holes: 2, dots: 3, bars: 4, glow: 5 }
@@ -84,11 +84,11 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
   let O: V3 = [0, 0, 0], turn = 0
   let group = new THREE.Group()
   /** Start a tower: where it stands, which way it is turned, and how big it is. */
-  const tower = (lat: number, lon: number, w: number, h: number, face = 0) => {
+  const tower = (name: string, lat: number, lon: number, w: number, h: number, face = 0) => {
     const [x, z] = at(lat, lon)
     O = [x, 0, z]; turn = Math.atan2(-x, -z) + face // turned to the promenade, then as it really is
     group = new THREE.Group(); group.position.set(x, 0, z); group.rotation.y = turn
-    root.add(group); heroes.push({ x, z, w, h })
+    root.add(group); heroes.push({ x, z, w, h, name })
   }
   const put = (g: THREE.BufferGeometry, s: Skin, top: number) => { group.add(new THREE.Mesh(g, skin(s, top, time))) }
   const spin = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
@@ -106,8 +106,8 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
   }
 
   // the two IFC towers: ribs washed in white from the street to the crown, a ring of claws closing at the top
-  const ifc = (lat: number, lon: number, h: number, w: number, face: number) => {
-    tower(lat, lon, w, h, face)
+  const ifc = (name: string, lat: number, lon: number, h: number, w: number, face: number) => {
+    tower(name, lat, lon, w, h, face)
     const s: Skin = { kind: 'fins', bay: 3.1, floor: 4.3, lit: 0.42, cool: 0.8, tint: '#8d97a8', wash: '#e4edff', foot: 0.34, crown: 0.62, all: 0.13 }
     // it narrows a little at a time, then rounds in
     const steps: [number, number, number][] = [[1, 0, 0.56], [0.955, 0.56, 0.74], [0.90, 0.74, 0.845], [0.82, 0.845, 0.905], [0.71, 0.905, 0.945]]
@@ -124,12 +124,12 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
     }
     halo(h * 0.95, w * 4.4, w * 3.6, '#e8f0ff', 0.55)
   }
-  ifc(22.2851, 114.1592, 412, 60, 0.18)
-  ifc(22.2846, 114.1576, 210, 46, 0.18)
+  ifc('Two IFC, 412 m', 22.2851, 114.1592, 412, 60, 0.18)
+  ifc('One IFC, 210 m', 22.2846, 114.1576, 210, 46, 0.18)
 
   // Bank of China: a square cut by its diagonals into four, each quarter ending at its own height under a sloping roof
   {
-    tower(22.2793, 114.1614, 52, 367, 0.12)
+    tower('Bank of China Tower, 367 m', 22.2793, 114.1614, 52, 367, 0.12)
     const s = 26, m = 52, y0 = 18, c: P2 = [0, 0], A: P2 = [-s, s], B: P2 = [s, s], C: P2 = [s, -s], D: P2 = [-s, -s]
     const glass: Skin = { bay: 2.6, floor: 4, lit: 0.13, cool: 0.9, tint: '#3d5478', wash: '#5f8dff', all: 0.035, crown: 0.05 }
     const quarter = (p: P2, q: P2, h: number) => put(block([p, q, c], 0, [h, h, h + 26]), glass, 320)
@@ -155,7 +155,7 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
 
   // Central Plaza: three broad sides, gold tubes up the corners, a glass pyramid and a ringed mast
   {
-    tower(22.2799, 114.1736, 56, 374, 0.1)
+    tower('Central Plaza, 374 m', 22.2799, 114.1736, 56, 374, 0.1)
     const plan: P2[] = [[-20, 24], [20, 24], [29, 9], [9, -27], [-9, -27], [-29, 9]], small = (k: number) => plan.map(([a, b]) => [a * k, b * k] as P2)
     const s: Skin = { bay: 2.6, floor: 3.9, lit: 0.26, cool: 0.35, tint: '#4a4338', wash: '#ffc873', crown: 0.03 }
     put(block(plan, 0, 268), s, 300); put(block(small(0.9), 268, 284), { ...s, all: 0.12 }, 300)
@@ -175,7 +175,7 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
 
   // The Center: a star-shaped shaft in rows of blue tubes, a stepped crown and a spire
   {
-    tower(22.2846, 114.1547, 46, 346, 0.3)
+    tower('The Center, 346 m', 22.2846, 114.1547, 46, 346, 0.3)
     const s: Skin = { kind: 'bars', bay: 3, floor: 5.2, lit: 0.22, cool: 0.8, tint: '#1f2d4a' }
     const square = (w: number, a: number): P2[] => [0, 1, 2, 3].map((i) => [Math.cos(a + i * Math.PI * 0.5) * w * 0.7071, Math.sin(a + i * Math.PI * 0.5) * w * 0.7071])
     for (const [w, a, b] of [[42, 0, 262], [35, 262, 278], [25, 278, 292]]) for (const r of [Math.PI / 4, Math.PI / 2]) put(block(square(w, r), a, b), s, 292)
@@ -186,13 +186,13 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
   }
 
   // Cheung Kong Center: a plain block picked out in points of light
-  tower(22.2795, 114.1602, 47, 283, 0.12)
+  tower('Cheung Kong Center, 283 m', 22.2795, 114.1602, 47, 283, 0.12)
   put(block(cut(47, 3), 0, 283), { kind: 'dots', bay: 4.7, floor: 8.4, lit: 0.3, cool: 0.6, tint: '#5a6474', wash: '#f0f4ff', all: 0.3, crown: 0.12 }, 283)
   put(block(cut(47.6, 3), 277, 284), { kind: 'glow', wash: '#eef4ff', all: 0.75 }, 283)
 
   // HSBC: three slabs of different heights hung from steel trusses
   {
-    tower(22.2801, 114.1594, 60, 179, 0.1)
+    tower('HSBC Building, 179 m', 22.2801, 114.1594, 60, 179, 0.1)
     const s: Skin = { bay: 3.6, floor: 4, lit: 0.5, cool: 0.85, tint: '#7c8694', wash: '#cfe0ff', all: 0.05 }
     for (const [x, w, h] of [[-22, 14, 128], [0, 32, 179], [22, 14, 152]]) put(block(cut(w, 0.6, 50).map(([a, b]) => [a + x, b] as P2), 0, h), s, 179)
     for (const [i, y] of [34, 66, 98, 126, 152].entries()) {
@@ -204,31 +204,31 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
   }
 
   // Jardine House: a white tower of round windows
-  tower(22.2828, 114.159, 43, 179, 0.05)
+  tower('Jardine House, 179 m', 22.2828, 114.159, 43, 179, 0.05)
   put(block(cut(43, 2), 0, 176), { kind: 'holes', bay: 4.3, floor: 4.3, lit: 0.42, cool: 0.3, tint: '#8c8a86', wash: '#fff3df', all: 0.2, foot: 0.12 }, 179)
 
   // Exchange Square: a pair with rounded ends, banded
   for (const lon of [114.1582, 114.1573]) {
-    tower(22.2839, lon, 40, 188, 0.2)
+    tower('Exchange Square, 188 m', 22.2839, lon, 40, 188, 0.2)
     put(block(round(20, 28), 0, 188), { bay: 2.4, floor: 4.2, lit: 0.5, cool: 0.35, tint: '#8a6c64', wash: '#ffd9bd', all: 0.06 }, 188)
   }
 
   // Lippo Centre: two shafts with blocks that seem to climb them
   for (const [lat, lon, h] of [[22.2794, 114.1637, 186], [22.2797, 114.1646, 172]]) {
-    tower(lat, lon, 40, h, 0.25)
+    tower('Lippo Centre, 186 m', lat, lon, 40, h, 0.25)
     const s: Skin = { bay: 3, floor: 4, lit: 0.42, cool: 0.9, tint: '#50688c', wash: '#9cc4ff', all: 0.04 }
     put(block(cut(27, 6), 0, h), s, h)
     for (const [i, k] of [0.2, 0.5, 0.8].entries()) for (const q of [0, 1, 2, 3]) { const a = q * Math.PI * 0.5 + i * 0.35, dx = Math.sin(a) * 11, dz = Math.cos(a) * 11; put(block(cut(17, 4).map(([x, z]) => [x + dx, z + dz] as P2), h * k - 14, h * k + 14), { ...s, all: 0.1 }, h) }
   }
 
   // Hopewell Centre: round, with a lit crown
-  tower(22.2747, 114.1716, 46, 216)
+  tower('Hopewell Centre, 216 m', 22.2747, 114.1716, 46, 216)
   put(block(round(23), 0, 208), { bay: 3, floor: 3.6, lit: 0.4, cool: 0.2, tint: '#6d675c' }, 216)
   put(block(round(20), 208, 216), { kind: 'glow', wash: '#ff5a3c', all: 0.9 }, 216)
 
   // the lit gate between Wan Chai and Admiralty
   {
-    tower(22.2812, 114.1698, 78, 118, 0.02)
+    tower('', 22.2812, 114.1698, 78, 118, 0.02)
     put(block(cut(76, 1, 26), 0, 116), { bay: 3.2, floor: 4, lit: 0.34, cool: 0.4, tint: '#454c60' }, 118)
     for (const [a, b] of [[[-38, 6], [-38, 116]], [[38, 6], [38, 116]], [[0, 6], [0, 104]]] as [P2, P2][]) rod([a[0], a[1], 13.8], [b[0], b[1], 13.8], 1.3, '#ff7a9a', 1.3)
     put(block(cut(80, 1, 28), 106, 120), { kind: 'glow', wash: '#6db4ff', all: 1.35 }, 118)
@@ -236,19 +236,19 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
   }
 
   // the old headquarters by the water: a block on a narrow foot
-  tower(22.2816, 114.1648, 36, 108)
+  tower('', 22.2816, 114.1648, 36, 108)
   put(block(cut(17, 2), 0, 26, cut(34, 3)), { kind: 'glow', wash: '#f0f2ff', all: 0.4 }, 108)
   put(block(cut(36, 3), 26, 108), { bay: 4, floor: 3.8, lit: 0.3, cool: 0.7, tint: '#8a8d94', wash: '#f4f6ff', all: 0.13 }, 108)
 
   // Elizabeth House, with the sign that stood on it until 2021
-  tower(22.2815, 114.1815, 62, 108, 0.05)
+  tower('Elizabeth House, with the Panasonic sign it wore until 2021', 22.2815, 114.1815, 62, 108, 0.05)
   put(block(cut(58, 1, 26), 0, 92), { bay: 3, floor: 3.4, lit: 0.36, cool: 0.2, tint: '#5a544c' }, 108)
   words('Panasonic', 70, 17, 102, 14, '#ffffff', '#0a3bd6')
   halo(102, 230, 130, '#2358ff', 0.8)
 
   // the big wheel by the piers
   {
-    tower(22.2856, 114.1617, 4, 60, 0.5)
+    tower('Hong Kong Observation Wheel, 60 m', 22.2856, 114.1617, 4, 60, 0.5)
     const n = 42, r = 27, y = 33
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319; rod([Math.cos(a) * r, y + Math.sin(a) * r, 0], [Math.cos(b) * r, y + Math.sin(b) * r, 0], 1.5, '#ffffff', 1.7); if (i % 3 === 0) rod([0, y, 0], [Math.cos(a) * r, y + Math.sin(a) * r, 0], 0.55, '#c9a4ff', 1.1) }
     for (const q of [-1, 1]) rod([0, y, 0], [q * 14, 2, 4], 1.2, '#ffffff', 0.7)

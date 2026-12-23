@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Engine } from './engine'
 import { sign } from './signs'
 import { Drones } from './drones'
-import { landmarks } from './landmarks'
+import { landmarks, type Hero } from './landmarks'
 
 /**
  * Victoria Harbour at night from the promenade at Tsim Sha Tsui East, looking south.
@@ -120,6 +120,7 @@ export class Harbour {
   root = new THREE.Group()
   private time = { value: 0 }
   drones = new Drones()
+  private icons: Hero[] = []
   private ferry = new THREE.Group()
   private junk = new THREE.Group()
   private beams: THREE.Mesh[] = []
@@ -168,6 +169,7 @@ export class Harbour {
     const r = dice(7)
     const icons = landmarks(at, this.time)
     this.root.add(icons.root)
+    { const [x, z] = at(22.2836, 114.1735); this.icons = [...icons.heroes.filter((q) => q.name), { x, z: z + 60, w: 250, h: 42, name: 'Convention and Exhibition Centre' }] }
     this.glow.push(...icons.glow.map((q) => ({ ...q, x: q.x * 0.95, z: q.z * 0.95 })))
     // others by the water that are not modelled one by one
     for (const [la, lo, w, h, lit, cool, tint] of [
@@ -532,6 +534,20 @@ export class Harbour {
     add(new THREE.BoxGeometry(330, 6.2, 14), arcade, 0, 3.1, 37)
     add(new THREE.BoxGeometry(330, 0.5, 15.6), new THREE.MeshBasicMaterial({ color: '#15120f' }), 0, 6.4, 37)
     add(new THREE.BoxGeometry(330, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc98a').multiplyScalar(2.2) }), 0, 6.12, 29.4)
+  }
+
+  /** The landmark under a point of the picture (-1 to 1), and where its top is in that picture. */
+  what(x: number, y: number, c: THREE.Camera) {
+    const top = new THREE.Vector3(), foot = new THREE.Vector3()
+    let best: { name: string; x: number; y: number } | null = null, near = 1e9
+    for (const q of this.icons) {
+      const d = Math.hypot(q.x, q.z)
+      top.set(q.x, q.h, q.z).project(c); foot.set(q.x, 0, q.z).project(c)
+      if (top.z > 1 || d > near) continue
+      const half = Math.max(0.012, Math.abs(top.y - foot.y) * (q.w / q.h) * 0.5 / (c as THREE.PerspectiveCamera).aspect)
+      if (Math.abs(x - top.x) < half && y < top.y + 0.02 && y > foot.y) { best = { name: q.name, x: top.x, y: top.y }; near = d }
+    }
+    return best
   }
 
   step(dt: number, eye: THREE.Vector3) {

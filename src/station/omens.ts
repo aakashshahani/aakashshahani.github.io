@@ -185,18 +185,18 @@ export class Omens {
         float wave( vec2 p ) { return n( p * 2.1 + vec2( t * 0.9, t * 0.35 ) ) * 0.60 + n( p * 5.3 - vec2( t * 1.3, -t * 0.7 ) ) * 0.24 + n( p * 13.0 + t * 1.7 ) * 0.07 + 0.35 * sin( p.x * 1.1 - t * 2.1 ); }
         void main() {
           vec2 p = w.xz; float s = 0.02, a = wave( p ); vec2 g = vec2( wave( p + vec2( s, 0.0 ) ) - a, wave( p + vec2( 0.0, s ) ) - a ) / s;
-          vec3 N = normalize( vec3( -g.x * 0.10, 1.0, -g.y * 0.10 ) ), V = normalize( cameraPosition - w ), R = reflect( -V, N );
+          vec3 N = normalize( vec3( -g.x * 0.065, 1.0, -g.y * 0.065 ) ), V = normalize( cameraPosition - w ), R = reflect( -V, N );
           // what it mirrors: the windows' light on one side, the dark wall on the other, the ceiling's two strips
           float up = max( R.y, 0.02 ); vec3 hit = w + R * ( 2.29 - w.y ) / up; float side = R.z > 0.0 ? ( -0.05 - w.z ) / R.z : ( w.z + 2.75 ) / -R.z; float y = w.y + R.y * side;
           float bay = abs( fract( ( w.x + R.x * side ) / 6.0 + 0.5 ) - 0.5 ) * 6.0;
           float glass = R.z > 0.0 ? smoothstep( 0.85, 0.95, y ) * smoothstep( 2.0, 1.9, y ) * step( min( abs( bay ), abs( bay - 3.0 ) ), 1.15 ) : 0.0;
           float cz = min( abs( hit.z + 0.85 ), abs( hit.z + 2.35 ) ), strip = y > 2.29 ? smoothstep( 0.16, 0.05, cz ) : 0.0;
-          vec3 sky = vec3( 0.006, 0.030, 0.036 ) + vec3( 0.05, 0.42, 0.44 ) * glass + vec3( 0.10, 0.34, 0.36 ) * strip;
+          vec3 sky = vec3( 0.006, 0.030, 0.036 ) + vec3( 0.03, 0.22, 0.25 ) * glass + vec3( 0.05, 0.16, 0.18 ) * strip;
           float F = 0.03 + 0.97 * pow( 1.0 - max( dot( N, V ), 0.0 ), 4.0 );
-          float ca = pow( n( p * 3.2 + g * 0.05 + t * 0.5 ) * n( p * 4.1 - t * 0.6 ) * 2.6, 3.0 );
-          vec3 c = vec3( 0.004, 0.055, 0.062 ) + vec3( 0.04, 0.30, 0.28 ) * ca * 0.5; c = mix( c, sky, F ) + sky * 0.25;
-          float wall = min( abs( w.z + 0.05 ), abs( w.z + 2.75 ) ); c += vec3( 0.25, 0.5, 0.5 ) * smoothstep( 0.05, 0.0, wall ) * n( p * 9.0 + t ) * 0.5;
-          gl_FragColor = vec4( c, mix( 0.62, 0.94, F ) * smoothstep( 0.0, 0.06, level ) ); }`,
+          vec2 cp = p * 5.0 + g * 0.06; float ca = pow( 1.0 - abs( n( cp + t * 0.6 ) - n( cp * 1.27 - t * 0.5 + 9.0 ) ), 14.0 );
+          vec3 c = vec3( 0.002, 0.018, 0.022 ) + vec3( 0.02, 0.13, 0.13 ) * ca * 0.5; c = mix( c, sky, F ) + sky * 0.10;
+          float wall = min( abs( w.z + 0.05 ), abs( w.z + 2.75 ) ); c += vec3( 0.10, 0.22, 0.22 ) * smoothstep( 0.05, 0.0, wall ) * n( p * 9.0 + t ) * 0.5;
+          gl_FragColor = vec4( c, mix( 0.70, 0.95, F ) * smoothstep( 0.0, 0.06, level ) ); }`,
     }))
     m.position.set(0, 0, -1.4)
     m.visible = false

@@ -109,6 +109,7 @@ export default function StationHome() {
   const [noise, setNoise] = useState(() => localStorage.getItem('station-sound') !== 'off')
   const [seen, setSeen] = useState<Set<string>>(new Set())
   const [says, setSays] = useState('')
+  const [tag, setTag] = useState<{ name: string; x: number; y: number } | null>(null)
   const [box, setBox] = useState<React.CSSProperties>({})
   const [narrow, setNarrow] = useState(false)
   const [roam, setRoam] = useState(false) // walking about in the train
@@ -433,7 +434,12 @@ export default function StationHome() {
     },
     onPointerMove: (ev: React.PointerEvent) => {
       const g = grab.current, w = world.current
+      if (w && !g && stageNow.current === 'harbour') {
+        const hit = w.harbour.what((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2, w.e.camera)
+        setTag((was) => (was?.name === hit?.name ? was : hit))
+      }
       if (!g || !w) return
+      setTag(null)
       const dx = (ev.clientX - g.x) / innerWidth, dy = (ev.clientY - g.y) / innerHeight
       g.far = Math.max(g.far, Math.abs(dx) + Math.abs(dy))
       if (g.far < 0.006) return
@@ -650,6 +656,7 @@ export default function StationHome() {
         </>
       )}
       {stage === 'hall' && <button className="st-go" onClick={() => void tapIn()}>Tap in</button>}
+      {tag && stage === 'harbour' && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
       {says && <p className="st-says" role="status">{says}</p>}
 
       {stage !== 'loading' && (
