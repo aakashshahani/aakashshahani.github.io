@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RUNNERS } from './runners'
 import type { Engine } from './engine'
 import { shows } from './extras'
 import type { Harbour } from './harbour'
@@ -12,13 +13,14 @@ import type { Airliner } from './above'
 import type { Market } from './market'
 import type { Court } from './court'
 import type { Dawn } from './dawn'
+import type { Races } from './races'
 import { STOPS } from './stands'
 import { poster } from './signs'
 import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn'
+export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -35,6 +37,7 @@ export class Abroad {
   market!: Market
   court!: Court
   dawn!: Dawn
+  races!: Races
   spots: Partial<Record<Far, Spot>> = {}
   private coming: Partial<Record<Far, Promise<Spot>>> = {}
   private e: Engine
@@ -47,7 +50,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -211,6 +214,22 @@ export class Abroad {
     d.hour(0.1)
     return spot
   }
+  private async track() {
+    const { Races } = await import('./races')
+    const m = this.races = new Races(this.e, RUNNERS.map((r) => r.name))
+    await m.build()
+    m.onCall = (what) => { if (this.e.room_ === 'races') void sound.talk(what.startsWith('win-') ? `win-${RUNNERS[Number(what.slice(4))].id}` : what) }
+    const people = new Passers(this.crowd, [
+      { who: 8, stops: [[-1.9, -2.5, 'stand', 0, Math.PI - 0.5]], rest: 'idle', does: ['look', 'talk'], friend: true },
+      { who: 9, stops: [[-2.8, -2.45, 'stand', 0, Math.PI - 0.2]], rest: 'idle', does: ['look', 'excited'], friend: true },
+      { who: 6, stops: [[5.2, -2.5, 'stand', 0, Math.PI + 0.3]], rest: 'fidle', does: ['flook'] },
+      { who: 1, stops: [[6.0, -2.4, 'stand', 0, Math.PI + 0.5]], rest: 'talk', does: ['look'] },
+      { who: 2, stops: [[-6.1, 2.35, 'stand', 0, -0.6]], rest: 'flisten', does: ['flaugh'] },
+      { who: 7, stops: [[-7.1, 2.45, 'stand', 0, 0.7]], rest: 'talk', does: ['look'] },
+      { who: 3, pace: 1.1, stops: [[-14, 5.6], [3, 5.9, 'look', 9, Math.PI], [14, 2.4, 'look', 8, Math.PI]] },
+    ])
+    return this.open('races', m.root, { ground: m.ground, start: m.start, room: room(0, 3, 0), people })
+  }
   private rung = 0
   /** Under a blue sky his black clothes would shine blue. */
   private gleam(k: number) { for (const m of this.man.mats) m.envMapIntensity = k }
@@ -350,6 +369,7 @@ export class Abroad {
       this.ferry.step(dt, this.across, cam)
     } else if (r === 'peak') this.peak.step(dt, cam)
     else if (r === 'court') this.play(dt)
+    else if (r === 'races') { this.races.step(dt, man.pos); sound.field(true, this.races.near, this.races.side, this.races.roar) }
     else if (r === 'dawn') {
       this.dawn.step(dt, man.pos)
       // he looks up at it, unless the visitor is steering

@@ -430,6 +430,33 @@ export function ball(what: 'floor' | 'rim' | 'board' | 'net', how: number) {
   q.type = 'lowpass'; q.frequency.value = what === 'rim' ? 3400 : 1300; a.gain.setValueAtTime(v * 0.5, t); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.03)
   n.connect(q).connect(a).connect(g); n.start(t); n.stop(t + 0.04)
 }
+/** At the races: people talking, the ground shaking as the field goes by, and the stands on their feet. */
+let turf: { hooves: GainNode; pan: StereoPannerNode; roar: GainNode; open: BiquadFilterNode } | null = null
+export function field(v: boolean, near = 0, side = 0, loud = 0) {
+  if (!ctx) return
+  bazaar(v)
+  if (!turf) {
+    if (!v) return
+    // ten horses, four beats to a stride, all a little apart: two seconds of it, round and round
+    const secs = 2.2, len = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0)
+    for (let h = 0; h < 10; h++) for (let s = 0; s < 5; s++) for (const beat of [0, 0.12, 0.42, 0.54]) {
+      const at = Math.floor(((s + beat + h * 0.37) / 5) * len + Math.random() * 260), hz = 62 + Math.random() * 38, vol = 0.16 + Math.random() * 0.12
+      for (let i = 0; i < 5200; i++) { const t = i / ctx.sampleRate; d[(at + i) % len] += vol * Math.exp(-t * 34) * (Math.sin(6.2832 * hz * t * (1 - t)) + 0.5 * (Math.random() * 2 - 1) * Math.exp(-t * 90)) }
+    }
+    const src = ctx.createBufferSource(), hooves = ctx.createGain(), pan = ctx.createStereoPanner(), roar = ctx.createGain(), open = ctx.createBiquadFilter(), n = noise(true), wide = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), k = ctx.createGain()
+    src.buffer = b; src.loop = true; hooves.gain.value = roar.gain.value = 0
+    open.type = 'lowpass'; open.frequency.value = 400
+    src.connect(open).connect(hooves).connect(pan).connect(out); src.start()
+    wide.type = 'bandpass'; wide.frequency.value = 820; wide.Q.value = 0.7; lfo.frequency.value = 0.7; k.gain.value = 170; lfo.connect(k).connect(wide.frequency); lfo.start()
+    n.connect(wide).connect(roar).connect(out); n.start()
+    turf = { hooves, pan, roar, open }
+  }
+  const t = ctx.currentTime
+  turf.hooves.gain.setTargetAtTime(v ? near * 1.1 : 0, t, 0.12)
+  turf.open.frequency.setTargetAtTime(220 + near * 2600, t, 0.12)
+  turf.pan.pan.setTargetAtTime(side * 0.8, t, 0.1)
+  turf.roar.gain.setTargetAtTime(v ? loud * 0.24 : 0, t, 0.3)
+}
 /** A big bronze temple bell, struck once, some way off. */
 export function bell() {
   if (!on || !ctx) return
