@@ -77,9 +77,9 @@ export class Person {
     }
   }
   /** Is this person between the camera and him, or against the lens? */
-  yield(dt: number, him?: Walker) {
+  yield(dt: number, him?: Walker, filmed = him?.on) {
     let to = 1
-    if (him?.on) {
+    if (him && filmed) {
       const c = him.lens, p = this.move.pos, h = him.pos
       const lx = h.x - c.x, lz = h.z - c.z, l = Math.hypot(lx, lz) || 1, x = p.x - c.x, z = p.z - c.z
       const along = (x * lx + z * lz) / l, off = Math.abs(x * lz - z * lx) / l
@@ -182,6 +182,8 @@ export class Walker extends Person {
   private held = ''
   private course = 0
   private swing = 0
+  private about = false
+  private led = false
   private eyes = new THREE.Vector3()
   /** where people look when they look at him */
   get head() { return this.eyes.set(this.pos.x, this.pos.y + 1.66, this.pos.z) }
@@ -245,9 +247,17 @@ export class Walker extends Person {
       // round behind him; forward and a side together walk a curve
       if (this.held !== `${f}${r}`) { this.held = `${f}${r}`; this.course = this.view + this.orbit + Math.atan2(-r, f) }
       else this.course += this.orbit - (f > 0 ? r * 1.15 * dt : 0)
-      aim = this.course
-      want = k.has('shift') ? RUN : WALK
+      // he comes about together with the camera, never ahead of it: we only ever see him from behind
+      const off = turnTo(this.view + this.orbit, this.course), far = Math.abs(off)
+      aim = this.view + this.orbit + THREE.MathUtils.clamp(off, -1.15, 1.15)
+      want = (k.has('shift') ? RUN : WALK) * (1 - 0.6 * THREE.MathUtils.smoothstep(far, 1.2, 2.6))
     }
+    if (!steered && !this.path.length && this.on) {
+      // the visitor looks round to his front: he turns the same way, on short steps
+      const off = turnTo(this.view + this.orbit, m.heading)
+      if (Math.abs(off) > (this.about ? 0.7 : 1.35)) { this.about = true; aim = this.view + this.orbit; want = 0.42 } else this.about = false
+    } else this.about = false
+    this.led = !!steered
     if (!steered && this.path.length) {
       const to = this.path[0], last = this.path.length === 1
       const dx = to.x - this.pos.x, dz = to.y - this.pos.z, d = Math.hypot(dx, dz)
@@ -304,7 +314,8 @@ export class Walker extends Person {
     this.settled += dt
     let t = turnTo(this.view + this.orbit, this.heading)
     if (Math.abs(t) > 2 && t * this.swing < 0) t += Math.sign(this.swing) * Math.PI * 2 // half way round: keep going the same way
-    const ask = THREE.MathUtils.clamp(t * 2.5, -2.9, 2.9) * THREE.MathUtils.smoothstep(this.settled, 0.7, 1.9) * THREE.MathUtils.smoothstep(this.speed, 0.1, 1.1)
+    const follow = this.about ? 0 : THREE.MathUtils.smoothstep(this.settled, 0.7, 1.9) * THREE.MathUtils.smoothstep(this.speed, 0.1, 1.1)
+    const ask = THREE.MathUtils.clamp(t * 2.8, -3.2, 3.2) * Math.max(follow, this.led ? THREE.MathUtils.smoothstep(Math.abs(t), 0.7, 1.1) : 0)
     this.swing += (ask - this.swing) * (1 - Math.exp(-dt * 6 * hurry))
     const by = this.swing * dt * hurry
     // the dragged part is folded into the view, so nothing jumps
@@ -486,7 +497,7 @@ export class Passers {
       m.gaze = away < 2.6 ? man.head : null
       m.animate(dt || 0.01)
       p.who.place()
-      p.who.yield(dt, man)
+      p.who.yield(dt, man, true)
     }
     man.others = all.map((p) => p.who.move.pos)
   }
