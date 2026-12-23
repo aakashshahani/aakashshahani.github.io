@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Lenis from 'lenis'
-import WorldHome from './views/WorldHome'
+const WorldHome = lazy(() => import('./views/WorldHome'))
 const StationHome = lazy(() => import('./station/StationHome'))
 const CaseStudy = lazy(() => import('./views/CaseStudy'))
 import CommandPalette from './components/CommandPalette'
