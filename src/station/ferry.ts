@@ -125,7 +125,7 @@ const boatMaterial = (print: THREE.Texture) => new THREE.ShaderMaterial({
         float big = n2( P.xz * 0.9 ), mid = n2( P.xz * 3.7 + 7.0 ), small = n2( P.xz * 31.0 );
         float walk = exp( -P.x * P.x * 1.1 ) * in_ + ( 1.0 - in_ ) * 0.55;
         float worn = smoothstep( 0.62, 0.86, walk * 0.55 + big * 0.22 + mid * 0.22 + small * 0.10 );
-        c = mix( vec3( 0.052, 0.049, 0.047 ), vec3( 0.130, 0.098, 0.074 ), worn * 0.8 ) * ( 0.75 + 0.35 * small + 0.25 * mid );
+        c = mix( vec3( 0.095, 0.090, 0.084 ), vec3( 0.215, 0.165, 0.122 ), worn * 0.8 ) * ( 0.75 + 0.35 * small + 0.25 * mid );
         vec2 s = abs( fract( vec2( P.x / 2.1 + 0.5, P.z / 2.25 ) ) - 0.5 ) * vec2( 2.1, 2.25 ); float seam = 1.0 - smoothstep( 0.006, 0.02, min( s.x, s.y ) ); c *= 1.0 - 0.35 * seam;
         // non-slip strips across the way
         float lane = 1.0 - smoothstep( in_ > 0.5 ? 0.62 : 2.3, in_ > 0.5 ? 0.64 : 2.32, abs( P.x ) ), w = fwidth( P.z ) * 0.7;
@@ -566,7 +566,7 @@ export class Ferry {
     for (const [i, l] of all.slice(0, 3).entries()) {
       this.lent.push({ l, from: l.parent!, at: l.position.clone(), c: l.color.clone(), k: l.intensity, far: l.distance })
       this.deck.add(l)
-      l.color.set('#ffdcb8'); l.intensity = 1.15; l.distance = 9
+      l.color.set('#ffdcb8'); l.intensity = 2.1; l.distance = 10
       l.position.set((i - 1) * LAMP.x, LAMP.y - 0.1, 0)
     }
   }
