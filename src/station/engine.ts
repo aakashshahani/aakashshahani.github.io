@@ -21,10 +21,13 @@ export const POSES = {
   map: { p: [0, 1.81, -5.35], t: [0, 1.81, -9], fov: 46 },
   platform: { p: [-2.3, 1.58, 2.5], t: [4.4, 1.5, 0.1], fov: 56 },
   door: { p: [0, 1.52, 2.3], t: [0, 1.44, -2.9], fov: 50 },
-  inside: { p: [0, 1.5, -0.98], t: [0, 1.5, -2.95], fov: 52 },
+  inside: { p: [0, 1.36, -0.98], t: [0, 1.3, -2.95], fov: 55 },
 } satisfies Record<string, Pose>
 
+/** The most pixels drawn per frame. Above this a sharper picture costs more than it shows. */
+const PIXELS = 1.9e6
 const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (6 * x - 15) + 10) }
+const UP = new THREE.Vector3(0, 1, 0)
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 
 export class Engine {
@@ -214,7 +217,6 @@ export class Engine {
   captureAll(which = this.room_) {
     const was = this.room_
     this.show(which)
-    for (const m of Object.values(which === 'hall' ? this.hallMats : this.mats)) void m
     const own = new Set<THREE.Material>(), car = new Set<THREE.Material>()
     const root = which === 'hall' ? this.hall : this.platform
     root.traverse((o) => {
@@ -225,7 +227,9 @@ export class Engine {
     })
     const at = this.train.position.x
     this.train.position.x = 0
-    for (let i = 0; i < 2; i++) { // the second pass sees the first one's reflections
+    // the first time, a second pass sees the first one's reflections
+    const passes = this.envs.has(which === 'hall' ? this.hallRoom : this.room) ? 1 : 2
+    for (let i = 0; i < passes; i++) {
       this.capture(which === 'hall' ? this.hallRoom : this.room, [...own])
       if (which === 'platform') this.capture(this.carRoom, [...car])
     }
@@ -234,7 +238,7 @@ export class Engine {
   }
 
   resize(w: number, h: number, dpr: number) {
-    this.renderer.setPixelRatio(dpr * this.scale)
+    this.renderer.setPixelRatio(Math.min(dpr, Math.sqrt(PIXELS / (w * h))) * this.scale)
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
@@ -242,7 +246,7 @@ export class Engine {
     this.mirrorSize.value.copy(s)
     this.film.setSize(s.x, s.y)
     this.lens.uniforms.px.value.set(1 / s.x, 1 / s.y)
-    this.mirror.setSize(Math.max(4, s.x >> 1), Math.max(4, s.y >> 1))
+    this.mirror.setSize(Math.max(4, Math.round(s.x / 3)), Math.max(4, Math.round(s.y / 3)))
   }
 
   private from: Pose = POSES.hall
@@ -254,6 +258,11 @@ export class Engine {
   /** where the pointer leans the view, -1 to 1 */
   lean = new THREE.Vector2()
   private leaning = new THREE.Vector2()
+  /** turning to look around, in radians: across and up */
+  look = new THREE.Vector2()
+  private looking = new THREE.Vector2()
+  /** true while the view is still settling, so a still picture need not be drawn again */
+  get settling() { return this.k < 1 || this.shake > 0 || this.leaning.distanceTo(this.lean) > 0.002 || this.looking.distanceTo(this.look) > 0.0005 }
   shake = 0
 
   /** Walk the camera to a place. Resolves on arrival. */
@@ -282,11 +291,14 @@ export class Engine {
     const walk = this.k < 1 ? Math.sin(this.time * 9.5) * 0.006 * Math.sin(Math.PI * this.k) : 0
     c.position.set(x + l.x * 0.05, y + walk - l.y * 0.03 + Math.sin(this.time * 37) * this.shake * 0.002, z)
     c.lookAt(q.t[0] + l.x * 0.25, q.t[1] - l.y * 0.12, q.t[2])
+    c.rotateX(this.looking.y)
+    c.rotateOnWorldAxis(UP, this.looking.x)
     c.updateProjectionMatrix()
   }
   step(dt: number, hurry = 1) {
     this.time += dt
     this.leaning.lerp(this.lean, 1 - Math.exp(-dt * 3.5))
+    this.looking.lerp(this.look, 1 - Math.exp(-dt * 9))
     if (this.k < 1) {
       this.k = Math.min(1, this.k + (dt * hurry) / this.secs)
       const e = smooth(this.k), a = this.from, b = this.to

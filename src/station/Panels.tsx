@@ -17,32 +17,33 @@ const Reach = () => (
   </p>
 )
 
-/** What the big screen in the train shows: the project running, one sentence, and a way in. */
-export function Screen({ s, next, onNext, onMap }: { s: Station; next: Station; onNext: () => void; onMap: () => void }) {
+/** The big screen in the train: the project itself and nothing else. */
+export function Screen({ s }: { s: Station }) {
+  return (
+    <div className="st-screen">
+      {s.kind === 'project' ? <LiveTile id={s.id} className="st-live" /> : <City id={s.id} />}
+    </div>
+  )
+}
+
+/** Under the screen, like a film's caption: what this is, and where to go from here. */
+export function Caption({ s, next, onNext, onMap }: { s: Station; next: Station; onNext: () => void; onMap: () => void }) {
   const p = projects.find((x) => x.id === s.id)
   return (
-    <article className="st-screen" style={paint(LINES[s.line].color)} aria-labelledby="st-title">
-      <header>
-        <span className="zh" lang="zh-Hant">{s.zh}</span>
-        <h2 id="st-title" tabIndex={-1}>{p ? p.name : s.en}</h2>
-        <button onClick={onMap}>Map</button>
-        <button className="nx" onClick={onNext}>Next stop: {next.en}</button>
-      </header>
-      {p ? (
-        <>
-          <LiveTile id={p.id} className="st-live" />
-          <footer>
-            <p>{p.tagline}</p>
-            <div className="st-links">
-              {p.demo ? <Out href={p.demo} main>Open it</Out> : <a className="main" href={`/work/${p.id}`}>How it works</a>}
-              {p.repo && <Out href={p.repo}>Code</Out>}
-            </div>
-          </footer>
-        </>
-      ) : (
-        <City id={s.id} />
-      )}
-    </article>
+    <section className="st-cap" style={paint(LINES[s.line].color)} aria-labelledby="st-title">
+      <div className="what">
+        <h2 id="st-title" tabIndex={-1}><span lang="zh-Hant">{s.zh}</span> {p ? p.name : s.en}</h2>
+        {p && (
+          <p>
+            {p.tagline}{' '}
+            {p.demo ? <Out href={p.demo}>Full site</Out> : <a href={`/work/${p.id}`}>How it works</a>}
+            {p.repo && <Out href={p.repo}>Code</Out>}
+          </p>
+        )}
+      </div>
+      <button onClick={onMap}>Map</button>
+      <button className="nx" onClick={onNext}>Next stop: {next.en}</button>
+    </section>
   )
 }
 

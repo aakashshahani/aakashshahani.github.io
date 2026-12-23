@@ -8,7 +8,7 @@ import { byId, STATIONS, type Station } from './data'
 import { Hall, Platform } from './dress'
 import { Engine, POSES } from './engine'
 import { mapSvg } from './map'
-import { Directory, Screen } from './Panels'
+import { Caption, Directory, Screen } from './Panels'
 import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
 import './station.css'
@@ -32,6 +32,32 @@ function onPage(e: Engine, [x0, y0, x1, y1, z]: number[]) {
   const [l, t] = p(x0, y1), [r, b] = p(x1, y0)
   return { left: l, top: t, width: r - l, height: b - t }
 }
+/** Keep the page's screen on the train's screen: bend it to where the four corners land this frame. */
+function pin(el: HTMLElement, e: Engine, { width: w, height: h }: { width: number; height: number }) {
+  const [x0, y0, x1, y1, z] = SCREEN_AT
+  const r = e.canvas.getBoundingClientRect()
+  let behind = false
+  const [a, b, c, d] = [[x0, y1], [x1, y1], [x1, y0], [x0, y0]].map(([x, y]) => {
+    const v = new THREE.Vector3(x, y, z)
+    behind ||= v.clone().applyMatrix4(e.camera.matrixWorldInverse).z > -0.05
+    v.project(e.camera)
+    return [((v.x + 1) / 2) * r.width, ((1 - v.y) / 2) * r.height]
+  })
+  el.style.visibility = behind ? 'hidden' : ''
+  if (behind || !w) return
+  const sx = a[0] - b[0] + c[0] - d[0], sy = a[1] - b[1] + c[1] - d[1]
+  const dx1 = b[0] - c[0], dx2 = d[0] - c[0], dy1 = b[1] - c[1], dy2 = d[1] - c[1]
+  const den = dx1 * dy2 - dx2 * dy1
+  const g = (sx * dy2 - dx2 * sy) / den, k = (dx1 * sy - sx * dy1) / den
+  const m = [
+    (b[0] - a[0] + g * b[0]) / w, (b[1] - a[1] + g * b[1]) / w, 0, g / w,
+    (d[0] - a[0] + k * d[0]) / h, (d[1] - a[1] + k * d[1]) / h, 0, k / h,
+    0, 0, 1, 0,
+    a[0], a[1], 0, 1,
+  ]
+  const t = `matrix3d(${m.map((n) => n.toFixed(7)).join(',')})`
+  if (el.style.transform !== t) el.style.transform = t
+}
 const MAP_AT = [-2.118, 0.62, 2.118, 3.0, -8.93]
 const SCREEN_AT = [-1.24, 0.72, 1.24, 2.12, -2.93]
 
@@ -47,7 +73,7 @@ export default function StationHome() {
   const [dark, setDark] = useState(true)
   const [list, setList] = useState(false)
   const [info, setInfo] = useState(false)
-  const [noise, setNoise] = useState(false)
+  const [noise, setNoise] = useState(() => localStorage.getItem('station-sound') !== 'off')
   const [seen, setSeen] = useState<Set<string>>(new Set())
   const [tapped, setTapped] = useState(false)
   const [says, setSays] = useState('')
@@ -55,15 +81,25 @@ export default function StationHome() {
   const [narrow, setNarrow] = useState(false)
   const stageNow = useRef(stage)
   const eta = useRef('1 min')
+  const tv = useRef<HTMLDivElement>(null)
+  const rest = useRef({ width: 0, height: 0 })
   useEffect(() => { calm.current = reduced }, [reduced])
 
-  const to = useCallback((s: Stage) => { stageNow.current = s; hurry = 1; setStage(s) }, [])
+  const to = useCallback((s: Stage) => {
+    stageNow.current = s
+    hurry = 1
+    const e = world.current?.e
+    if (e && s !== 'hall') { e.lean.set(0, 0); e.look.set(0, 0) }
+    setStage(s)
+  }, [])
   const place = useCallback(() => {
     const w = world.current
     if (!w) return
     w.e.camera.updateMatrixWorld()
     setNarrow(innerWidth < 820 || innerHeight < 520)
-    setBox(onPage(w.e, stageNow.current === 'map' ? MAP_AT : SCREEN_AT))
+    const at = onPage(w.e, stageNow.current === 'map' ? MAP_AT : SCREEN_AT)
+    rest.current = at
+    setBox(stageNow.current === 'map' ? at : { width: at.width, height: at.height })
   }, [])
 
   // the building
@@ -82,14 +118,16 @@ export default function StationHome() {
       const real = t - last
       last = t
       if (document.hidden) return
-      // the screen covers nearly everything in the train: leave the graphics card to the project
-      if (stageNow.current === 'train' && !e.shake && ++frames % 12) return
+      // standing still in the train or at the map, leave the graphics card to the project
+      const still = !e.settling && (stageNow.current === 'train' || stageNow.current === 'map')
+      if (still && ++frames % (stageNow.current === 'train' ? 12 : 3)) return
       e.step(dt, hurry)
       world.current!.hall.step(dt)
       e.render()
-      if (stageNow.current !== 'train') {
-        slow = real > 26 ? slow + 1 : Math.max(0, slow - 1)
-        if (slow > 45 && e.scale > 0.5) { e.scale = Math.max(0.5, e.scale - 0.15); slow = 0; size() }
+      if (tv.current) pin(tv.current, e, rest.current)
+      if (!still) {
+        slow = real > 21 ? slow + 1 : Math.max(0, slow - 1)
+        if (slow > 24 && e.scale > 0.55) { e.scale = Math.max(0.55, e.scale - 0.15); slow = 0; size() }
       }
     }
     void (async () => {
@@ -101,6 +139,11 @@ export default function StationHome() {
         e.pose(calm.current ? POSES.hall : POSES.tia)
         await wait(0.4)
         e.captureAll('hall')
+        // get the platform ready too, so the first ride does not stutter
+        w.plat.set(STATIONS[0])
+        e.captureAll('platform')
+        e.platform.visible = true
+        await e.renderer.compileAsync(e.scene, e.camera)
         e.show('hall')
         if (import.meta.env.DEV) Object.assign(window, { __st: { ...w, byId, POSES, ready: true } })
         if (!alive) return
@@ -122,7 +165,7 @@ export default function StationHome() {
         to('flat')
       }
     })()
-    const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse') e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
+    const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse' && stageNow.current !== 'train' && stageNow.current !== 'map') e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
     addEventListener('resize', size)
     addEventListener('pointermove', lean)
     return () => {
@@ -136,6 +179,34 @@ export default function StationHome() {
     // the building is put up once
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // sound is on unless it was turned off, but a browser only allows it after a click or a key
+  useEffect(() => {
+    if (!noise) return
+    const begin = () => { sound.setSound(true); off() }
+    const off = () => { removeEventListener('pointerdown', begin); removeEventListener('keydown', begin) }
+    addEventListener('pointerdown', begin)
+    addEventListener('keydown', begin)
+    return off
+  }, [noise])
+
+  // in the train, drag to look around
+  const grab = useRef<{ x: number; y: number; lx: number; ly: number } | null>(null)
+  const drag = {
+    onPointerDown: (ev: React.PointerEvent) => {
+      const e = world.current?.e
+      if (!e || stageNow.current !== 'train') return
+      grab.current = { x: ev.clientX, y: ev.clientY, lx: e.look.x, ly: e.look.y }
+      ev.currentTarget.setPointerCapture(ev.pointerId)
+    },
+    onPointerMove: (ev: React.PointerEvent) => {
+      const g = grab.current, e = world.current?.e
+      if (!g || !e) return
+      e.look.set(g.lx + ((ev.clientX - g.x) / innerWidth) * 2.6, Math.max(-0.45, Math.min(0.45, g.ly + ((ev.clientY - g.y) / innerHeight) * 1.1)))
+    },
+    onPointerUp: () => { grab.current = null },
+    onPointerCancel: () => { grab.current = null },
+  }
 
   // clocks over the gates, and the display on the platform
   useEffect(() => {
@@ -294,7 +365,7 @@ export default function StationHome() {
   return (
     <main className="st" data-stage={stage}>
       <h1 className="sr-only">{profile.name}, {profile.role}</h1>
-      <canvas ref={canvas} onClick={hello} aria-label="A Hong Kong subway station. Tia the dog is lying on a bench by the ticket gates." role="img" />
+      <canvas ref={canvas} onClick={hello} {...drag} aria-label="A Hong Kong subway station. Tia the dog is lying on a bench by the ticket gates." role="img" />
 
       {stage === 'map' && !narrow && (
         <div
@@ -305,11 +376,13 @@ export default function StationHome() {
       )}
       {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void ride(id)} />}
       {at && (stage === 'train' || stage === 'moving') && (
-        <div className={`st-tv ${narrow ? 'full' : ''} ${next ? 'off' : ''}`} style={narrow ? undefined : box}>
-          <Screen key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} />
+        <div ref={narrow ? undefined : tv} className={`st-tv ${narrow ? 'full' : ''} ${next ? 'off' : ''}`} style={narrow ? undefined : box}>
+          <Screen key={at.id} s={at} />
           {next && <div className="st-next" role="status"><small>下一站 Next station</small><b lang="zh-Hant">{next.zh}</b><span>{next.en}</span></div>}
         </div>
       )}
+
+      {at && stage === 'train' && <Caption key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} />}
 
       <div className={`st-dark ${dark ? 'on' : ''}`} aria-hidden>
         {stage === 'loading' && <div className="st-load"><i /><span>Opening the station</span></div>}
@@ -333,7 +406,7 @@ export default function StationHome() {
               <li><a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
               <li><a href={profile.github} target="_blank" rel="noreferrer">GitHub</a></li>
               <li><button onClick={() => { setInfo(false); setList(true) }}>Projects as a list</button></li>
-              <li><button aria-pressed={noise} onClick={() => { sound.setSound(!noise); setNoise(!noise) }}>{noise ? 'Turn sound off' : 'Turn sound on'}</button></li>
+              <li><button aria-pressed={noise} onClick={() => { sound.setSound(!noise); localStorage.setItem('station-sound', noise ? 'off' : 'on'); setNoise(!noise) }}>{noise ? 'Turn sound off' : 'Turn sound on'}</button></li>
             </ul>
           )}
         </nav>
