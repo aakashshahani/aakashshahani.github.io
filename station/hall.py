@@ -218,7 +218,7 @@ shade = [o for o in objs if o.name.startswith("tiaShade")]
 for o in [tia, *shade]:
     o.hide_render = True  # her shadow is computed on its own, below, in finer detail
 t = time.time()
-size, samples = (1024, 24) if draft else (3072, 1100 if "--gpu" in sys.argv else 90)
+size, samples = (1024, 24) if draft else (3072, 300 if "--gpu" in sys.argv else 90)
 bake(baked, "hall", size, samples, OUT / "hall_light.npy")
 print(f"baked {size}px at {samples} samples in {time.time() - t:.0f} s", flush=True)
 

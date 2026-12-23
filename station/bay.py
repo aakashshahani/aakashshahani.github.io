@@ -232,6 +232,6 @@ for k in (-2, -1, 1, 2):
         c.location.x += k * 2 * L
         bpy.context.scene.collection.objects.link(c)
 t = time.time()
-size, samples = (1024, 24) if draft else (2048, 1400 if "--gpu" in sys.argv else 96)
+size, samples = (1024, 24) if draft else (2048, 300 if "--gpu" in sys.argv else 96)
 bake(baked, "platform", size, samples, OUT / "platform_light.npy")
 print(f"baked {size}px at {samples} samples in {time.time() - t:.0f} s", flush=True)
