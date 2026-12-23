@@ -670,15 +670,16 @@ export default function StationHome() {
       if (!g || !w) return
       setTag(null)
       const dx = (ev.clientX - g.x) / innerWidth, dy = (ev.clientY - g.y) / innerHeight
-      g.far = Math.max(g.far, Math.abs(dx) + Math.abs(dy))
-      if (g.far < 0.006) { g.last = ev.clientX; return }
+      // a finger is never quite still
+      g.far = Math.max(g.far, Math.hypot(ev.clientX - g.x, ev.clientY - g.y) / (ev.pointerType === 'mouse' ? 5 : 14))
+      if (g.far < 1) { g.last = ev.clientX; return }
       if (stageNow.current === 'train' && !roamNow.current) w.e.look.set(g.a + dx * 2.6, Math.max(-0.45, Math.min(0.45, g.b + dy * 1.1)))
       else { w.man.orbit += ((ev.clientX - g.last) / innerWidth) * 3.8; w.man.settled = 0; w.man.tilt = Math.max(-0.5, Math.min(0.75, g.b + dy * 1.2)); g.last = ev.clientX }
     },
     onPointerUp: (ev: React.PointerEvent) => {
       const g = grab.current, w = world.current
       grab.current = null
-      if (!g || !w || g.far > 0.006 || !w.man.on) return
+      if (!g || !w || g.far >= 1 || !w.man.on) return
       const ray = new THREE.Raycaster()
       ray.setFromCamera(new THREE.Vector2((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2), w.e.camera)
       if (stageNow.current === 'hall' && ray.intersectObject(w.hall.tia).length) {
@@ -896,7 +897,7 @@ export default function StationHome() {
           {at && <button className="main" onClick={() => void ride(then!.id)}>Next stop: {then!.project}</button>}
         </div>
       )}
-      {roam && !walked && <p className="st-keys up">W A S D to walk, Shift to run. Drag to look around.</p>}
+      {roam && !walked && <p className="st-keys up"><span>W A S D to walk, Shift to run. Drag to look around.</span><span>Tap where he should go. Drag to look around.</span></p>}
       {roam && (stamps.length > 0 || fresh) && <Ticket stamps={stamps} fresh={fresh} />}
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站</span> Next stop: {next.project}</p>}
       {next && stage === 'moving' && <button className="st-skip" onClick={() => { hurry = 12 }}>Skip the ride</button>}
@@ -910,7 +911,7 @@ export default function StationHome() {
       {(opening || stage === 'harbour') && (
         <>
           <div className="st-who"><p>{profile.name}</p><p>{profile.role}</p></div>
-          {!walked && !opening && <p className="st-keys">Or walk him yourself: W A S D or the arrow keys. Drag to look around.</p>}
+          {!walked && !opening && <p className="st-keys"><span>Or walk him yourself: W A S D or the arrow keys. Drag to look around.</span><span>Or tap where he should go. Drag to look around.</span></p>}
         </>
       )}
       {(opening || stage === 'harbour' || stage === 'hall') && (

@@ -152,8 +152,20 @@
   .st-go button { height: 52px; padding: 0 16px; font-size: 18px !important; }
   .st-go .map { padding: 0 13px; font-size: 16px !important; }
   .st-who { bottom: 96px; }
-  .st-keys { display: none; }
+  .st .st-keys { bottom: auto; top: 118px; right: 18px; }
+  .st .st-keys.up { top: 72px; }
+  .st-cap p a { display: inline-block; padding: 11px 6px; margin: -11px 0 -11px 8px; }
+  .st-show .fact { max-width: 46%; }
+  .st-show .run { max-width: 46%; box-sizing: border-box; padding: 12px 15px; }
   .st-dir .top { flex-direction: column-reverse; }
+}
+/* a finger or a keyboard: each is told its own way to walk */
+.st-keys span + span { display: none; }
+@media (pointer: coarse) { .st-keys span { display: none; } .st-keys span + span { display: inline; } }
+/* a phone on its side is wide and low */
+@media (max-height: 519px) {
+  .st-strip ul { display: grid; grid-template: repeat(3, auto) / 1fr 1fr; grid-auto-flow: column; }
+  .st-cap .stop { display: inline; margin-left: 8px; }
 }
 /* on a phone the project fills the top, so the way out moves below it */
 @media (max-width: 819px) and (min-height: 520px) {
