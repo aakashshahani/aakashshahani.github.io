@@ -128,6 +128,10 @@ export class Mover {
   private nod = 0
   /** what they are looking at, in the world, or nothing */
   gaze: THREE.Vector3 | null = null
+  /** which way the face points */
+  get facing() { return this.heading + this.look }
+  /** how fast the head comes round */
+  quick = 4
   onStep: (() => void) | null = null
 
   constructor(body: THREE.Object3D, woman = false) {
@@ -241,7 +245,7 @@ export class Mover {
       if (Math.abs(want) > 1.9) want = 0
       else { want = THREE.MathUtils.clamp(want, -1.05, 1.05); lift = THREE.MathUtils.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.35, 0.35) }
     }
-    const k = 1 - Math.exp(-dt * 4)
+    const k = 1 - Math.exp(-dt * this.quick)
     this.look += (want - this.look) * k
     this.nod += (lift - this.nod) * k
     if (Math.abs(this.look) < 0.004 && Math.abs(this.nod) < 0.004) return

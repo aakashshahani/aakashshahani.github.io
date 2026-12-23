@@ -238,6 +238,7 @@ export class Walker extends Person {
   private was = 0
   private bored = 6
   private glance = 0
+  private side = 0
   private aside = new THREE.Vector3()
   private wide = 0
   private held = ''
@@ -252,6 +253,7 @@ export class Walker extends Person {
   async ready() {
     await this.load('man', 1.75)
     this.root.add(shade(1.05, 1.05))
+    this.move.quick = 9
     this.move.onStep = () => this.onStep?.()
     return this
   }
@@ -316,7 +318,7 @@ export class Walker extends Person {
     if (!steered && !this.path.length && this.on) {
       // the visitor looks round to his front: he turns the same way, on short steps
       const off = turnTo(this.view + this.orbit, m.heading)
-      if (Math.abs(off) > (this.about ? 0.7 : 1.35)) { this.about = true; aim = this.view + this.orbit; want = 0.42 } else this.about = false
+      if (Math.abs(off) > (this.about ? 0.25 : 0.8)) { this.about = true; aim = this.view + this.orbit; want = 0.42 } else this.about = false
     } else this.about = false
     this.led = !!steered
     // looked at afresh every small step: with the ride hurried along on a slow machine one frame covers
@@ -343,15 +345,20 @@ export class Walker extends Person {
     const level = this.ground.height?.(this.pos.x, this.pos.z) ?? 0
     this.pos.y += (level - this.pos.y) * Math.min(1, dt * 14)
     m.animate(Math.min(0.1, dt * hurry))
-    // standing about: a glance to one side now and then, never so far that his face shows
-    if ((this.glance -= dt) < 0 || m.speed > 0.05) m.gaze = null
+    // he looks where the visitor looks, so the camera sees the back of his head; standing about, a glance
+    // to one side now and then, never so far that his face shows
+    if ((this.glance -= dt) < 0 || m.speed > 0.05) this.side = 0
     if (m.speed > 0.05) this.bored = 6 + Math.random() * 6
     else if ((this.bored -= dt) < 0) {
-      const a = this.view + this.orbit + (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.24)
-      m.gaze = this.aside.set(this.pos.x + Math.sin(a) * 8, this.pos.y + 1.7 + Math.random() * 1.2, this.pos.z + Math.cos(a) * 8)
+      this.side = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.24)
       this.glance = 1.8 + Math.random() * 1.6
       this.bored = 8 + Math.random() * 8
     }
+    if (this.on || this.side) {
+      // measured from his heading, and held at the shoulder: a head asked to look right behind would face front
+      const a = this.heading + THREE.MathUtils.clamp(turnTo(this.heading, this.view + this.orbit), -1.05, 1.05) + this.side
+      m.gaze = this.aside.set(this.pos.x + Math.sin(a) * 8, this.pos.y + 1.7, this.pos.z + Math.cos(a) * 8)
+    } else m.gaze = null
     // his weight goes into a bend, and forward as he sets off
     const push = (m.speed - this.was) / Math.max(dt, 0.001)
     this.was = m.speed
@@ -409,7 +416,8 @@ export class Walker extends Person {
     return { p: this.cam.toArray(), t: this.mark.toArray(), fov: 50 + 7 * this.wide }
   }
   private film(k: number) {
-    const a = this.view + this.orbit, g = this.ground
+    // thrown round quickly, it waits for him to turn: it never gets as far as his face
+    const face = this.move.facing, a = face + THREE.MathUtils.clamp(turnTo(face, this.view + this.orbit), -0.85, 0.85), g = this.ground
     const [x0, x1, z0, z1] = g.camera
     const b = g.back
     const side = g.side ?? 0.36
@@ -431,6 +439,8 @@ export class Walker extends Person {
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k; this.cam.z += (cz - this.cam.z) * k
     // pressed right up against him, look past him
     this.clear.value = 0.12 + 0.88 * THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.45, 0.95)
+    // squeezed beside him by a wall, it would see him from the side: then he is not drawn
+    this.clear.value *= 1 - THREE.MathUtils.smoothstep(Math.abs(turnTo(Math.atan2(p.x - this.cam.x, p.z - this.cam.z), face)), 1.1, 1.35)
     this.mark.set(p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 + tight * 0.22 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6)
   }
 }
