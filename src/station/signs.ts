@@ -218,6 +218,20 @@ export function doorArrows() {
 export function gateSign(clock: string) {
   return sign(4096, 315, (c) => drawGate(c, 4096, 315, clock))
 }
+/** The same sign from the other side: the way out to the water. */
+export function wayOut() {
+  return sign(4096, 315, (c, w, h) => {
+    c.fillStyle = NAVY
+    c.fillRect(0, 0, w, h)
+    exitBox(c, 60, 38, 238)
+    c.fillStyle = '#ffcd1f'
+    c.fillRect(340, 38, 238, 238)
+    text(c, 'J', 459, 232, 205, SANS, '#141c29', 700, 'center')
+    const a = text(c, '星光大道', 650, 212, 150, SONG, '#fff', 700)
+    text(c, 'Avenue of Stars', 650 + a + 50, 206, 118, SANS, '#fff', 500)
+    arrow(c, w - 170, h / 2, 78, -Math.PI / 2, '#fff')
+  })
+}
 export function drawGate(c: CanvasRenderingContext2D, w: number, h: number, clock: string) {
   c.fillStyle = NAVY
   c.fillRect(0, 0, w, h)

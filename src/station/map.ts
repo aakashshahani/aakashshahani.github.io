@@ -65,7 +65,7 @@ export function mapSvg({ here, live = false, visited = new Set<string>(), fonts 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MAP_W} ${MAP_H}" width="${MAP_W}" height="${MAP_H}" ${live ? 'role="group" aria-label="Map of projects. Each station is a project."' : ''}>${fonts ? `<style>${fonts}</style>` : ''}
 <rect width="${MAP_W}" height="${MAP_H}" fill="#fbfbf8"/>
 <path transform="translate(0 44)" d="M0 640C160 612 300 668 470 640S690 622 800 634 1010 660 1180 628 1500 640 ${MAP_W} 598V716C1600 706 1440 742 1240 716S960 696 800 702 560 722 420 706 160 716 0 694Z" fill="#cfe3ec"/>
-<text x="1130" y="728" font-family="StationSong,serif" font-weight="700" font-size="25" fill="#7ba0b3">維多利亞港</text><text x="1268" y="727" font-family="StationSans,sans-serif" font-weight="600" font-size="22" fill="#7ba0b3">Victoria Harbour</text>
+<text x="905" y="722" font-family="StationSong,serif" font-weight="700" font-size="25" fill="#7ba0b3">維多利亞港</text><text x="1043" y="721" font-family="StationSans,sans-serif" font-weight="600" font-size="22" fill="#7ba0b3">Victoria Harbour</text>
 <text x="1180" y="330" font-family="StationSong,serif" font-weight="700" font-size="34" fill="#c3c8cd">九龍</text><text x="1262" y="329" font-family="StationSans,sans-serif" font-weight="600" font-size="28" fill="#c3c8cd">Kowloon</text>
 <rect width="${MAP_W}" height="104" fill="#16202e"/>
 <text x="48" y="66" font-family="StationSong,serif" font-weight="700" font-size="46" fill="#fff">路綫圖</text>

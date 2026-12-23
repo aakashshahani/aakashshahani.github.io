@@ -254,7 +254,7 @@ export default function StationHome() {
       watch(w)
       e.step(step, hurry)
       if (e.room_ === 'harbour') { w.harbour.step(step, e.camera.position); w.out?.step(step, w.man) }
-      if (e.room_ === 'hall') { w.hall?.step(step); w.in_?.step(step, w.man) }
+      if (e.room_ === 'hall') { w.hall?.step(step); w.hall?.face(e.camera.position); w.in_?.step(step, w.man) }
       if (e.room_ === 'platform') { w.crowd?.step(step); w.between?.step(step) }
       e.render()
       if (tv.current) pin(tv.current, e, rest.current)

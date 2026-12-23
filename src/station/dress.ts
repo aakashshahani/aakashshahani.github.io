@@ -132,6 +132,7 @@ export class Hall {
     const g = e.hall
     this.gate = S.gateSign('00:00') as THREE.CanvasTexture
     plane(g, 6.56, 0.505, lit(this.gate), [0, 2.79, 2.7245])
+    plane(g, 6.56, 0.505, lit(S.wayOut()), [0, 2.79, 2.4955], Math.PI)
     const projects = STATIONS
     const art = projects.map(S.advert)
     const spots: [number, number][] = [[-1, 7.8], [1, 7.8], [-1, 5.4], [1, 5.4], [-1, -1.8], [1, -1.8], [-1, -4.2], [1, -4.2], [-1, -6.6], [1, -6.6]]
@@ -261,6 +262,13 @@ export class Hall {
     m.renderOrder = 2
     m.frustumCulled = false
     return m
+  }
+  /** She is modelled in relief, for someone in front of her, so she turns a little with whoever looks. */
+  face(eye: THREE.Vector3) {
+    const px = -1.7, pz = 9.97
+    const a = THREE.MathUtils.clamp(Math.atan2(eye.x - px, eye.z - pz) * 0.62, -0.85, 0.85)
+    this.tia.rotation.y = a
+    this.tia.position.set(px - (px * Math.cos(a) + pz * Math.sin(a)), 0, pz - (-px * Math.sin(a) + pz * Math.cos(a)))
   }
   /** Tia flicks an ear now and then, and when you say hello. */
   pat() { this.flick = 1 }
