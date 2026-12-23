@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { experience, profile, projects, publications, resumes, story } from '../data/content'
+import { experience, profile, projects, resumes } from '../data/content'
 import LiveTile from '../live/LiveTile'
 import { LINES, STATIONS, type Station } from './data'
 
@@ -21,49 +21,27 @@ const Reach = () => (
 export function Screen({ s }: { s: Station }) {
   return (
     <div className="st-screen">
-      {s.kind === 'project' ? <LiveTile id={s.id} className="st-live" /> : <City id={s.id} />}
+      <LiveTile id={s.id} className="st-live" />
     </div>
   )
 }
 
 /** Under the screen, like a film's caption: what this is, and where to go from here. */
 export function Caption({ s, next, onNext, onMap }: { s: Station; next: Station; onNext: () => void; onMap: () => void }) {
-  const p = projects.find((x) => x.id === s.id)
+  const p = projects.find((x) => x.id === s.id)!
   return (
     <section className="st-cap" style={paint(LINES[s.line].color)} aria-labelledby="st-title">
       <div className="what">
-        <h2 id="st-title" tabIndex={-1}><span lang="zh-Hant">{s.zh}</span> {p ? p.name : s.en}</h2>
-        {p && (
-          <p>
-            {p.tagline}{' '}
-            {p.demo ? <Out href={p.demo}>Full site</Out> : <a href={`/work/${p.id}`}>How it works</a>}
-            {p.repo && <Out href={p.repo}>Code</Out>}
-          </p>
-        )}
+        <h2 id="st-title" tabIndex={-1}>{p.name} <span className="stop"><span lang="zh-Hant">{s.zh}</span> {s.en}</span></h2>
+        <p>
+          {p.tagline}{' '}
+          {p.demo && <Out href={p.demo}>Full site</Out>}
+          {p.repo && <Out href={p.repo}>Code</Out>}
+        </p>
       </div>
       <button onClick={onMap}>Map</button>
-      <button className="nx" onClick={onNext}>Next stop: {next.en}</button>
+      <button className="nx" onClick={onNext}>Next stop: {next.project}</button>
     </section>
-  )
-}
-
-function City({ id }: { id: string }) {
-  if (id === 'hongkong')
-    return (
-      <div className="st-city">
-        <p>{story.stops[0].note}</p>
-        <ul aria-label="Languages I speak">
-          {story.languages.map((l) => <li key={l.name}>{l.native}</li>)}
-        </ul>
-      </div>
-    )
-  if (id === 'hyderabad') return <div className="st-city"><p>{story.stops[1].note}</p></div>
-  return (
-    <div className="st-city">
-      <p>{story.stops[2].note}</p>
-      <p className="small">I have a paper under review at {publications[0].venue}. I am looking for my next role.</p>
-      <Reach />
-    </div>
   )
 }
 
@@ -82,14 +60,14 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
           {onClose && <button onClick={onClose}>Back to the station</button>}
         </div>
         <Reach />
-        {Object.values(LINES).filter((l) => l.id !== 'airport').map((l) => (
+        {Object.values(LINES).map((l) => (
           <section key={l.id} style={paint(l.color)} className="line" aria-label={l.en}>
             <ul>
               {STATIONS.filter((s) => s.line === l.id).map((s) => {
                 const p = projects.find((x) => x.id === s.id)!
                 return (
                   <li key={s.id}>
-                    <h2>{p.name} <span lang="zh-Hant">{s.zh}</span></h2>
+                    <h2>{p.name} <span><span lang="zh-Hant">{s.zh}</span> {s.en}</span></h2>
                     <p>{p.tagline}</p>
                     <p className="st-links">
                       {onRide && <button onClick={() => onRide(s.id)}>Ride there</button>}

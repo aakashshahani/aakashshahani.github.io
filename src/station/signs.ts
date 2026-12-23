@@ -65,8 +65,7 @@ function exitBox(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
   text(c, 'EXIT', x + s / 2, y + s * 0.9, s * 0.24, SANS, '#fff', 700, 'center')
 }
 
-export const onLine = (s: Station) => STATIONS.filter((x) => x.line === s.line || x.also === s.line)
-export const platformNo = (s: Station) => (STATIONS.indexOf(s) % 2) + 1
+export const platformNo = (s: Station) => (s.toward.en === 'Central' || s.toward.en === 'Chai Wan' ? 2 : 1)
 
 /** The glowing band above the platform doors: 6 m by 0.63 m. */
 export function band(s: Station) {
@@ -76,12 +75,10 @@ export function band(s: Station) {
     c.fillRect(0, 0, w, h)
     c.fillStyle = l.color
     c.fillRect(0, h - 40, w, 26)
-    const stops = onLine(s)
-    const end = stops[stops.length - 1] === s ? stops[0] : stops[stops.length - 1]
-    // left: where this platform goes
-    const zh = `${l.zh}往${end.zh}`
+    const stops = [[s.near[0], s.near[1]], [s.zh, s.en], [s.near[2], s.near[3]]].filter((q) => q[0])
+    const zh = `往${s.toward.zh}`
     const a = text(c, zh, 90, 190, 128, SONG, INK, 700)
-    const b = text(c, `${l.en} to ${end.en}`, 92, 292, 70, SANS, INK, 500)
+    const b = text(c, `To ${s.toward.en}`, 92, 292, 70, SANS, INK, 500)
     const x = 90 + Math.max(a, b) + 130
     c.fillStyle = l.color
     c.beginPath()
@@ -96,9 +93,9 @@ export function band(s: Station) {
     c.moveTo(x0, y)
     c.lineTo(x1, y)
     c.stroke()
-    stops.forEach((q, i) => {
-      const px = stops.length === 1 ? x0 : x0 + ((x1 - x0) * i) / (stops.length - 1)
-      const me = q === s
+    stops.map(([zh, en]) => ({ zh, en })).forEach((q, i) => {
+      const px = x0 + ((x1 - x0) * i) / (stops.length - 1)
+      const me = q.zh === s.zh
       if (me) {
         c.font = `700 62px ${SONG}`
         const tw = Math.max(c.measureText(q.zh).width, 0)
@@ -121,30 +118,24 @@ export function band(s: Station) {
   })
 }
 
-/** The route strip over the screen in the train, with the current stop lit: 2.56 m by 0.11 m. */
+/** The route strip over the screen in the train: every stop that has a project. 2.56 m by 0.11 m. */
 export function strip(s: Station) {
   return sign(2560, 110, (c, w, h) => {
     c.fillStyle = '#fdfdfb'
     c.fillRect(0, 0, w, h)
-    const x0 = 120, x1 = w - 120
+    const x0 = 170, x1 = w - 170, X = (i: number) => x0 + ((x1 - x0) * i) / (STATIONS.length - 1)
+    STATIONS.forEach((_, i) => { if (i < STATIONS.length - 1) { c.fillStyle = LINES[STATIONS[i + 1].line].color; c.fillRect(X(i), 24, X(i + 1) - X(i), 14) } })
     STATIONS.forEach((q, i) => {
-      const x = x0 + ((x1 - x0) * i) / (STATIONS.length - 1)
-      const nx = x0 + ((x1 - x0) * (i + 1)) / (STATIONS.length - 1)
-      c.fillStyle = LINES[q.line].color
-      if (i < STATIONS.length - 1) c.fillRect(x, 24, nx - x, 14)
-    })
-    STATIONS.forEach((q, i) => {
-      const x = x0 + ((x1 - x0) * i) / (STATIONS.length - 1)
       const me = q === s
       c.fillStyle = me ? '#ff7a1a' : '#fff'
       c.strokeStyle = me ? '#ff7a1a' : LINES[q.line].color
       c.lineWidth = 6
       c.beginPath()
-      c.arc(x, 31, me ? 16 : 11, 0, 7)
+      c.arc(X(i), 31, me ? 16 : 11, 0, 7)
       c.fill()
       c.stroke()
-      text(c, q.zh, x, 74, 27, SONG, INK, 700, 'center')
-      text(c, q.en, x, 98, 21, SANS, INK, 600, 'center')
+      text(c, q.zh, X(i), 75, 29, SONG, INK, 700, 'center')
+      text(c, q.en, X(i), 100, 23, SANS, INK, 600, 'center')
     })
   })
 }
@@ -206,10 +197,8 @@ export function drawBoard(t: THREE.Texture, s: Station, eta: string) {
     c.fillRect(0, 0, w, h)
     c.fillStyle = LINES[s.line].color
     c.fillRect(0, 0, 30, h)
-    const stops = onLine(s)
-    const end = stops[stops.length - 1] === s ? stops[0] : stops[stops.length - 1]
-    text(c, end.zh, 88, 205, 150, SONG, '#fff', 700)
-    text(c, end.en, 92, 306, 78, SANS, '#cfd8e6', 500)
+    text(c, s.toward.zh, 88, 205, 150, SONG, '#fff', 700)
+    text(c, s.toward.en, 92, 306, 78, SANS, '#cfd8e6', 500)
     text(c, eta, w - 60, 250, 130, SANS, '#ffc35a', 600, 'right')
   })
 }
@@ -234,11 +223,7 @@ export function drawGate(c: CanvasRenderingContext2D, w: number, h: number, cloc
   c.fillRect(0, 0, w, h)
   text(c, 'Aakash Shahani', 90, 178, 172, SANS, '#fff', 600)
   text(c, 'Software and ML engineer', 94, 268, 74, SANS, '#b9c5d6', 400)
-  const [hk, tpa] = clock.split('|')
-  text(c, '香港', 2960, 142, 78, SONG, '#fff', 700)
-  text(c, hk, 3150, 144, 84, SANS, '#ffc35a', 600)
-  text(c, '坦帕', 2960, 250, 78, SONG, '#fff', 700)
-  text(c, tpa, 3150, 252, 84, SANS, '#ffc35a', 600)
+  text(c, clock, 3560, 208, 150, SANS, '#ffc35a', 600, 'right')
   exitBox(c, w - 290, 38, 238)
   arrow(c, w - 390, h / 2, 62, 0, '#fff')
 }
@@ -289,6 +274,11 @@ const ART: Record<string, string> = {
   highwater: '/demos/posters/highwater.webp', pokersim: '/demos/posters/pokersim.webp', scholarlens: '/demos/posters/scholarlens.webp', splatforge: '/demos/posters/splatforge.webp',
   tickforge: '/projects/tickforge.webp', urbanflow: '/projects/urbanflow.png',
 }
+/** A project's picture, for the train's screen when nobody is using it. */
+export async function poster(id: string) {
+  const pic = await img(ART[id])
+  return sign(1240, 700, (c, w, h) => { const k = Math.max(w / pic.width, h / pic.height); c.drawImage(pic, (w - pic.width * k) / 2, (h - pic.height * k) / 2, pic.width * k, pic.height * k) })
+}
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 
 /** A lit advert for one project, 1.76 m by 1.7 m. */
@@ -310,8 +300,9 @@ export function advert(s: Station) {
     c.fillRect(0, top, W, H - top)
     c.fillStyle = LINES[s.line].color
     c.fillRect(0, top, W, 14)
-    const a = text(c, s.zh, 48, top + 138, 104, SONG, INK, 700)
-    text(c, p.name, 48 + a + 32, top + 134, 88, SANS, INK, 700)
+    text(c, p.name, 48, top + 126, 92, SANS, INK, 700)
+    text(c, s.zh, W - 48, top + 92, 62, SONG, INK, 700, 'right')
+    text(c, s.en, W - 48, top + 146, 42, SANS, '#545b64', 600, 'right')
   }
   const t = sign(W, H, paint())
   if (ART[s.id]) img(ART[s.id]).then((pic) => (t.userData.redraw as (d: Draw) => void)(paint(pic))).catch(() => {})

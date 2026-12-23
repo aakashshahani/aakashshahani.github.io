@@ -41,13 +41,13 @@ test('a test count in the metrics matches the one in the text', () => {
   }
 })
 
-test('every stop is a real project or a city, is on the map, and the card counts them', () => {
+test('every stop holds a real project and is on the map', () => {
   const data = read('src/station/data.ts')
   const map = read('src/station/map.ts')
-  const ids = [...data.matchAll(/\{ id: '(\w+)', en: [^\n]*kind: '(\w+)' \}/g)]
-  const stops = ids.filter((m) => m[2] === 'project').map((m) => m[1])
+  const stops = [...data.matchAll(/^  \{ id: '(\w+)', project: '(\w+)'/gm)].map((m) => [m[1], m[2]])
   assert.equal(stops.length, 6)
-  for (const id of stops) assert.ok(projects.some((p) => p.id === id), `${id} is not a project`)
-  for (const [, id] of ids) assert.match(map, new RegExp(`^  ${id}: \\[`, 'm'), `${id} is not on the map`)
-  assert.ok(read('src/station/StationHome.tsx').includes(`<em>${ids.length} stops</em>`), 'the travel card says the wrong number of stops')
+  for (const [id, name] of stops) {
+    assert.equal(projects.find((p) => p.id === id)?.name, name, `${id} is not a project called ${name}`)
+    assert.match(map, new RegExp(`^  ${id}: \\[`, 'm'), `${id} is not on the map`)
+  }
 })

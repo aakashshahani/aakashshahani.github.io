@@ -47,6 +47,7 @@ export class Platform {
   private back: THREE.MeshBasicMaterial
   private ends: THREE.MeshBasicMaterial
   private strip: THREE.MeshBasicMaterial
+  private picture: THREE.MeshBasicMaterial
   private ads: THREE.MeshBasicMaterial[] = []
   private adArt = new Map<string, THREE.Texture>()
   board = S.board()
@@ -87,6 +88,8 @@ export class Platform {
     for (const x of [3.6, -8.4]) hung(g, 1.35, 0.45, screen, screen, [x, 2.55, 1.98], 3.0, -Math.PI / 2)
     this.strip = lit(blank, 0.96)
     plane(e.train, 2.56, 0.11, this.strip, [0, 2.235, -2.914])
+    this.picture = lit(blank, 0)
+    plane(e.train, 2.48, 1.4, this.picture, [0, 1.42, -2.926])
     this.ends = new THREE.MeshBasicMaterial({ map: tex('tile_c', 0.6, true) })
     for (const s of [-1, 1]) {
       const m = plane(g, 5.2, 3.1, this.ends, [s * 32.9, 1.5, 2.6], (-s * Math.PI) / 2)
@@ -106,10 +109,12 @@ export class Platform {
     swap(this.back, S.hanging(s, true))
     swap(this.strip, S.strip(s))
     this.e.mats.tile.color.set(s.tile).lerp(new THREE.Color('#8a8782'), 0.14).multiplyScalar(0.92)
+    this.picture.color.setScalar(0)
+    if (s.project) void S.poster(s.id).then((t) => { if (this.station === s) { swap(this.picture, t); this.picture.color.setScalar(0.62) } })
     this.ends.color.set(s.tile).multiplyScalar(0.55)
     this.e.accent(LINES[s.line].color)
     // adverts for the other projects, nearest first the ones on this line
-    const others = STATIONS.filter((x) => x.kind === 'project' && x.id !== s.id).sort((a, b) => Number(b.line === s.line) - Number(a.line === s.line))
+    const others = STATIONS.filter((x) => x.id !== s.id).sort((a, b) => Number(b.line === s.line) - Number(a.line === s.line))
     const order = [2, 3, 1, 4, 0, 5]
     order.forEach((slot, i) => {
       const o = others[i % others.length] // adverts repeat, as they do in a station
@@ -125,9 +130,9 @@ export class Hall {
   tia!: THREE.Mesh
   constructor(e: Engine) {
     const g = e.hall
-    this.gate = S.gateSign('00:00|00:00') as THREE.CanvasTexture
+    this.gate = S.gateSign('00:00') as THREE.CanvasTexture
     plane(g, 6.56, 0.505, lit(this.gate), [0, 2.79, 2.7245])
-    const projects = STATIONS.filter((s) => s.kind === 'project')
+    const projects = STATIONS
     const art = projects.map(S.advert)
     const spots: [number, number][] = [[-1, 7.8], [1, 7.8], [-1, 5.4], [1, 5.4], [-1, -1.8], [1, -1.8], [-1, -4.2], [1, -4.2], [-1, -6.6], [1, -6.6]]
     spots.forEach(([side, z], i) => plane(g, 1.755, 1.695, lit(art[i % art.length], 0.95), [side * 6.42, 1.52, z], (-side * Math.PI) / 2))
@@ -145,7 +150,7 @@ export class Hall {
       c.font = '700 104px "StationSong", serif'
       c.fillText(zh, x, 136)
     })
-    for (const [x, zh, en] of [[-4.3, '往月台', 'To platforms'], [4.3, '往機場', 'To airport']] as const) plane(g, 1.8, 0.4, lit(tag(zh, en)), [x, 2.78, -8.93])
+    for (const [x, zh, en] of [[-4.3, '往月台', 'To platforms'], [4.3, '往月台', 'To platforms']] as const) plane(g, 1.8, 0.4, lit(tag(zh, en)), [x, 2.78, -8.93])
     // the notice stands on the floor beside the seats
     const post = new THREE.MeshBasicMaterial({ color: '#4b4e52' })
     const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {
