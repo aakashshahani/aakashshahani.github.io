@@ -27,8 +27,6 @@ let hurry = 1
 /** On the Island side of the harbour. */
 const southOf = (q: Station) => q.line === 'island' || q.id === 'tickforge'
 const wait = (s: number) => during(s, () => {})
-/** Let the page draw between two heavy pieces of loading, whether or not anybody is looking. */
-const breath = () => new Promise((ok) => setTimeout(ok, 90))
 const engine = (c: HTMLCanvasElement) => { try { return new Engine(c) } catch { return null } }
 const clock = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit' })
 
@@ -134,6 +132,8 @@ export default function StationHome() {
   const [narrow, setNarrow] = useState(false)
   const [roam, setRoam] = useState(false) // walking about in the train
   const [walked, setWalked] = useState(false)
+  const [opening, setOpening] = useState(false) // the first look at the city, before you can walk
+  const keen = useRef<'' | 'in' | 'map'>('') // what was asked for meanwhile
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
   const [live, setLive] = useState('') // the project whose own site is running in the screen
@@ -182,6 +182,16 @@ export default function StationHome() {
     setDark(false)
   }, [])
 
+  /** The station may still be going up. */
+  const built = useCallback(async () => {
+    const e = world.current!.e
+    e.haste = true
+    setLate(true)
+    await inside.current
+    setLate(false)
+    e.haste = false
+  }, [])
+
   /** Put him in the entrance hall, just inside the doors. */
   const enter = useCallback(async () => {
     const w = world.current
@@ -189,9 +199,7 @@ export default function StationHome() {
     to('moving')
     sound.harbour(false)
     await cut(async () => {
-      setLate(true)
-      await inside.current
-      setLate(false)
+      await built()
       const { e, man } = w
       e.show('hall')
       e.hall.add(man.root)
@@ -201,7 +209,7 @@ export default function StationHome() {
     })
     to('hall')
     void w.man.walk([[0.35, 10.6]], 1.4)
-  }, [cut, to])
+  }, [built, cut, to])
 
   const toMap = useCallback(async () => {
     const w = world.current
@@ -212,10 +220,11 @@ export default function StationHome() {
     history.replaceState(null, '', location.pathname)
     const { e, man } = w
     if (from === 'hall' && !calm.current) {
-      await Promise.all([man.walk([[1.75, -6.4]]), e.go(POSES.map, 1.7)])
+      await Promise.all([man.walk([[1.75, -6.4]], 2.3), e.go(POSES.map, 1.7)])
     } else {
+      sound.harbour(false)
       await cut(async () => {
-        await inside.current
+        await built()
         w.between.show(null)
         e.show('hall')
         e.hall.add(man.root)
@@ -226,7 +235,7 @@ export default function StationHome() {
     }
     to('map')
     place()
-  }, [cut, place, to])
+  }, [built, cut, place, to])
 
   /** Out on the platform under the entrance hall, where a train is standing. */
   const toPlatform = useCallback(async () => {
@@ -326,10 +335,10 @@ export default function StationHome() {
     if (man.pos.z > 3.4) {
       const lane = Math.max(1, Math.min(4, Math.round(man.pos.x / 0.88) + 2)), x = (lane - 2) * 0.88
       const past = Math.abs(man.pos.x) > 1.1 && man.pos.z > 9.2 ? [[Math.sign(man.pos.x) * 0.4, 9.0]] as [number, number][] : []
-      await man.walk([...past, [x, 4.1]], 1.7)
+      await man.walk([...past, [x, 4.1]], 2.4)
       void open(lane)
       await wait(0.3)
-      await man.walk([[x, 1.2]], 1.6)
+      await man.walk([[x, 1.2]], 2.1)
     }
     stageNow.current = 'hall'
     void toMap()
@@ -391,7 +400,7 @@ export default function StationHome() {
       if (!man.on) return
       const all = r === 'harbour' ? w.out?.all : r === 'hall' ? w.in_?.all : car ? w.crowd?.people.map((who) => ({ who })) : w.extras?.people.all
       if (!all) return
-      const got = chatter.step(dt, { x: man.pos.x, z: man.pos.z, running: man.speed > 2.2 }, all.map(({ who }) => ({ who, pos: who.move.pos, woman: who.woman })), r === 'harbour' || r === 'hall' ? r : car ? 'car' : 'stop', w.plat?.station.id ?? '')
+      const got = chatter.step(dt, { x: man.pos.x, z: man.pos.z, running: man.speed > 2.2 }, all.map(({ who }) => ({ who, pos: who.move.pos, woman: who.woman })), r === 'harbour' || r === 'hall' ? r : car ? 'car' : 'stop', w.plat?.station?.id ?? '')
       if (!got) return
       speaker = got.by.pos
       until = 3.8
@@ -436,7 +445,7 @@ export default function StationHome() {
         const lit = new Set<THREE.MeshStandardMaterial>(man.mats)
         harbour.root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) lit.add(o.material) })
         size()
-        await e.warm('harbour')
+        await e.warm('harbour', undefined, true)
         if (!alive) return
         e.capture(outdoors, [...lit])
         man.root.visible = true
@@ -484,12 +493,11 @@ export default function StationHome() {
           e.show('harbour')
           w.extras.outside(e.picture({ p: [-14, 1.7, 1.2], t: [60, 26, -110], fov: 52 }, 1280, 520, [man.root]))
           e.show(room)
-          await breath()
-          e.captureAll('hall')
-          await breath()
+          await e.rest()
+          await e.captureSlowly('hall')
           w.plat.set(START)
-          await breath()
-          e.captureAll('platform')
+          await e.rest()
+          await e.captureSlowly('platform')
           for (const p of w.crowd.people) e.wear(p.mats, e.carRoom)
           e.wear(w.in_.mats, e.hallRoom)
           w.extras.wear()
@@ -509,17 +517,22 @@ export default function StationHome() {
         const id = location.hash.slice(1)
         if (byId(id)) { await inside.current; void ride(id); return }
         e.pose(calm.current ? () => man.shot() : POSES.causeway)
+        for (let i = 0; i < 3; i++) await e.rest() // the first few pictures take longest; draw them behind the curtain
         setDark(false)
         if (!calm.current) {
           // the city first, as the drones lift off; then him, watching
           to('moving')
-          await wait(0.6)
+          setOpening(true)
+          await wait(0.3)
           harbour.drones.start()
-          await e.go(POSES.city, 5.2)
-          await wait(0.9)
-          await e.go(() => man.shot(), 3)
+          await e.go(POSES.city, 4.4)
+          await wait(0.5)
+          await e.go(() => man.shot(), 2.6)
+          setOpening(false)
         } else harbour.drones.draw(45)
-        if (alive) to('harbour')
+        if (!alive) return
+        to('harbour')
+        if (keen.current) act.current[keen.current]()
       } catch (err) {
         console.error(err)
         to('flat')
@@ -791,8 +804,16 @@ export default function StationHome() {
     if (!w || stageNow.current !== 'harbour') return
     if (calm.current) { void enter(); return }
     sound.tap()
-    await w.man.walk([[Math.min(w.man.pos.x, 0) - 1.2, 0.4], [-13.4, 1.4], [-18.6, 1.4]], 1.9)
+    await w.man.walk([[Math.min(w.man.pos.x, 0) - 1.2, 0.4], [-13.4, 1.4], [-18.6, 1.4]], 2.7)
   }, [enter])
+  const act = useRef({ in: () => {}, map: () => {} })
+  useEffect(() => { act.current = { in: () => void goIn(), map: () => void toMap() } }, [goIn, toMap])
+  /** Asked for before the opening is over: finish it quickly, then go. */
+  const want = (what: 'in' | 'map') => {
+    if (stageNow.current !== 'moving') { act.current[what](); return }
+    keen.current = what
+    hurry = 7
+  }
 
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
@@ -852,16 +873,20 @@ export default function StationHome() {
         {(stage === 'loading' || late) && <div className="st-load"><i /><span>{late ? 'Opening the station' : 'Hong Kong'}</span></div>}
       </div>
 
-      {(stage === 'loading' || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
+      {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
 
-      {stage === 'harbour' && (
+      {(opening || stage === 'harbour') && (
         <>
           <div className="st-who"><p>{profile.name}</p><p>{profile.role}</p></div>
-          <button className="st-go" onClick={() => void goIn()}>Walk into the station</button>
-          {!walked && <p className="st-keys">Or walk him yourself: W A S D or the arrow keys. Drag to look around.</p>}
+          {!walked && !opening && <p className="st-keys">Or walk him yourself: W A S D or the arrow keys. Drag to look around.</p>}
         </>
       )}
-      {stage === 'hall' && <button className="st-go" onClick={() => void tapIn()}>Tap in</button>}
+      {(opening || stage === 'harbour' || stage === 'hall') && (
+        <div className="st-go">
+          <button className="map" onClick={() => want('map')}>Straight to the map</button>
+          <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Tap in' : 'Walk into the station'}</button>
+        </div>
+      )}
       {tag && stage === 'harbour' && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
       {talk && <p ref={bubble} key={talk.id} className="st-talk"><b lang="zh-Hant">{talk.yue}</b>{talk.en}</p>}
       {says && <p className="st-says" role="status">{says}</p>}

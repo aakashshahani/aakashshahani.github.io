@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { EXPOSURE, type Engine } from './engine'
 import { LINES, STATIONS, type Station } from './data'
 import * as S from './signs'
-import { tex } from './materials'
+import { picture, tex } from './materials'
 import { shade } from './people'
 import { MAP_H, MAP_W, PATHS } from './map'
 
@@ -226,7 +226,7 @@ export class Hall {
   private flick = 0
   private blink = 3
   private wake(m: THREE.Mesh) {
-    const map = new THREE.TextureLoader().load('/station/tia.webp')
+    const map = picture('/station/tia.webp')
     map.colorSpace = THREE.SRGBColorSpace
     map.anisotropy = 8
     map.flipY = false
@@ -261,7 +261,7 @@ export class Hall {
       )
     }
     m.material = mat
-    const dark = new THREE.TextureLoader().load('/station/tia_shadow.webp')
+    const dark = picture('/station/tia_shadow.webp')
     const shade = plane(m.parent!, 1.3, 0.54, new THREE.MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [-1.7, 0.4425, 9.97], 0, -Math.PI / 2)
     shade.renderOrder = 1
     m.renderOrder = 2

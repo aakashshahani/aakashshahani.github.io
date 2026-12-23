@@ -85,13 +85,41 @@ export function patch(mat: THREE.MeshStandardMaterial, { room, mirror, mirrorSiz
   return mat
 }
 
-const loader = new THREE.TextureLoader()
+const coming: Promise<void>[] = []
+/** A picture file as a texture, unpacked away from the main thread: a large one would hold up a frame. */
+export function picture(url: string, flip = true) {
+  const t = new THREE.Texture()
+  t.flipY = false // done while unpacking
+  coming.push(fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((im) => { t.image = im; t.needsUpdate = true }).catch(() => {}))
+  return t
+}
+/** The same for the baked light, whose pictures are so large that even handing one to the graphics card
+ * holds up a frame: it goes over a strip at a time. */
+export const strips = new Map<THREE.Texture, ImageBitmap[]>()
+function pour(url: string) {
+  const t = new THREE.Texture()
+  t.flipY = false
+  t.source.dataReady = false // room for it first, the strips after
+  coming.push((async () => {
+    const b = await (await fetch(url)).blob()
+    const all = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+    const n = Math.ceil(all.height / 256)
+    const cut = await Promise.all(Array.from({ length: n }, (_, i) => createImageBitmap(all, 0, i * 256, all.width, Math.min(256, all.height - i * 256), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))
+    t.image = { width: all.width, height: all.height }
+    all.close()
+    t.needsUpdate = true
+    strips.set(t, cut)
+  })())
+  return t
+}
+/** Every picture asked for so far is here. */
+export const pictures = () => Promise.all(coming)
 const cache = new Map<string, THREE.Texture>()
 export function tex(name: string, metres: number, srgb = false) {
   const key = `${name}@${metres}`
   let t = cache.get(key)
   if (!t) {
-    t = loader.load(`/station/tex/${name}.webp`)
+    t = picture(`/station/tex/${name}.webp`)
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.repeat.setScalar(1 / metres)
     t.anisotropy = 8
@@ -102,8 +130,7 @@ export function tex(name: string, metres: number, srgb = false) {
 }
 
 export function lightmap(name: string) {
-  const t = loader.load(`/station/${name}_light.webp`)
-  t.flipY = false
+  const t = pour(`/station/${name}_light.webp`)
   t.channel = 1
   t.colorSpace = THREE.SRGBColorSpace
   return t

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { loader } from './people'
-import { cabMaterials, glass, lightmap, materials, patch, type MaterialSet, type Room } from './materials'
+import { cabMaterials, glass, lightmap, materials, patch, pictures, strips, type MaterialSet, type Room } from './materials'
 
 export const EXPOSURE = 2.15
 const BAY = 6
@@ -70,14 +70,19 @@ export class Engine {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV // asking after every shader holds up a frame each time
+    this.pm = new THREE.PMREMGenerator(this.renderer)
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = EXPOSURE
     this.scene.background = new THREE.Color('#050506')
+    this.pm.compileCubemapShader()
+    void this.renderer.compileAsync(this.lensScene, this.lensCam) // ready by the time the first picture is
   }
 
   async load() {
     const gltf = await loader.loadAsync('/station/platform.glb')
     const light = lightmap('platform')
+    this.lights.push(light)
     this.mats = materials(light, this.room, this.mirrorTex, this.mirrorSize)
     const car = materials(light, this.carRoom, this.mirrorTex, this.mirrorSize)
     car.body = this.mats.body // the outside of the train reflects the platform
@@ -122,7 +127,9 @@ export class Engine {
   flaps: THREE.Mesh[] = []
   async loadHall() {
     const gltf = await loader.loadAsync('/station/hall.glb')
-    this.hallMats = materials(lightmap('hall'), this.hallRoom, this.mirrorTex, this.mirrorSize)
+    const light = lightmap('hall')
+    this.lights.push(light)
+    this.hallMats = materials(light, this.hallRoom, this.mirrorTex, this.mirrorSize)
     this.hallMats.tile.color.set('#b3261c')
     for (const [n, even] of [['cabinet', 2.05], ['seat', 1.6], ['flap', 2.6]] as [string, number][]) patch(this.hallMats[n] as THREE.MeshStandardMaterial, { room: this.hallRoom, even })
     for (const o of [...gltf.scene.children]) {
@@ -211,6 +218,8 @@ export class Engine {
     for (const m of this.doors.tdR) m.position.x = 0.7 * b
   }
 
+  /** makes blurred reflections; kept, because its shaders take a while to build */
+  private pm!: THREE.PMREMGenerator
   private envs = new Map<Room, THREE.Texture>()
   /** Someone who walks from room to room is lit by whichever one they are in. */
   private worn = new Map<THREE.MeshStandardMaterial, Room>()
@@ -228,7 +237,7 @@ export class Engine {
     this.renderer.toneMapping = THREE.NoToneMapping
     cam.update(this.renderer, this.scene)
     this.renderer.toneMapping = tm
-    const pm = new THREE.PMREMGenerator(this.renderer)
+    const pm = this.pm
     const env = pm.fromCubemap(rt.texture).texture
     for (const m of apply) {
       if (!(m instanceof THREE.MeshStandardMaterial)) continue
@@ -241,20 +250,17 @@ export class Engine {
     for (const [m, r] of this.worn) if (r === room) m.envMap = env
     old?.dispose()
     rt.dispose()
-    pm.dispose()
   }
 
   /** Build a room's shaders ahead of time, off the main thread where the browser can, so that walking
    * in does not stall. A stand-in reflection keeps them from being built twice. */
   private stand: THREE.Texture | null = null
-  async warm(which: Place, guest?: THREE.Object3D) {
+  async warm(which: Place, guest?: THREE.Object3D, unseen = false) {
     const root = which === 'harbour' ? this.harbour : which === 'hall' ? this.hall : this.platform
     if (!root) return
     if (!this.stand) {
       const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType })
-      const pm = new THREE.PMREMGenerator(this.renderer)
-      this.stand = pm.fromCubemap(rt.texture).texture
-      pm.dispose()
+      this.stand = this.pm.fromCubemap(rt.texture).texture
       rt.dispose()
     }
     root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && !o.material.envMap) o.material.envMap = this.stand })
@@ -271,13 +277,53 @@ export class Engine {
     if (guest) home?.add(guest)
     this.renderer.setRenderTarget(null)
     this.show(was)
-    await built
-    await this.prime(which, root, guest)
+    await Promise.all([built, pictures()])
+    await this.pour()
+    await this.prime(which, root, guest, unseen)
+  }
+  /** Hand the large light pictures to the graphics card, a strip each frame. */
+  /** Wait until the graphics card has done everything asked of it so far. It works through first-time jobs
+   * on its own time: hand it several at once and the picture freezes until they are all done. */
+  haste = false // somebody is waiting behind a black screen: get on with it
+  async rest() {
+    if (this.haste) return
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+    const by = performance.now() + 600
+    do await new Promise((ok) => { requestAnimationFrame(ok); setTimeout(ok, 60) })
+    while (mark && performance.now() < by && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost())
+    gl.deleteSync(mark)
+  }
+  private lights: THREE.Texture[] = []
+  private async pour() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    for (const t of this.lights) {
+      const cut = strips.get(t)
+      if (!cut) continue
+      strips.delete(t)
+      this.renderer.initTexture(t)
+      const id = (this.renderer.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture
+      let y = 0
+      for (const [i, s] of cut.entries()) {
+        this.renderer.state.bindTexture(gl.TEXTURE_2D, id)
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, s)
+        y += s.height
+        s.close()
+        if (i === cut.length - 1) gl.generateMipmap(gl.TEXTURE_2D)
+        this.renderer.state.unbindTexture()
+        await this.rest()
+      }
+    }
   }
   private tiny = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })
   /** Draw every material once where nobody sees it, a few milliseconds in each frame: the graphics card
    * does the last of its work on a shader or a texture only when it is first drawn. */
-  private async prime(which: Place, root: THREE.Object3D, guest?: THREE.Object3D) {
+  private async prime(which: Place, root: THREE.Object3D, guest?: THREE.Object3D, unseen = false) {
     const one = new Map<string, THREE.Mesh>()
     const add = (o: THREE.Object3D) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined
@@ -288,9 +334,7 @@ export class Engine {
     const LAYER = 9, cam = this.camera.clone()
     cam.layers.set(LAYER)
     this.scene.traverse((o) => { if (o instanceof THREE.Light) o.layers.enable(LAYER) })
-    let since = performance.now()
     for (const o of one.values()) {
-      if (performance.now() - since > 9) { await new Promise((ok) => { requestAnimationFrame(ok); setTimeout(ok, 60) }); since = performance.now() }
       const was = this.room_, home = guest?.parent, culled = o.frustumCulled, hidden: THREE.Object3D[] = []
       if (guest) root.add(guest)
       for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) { q.visible = true; hidden.push(q) }
@@ -300,7 +344,9 @@ export class Engine {
       const tm = this.renderer.toneMapping
       this.renderer.toneMapping = THREE.NoToneMapping
       this.renderer.setRenderTarget(this.tiny)
+      this.scene.matrixWorldAutoUpdate = false // where things are does not matter here
       this.renderer.render(this.scene, cam)
+      this.scene.matrixWorldAutoUpdate = true
       this.renderer.setRenderTarget(null)
       this.renderer.toneMapping = tm
       this.show(was)
@@ -308,12 +354,26 @@ export class Engine {
       o.layers.disable(LAYER)
       for (const q of hidden) if (q !== root) q.visible = false
       if (guest) home?.add(guest)
+      if (!unseen) await this.rest()
     }
   }
 
   /** left out of the reflections: whoever might be standing where they are taken from */
   shy: THREE.Object3D[] = []
   captureAll(which = this.room_) {
+    for (const go of this.captures(which)) go()
+  }
+  /** The same with a rest after each, while something else is on the screen. */
+  async captureSlowly(which: Place) {
+    for (const go of this.captures(which)) { go(); await this.rest() }
+  }
+  private captures(which: Place) {
+    // the first time, a second pass sees the first one's reflections
+    const passes = this.envs.has(which === 'hall' ? this.hallRoom : this.room) ? 1 : 2
+    const rooms = which === 'hall' ? [this.hallRoom] : [this.room, this.carRoom]
+    return Array.from({ length: passes }, () => rooms).flat().map((room) => () => this.captureRoom(which, room))
+  }
+  private captureRoom(which: Place, room: Room) {
     const was = this.room_
     const seen = this.shy.filter((o) => o.visible)
     for (const o of seen) o.visible = false
@@ -328,12 +388,7 @@ export class Engine {
     })
     const at = this.train.position.x
     this.train.position.x = 0
-    // the first time, a second pass sees the first one's reflections
-    const passes = this.envs.has(which === 'hall' ? this.hallRoom : this.room) ? 1 : 2
-    for (let i = 0; i < passes; i++) {
-      this.capture(which === 'hall' ? this.hallRoom : this.room, [...own])
-      if (which === 'platform') this.capture(this.carRoom, [...car])
-    }
+    this.capture(room, room === this.carRoom ? [...car] : [...own])
     this.train.position.x = at
     for (const o of seen) o.visible = true
     this.show(was)
@@ -528,6 +583,9 @@ export class Engine {
     for (const f of seen) f.visible = false
     const tm = this.renderer.toneMapping
     this.renderer.toneMapping = THREE.NoToneMapping
+    // both pictures show the same moment, so everything is put in its place once
+    this.scene.updateMatrixWorld()
+    this.scene.matrixWorldAutoUpdate = false
     this.renderer.setRenderTarget(this.mirror)
     this.renderer.render(this.scene, m)
     this.renderer.setRenderTarget(null)
@@ -536,6 +594,7 @@ export class Engine {
     this.mirrorTex.value = this.mirror.texture
     this.renderer.setRenderTarget(this.film)
     this.renderer.render(this.scene, c)
+    this.scene.matrixWorldAutoUpdate = true
     this.renderer.setRenderTarget(null)
     this.lens.uniforms.t.value = this.film.texture
     this.lens.uniforms.time.value = this.time % 10
