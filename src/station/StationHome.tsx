@@ -1237,8 +1237,8 @@ export default function StationHome() {
           onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(ev.target) } }}
         />
       )}
-      {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void (faraway(id) ? travel('night') : ride(id))} />}
-      {stage === 'map' && !narrow && <div className="st-acts"><button className="main" onClick={() => void travel('night')}>Neon street: four more projects</button></div>}
+      {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void (faraway(id) ? travel(faraway(id)!) : ride(id))} />}
+      {stage === 'map' && !narrow && <div className="st-acts"><button onClick={() => void travel('ferry')}>Star Ferry</button><button onClick={() => void travel('peak')}>The Peak</button><button onClick={() => void travel('market')}>Night market</button><button className="main" onClick={() => void travel('night')}>Neon street: four more projects</button></div>}
       {stage === 'ferry' && tale >= 0 && <Passage n={tale} />}
       {stage === 'ferry' && <button className="st-skip" onClick={() => void travel('night')}>Go ashore</button>}
       {stage === 'night' && shop && <Shop key={shop} id={shop} />}
@@ -1369,7 +1369,8 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
           </li>
         ))}
       </ul>
-      <button className="more" onClick={() => onPick('street')}><span><b>Neon street</b>Four more projects, in shop windows</span></button>
+      <h2 className="jobs">Or go outside</h2>
+      {[['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['ferry', 'Star Ferry', 'Across the harbour'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
       <h2 className="jobs">Experience</h2>
       {experience.map((x) => <p key={x.role}><b>{x.role}</b>{x.org}<span>{x.period}</span></p>)}
     </div>

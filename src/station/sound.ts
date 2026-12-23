@@ -273,14 +273,15 @@ export async function talk(name: string, side = 0) {
 }
 
 /** A shell bursting over the harbour, the sound arriving after the light. */
-export function bang() {
+/** Far off, it comes seconds later and only the low part of it. */
+export function bang(far = false) {
   if (!on || !ctx) return
-  const t = ctx.currentTime + 0.5 + Math.random() * 0.35, n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain()
+  const t = ctx.currentTime + (far ? 5.4 : 0.5) + Math.random() * 0.35, n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain()
   f.type = 'lowpass'
-  f.frequency.setValueAtTime(1100, t)
+  f.frequency.setValueAtTime(far ? 260 : 1100, t)
   f.frequency.exponentialRampToValueAtTime(90, t + 0.7)
   g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(0.42, t + 0.012)
+  g.gain.exponentialRampToValueAtTime(far ? 0.3 : 0.42, t + 0.012)
   g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1)
   n.connect(f).connect(g).connect(room)
   n.start(t); n.stop(t + 1.2)

@@ -135,6 +135,8 @@ export class Abroad {
     const { Peak } = await import('./peak')
     const p = this.peak = new Peak(this.e)
     await (p as { build?: () => Promise<void> }).build?.()
+    p.calm = this.calm
+    p.shells.onBang = () => sound.bang(true)
     const people = new Passers(this.crowd, [
       { who: 2, stops: [[-5.6, -2.45, 'stand', 0, Math.PI - 0.2]], rest: 'flisten', does: ['flaugh'] },
       { who: 3, stops: [[-6.5, -2.4, 'stand', 0, Math.PI + 0.5]], rest: 'talk', does: ['look'] },
