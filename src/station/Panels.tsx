@@ -40,9 +40,9 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station;
         </p>
         <p className="with">Built with {p.stack.slice(0, 4).join(', ')}</p>
       </div>
-      {onStop && <button onClick={onStop}>Close the site</button>}
+      {onStop && <button className="shut" onClick={onStop}>Close the site</button>}
       <button onClick={onMap}>Map</button>
-      <button onClick={onOff}>Get off here</button>
+      <button className="off" onClick={onOff}>Get off here</button>
       <button className="nx" onClick={onNext}>Next stop: {next.project}</button>
     </section>
   )

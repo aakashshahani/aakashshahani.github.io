@@ -19,6 +19,25 @@ const SIGN = 1.3 / EXPOSURE
 const lit = (map: THREE.Texture | null, k = 1) => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(k, k, k).multiplyScalar(SIGN) })
 const flat = (color: string, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k * SIGN) })
 
+/** Does a frame of this film reach the graphics card as anything but black? */
+function shows(r: THREE.WebGLRenderer, v: HTMLVideoElement) {
+  const gl = r.getContext() as WebGL2RenderingContext, id = gl.createTexture(), fb = gl.createFramebuffer(), px = new Uint8Array(4)
+  let light = 0
+  r.state.bindTexture(gl.TEXTURE_2D, id)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v)
+  r.state.bindFramebuffer(gl.FRAMEBUFFER, fb)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, id, 0)
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) for (let i = 0; i < 25; i++) {
+    gl.readPixels(Math.floor((v.videoWidth * (0.5 + (i % 5))) / 5), Math.floor((v.videoHeight * (0.5 + Math.floor(i / 5))) / 5), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    light += px[0] + px[1] + px[2]
+  }
+  r.state.bindFramebuffer(gl.FRAMEBUFFER, null)
+  r.state.unbindTexture()
+  gl.deleteFramebuffer(fb)
+  gl.deleteTexture(id)
+  return light > 60
+}
+
 export class Extras {
   people: Passers
   private e: Engine
@@ -155,8 +174,11 @@ export class Extras {
     } else {
       const v = document.createElement('video')
       Object.assign(v, { src: `/station/live/${s.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
+      let tries = 0
       const show = () => {
         if (this.film !== v) return
+        // some browsers play a film but hand over only black: then the still picture stays up
+        if (!shows(this.e.renderer, v)) { if (tries++ < 6) setTimeout(show, 700); return }
         const t = new THREE.VideoTexture(v)
         t.colorSpace = THREE.SRGBColorSpace
         crop(t, v.videoWidth / v.videoHeight)

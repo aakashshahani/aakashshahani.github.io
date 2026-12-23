@@ -173,6 +173,7 @@
   .st-quick { top: 68px; left: auto; right: 18px; }
   .st-cap p { font-size: 17px; }
   .st-cap .with { display: none; }
+  .st-cap .shut ~ .off { display: none; }
   .st-go { left: 18px; right: 18px; bottom: 26px; justify-content: flex-end; }
   .st-go button { height: 52px; padding: 0 16px; font-size: 18px !important; }
   .st-go .map { padding: 0 13px; font-size: 16px !important; }
@@ -184,6 +185,7 @@
   .st-show .run { max-width: 46%; box-sizing: border-box; padding: 12px 15px; }
   .st-dir .top { flex-direction: column-reverse; }
 }
+@media (min-width: 820px) and (max-width: 1120px) { .st-cap .with, .st-cap .stop { display: none; } }
 /* a finger or a keyboard: each is told its own way to walk */
 .st-keys span + span { display: none; }
 @media (pointer: coarse) { .st-keys span { display: none; } .st-keys span + span { display: inline; } }
