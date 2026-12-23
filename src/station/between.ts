@@ -5,7 +5,7 @@ import { sign } from './signs'
 /**
  * What passes the train's windows between stations. Trains to the Island cross under Victoria
  * Harbour, so the water is there, with the city's light coming down through it and the harbour's
- * pink dolphins. Trains into Kowloon run under Nathan Road, so its old neon signs drift by.
+ * pink dolphins. Trains into Kowloon run under Nathan Road, so its shops, flats and old neon signs go by.
  */
 
 const NOISE = `
@@ -109,15 +109,108 @@ export class Between {
   }
 
   private street() {
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(90, 26), new THREE.ShaderMaterial({
-      uniforms: { t: this.time },
-      vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-      fragmentShader: `uniform float t; varying vec3 p; ${NOISE} void main() { float x = p.x + t * 0.9; float g = n( vec2( x * 0.12, p.y * 0.16 ) ); vec3 tone = 0.5 + 0.5 * cos( vec3( 0.2, 2.6, 4.4 ) + n( vec2( x * 0.07, 1.0 ) ) * 8.0 ); vec3 c = vec3( 0.006, 0.005, 0.010 ) + tone * g * g * 0.075 * exp( -abs( p.y ) * 0.1 );
-        // lights far down the side streets, out of focus
-        for ( int i = 0; i < 2; i ++ ) { vec2 q = vec2( x * ( 0.55 + float( i ) * 0.4 ), p.y * ( 0.6 + float( i ) * 0.35 ) ) + float( i ) * 17.0; vec2 id = floor( q ); float r = h( id ); float d = length( fract( q ) - 0.5 - 0.22 * vec2( h( id + 3.1 ) - 0.5, h( id + 7.7 ) - 0.5 ) ); c += ( 0.55 + 0.45 * cos( vec3( 0.0, 2.1, 4.2 ) + r * 40.0 ) ) * step( 0.80, r ) * smoothstep( 0.30, 0.14, d ) * 0.05; }
-        gl_FragColor = vec4( c, 1.0 ); }`,
+    // the shops' name boards, all in one strip
+    const SHOPS: [string, string, string][] = [['茶餐廳', '#0d6b45', '#fff6d8'], ['金行', '#a3121a', '#ffd76a'], ['藥房', '#f2f4f2', '#c3161c'], ['燒臘飯店', '#f0b21c', '#a3121a'], ['鐘錶', '#10141c', '#f1ead6'], ['海鮮酒家', '#8e1016', '#ffe7a6'], ['麵家', '#f6efdc', '#1b1b1b'], ['涼茶', '#1d5b3a', '#f7e7a8']]
+    const boards = sign(4096, 128, (c) => SHOPS.forEach(([w, bg, ink], i) => {
+      c.fillStyle = bg; c.fillRect(i * 512, 0, 512, 128)
+      c.font = '700 88px "StationSong", serif'; c.fillStyle = ink; c.textAlign = 'center'
+      ;[...w].forEach((ch, j) => c.fillText(ch, i * 512 + 256 + (j - (w.length - 1) / 2) * 104, 96))
     }))
-    back.position.set(0, 2, 19); back.rotation.y = Math.PI
+    // old shophouses: open shops at the bottom, flats above, the wet road giving it all back
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(90, 30), new THREE.ShaderMaterial({
+      uniforms: { t: this.time, boards: { value: boards } },
+      vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }',
+      fragmentShader: `uniform float t; uniform sampler2D boards; varying vec3 w; ${NOISE}
+        float in_( float v, float a, float b, float s ) { return smoothstep( a - s, a + s, v ) * smoothstep( b + s, b - s, v ); }
+        float cap( vec2 p, vec2 a, vec2 b, float r ) { vec2 d = b - a; return length( p - a - d * clamp( dot( p - a, d ) / dot( d, d ), 0.0, 1.0 ) ) - r; }
+        vec3 hue( float k ) { return 0.5 + 0.5 * cos( vec3( 0.0, 2.1, 4.2 ) + k ); }
+        vec3 shop( vec2 q, vec3 rd, float id ) {
+          // look into a real depth of room: which wall does the eye meet first
+          vec3 size = vec3( 3.4, 2.5, 4.2 ), o = vec3( q, 0.0 );
+          float tz = size.z / rd.z, tx = ( ( rd.x > 0.0 ? size.x : 0.0 ) - o.x ) / ( abs( rd.x ) < 1e-4 ? 1e-4 : rd.x ), ty = ( ( rd.y > 0.0 ? size.y : 0.0 ) - o.y ) / ( abs( rd.y ) < 1e-4 ? 1e-4 : rd.y );
+          float d = min( tz, min( tx, ty ) ); vec3 e = o + rd * d;
+          vec3 tone = mix( vec3( 1.0, 0.74, 0.42 ), vec3( 0.86, 0.95, 0.92 ), step( 0.6, h( vec2( id, 4.0 ) ) ) );
+          vec3 c = tone * 0.20;
+          if ( d == ty ) c = rd.y > 0.0 ? tone * ( 0.22 + 2.2 * in_( fract( e.x / 1.7 ), 0.44, 0.56, 0.02 ) * in_( fract( e.z / 1.4 ), 0.12, 0.88, 0.02 ) ) : tone * 0.10;
+          else {
+            // shelves of goods on the walls
+            vec2 s = d == tz ? e.xy : e.zy; vec2 g = vec2( s.x / 0.16, s.y / 0.42 ); float r = h( floor( g ) + id );
+            float good = in_( fract( g.x ), 0.10, 0.90, 0.06 ) * smoothstep( 0.35 + 0.5 * r, 0.30 + 0.5 * r, fract( g.y ) ) * step( 0.25, s.y ) * step( s.y, 2.1 );
+            c = mix( c, tone * ( 0.015 + 0.42 * mix( mix( vec3( 0.62, 0.40, 0.18 ), vec3( 0.55, 0.12, 0.08 ), step( 0.55, r ) ), mix( vec3( 0.75, 0.70, 0.58 ), hue( r * 30.0 ) * 0.6, 0.35 ), step( 0.42, fract( r * 7.7 ) ) ) * ( 0.25 + 0.75 * h( vec2( r, 2.0 ) ) ) ), good * 0.92 );
+            c *= 0.45 + 0.55 * smoothstep( 0.0, 2.3, e.y );
+          }
+          // the counter
+          c = mix( c, tone * 0.10, in_( q.x + rd.x / rd.z * 1.4, 0.5, 2.3, 0.03 ) * step( q.y + rd.y / rd.z * 1.4, 0.95 ) );
+          return c * 0.72 * ( 1.0 - 0.10 * min( d, 7.0 ) );
+        }
+        vec3 city( vec2 q, vec3 rd ) {
+          float sid = floor( q.x / 3.75 ), sx = q.x - sid * 3.75, bid = floor( sid / 2.0 ), r = h( vec2( bid, 1.7 ) );
+          // light thrown on the walls by the signs
+          vec3 spill = mix( vec3( 0.62, 0.55, 0.50 ), hue( n( vec2( q.x * 0.16, 2.0 ) ) * 14.0 ), 0.42 ) * ( 0.35 + n( vec2( q.x * 0.5, q.y * 0.4 ) ) );
+          float dirt = 0.55 + 0.45 * n( vec2( q.x * 2.6, q.y * 0.35 ) ) * n( q * 5.0 + 3.0 );
+          vec3 wall = mix( vec3( 0.42, 0.40, 0.35 ), mix( vec3( 0.36, 0.46, 0.42 ), vec3( 0.55, 0.38, 0.32 ), step( 0.6, r ) ), step( 0.3, r ) ) * dirt;
+          vec3 c = wall * ( vec3( 0.018, 0.017, 0.022 ) + spill * 0.075 * exp( -abs( q.y - 3.6 ) * 0.16 ) );
+          if ( q.y < 3.25 ) {
+            float k = h( vec2( sid, 9.1 ) ), open = step( 0.22, k );
+            float hole = in_( sx, 0.18, 3.57, 0.015 ) * step( q.y, 2.5 );
+            float rib = 0.6 + 0.4 * sin( q.y * 62.0 );
+            vec3 inside = open > 0.5 ? shop( vec2( sx - 0.18, q.y ), rd, sid ) : vec3( 0.045, 0.047, 0.052 ) * rib + spill * 0.03 * rib;
+            c = mix( c, inside, hole );
+            float board = in_( sx, 0.06, 3.69, 0.015 ) * in_( q.y, 2.56, 3.22, 0.012 );
+            vec2 uv = vec2( ( mod( sid * 3.0, 8.0 ) + clamp( 1.0 - ( sx - 0.06 ) / 3.63, 0.01, 0.99 ) ) / 8.0, clamp( ( q.y - 2.56 ) / 0.66, 0.0, 1.0 ) );
+            c = mix( c, textureLod( boards, uv, 0.0 ).rgb * ( open > 0.5 ? 0.62 : 0.10 ), board );
+          } else {
+            float y = q.y - 3.25, f = floor( y / 2.9 ), fy = y - f * 2.9, col = floor( q.x / 1.875 ), fx = q.x - col * 1.875, k = h( vec2( col, f + 20.0 ) );
+            // floor slabs stick out and shade what is under them
+            c *= 1.0 - 0.55 * smoothstep( 2.35, 2.8, fy ); c = mix( c, wall * ( 0.03 + spill * 0.11 ), in_( fy, 2.76, 2.9, 0.012 ) );
+            float win = in_( fx, 0.26, 1.62, 0.012 ) * in_( fy, 0.95, 2.3, 0.012 );
+            vec3 glow = k > 0.80 ? vec3( 0.30, 0.42, 0.62 ) * ( 0.75 + 0.25 * sin( t * 9.0 + k * 90.0 ) ) : k > 0.62 ? vec3( 0.72, 0.90, 0.86 ) : vec3( 1.0, 0.70, 0.36 );
+            float cur = 0.45 + 0.55 * smoothstep( 0.2, 0.9, abs( fract( fx * 5.0 + k * 3.0 ) - 0.5 ) * 2.0 );
+            float drawn = step( fx, 0.26 + 1.36 * fract( k * 7.3 ) );
+            vec3 pane = k > 0.40 ? glow * mix( 0.34 + 0.25 * smoothstep( 0.95, 2.3, fy ), 0.24 * cur, drawn ) : vec3( 0.008, 0.010, 0.014 ) + spill * 0.02;
+            // frames and the iron grille
+            float bar = max( in_( fx, 0.92, 0.97, 0.008 ), in_( fy, 1.92, 1.96, 0.008 ) ); bar = max( bar, step( 0.5, fract( k * 13.0 ) ) * in_( fract( fx * 7.0 ), 0.44, 0.56, 0.04 ) * 0.7 );
+            c = mix( c, pane * ( 1.0 - 0.85 * bar ), win );
+            // an air conditioner under every other window, and the damp it leaves
+            float ac = step( 0.45, fract( k * 5.1 ) ); vec2 a = vec2( fx - 0.62, fy - 0.58 );
+            c *= 1.0 - 0.45 * ac * in_( a.x, -0.12, 0.14, 0.1 ) * step( a.y, -0.2 );
+            float unit = ac * in_( a.x, -0.36, 0.36, 0.01 ) * in_( a.y, -0.22, 0.22, 0.01 );
+            c = mix( c, ( vec3( 0.05 ) + spill * 0.13 ) * ( 0.65 + 0.8 * a.y ) * ( 1.0 - 0.6 * smoothstep( 0.18, 0.16, length( a - vec2( 0.1, 0.0 ) ) ) * ( 0.6 + 0.4 * step( 0.5, fract( length( a - vec2( 0.1, 0.0 ) ) * 28.0 ) ) ) ), unit );
+          }
+          // people on the pavement, out of focus and dark against the shops
+          for ( int i = 0; i < 2; i ++ ) {
+            float dir = i == 0 ? 1.0 : -1.0, X = q.x + dir * t * 1.15 + float( i ) * 31.4, id = floor( X / 1.5 ), r2 = h( vec2( id, 5.0 + float( i ) ) );
+            if ( r2 > 0.42 ) continue;
+            float s = 0.88 + 0.2 * h( vec2( id, 8.0 ) ), st = sin( t * 5.6 + r2 * 60.0 ), wide = 0.8 + 0.5 * h( vec2( id, 12.0 ) );
+            vec2 u = vec2( ( X - ( id + 0.5 ) * 1.5 - 0.35 * ( h( vec2( id, 14.0 ) ) - 0.5 ) ) * dir, q.y ) / s;
+            float d = cap( u, vec2( 0.0, 0.92 ), vec2( -0.03, 1.32 ), 0.145 * wide ), coat = cap( u, vec2( 0.0, 0.95 ), vec2( 0.0, 0.62 ), 0.13 * wide );
+            d = min( d, mix( d, coat, step( 0.2, r2 ) ) );
+            vec2 kn = vec2( -0.05 + st * 0.13, 0.48 ), kf = vec2( -0.05 - st * 0.13, 0.48 );
+            d = min( d, min( cap( u, vec2( 0.0, 0.86 ), kn, 0.08 ), cap( u, kn, vec2( st * 0.24 + 0.05, 0.05 ), 0.055 ) ) );
+            d = min( d, min( cap( u, vec2( 0.0, 0.86 ), kf, 0.08 ), cap( u, kf, vec2( -st * 0.24 + 0.05, 0.05 ), 0.055 ) ) );
+            d = min( d, min( cap( u, vec2( -0.02, 1.32 ), vec2( -0.05 - st * 0.12, 1.02 ), 0.05 ), cap( u, vec2( -0.05 - st * 0.12, 1.02 ), vec2( 0.06 - st * 0.17, 0.80 ), 0.042 ) ) );
+            d = min( d, length( ( u - vec2( -0.045, 1.585 ) ) * vec2( 1.08, 0.88 ) ) - 0.098 );
+            d = min( d, cap( u, vec2( -0.03, 1.40 ), vec2( -0.04, 1.52 ), 0.055 ) );
+            if ( r2 > 0.3 ) d = min( d, cap( u, vec2( 0.05 - st * 0.17, 0.62 ), vec2( 0.05 - st * 0.17, 0.48 ), 0.10 ) );
+            vec3 cloth = mix( vec3( 0.007, 0.007, 0.009 ), mix( vec3( 0.7 ), hue( r2 * 70.0 ), 0.3 ) * 0.05 * fract( r2 * 23.0 ), 0.8 * step( 0.9, u.y ) * step( u.y, 1.45 ) );
+            c = mix( c, cloth, smoothstep( 0.055, -0.045, d ) );
+          }
+          return c;
+        }
+        void main() {
+          vec3 rd = normalize( w - cameraPosition ); vec2 q = vec2( w.x - t * 3.1, w.y + 0.9 ); vec3 c;
+          if ( q.y > 0.0 ) c = city( q, rd );
+          else {
+            // the road is wet: the street again, upside down, pulled long by the ripples
+            float y = -q.y; vec2 j = vec2( n( vec2( q.x * 2.2, y * 9.0 ) ) - 0.5, n( vec2( q.x * 1.3 + 7.0, y * 6.0 ) ) - 0.5 ) * ( 0.10 + y * 0.16 ); rd.y = abs( rd.y );
+            c = ( city( vec2( q.x + j.x, y * 0.9 + abs( j.y ) * 1.4 ), rd ) + city( vec2( q.x - j.x, y * 1.15 + abs( j.y ) * 3.0 ), rd ) ) * 0.24;
+            c *= 0.35 + 0.65 * smoothstep( 0.25, 0.75, n( vec2( q.x * 0.6, y * 2.4 ) ) ); c += vec3( 0.006, 0.006, 0.008 );
+            c = mix( vec3( 0.03, 0.03, 0.032 ), c, smoothstep( 0.0, 0.10, y ) );
+          }
+          gl_FragColor = vec4( max( c, 0.0 ), 1.0 );
+        }`,
+    }))
+    back.position.set(0, 5, 11.6); back.rotation.y = Math.PI
     this.neon.add(back)
     const WORDS: [string, string, string, boolean][] = [['大押', '#ff3b30', '#34ff9a', true], ['麻雀', '#ff4fa3', '#ffd23a', true], ['冰室', '#43c7ff', '#ff5a4a', false], ['海鮮酒家', '#ff3b30', '#ffd23a', true], ['金行', '#ffc52e', '#ff3b30', false], ['茶餐廳', '#34ff9a', '#ff4fa3', true], ['藥房', '#ff3b30', '#43c7ff', false], ['燒臘飯店', '#ff7a1f', '#34ff9a', true], ['夜總會', '#c86bff', '#ff4fa3', true], ['涼茶', '#34ff9a', '#ffd23a', false], ['麵家', '#ffd23a', '#ff3b30', false], ['旅館', '#43c7ff', '#ffffff', true], ['理髮', '#ff5a7a', '#43c7ff', false], ['鐘錶', '#ffc52e', '#43c7ff', true]]
     WORDS.forEach(([w, c1, c2, tall], i) => {
@@ -139,7 +232,7 @@ export class Between {
       const z = 3 + ((i * 5) % 7) * 1.25
       m.position.set(-20 + i * 3.05, 1.25 + ((i * 3) % 5) * 0.62, z)
       m.rotation.y = Math.PI
-      const low = m.clone(); low.scale.y = -1; low.position.y = -0.7 - m.position.y * 0.6; (low.material as THREE.Material) = (m.material as THREE.MeshBasicMaterial).clone(); (low.material as THREE.MeshBasicMaterial).color.setScalar(0.22)
+      const low = m.clone(); low.scale.y = -1; low.position.y = -1.8 - m.position.y; (low.material as THREE.Material) = (m.material as THREE.MeshBasicMaterial).clone(); (low.material as THREE.MeshBasicMaterial).color.setScalar(0.22)
       this.neon.add(m, low)
       this.signs.push({ m, v: 3.1 }, { m: low, v: 3.1 })
     })
