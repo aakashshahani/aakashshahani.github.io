@@ -38,7 +38,7 @@ TALK = {
     "photo": ("快啲影相啦！", WOMAN), "octopus": ("你張八達通增咗值未呀？", WOMAN), "dog": ("嗰隻狗仔好得意呀！", WOMAN2), "rush": ("趕時間呀，行快啲啦！", MAN2),
     "cold": ("冷氣好凍呀！", WOMAN), "fares": ("咩話？又加價呀？", MAN), "tired": ("好攰呀，想返屋企瞓覺。", MAN), "late": ("死啦，又遲到呀！", WOMAN2),
     "yumcha": ("聽日去飲茶囉！", MAN2), "goon": ("加油呀！", WOMAN2), "tea": ("我要凍檸茶，少甜。", WOMAN), "typhoon": ("八號風球，唔使返工啦！", MAN), "thanks": ("多謝晒！三個雪糕！", MAN2),
-    "neon": ("嘩，好多霓虹燈呀！", WOMAN2), "dingding": ("叮叮嚟喇！", WOMAN), "noodles": ("去食碗雲吞麵先啦！", MAN), "view": ("嘩，夜景好靚呀！", WOMAN), "windy": ("好大風呀！", MAN2), "sunrise": ("嘩，日出呀！", WOMAN2), "har-gow": ("蝦餃燒賣，啱啱蒸好！", MAN2), "hot-waffle": ("新鮮熱辣雞蛋仔！", MAN2), "iced-tea": ("凍奶茶一杯，多謝！", WOMAN), "bill": ("唔該，埋單！", MAN), "wok-hei": ("好有鑊氣呀！", WOMAN2), "win": ("食糊！", WOMAN), "goldfish": ("啲金魚好靚呀！", WOMAN2),
+    "neon": ("嘩，好多霓虹燈呀！", WOMAN2), "dingding": ("叮叮嚟喇！", WOMAN), "noodles": ("去食碗雲吞麵先啦！", MAN), "view": ("嘩，夜景好靚呀！", WOMAN), "windy": ("好大風呀！", MAN2), "come-on": ("快啲呀！跑呀！", WOMAN2), "sunrise": ("嘩，日出呀！", WOMAN2), "har-gow": ("蝦餃燒賣，啱啱蒸好！", MAN2), "hot-waffle": ("新鮮熱辣雞蛋仔！", MAN2), "iced-tea": ("凍奶茶一杯，多謝！", WOMAN), "bill": ("唔該，埋單！", MAN), "wok-hei": ("好有鑊氣呀！", WOMAN2), "win": ("食糊！", WOMAN), "goldfish": ("啲金魚好靚呀！", WOMAN2),
     "breeze": ("海風好舒服呀！", WOMAN2),
 }
 
@@ -48,6 +48,9 @@ PALS = {
     "pal-icecream": ("You're buying the ice cream.", "am_puck"), "pal-jacket": ("Leather jacket? In this humidity?", "am_puck"), "pal-wake": ("Wake me up at the last stop.", "am_puck"),
     "pal-finally": ("Took you long enough. Thanks, man!", "am_michael"), "pal-best": ("Okay. You are the best.", "am_puck"),
     "pal-tram": ("We should have taken a taxi.", "am_michael"), "pal-seats": ("Best seats in the city, man.", "am_michael"), "pal-view": ("Okay. This never gets old.", "am_michael"),
+    "pal-number": ("I only picked it because of the colours.", "am_puck"), "pal-screen": ("Watch the big screen until they turn for home.", "am_michael"), "race-off": ("And they're off!", "bm_george"), "race-home": ("They turn for home!", "bm_george"),
+    "win-tickforge": ("Tick forge wins it!", "bm_george"), "win-pokersim": ("Poker Sim wins it!", "bm_george"), "win-urbanflow": ("Urban Flow wins it!", "bm_george"), "win-splatforge": ("Splat forge wins it!", "bm_george"), "win-scholarlens": ("Scholar Lens wins it!", "bm_george"),
+    "win-highwater": ("High water wins it!", "bm_george"), "win-tradepulse": ("Trade Pulse wins it!", "bm_george"), "win-fraudguard": ("Fraud Guard wins it!", "bm_george"), "win-newsrec": ("News Rec wins it!", "bm_george"), "win-jobhunt": ("Job hunt wins it!", "bm_george"),
     "pal-steps": ("Two hundred and sixty-eight steps. Whose idea was this?", "am_puck"), "pal-dawn": ("Okay. That was worth getting up for.", "am_michael"), "pal-in": ("Nice one!", "am_michael"), "pal-three": ("From there? No way!", "am_michael"), "pal-run": ("Okay, now you are just showing off.", "am_michael"), "pal-out": ("Nobody saw that. Go again.", "am_puck"), "pal-food": ("I could eat everything on this street.", "am_puck"), "pal-luck": ("My fortune said to eat more.", "am_michael"),
     "pal-noodles": ("One bowl of noodles, and then we go.", "am_puck"), "pal-hair": ("My hair did not need this wind.", "am_puck"), "pal-carry": ("Next time, you are carrying me up here.", "am_puck"),
 }
