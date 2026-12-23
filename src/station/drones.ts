@@ -125,7 +125,7 @@ export class Drones {
           float go = 1.0 - pow( 1.0 - e, 3.0 );
           z += out_ * go * ( 70.0 + 60.0 * own.w ) - vec3( 0.0, 78.0 * e * e, 0.0 );
           z += 0.35 * sin( vec3( 1.3, 1.7, 1.1 ) * t + own.xzw * 40.0 ); // the air is never quite still
-          vec3 scale = col * ( 0.62 + 0.55 * pow( 0.5 + 0.5 * sin( body.x * 58.0 + t * 4.2 + body.z * 0.12 ), 2.0 ) );
+          vec3 scale = col * ( 0.62 + 0.55 * pow( max( 0.0, 0.5 + 0.5 * sin( body.x * 58.0 + t * 4.2 + body.z * 0.12 ) ), 2.0 ) );
           c = mix( mix( vec3( 0.30, 0.55, 1.0 ) * ( 0.35 + 0.65 * step( 0.5, fract( position.z * 0.055 - t * 0.9 ) ) ), scale, a ), dogCol, b );
           c = mix( c, 0.5 + 0.5 * cos( vec3( 0.0, 2.1, 4.2 ) + own.w * 2.2 + 0.2 ), smoothstep( 0.0, 0.12, e ) ) * ( 1.0 - smoothstep( 0.45, 1.0, e ) );
           c *= lit * glow * ( 0.92 + 0.08 * sin( t * 11.0 + own.x * 90.0 ) );

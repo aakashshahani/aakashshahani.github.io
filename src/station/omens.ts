@@ -158,7 +158,7 @@ export class Omens {
         void main() { k = position.x; side = position.y * 2.0; same = kind; vec3 p = page( a ), q = page( b ), d = q - p; show = step( length( d ), 7.0 ) * smoothstep( 0.8, 2.2, t );
           vec3 o = mix( p, q, k ) + vec3( 0.0, -0.45 * 4.0 * k * ( 1.0 - k ) + 0.04 * sin( k * 9.0 + t * 2.0 ), -0.06 ); vec2 e = normalize( vec2( -d.y, d.x ) + 1e-4 );
           o.xy += e * position.y * 0.045; gl_Position = projectionMatrix * modelViewMatrix * vec4( o, 1.0 ); }`,
-      fragmentShader: `uniform float t; varying float k, side, show; flat varying float same; void main() { float a = exp( -side * side * 6.0 ), run = exp( -pow( ( fract( k - t * 0.45 ) - 0.5 ) * 9.0, 2.0 ) );
+      fragmentShader: `uniform float t; varying float k, side, show; flat varying float same; void main() { float a = exp( -side * side * 6.0 ), run = exp( -81.0 * ( fract( k - t * 0.45 ) - 0.5 ) * ( fract( k - t * 0.45 ) - 0.5 ) );
         gl_FragColor = vec4( ( same > 0.5 ? vec3( 0.08, 1.0, 0.45 ) : vec3( 1.0, 0.10, 0.08 ) ) * a * show * ( 0.75 + 2.0 * run ), 1.0 ); }`,
     }))
     return new THREE.Group().add(sheets, threads)

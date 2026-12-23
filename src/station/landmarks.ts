@@ -31,7 +31,7 @@ const skin = (o: Skin, top: number, time: { value: number }) => new THREE.Shader
       vec3 c = tint * 0.045 * side + vec3( 0.12, 0.09, 0.055 ) * exp( -p.y / 16.0 );
       float r = h( id + tint.rg * 9.0 ), row = h( vec2( id.y, tint.b * 37.0 ) ), on = step( 1.0 - lit.x * ( row > 0.85 ? 2.2 : row < 0.18 ? 0.3 : 1.0 ), r );
       vec3 lamp = mix( vec3( 1.0, 0.70, 0.38 ), vec3( 0.86, 0.94, 1.0 ), step( h( id * 1.7 ), lit.y ) );
-      float power = how.x * exp( -up * 2.6 ) + how.y * pow( up, 3.0 ) + how.z;
+      float power = how.x * exp( -up * 2.6 ) + how.y * pow( max( up, 0.0 ), 3.0 ) + how.z;
       #if KIND == 0
         vec2 k = smoothstep( vec2( 0.10, 0.22 ) - px, vec2( 0.10, 0.22 ) + px, f ) * smoothstep( vec2( 0.10, 0.22 ) - px, vec2( 0.10, 0.22 ) + px, 1.0 - f );
         c += lamp * mix( k.x * k.y, 0.5, fine ) * on * ( 0.10 + 0.8 * pow( h( id + 3.7 ), 2.0 ) ) * side;
