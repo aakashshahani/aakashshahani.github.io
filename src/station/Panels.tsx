@@ -1,6 +1,7 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { education, experience, profile, projects, resumes } from '../data/content'
 import { LINES, STATIONS, type Station } from './data'
+import { PLAIN } from '../data/plain'
 import { Show } from './Show'
 
 const paint = (color: string) => ({ '--line-c': color }) as CSSProperties
@@ -29,12 +30,20 @@ export function Screen({ s, live, onLive }: { s: Station; live: boolean; onLive:
 /** Under the screen, like a film's caption: what this is, and where to go from here. */
 export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station; next: Station; onNext: () => void; onMap: () => void; onOff: () => void; onStop?: () => void }) {
   const p = projects.find((x) => x.id === s.id)!
+  const box = useRef<HTMLElement>(null)
+  // on a phone the film has all the height this leaves it
+  useLayoutEffect(() => {
+    const el = box.current!, page = el.parentElement!
+    const watch = new ResizeObserver(() => page.style.setProperty('--cap', `${el.offsetHeight}px`))
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
   return (
-    <section className="st-cap" style={paint(LINES[s.line].color)} aria-labelledby="st-title">
+    <section ref={box} className="st-cap" style={paint(LINES[s.line].color)} aria-labelledby="st-title">
       <div className="what">
         <h2 id="st-title" tabIndex={-1}>{p.name} <span className="stop">{s.what}</span></h2>
         <p>
-          {p.tagline}{' '}
+          <span className="tag">{p.tagline}{' '}</span>
           {p.demo && <Out href={p.demo}>Full site</Out>}
           {p.repo && <Out href={p.repo}>Code</Out>}
         </p>
@@ -51,9 +60,15 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station;
 /** Everything on one page, for people in a hurry and for browsers without 3D. */
 export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; onClose?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (onClose) ref.current?.focus() }, [onClose])
+  // once, on opening; and the keyboard goes back to where it was
+  useEffect(() => {
+    if (!ref.current?.matches('[role=dialog]')) return
+    const was = document.activeElement as HTMLElement | null
+    ref.current.focus()
+    return () => was?.focus?.({ preventScroll: true })
+  }, [])
   return (
-    <div className="st-dir" ref={ref} tabIndex={-1} role={onClose ? 'dialog' : undefined} aria-label="All projects" data-lenis-prevent onKeyDown={(e) => { if (e.key === 'Escape') onClose?.() }}>
+    <div className="st-dir" ref={ref} tabIndex={-1} role={onClose ? 'dialog' : undefined} aria-label="All projects" data-lenis-prevent onKeyDown={(e) => { if (e.key === 'Escape' && onClose) { e.stopPropagation(); onClose() } }}>
       <div className="inner">
         <div className="top">
           <div>
@@ -78,6 +93,7 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
                   <li key={s.id}>
                     <h3>{p.name} <span>{s.what}</span></h3>
                     <p>{p.tagline}</p>
+                    <p className="fig"><b>{p.metrics[0].value}</b> {PLAIN[p.metrics[0].label] ?? p.metrics[0].label}</p>
                     <p className="st-links">
                       {onRide && <button onClick={() => onRide(s.id)}>See it in the station</button>}
                       {p.demo && <Out href={p.demo}>Open it</Out>}
