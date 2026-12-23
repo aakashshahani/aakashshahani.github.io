@@ -64,6 +64,10 @@ export class Mover {
   private phase = Math.random()
   private neck: THREE.Object3D | undefined
   private head: THREE.Object3D | undefined
+  private shoulders: THREE.Object3D[] = []
+  /** the bones as the recording left them, before the head was turned */
+  private plain: [THREE.Object3D, THREE.Quaternion, THREE.Vector3][] = []
+  private turned = false
   private look = 0
   private nod = 0
   /** what they are looking at, in the world, or nothing */
@@ -75,6 +79,9 @@ export class Mover {
     this.mixer = new THREE.AnimationMixer(body)
     this.neck = body.getObjectByName('Bip01_Neck')
     this.head = body.getObjectByName('Bip01_Head')
+    // on these skeletons the collarbones hang from the neck
+    this.shoulders = this.neck?.children.filter((o) => o.name.includes('Clavicle')) ?? []
+    this.plain = [this.neck, this.head, ...this.shoulders].filter((o) => !!o).map((o) => [o, new THREE.Quaternion(), new THREE.Vector3()])
     this.legs = (woman ? ['fslow', 'fwalk'] : ['slow', 'walk', 'run']).map((n) => {
       const a = this.get(n)
       a.play().setEffectiveWeight(0)
@@ -153,6 +160,10 @@ export class Mover {
       if (this.onceLeft < 0.5 || v > 0.2) { this.once.fadeOut(0.45); this.base.reset().play().fadeIn(0.45); this.once = null }
     }
     if (go !== this.calm && !this.once) { this.calm = go; if (go > 0) this.base.stopFading().setEffectiveWeight(1 - go); else this.base.setEffectiveWeight(1) }
+    // the mixer leaves a bone alone while its recording holds still, so last frame's turn has to come
+    // off first or the turns add up
+    if (this.turned) for (const [o, q, at] of this.plain) { o.quaternion.copy(q); o.position.copy(at) }
+    this.turned = false
     this.mixer.update(dt)
     this.turnHead(dt)
   }
@@ -175,6 +186,8 @@ export class Mover {
     this.look += (want - this.look) * k
     this.nod += (lift - this.nod) * k
     if (Math.abs(this.look) < 0.004 && Math.abs(this.nod) < 0.004) return
+    for (const [o, q, at] of this.plain) { q.copy(o.quaternion); at.copy(o.position) }
+    this.turned = true
     const { q, p, up, side } = Mover
     for (const [b, share] of [[this.neck, 0.4], [this.head, 0.6]] as const) {
       if (!b) continue
@@ -186,6 +199,10 @@ export class Mover {
       b.quaternion.premultiply(q)
       q.setFromAxisAngle(side, this.nod * share).premultiply(inv).multiply(p)
       b.quaternion.premultiply(q)
+      if (b !== this.neck) continue
+      // the neck turns, the shoulders stay where they were
+      q.copy(b.quaternion).invert().multiply(this.plain[0][1])
+      for (const o of this.shoulders) { o.quaternion.premultiply(q); o.position.applyQuaternion(q) }
     }
   }
 
