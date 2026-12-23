@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Engine } from './engine'
+import { Fireworks } from './fireworks'
 import type { Ground } from './people'
 import { landmarks } from './landmarks'
 import { patch } from './materials'
@@ -316,6 +317,10 @@ export class Peak {
   scopes = [{ x: -3.6, z: -2.0 }, { x: 5.0, z: -2.0 }]
   view: { p: Three; t: Three; fov: number } = { p: [1.2, 2.2, 0.1], t: [1.45, 1.55, -4], fov: 50 }
   names = LABELS.map(([name, la, lo, h]) => { const [x, z] = at(22 + la / 10000, 114 + lo / 10000); return { name, at: new THREE.Vector3(x, h - SEA, z) } })
+  /** a show over the harbour: soon after he gets there, and again every few minutes */
+  shells: Fireworks
+  private due = 7
+  calm = false
   private e: Engine
   private time = { value: 0 }
   private mirror = { value: null as THREE.Texture | null }
@@ -327,6 +332,9 @@ export class Peak {
   constructor(e: Engine) {
     this.e = e
     this.city.position.y = -SEA
+    const ifc = this.names[1].at, pier = this.names[10].at
+    this.shells = new Fireworks(() => { const k = 0.3 + Math.random() * 0.45, a = (Math.random() - 0.5) * 1100, dx = pier.x - ifc.x, dz = pier.z - ifc.z, l = Math.hypot(dx, dz); return [ifc.x + dx * k - (dz / l) * a, 210 + Math.random() * 190 - SEA, ifc.z + dz * k + (dx / l) * a] }, 1.7, -SEA)
+    this.root.add(this.shells.points)
     this.root.add(this.city)
   }
 
@@ -1000,5 +1008,10 @@ export class Peak {
     this.root.add(leaves, new THREE.Mesh(mergeGeometries(wood)!, new THREE.MeshStandardMaterial({ color: '#2a241e', roughness: 0.95 })))
   }
 
-  step(dt: number, _cam: THREE.Vector3) { this.time.value += dt }
+  step(dt: number, _cam: THREE.Vector3) {
+    this.time.value += dt
+    if (this.calm) return
+    if ((this.due -= dt) < 0) { this.due = 150; this.shells.start(48) }
+    this.shells.step(dt)
+  }
 }
