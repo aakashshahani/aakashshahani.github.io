@@ -80,6 +80,7 @@
 .st-cap .stop { margin-left: 8px; font-size: 21px; font-weight: 500; color: #cfd6e2; }
 .st-cap p { margin: 2px 0 0; font-size: 19px; line-height: 1.35; }
 .st-cap p a { white-space: nowrap; margin-left: 12px; color: var(--lamp); font-weight: 600; text-underline-offset: 3px; }
+.st-cap .with { font-size: 16px; color: #aab4c4; }
 .st-cap button { flex: none; height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #2b3850; color: #fff; font-size: 19px; font-weight: 600; }
 .st-cap button:hover { background: #3a4a68; }
 .st-cap .nx { background: var(--lamp); color: var(--ink); }
@@ -159,6 +160,7 @@
   .st-dir li h3 span { display: block; margin: 0; }
   .st-quick { top: 68px; left: auto; right: 18px; }
   .st-cap p { font-size: 17px; }
+  .st-cap .with { display: none; }
   .st-go { left: 18px; right: 18px; bottom: 26px; justify-content: flex-end; }
   .st-go button { height: 52px; padding: 0 16px; font-size: 18px !important; }
   .st-go .map { padding: 0 13px; font-size: 16px !important; }

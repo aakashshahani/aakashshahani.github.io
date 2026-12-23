@@ -289,9 +289,9 @@ export const projects: Project[] = [
       'Shipped a live table that runs the real Python engine in your browser through Pyodide (WebAssembly), with a coach in your ear. 170 tests, 93% coverage, CI green.',
     ],
     metrics: [
-      { value: '93%', label: 'test coverage' },
       { value: '2', label: 'game environments' },
       { value: '170', label: 'tests in CI' },
+      { value: '93%', label: 'test coverage' },
     ],
     stack: ['Python', 'LangGraph', 'FastAPI', 'pokerkit', 'Pyodide', 'Ollama'],
     period: '2026',

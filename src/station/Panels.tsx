@@ -38,6 +38,7 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station;
           {p.demo && <Out href={p.demo}>Full site</Out>}
           {p.repo && <Out href={p.repo}>Code</Out>}
         </p>
+        <p className="with">Built with {p.stack.slice(0, 4).join(', ')}</p>
       </div>
       {onStop && <button onClick={onStop}>Close the site</button>}
       <button onClick={onMap}>Map</button>
