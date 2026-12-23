@@ -21,6 +21,7 @@ for args in [
     ("dark", (0.03, 0.03, 0.035), 0.5), ("white", (0.78, 0.78, 0.77), 0.4), ("body", (0.6, 0.61, 0.62), 0.35, 1.0),
     ("accent", (0.5, 0.5, 0.5), 0.35), ("inner", (0.74, 0.74, 0.72), 0.45), ("vinyl", (0.2, 0.21, 0.23), 0.6),
     ("seat", (0.6, 0.61, 0.62), 0.3, 1.0), ("handle", (0.75, 0.74, 0.7), 0.4), ("rubber", (0.03, 0.03, 0.03), 0.7),
+    ("binBlue", (0.02, 0.12, 0.42), 0.4), ("binYellow", (0.6, 0.4, 0.02), 0.4), ("binBrown", (0.2, 0.09, 0.04), 0.4),
 ]:
     material(*args)
 material("lamp", (0, 0, 0), emit=WARM, strength=9.5)
@@ -73,6 +74,12 @@ for x in (-1.5, 1.5):
     s.tube(P, "white", (x, 2.95, 2.75), (x, 3.01, 2.75), 0.035)
     s.tube(P, "steel", (x, 2.915, 2.75), (x, 2.95, 2.75), 0.012)
 s.tube(P, "white", (0, 2.97, 2.75), (0, 3.0, 2.75), 0.1, 24)
+# recycling bins, in the three colours used across Hong Kong
+for i, name in enumerate(("binBlue", "binYellow", "binBrown")):
+    x = 1.52 + i * 0.36
+    s.box("bins", name, (x - 0.165, x + 0.165), (0.05, 0.94), (4.74, 5.1), 0.02, 3)
+    s.box("bins", "dark", (x - 0.16, x + 0.16), (0.0, 0.05), (4.75, 5.09))
+    s.box("bins", "dark", (x - 0.1, x + 0.1), (0.72, 0.8), (4.73, 4.75), 0.01)
 # platform screen doors: header, posts, fixed panels; the sliding leaves are separate
 s.box(P, "frame", (-L, L), (2.2, 2.92), (-0.12, 0.15), 0.006)
 s.box(P, "adGlow", (-L, L), (2.23, 2.86), (0.14, 0.16))
@@ -144,6 +151,14 @@ for x in ((-W - 0.05, -W), (W, W + 0.05)):
 for y in ((Y0 - 0.05, Y0), (Y1, Y1 + 0.05)):
     s.box(T, "dark", (-W, W), y, (Zf, Zf + 0.05), 0.0)
 s.box(T, "screenGlow", (-W, W), (Y0, Y1), (Zf, Zf + 0.02))
+# route strip above it
+s.box(T, "white", (-W - 0.05, W + 0.05), (2.175, 2.295), (Zf, Zf + 0.035), 0.008)
+# seams in the lining, a grab rail and a heater grille below the screen
+for x in (-1.36, 1.36):
+    s.box(T, "steel", (x - 0.008, x + 0.008), (0.0, 2.3), (Zf, Zf + 0.008), 0.002, 1)
+s.box(T, "steel", (-1.36, 1.36), (0.0, 0.1), (Zf, Zf + 0.02), 0.004)
+for i in range(3):
+    s.box(T, "dark", (-1.1, 1.1), (0.17 + i * 0.045, 0.19 + i * 0.045), (Zf, Zf + 0.006))
 # seats: a moulded bench, both sides
 def bench(x0, x1, back, front):
     d = 1 if front > back else -1
@@ -165,11 +180,11 @@ for sx in (-1, 1):
     s.tube(T, "steel", (sx * 0.86, 1.62, -0.32), (sx * 0.86, 1.62, -0.82), 0.014)
     s.tube(T, "steel", (sx * 0.86, 0.5, -0.32), (sx * 0.86, 0.5, -0.82), 0.014)
     s.tube(T, "pole", (sx * 2.2, 0, -1.6), (sx * 2.2, 2.28, -1.6), 0.017)
-for z in (-1.05, -2.1):
+for z in (-1.05, -2.3):
     s.tube(T, "pole", (-L, 2.05, z), (L, 2.05, z), 0.015, 12, False)
     for x in (-2.6, -1.9, 1.9, 2.6):
         s.tube(T, "steel", (x, 2.05, z), (x, 2.29, z), 0.01, 8)
-    for x in (-2.75, -2.42, -2.08, -1.72, -1.4, 1.4, 1.72, 2.08, 2.42, 2.75):
+    for x in (-2.75, -2.42, -2.08, -1.72, -1.4, 1.4, 1.72, 2.08, 2.42, 2.75) + ((-1.1, 1.1) if z < -2 else ()):
         s.box(T, "rubber", (x - 0.013, x + 0.013), (1.86, 2.07), (z - 0.004, z + 0.004), 0)
         s.ring(T, "handle", (x, 1.79, z), 0.062, 0.0105)
 # sliding train doors

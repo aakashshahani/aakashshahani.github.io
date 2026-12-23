@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { cabMaterials, glass, lightmap, materials, type MaterialSet, type Room } from './materials'
 
+export const EXPOSURE = 2.15
 const BAY = 6
 const BAYS = 11 // platform bays, the middle one is where you stand
 const CARS = 9 // train bays
@@ -13,13 +14,14 @@ export interface Pose {
 }
 
 export const POSES = {
-  hall: { p: [0, 1.5, 13.4], t: [0, 1.75, -9], fov: 44 },
+  tia: { p: [-0.78, 1.12, 12.0], t: [-1.42, 0.68, 10.0], fov: 38 },
+  hall: { p: [0, 1.6, 13.4], t: [0, 1.75, -9], fov: 44 },
   gate: { p: [0, 1.6, 5.2], t: [0, 1.75, -9], fov: 48 },
   through: { p: [0, 1.62, 1.2], t: [0, 1.8, -9], fov: 48 },
   map: { p: [0, 1.81, -5.35], t: [0, 1.81, -9], fov: 46 },
   platform: { p: [-2.3, 1.58, 2.5], t: [4.4, 1.5, 0.1], fov: 56 },
   door: { p: [0, 1.52, 2.3], t: [0, 1.44, -2.9], fov: 50 },
-  inside: { p: [0, 1.45, -1.0], t: [0, 1.45, -2.95], fov: 50 },
+  inside: { p: [0, 1.5, -0.98], t: [0, 1.5, -2.95], fov: 52 },
 } satisfies Record<string, Pose>
 
 const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (6 * x - 15) + 10) }
@@ -48,9 +50,9 @@ export class Engine {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
     this.renderer.toneMapping = THREE.NeutralToneMapping
-    this.renderer.toneMappingExposure = 1.75
+    this.renderer.toneMappingExposure = EXPOSURE
     this.scene.background = new THREE.Color('#050506')
   }
 
@@ -79,9 +81,10 @@ export class Engine {
         return
       }
       const onTrain = group === 'train' || group.startsWith('td')
-      const n = onTrain ? CARS : BAYS
+      const bins = group === 'bins'
+      const n = onTrain ? CARS : bins ? 4 : BAYS
       const im = new THREE.InstancedMesh(o.geometry, (onTrain ? car : this.mats)[mat], n)
-      for (let i = 0; i < n; i++) im.setMatrixAt(i, at.makeTranslation((i - (n - 1) / 2) * BAY, 0, 0))
+      for (let i = 0; i < n; i++) im.setMatrixAt(i, at.makeTranslation(bins ? (i - 1) * 2 * BAY + BAY : (i - (n - 1) / 2) * BAY, 0, 0))
       im.frustumCulled = false
       im.name = o.name
       if (group in this.doors) this.doors[group].push(im)
@@ -106,7 +109,7 @@ export class Engine {
     for (const o of [...gltf.scene.children]) {
       if (!(o instanceof THREE.Mesh)) continue
       const [group, mat] = o.name.split('__')
-      o.material = this.hallMats[mat]
+      if (group !== 'tia') o.material = this.hallMats[mat]
       if (mat === 'floor') this.floor.push(o)
       if (group.startsWith('flap')) this.flaps.push(o)
       this.hall.add(o)
@@ -119,16 +122,17 @@ export class Engine {
     const el = document.createElement('canvas')
     el.width = el.height = 128
     const c = el.getContext('2d')!
-    const g = c.createRadialGradient(64, 64, 2, 64, 64, 64)
-    g.addColorStop(0, 'rgba(255,255,255,.9)')
-    g.addColorStop(0.18, 'rgba(235,244,255,.32)')
-    g.addColorStop(1, 'rgba(220,235,255,0)')
-    c.fillStyle = g
-    c.fillRect(0, 0, 128, 128)
+    const px = c.createImageData(128, 128)
+    for (let i = 0; i < 128 * 128; i++) {
+      const r = Math.min(1, Math.hypot((i % 128) - 63.5, Math.floor(i / 128) - 63.5) / 63)
+      const v = 255 * (0.5 * Math.exp(-r * r * 90) + 0.13 * Math.exp(-r * 6.5)) * (1 - r) ** 1.5
+      px.data.set([v, v, v * 1.04, 255], i * 4)
+    }
+    c.putImageData(px, 0, 0)
     const map = new THREE.CanvasTexture(el)
     for (const z of [-2.55, -0.6]) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
-      s.scale.setScalar(1.5)
+      s.scale.setScalar(2.2)
       s.position.set((-CARS / 2) * BAY - 1.45, 0.64, z)
       this.train.add(s)
     }
@@ -236,6 +240,8 @@ export class Engine {
     this.camera.updateProjectionMatrix()
     const s = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     this.mirrorSize.value.copy(s)
+    this.film.setSize(s.x, s.y)
+    this.lens.uniforms.px.value.set(1 / s.x, 1 / s.y)
     this.mirror.setSize(Math.max(4, s.x >> 1), Math.max(4, s.y >> 1))
   }
 
@@ -278,11 +284,11 @@ export class Engine {
     c.lookAt(q.t[0] + l.x * 0.25, q.t[1] - l.y * 0.12, q.t[2])
     c.updateProjectionMatrix()
   }
-  step(dt: number) {
+  step(dt: number, hurry = 1) {
     this.time += dt
     this.leaning.lerp(this.lean, 1 - Math.exp(-dt * 3.5))
     if (this.k < 1) {
-      this.k = Math.min(1, this.k + dt / this.secs)
+      this.k = Math.min(1, this.k + (dt * hurry) / this.secs)
       const e = smooth(this.k), a = this.from, b = this.to
       const v = (u: [number, number, number], w: [number, number, number]) => u.map((n, i) => mix(n, w[i], e)) as [number, number, number]
       this.now = { p: v(a.p, b.p), t: v(a.t, b.t), fov: mix(a.fov, b.fov, e) }
@@ -290,6 +296,40 @@ export class Engine {
     }
     this.apply()
   }
+
+  /** The last step works like a camera: bright lights bleed a little, corners fall off, faint grain. */
+  private film = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+  private lens = new THREE.ShaderMaterial({
+    uniforms: { t: { value: null as THREE.Texture | null }, time: { value: 0 }, px: { value: new THREE.Vector2(1, 1) } },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: `
+      uniform sampler2D t; uniform vec2 px; uniform float time; varying vec2 u;
+      vec3 soft( float lod ) {
+        vec2 s = px * exp2( lod );
+        vec3 c = vec3( 0.0 );
+        for ( int x = -1; x <= 1; x ++ ) for ( int y = -1; y <= 1; y ++ ) {
+          float w = ( x == 0 ? 2.0 : 1.0 ) * ( y == 0 ? 2.0 : 1.0 );
+          vec3 q = textureLod( t, u + vec2( x, y ) * s * 0.75, lod ).rgb;
+          c += w * q * smoothstep( 0.55, 1.6, max( q.r, max( q.g, q.b ) ) );
+        }
+        return min( c / 16.0, vec3( 3.0 ) );
+      }
+      void main() {
+        vec3 c = texture2D( t, u ).rgb;
+        c += soft( 2.0 ) * 0.035 + soft( 3.5 ) * 0.04 + soft( 5.0 ) * 0.05;
+        vec2 d = u - 0.5;
+        c *= 1.0 - dot( d, d ) * 0.42;
+        gl_FragColor = vec4( c, 1.0 );
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        float g = fract( sin( dot( gl_FragCoord.xy + time * 61.0, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+        gl_FragColor.rgb += ( g - 0.5 ) * 0.012;
+      }`,
+  })
+  private lensScene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens))
+  private lensCam = new THREE.Camera()
 
   private below = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.002)
   render() {
@@ -313,6 +353,11 @@ export class Engine {
     this.renderer.clippingPlanes = []
     for (const f of this.floor) f.visible = true
     this.mirrorTex.value = this.mirror.texture
+    this.renderer.setRenderTarget(this.film)
     this.renderer.render(this.scene, c)
+    this.renderer.setRenderTarget(null)
+    this.lens.uniforms.t.value = this.film.texture
+    this.lens.uniforms.time.value = this.time % 10
+    this.renderer.render(this.lensScene, this.lensCam)
   }
 }
