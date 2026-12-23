@@ -169,6 +169,7 @@ export default function StationHome() {
   const [asked, setAsked] = useState<'in' | 'map' | null>(null)
   /** the first view, as a picture, until the real one is there. A link to one project skips the harbour */
   const [still] = useState(() => !byId(location.hash.slice(1)))
+  useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own first picture
   const [linked] = useState(() => byId(location.hash.slice(1)))
   const keen = useRef<'' | 'in' | 'map'>('') // what was asked for meanwhile
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('station-stamps') ?? '[]') as string[] } catch { return [] } })
