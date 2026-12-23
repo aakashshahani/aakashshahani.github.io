@@ -266,8 +266,12 @@ export class Engine {
     await built
   }
 
+  /** left out of the reflections: whoever might be standing where they are taken from */
+  shy: THREE.Object3D[] = []
   captureAll(which = this.room_) {
     const was = this.room_
+    const seen = this.shy.filter((o) => o.visible)
+    for (const o of seen) o.visible = false
     this.show(which)
     const own = new Set<THREE.Material>(), car = new Set<THREE.Material>()
     const root = which === 'hall' ? this.hall : this.platform
@@ -286,6 +290,7 @@ export class Engine {
       if (which === 'platform') this.capture(this.carRoom, [...car])
     }
     this.train.position.x = at
+    for (const o of seen) o.visible = true
     this.show(was)
   }
 

@@ -28,6 +28,8 @@
 .st-who p:first-child { font-size: clamp(34px, 3.6vw, 54px); font-weight: 600; line-height: 1.1; }
 .st-keys { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 98px; z-index: 11; margin: 0; max-width: 21em; text-align: right; color: #fff; font-size: 16px; line-height: 1.35; text-shadow: 0 1px 10px #000; pointer-events: none; animation: st-in 1s .6s both; }
 
+.st-keys.look { left: 24px; right: auto; top: 20px; bottom: auto; text-align: left; max-width: 15em; padding: 8px 12px; background: rgb(6 8 12 / .72); text-shadow: none; animation: st-in .6s 1.2s both, st-out .8s 9s forwards; }
+@keyframes st-out { to { opacity: 0; } }
 .st-says { position: absolute; left: clamp(16px, 9vw, 150px); bottom: 40px; z-index: 20; max-width: 330px; margin: 0; padding: 12px 16px; background: var(--paper); border-left: 7px solid #1d4fb8; font-size: 18px; line-height: 1.35; box-shadow: 0 10px 26px rgb(0 0 0 / .4); }
 
 /* the map sits exactly on its lit frame */

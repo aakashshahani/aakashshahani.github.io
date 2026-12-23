@@ -113,6 +113,7 @@ export default function StationHome() {
   const [narrow, setNarrow] = useState(false)
   const [roam, setRoam] = useState(false) // walking about in the train
   const [walked, setWalked] = useState(false)
+  const [roamed, setRoamed] = useState(false)
   const stageNow = useRef(stage)
   const roamNow = useRef(false)
   const eta = useRef('1 min')
@@ -318,14 +319,11 @@ export default function StationHome() {
           await e.warm('platform')
           if (!alive) return
           const room = e.room_
-          const here = man.root.visible
-          man.root.visible = w.in_.root.visible = false
+          e.shy = [man.root, w.in_.root]
           e.captureAll('hall')
           w.plat.set(START)
           e.captureAll('platform')
-          man.root.visible = here
           e.show(room)
-          w.in_.root.visible = true
           for (const p of w.crowd.people) e.wear(p.mats, e.carRoom)
           e.wear(w.in_.mats, e.hallRoom)
         })()
@@ -394,6 +392,7 @@ export default function StationHome() {
     if (!w || stageNow.current !== 'train' || roamNow.current) return
     roamNow.current = true
     setRoam(true)
+    setRoamed(true)
     w.man.ground = CAR
     w.man.view = w.man.heading
     w.man.on = true
@@ -500,11 +499,9 @@ export default function StationHome() {
         // the platform at Tsim Sha Tsui: the train comes in and he gets on
         await cut(async () => {
           await inside.current
-          man.root.visible = false
           plat.set({ ...START, toward: southOf(s) ? START.toward : s.toward })
           e.setDoors(0)
           e.captureAll('platform')
-          man.root.visible = true
           e.show('platform')
           e.platform.add(man.root)
           e.wear(man.mats, e.room)
@@ -559,7 +556,7 @@ export default function StationHome() {
       await wait(6.4)
       await lights(low, 1, 0.35)
       sound.train(1.8)
-      await flash(async () => { between.show(null); plat.set(s); man.root.visible = false; e.captureAll('platform'); man.root.visible = true; e.wear(man.mats, e.carRoom) })
+      await flash(async () => { between.show(null); plat.set(s); e.captureAll('platform'); e.wear(man.mats, e.carRoom) })
       e.shake = 0
       await wait(0.5)
       sound.doorChime()
@@ -628,6 +625,7 @@ export default function StationHome() {
         </div>
       )}
       {at && stage === 'train' && !roam && <Caption key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} />}
+      {at && stage === 'train' && !roam && !narrow && !roamed && <p className="st-keys look">Drag to look round. W A S D to walk through the train.</p>}
       {roam && <button className="st-go" onClick={() => void watchScreen()}>Back to the screen</button>}
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站 {next.zh}</span> Next station: {next.en}</p>}
 
