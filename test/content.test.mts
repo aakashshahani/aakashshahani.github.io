@@ -40,3 +40,12 @@ test('a test count in the metrics matches the one in the text', () => {
     if (metric) assert.ok(p.highlights.some((h) => h.includes(`${metric.value} tests`)), `${p.id}: ${metric.value} tests`)
   }
 })
+
+test('every project has a station, and every station is on the map', () => {
+  const data = read('src/station/data.ts')
+  const map = read('src/station/map.ts')
+  const ids = [...data.matchAll(/\{ id: '(\w+)', en: [^\n]*kind: '(\w+)' \}/g)]
+  assert.deepEqual(ids.filter((m) => m[2] === 'project').map((m) => m[1]).sort(), projects.map((p) => p.id).sort())
+  for (const [, id] of ids) assert.match(map, new RegExp(`^  ${id}: \\[`, 'm'), `${id} is not on the map`)
+  assert.ok(read('src/station/StationHome.tsx').includes(`<em>${ids.length} stops</em>`), 'the travel card says the wrong number of stops')
+})
