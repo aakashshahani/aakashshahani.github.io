@@ -181,6 +181,26 @@ export class Person {
     this.cornet = g
     return this
   }
+  /** Something from a stall in the right hand: an egg waffle in its paper, or an iced milk tea. Nothing puts it away. */
+  carry(what: 'waffle' | 'tea' | '') {
+    const hand = this.body.getObjectByName('Bip01_R_Hand')
+    if (!hand) return
+    this.cornet?.removeFromParent()
+    this.cornet = null
+    if (!what) return
+    const g = new THREE.Group(), mat = (c: string, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: c, emissiveIntensity: 0.12 })
+    if (what === 'tea') {
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.0, 13, 18), mat('#b06a34', 0.25)), new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.3, 1.6, 18).translate(0, 7, 0), mat('#efece4', 0.4)), new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 12, 8).rotateZ(0.12).translate(0.6, 11, 0), mat('#d8302a', 0.4)))
+    } else {
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(6.4, 2.6, 15, 16, 1, true).translate(0, -2, 0), Object.assign(mat('#efe6d2', 0.9), { side: THREE.DoubleSide })))
+      const one = new THREE.SphereGeometry(1.7, 9, 7), gold = mat('#e29a34', 0.55)
+      for (let j = 0; j < 6; j++) for (let i = 0; i < 8; i++) { const a = ((i + (j % 2) / 2) / 8) * 6.283, b = new THREE.Mesh(one, gold); b.position.set(Math.cos(a) * (3.4 + j * 0.45), 1 + j * 2.7, Math.sin(a) * (3.4 + j * 0.45)); g.add(b) }
+    }
+    g.traverse((o) => { o.frustumCulled = false })
+    g.position.set(9, 3.5, 0)
+    hand.add(g)
+    this.cornet = g
+  }
   place() {
     if (this.cornet) this.cornet.parent!.getWorldQuaternion(this.cornet.quaternion).invert()
     const m = this.move

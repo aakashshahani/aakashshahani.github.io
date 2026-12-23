@@ -359,6 +359,44 @@ export function overhead(near: number, ahead: number) {
 }
 const within = (v: number) => Math.max(-1, Math.min(1, v))
 
+/** A market: a crowd too far off to make out, and a wok that hisses as he comes near. */
+let fair: { bus: GainNode; pan: GainNode } | null = null
+export function bazaar(v: boolean, wok = 0) {
+  if (!ctx) return
+  if (!fair) {
+    if (!v) return
+    const bus = ctx.createGain(), pan = ctx.createGain(), hiss = ctx.createBiquadFilter(), n = noise(true)
+    bus.gain.value = pan.gain.value = 0
+    // talk is noise through a mouth, opening and closing a few times a second: five of them, none in step
+    for (const [hz, beat, vol] of [[430, 3.1, 0.05], [560, 3.9, 0.045], [720, 2.6, 0.03], [980, 4.4, 0.02], [310, 2.2, 0.05]]) {
+      const f = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), k = ctx.createGain(), slow = ctx.createOscillator(), q = ctx.createGain()
+      f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = 3.2
+      g.gain.value = vol; lfo.frequency.value = beat; k.gain.value = vol * 0.8; slow.frequency.value = beat * 0.11; q.gain.value = hz * 0.22
+      lfo.connect(k).connect(g.gain); slow.connect(q).connect(f.frequency)
+      n.connect(f).connect(g).connect(bus)
+      lfo.start(); slow.start()
+    }
+    hiss.type = 'highpass'; hiss.frequency.value = 3200
+    n.connect(hiss).connect(pan).connect(bus)
+    bus.connect(out)
+    n.start()
+    fair = { bus, pan }
+  }
+  fair.bus.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.5)
+  fair.pan.gain.setTargetAtTime(v ? 0.05 * wok : 0, ctx.currentTime, 0.25)
+}
+/** Sticks shaken in a bamboo cup, then one on the floor. */
+export function rattle() {
+  if (!on || !ctx) return
+  const n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime
+  f.type = 'bandpass'; f.frequency.value = 2300; f.Q.value = 1.6
+  g.gain.setValueAtTime(0.0001, t)
+  for (let i = 0; i < 13; i++) { const at = t + 0.05 + i * 0.115; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.2 + 0.08 * (i % 2), at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.075) }
+  for (const [at, v] of [[1.72, 0.26], [1.82, 0.12], [1.88, 0.06]]) { g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(v, t + at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.06) }
+  n.connect(f).connect(g).connect(room)
+  n.start(t); n.stop(t + 2.1)
+}
+
 /** Up on the hill: wind in the trees, and crickets. */
 let breeze: GainNode | null = null
 export function hill(v: boolean) {

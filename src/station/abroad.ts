@@ -9,12 +9,14 @@ import type { Night } from './night'
 import type { Traffic } from './traffic'
 import type { Ferry } from './ferry'
 import type { Airliner } from './above'
+import type { Market } from './market'
+import { STOPS } from './stands'
 import { poster } from './signs'
 import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak'
+export type Far = 'night' | 'ferry' | 'peak' | 'market'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -25,6 +27,7 @@ export class Abroad {
   traffic!: Traffic
   ferry!: Ferry
   peak!: Peak
+  market!: Market
   spots: Partial<Record<Far, Spot>> = {}
   private coming: Partial<Record<Far, Promise<Spot>>> = {}
   private e: Engine
@@ -37,7 +40,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[which === 'night' ? 'street' : which === 'ferry' ? 'boat' : 'hill']().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -103,11 +106,29 @@ export class Abroad {
     const seat = (i: number) => f.seats[Math.min(i, f.seats.length - 1)]
     const sit = (who: number, i: number, rest: string, does: string[]) => { const [x, z] = seat(i); return { who, stops: [[x, z, 'stand', 0, Math.PI]] as Stop[], rest, does } }
     const people = new Passers(this.crowd, [
-      sit(4, 6, 'fsit', ['flook', 'fhair']), sit(5, 73, 'fidget', ['think']), sit(8, 62, 'sit', ['look']), sit(9, 63, 'sit2', ['yawn', 'think']),
+      sit(4, 6, 'fsit', ['flook', 'fhair']), sit(5, 73, 'fidget', ['think']), sit(8, 62, 'sit', ['yawn', 'think']), sit(9, 63, 'sit2', ['yawn', 'think']),
       { who: 6, stops: [[3.2, -8.0, 'stand', 0, Math.PI / 2 + 0.5]], rest: 'ftext', phone: true },
       { who: 7, stops: [[-3.1, -8.3, 'stand', 0, Math.PI + 0.7]], rest: 'idle', does: ['look'] },
     ])
     return this.open('ferry', f.root, { ground: f.ground, start: f.start, room: room(-1.5, 1.8, -11.5), people })
+  }
+
+  /** Which stall he is standing at, if any. */
+  stall = ''
+  private async lane() {
+    const { Market } = await import('./market')
+    const m = this.market = new Market(this.e)
+    await m.build()
+    const sit = (who: number, i: number, rest: string, does: string[], friend = false) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does, friend } }
+    const people = new Passers(this.crowd, [
+      { who: 0, stops: [[-13.3, 4.15, 'stand', 0, Math.PI - 0.1]], rest: 'idle', does: ['look', 'talk'] },
+      { who: 6, stops: [[-7.0, -4.15, 'stand', 0, 0.1]], rest: 'fidle', does: ['ftalk'] },
+      { who: 3, stops: [[5.6, -5.32, 'stand', 0, 0]], rest: 'text', does: [] },
+      sit(1, 12, 'sit', ['think']), sit(5, 13, 'fidget', ['think']), sit(7, 14, 'sit', ['scratch', 'think']), sit(2, 15, 'fsit', ['flook', 'fthink']),
+      sit(8, 5, 'sit', ['think', 'yawn'], true), sit(9, 7, 'sit2', ['think'], true),
+      { who: 4, pace: 1.2, stops: [[-17, 0.9], [-3.4, 1.7, 'look', 9, 0], [9.5, 0.7], [11.0, 1.5, 'look', 8, Math.PI / 2], [-5, -1.0], [-13.6, -1.6, 'look', 7, Math.PI]] },
+    ])
+    return this.open('market', m.root, { ground: m.ground, start: m.start, room: room(-2, 2.2, 0), people })
   }
 
   private async hill() {
@@ -240,8 +261,15 @@ export class Abroad {
       this.ferry.traffic(this.harbour.ferry, this.harbour.junk, this.across)
       this.ferry.step(dt, this.across, cam)
     } else if (r === 'peak') this.peak.step(dt, cam)
+    else if (r === 'market') {
+      this.market.step(dt, cam)
+      let near = 1.75, at = ''
+      for (const s of STOPS) { const d = Math.hypot((s.x - man.pos.x) * 0.9, (s.z - man.pos.z) * 0.62); if (d < near) { near = d; at = s.id } }
+      this.stall = at
+      sound.bazaar(true, 1 / (1 + (Math.hypot(man.pos.x - 4.6, man.pos.z + 4.6) / 3.4) ** 2))
+    }
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { this.shop = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+  hush() { this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)

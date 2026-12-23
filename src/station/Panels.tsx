@@ -74,6 +74,24 @@ export function Shop({ id }: { id: string }) {
   )
 }
 
+export type Fortune = { n: number; id: string }
+const DIGITS = '〇一二三四五六七八九'
+const inWords = (n: number) => (n > 9 ? `${n > 19 ? DIGITS[Math.floor(n / 10)] : ''}十${n % 10 ? DIGITS[n % 10] : ''}` : DIGITS[n])
+/** A stall in the market; at the temple, the stick that fell out, which answers with a number from one of the projects. */
+export function Stall({ s, stick }: { s: { zh: string; en: string; note: string }; stick: Fortune | null }) {
+  const p = stick && projects.find((x) => x.id === stick.id)
+  if (!p) return <section className="st-shop" aria-label={s.en}><h2><span lang="zh-Hant">{s.zh}</span> {s.en}</h2><p>{s.note}</p></section>
+  const m = p.metrics[0]
+  return (
+    <section className="st-shop" aria-live="polite" key={stick.n}>
+      <h2><span lang="zh-Hant">第{inWords(stick.n)}籤</span> Stick {stick.n}</h2>
+      <p className="fig"><b>{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
+      <p>{p.name}. {p.tagline}</p>
+      <p className="go">{p.demo && <Out href={p.demo}>Open it</Out>}<a href={`/work/${p.id}`}>How it works</a></p>
+    </section>
+  )
+}
+
 /** On the ferry there is time for where he has worked, one place at a time. */
 export function Passage({ n }: { n: number }) {
   const [what, where, when] = n < experience.length ? [experience[n].role, experience[n].org, experience[n].period] : [education.degree, education.school, education.period]

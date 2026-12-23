@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import * as THREE from 'three'
-import { experience, profile, resumes } from '../data/content'
+import { experience, profile, projects, resumes } from '../data/content'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 import { read, write } from '../lib/store'
 import { useSeo } from '../lib/useSeo'
@@ -12,20 +12,21 @@ import { Hall, Platform } from './dress'
 import { Engine, open as outdoors, POSES } from './engine'
 import { Harbour } from './harbour'
 import { mapSvg } from './map'
-import { Caption, Directory, Passage, Screen, Shop } from './Panels'
+import { Caption, Directory, Passage, Screen, Shop, Stall, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
 import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
-import { Chatter, TREAT, type Line } from './chatter'
+import { Chatter, SOLD, TREAT, type Line } from './chatter'
+import { STOPS as STANDS } from './stands'
 import './station.css'
 
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat' | Far
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
 /** Places where he is on his own two feet. */
-const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak']
-const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' } }
+const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market']
+const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' } }
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
@@ -53,6 +54,8 @@ class Sharpness {
   }
 }
 
+/** The projects a fortune stick may answer with. */
+const LUCKY = [...STATIONS.map((s) => s.id), ...SHOPS]
 /** A click while something is moving hurries it along. */
 let hurry = 1
 /** On the Island side of the harbour. */
@@ -163,6 +166,9 @@ export default function StationHome() {
   const [late, setLate] = useState('')
   /** what the places further off show on the page */
   const [shop, setShop] = useState('')
+  const [stall, setStall] = useState('') // where he is standing in the market
+  const [stick, setStick] = useState<Fortune | null>(null)
+  const shaking = useRef(false)
   const [tale, setTale] = useState(-1)
   const [scoped, setScoped] = useState(false) // beside the binoculars
   const [scope, setScope] = useState(false) // looking through them
@@ -343,9 +349,10 @@ export default function StationHome() {
   const below = useRef(async () => {})
   const toHall = useCallback(async () => {
     const w = world.current
-    if (!w || (!roamNow.current && !['night', 'peak'].includes(stageNow.current))) return
+    if (!w || (!roamNow.current && !['night', 'peak', 'market'].includes(stageNow.current))) return
     sound.street(false)
     sound.hill(false)
+    sound.bazaar(false)
     to('moving')
     sound.chime()
     await wait(0.35)
@@ -385,6 +392,7 @@ export default function StationHome() {
     sound.harbour(false)
     sound.street(false)
     sound.hill(false)
+    sound.bazaar(false)
     let there = false
     await cut(async () => {
       await built()
@@ -401,7 +409,8 @@ export default function StationHome() {
         man.root.visible = true
         e.wear(man.mats, spot.room)
         far.alight()
-        const at = (where === 'night' && door()) || spot.start
+        const at = (where === 'night' && (door() || (from === 'market' && { x: 24, z: 8.4, heading: -Math.PI / 2 }))) || spot.start
+        man.carry('')
         man.put(at.x, at.z, at.heading, spot.ground)
         if (where === 'ferry') far.sail(calm.current ? 0.8 : 0)
         e.look.set(0, 0)
@@ -420,7 +429,8 @@ export default function StationHome() {
     history.replaceState(null, '', `#${SHOPS.includes(what) ? what : FAR[where].hash}`)
     to(where)
     if (where === 'ferry') { sound.harbour(true); sound.horn(); void w.man.walk([[0, -8.4], [-1.55, -10.6]], 1.25) }
-    if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
+    if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
+    if (where === 'market') { sound.bazaar(true); void w.man.walk([[-15.6, 0.3]], 1.35) }
     if (where === 'peak') { sound.hill(true); void w.man.walk([[w.far.spots.peak!.start.x * 0.4, -2.0]], 1.35) }
   }, [built, cut, to])
 
@@ -448,6 +458,32 @@ export default function StationHome() {
     }
     await travel('peak', 'tram')
   }, [cut, to, travel])
+
+  const stand = STANDS.find((s) => s.id === stall)
+  /** Order something, or shake a stick out of the cup. */
+  const ask = (id: string) => {
+    const w = world.current
+    if (!w || shaking.current) return
+    sound.tap()
+    w.man.stop()
+    if (id !== 'temple') {
+      w.man.carry(id as 'waffle')
+      const from = w.far.spots.market!.people.all[id === 'tea' ? 1 : 0].who.move
+      from.gesture(id === 'tea' ? 'ftalk' : 'talk')
+      order.current(SOLD[id], from.pos)
+      return
+    }
+    shaking.current = true
+    sound.rattle()
+    const was = stick?.id
+    setTimeout(() => {
+      shaking.current = false
+      if (stageNow.current !== 'market') return
+      const all = projects.filter((p) => p.id !== was && LUCKY.includes(p.id)), p = all[Math.floor(Math.random() * all.length)]
+      setStick({ n: 1 + Math.floor(Math.random() * 99), id: p.id })
+    }, 1750)
+  }
+  const order = useRef<(line: Line, from: { x: number; z: number }) => void>(() => {})
 
   /** An eye to the binoculars on the Peak. */
   const peer = useCallback((v: boolean) => {
@@ -576,15 +612,17 @@ export default function StationHome() {
       }
     }
     /** The same, in the places further off. */
-    let atShop = '', told = -1, byScope = false
+    let atStall = '', atShop = '', told = -1, byScope = false
     const mark = new THREE.Vector3()
     const abroad = (w: World) => {
       const { far, man } = w, s = stageNow.current
       if (far.shop !== atShop) { atShop = far.shop; setShop(atShop) }
+      if (far.stall !== atStall) { atStall = far.stall; setStall(atStall); setStick(null) }
       const part = s === 'ferry' ? Math.floor((far.across - 0.1) / 0.24) : -1, now = part >= 0 && part < 3 && (far.across - 0.1) % 0.24 < 0.2 ? part : -1
       if (now !== told) { told = now; setTale(now) }
       if (s === 'ferry' && far.across >= 1) void travel('night')
-      if (s === 'night') { const x = far.night.exit; if (Math.hypot(man.pos.x - x.x, man.pos.z - x.z) < 0.7) void below.current() }
+      if (s === 'night') { const x = far.night.exit; if (Math.hypot(man.pos.x - x.x, man.pos.z - x.z) < 0.7) void below.current(); else if (man.pos.x > 25.2) void travel('market') }
+      if (s === 'market' && man.pos.x < far.market.exit.x) void travel('night')
       const near = s === 'peak' && !!far.peak.scopes.some((q) => Math.hypot(man.pos.x - q.x, man.pos.z - q.z) < 1.5)
       if (near !== byScope) { byScope = near; setScoped(near) }
       if (scopeNow.current && names.current) {
@@ -614,6 +652,7 @@ export default function StationHome() {
       const w = world.current, who = [w?.far?.spots[e.room_ as Far]?.people.all, w?.out?.all, w?.in_?.all, w?.extras?.people.all].flatMap((l) => l?.map((q) => q.who) ?? []).concat(w?.crowd?.people ?? []).find((q) => q.move.pos === from)
       if (who) who.move.face.words = 0.7 + (line.en.length * 0.045) // about as long as it takes to say
     }
+    order.current = say
     /** Three ice creams: the friends hear the word and come running. */
     treat.current = () => {
       const all = world.current?.out?.all
@@ -1166,7 +1205,7 @@ export default function StationHome() {
       if (ev.key !== 'Escape' || list) return
       if (roamNow.current && at) void watchScreen()
       else if (scopeNow.current) peer(false)
-      else if (['train', 'night', 'ferry', 'peak'].includes(stageNow.current)) void toMap()
+      else if (['train', 'night', 'ferry', 'peak', 'market'].includes(stageNow.current)) void toMap()
       else if (stageNow.current === 'map') {
         const w = world.current!
         to('hall')
@@ -1206,7 +1245,15 @@ export default function StationHome() {
       {stage === 'night' && (
         <div className="st-acts">
           <button onClick={() => void toHall()}>Down to the station</button>
+          <button onClick={() => void travel('market')}>Night market</button>
           <button className="main" onClick={() => void tram()}>Take the tram to the Peak</button>
+        </div>
+      )}
+      {stage === 'market' && stand && <Stall key={stand.id} s={stand} stick={stand.id === 'temple' ? stick : null} />}
+      {stage === 'market' && (
+        <div className="st-acts">
+          <button onClick={() => void travel('night')}>Back to the street</button>
+          {stand?.act && <button className="main" onClick={() => ask(stand.id)}>{stick && stand.id === 'temple' ? 'Shake it again' : stand.act}</button>}
         </div>
       )}
       {stage === 'moving' && riding && <button className="st-skip" onClick={() => { hurry = 40 }}>Skip the tram</button>}

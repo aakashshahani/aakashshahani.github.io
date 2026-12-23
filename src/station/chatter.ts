@@ -1,19 +1,19 @@
 /** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
 
-type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak'
+type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market'
 export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string }
 
 export const CHATTER: Line[] = [
   { id: 'dragon', yue: '嘩，條龍好靚呀！', en: 'Wow, look at that dragon!', woman: true, where: ['harbour'] },
   { id: 'photo', yue: '快啲影相啦！', en: 'Quick, take a photo!', woman: true, where: ['harbour', 'peak', 'ferry'] },
-  { id: 'eaten', yue: '食咗飯未呀？', en: 'Have you eaten yet?', woman: false, where: ['harbour', 'hall', 'stop', 'night'] },
-  { id: 'supper', yue: '收工未呀？一齊去食宵夜啦！', en: 'Off work yet? Let\u2019s get a late-night bite.', woman: false, where: ['harbour', 'stop', 'night'] },
+  { id: 'eaten', yue: '食咗飯未呀？', en: 'Have you eaten yet?', woman: false, where: ['harbour', 'hall', 'stop', 'night', 'market'] },
+  { id: 'supper', yue: '收工未呀？一齊去食宵夜啦！', en: 'Off work yet? Let\u2019s get a late-night bite.', woman: false, where: ['harbour', 'stop', 'night', 'market'] },
   { id: 'yumcha', yue: '聽日去飲茶囉！', en: 'Dim sum tomorrow!', woman: false, where: ['harbour', 'hall'] },
   { id: 'goon', yue: '加油呀！', en: 'Go, go, go!', woman: true, where: ['harbour', 'hall', 'stop'], running: true },
   { id: 'rush', yue: '趕時間呀，行快啲啦！', en: 'I\u2019m in a hurry, walk faster!', woman: false, where: ['hall', 'stop'] },
   { id: 'octopus', yue: '你張八達通增咗值未呀？', en: 'Did you top up your Octopus card?', woman: true, where: ['hall'] },
   { id: 'dog', yue: '嗰隻狗仔好得意呀！', en: 'That little dog is so cute!', woman: true, where: ['hall'] },
-  { id: 'excuse', yue: '唔該借借！', en: 'Excuse me, coming through!', woman: true, where: ['hall', 'stop', 'car', 'night'] },
+  { id: 'excuse', yue: '唔該借借！', en: 'Excuse me, coming through!', woman: true, where: ['hall', 'stop', 'car', 'night', 'market'] },
   { id: 'tea', yue: '我要凍檸茶，少甜。', en: 'Iced lemon tea, less sweet.', woman: true, where: ['stop', 'harbour'] },
   { id: 'late', yue: '死啦，又遲到呀！', en: 'Oh no, late again.', woman: true, where: ['stop', 'car'] },
   { id: 'cold', yue: '冷氣好凍呀！', en: 'This air con is freezing!', woman: true, where: ['car'] },
@@ -26,7 +26,13 @@ export const CHATTER: Line[] = [
   { id: 'view', yue: '嘩，夜景好靚呀！', en: 'Wow, the night view is beautiful!', woman: true, where: ['peak'] },
   { id: 'windy', yue: '好大風呀！', en: 'It\u2019s so windy!', woman: false, where: ['peak', 'ferry'] },
   { id: 'breeze', yue: '海風好舒服呀！', en: 'The sea breeze feels so good!', woman: true, where: ['ferry'] },
+  { id: 'bill', yue: '唔該，埋單！', en: 'The bill, please!', woman: false, where: ['market'] },
+  { id: 'wok-hei', yue: '好有鑊氣呀！', en: 'Now that is a hot wok!', woman: true, where: ['market'] },
+  { id: 'win', yue: '食糊！', en: 'Mahjong! I win!', woman: true, where: ['market'] },
+  { id: 'goldfish', yue: '啲金魚好靚呀！', en: 'The goldfish are so pretty!', woman: true, where: ['market'] },
   // the two friends, in English
+  { id: 'pal-luck', by: 'f0', yue: '', en: 'My fortune said to eat more.', woman: false, where: ['market'] },
+  { id: 'pal-food', by: 'f1', yue: '', en: 'I could eat everything on this street.', woman: false, where: ['market'] },
   { id: 'pal-tram', by: 'f0', yue: '', en: 'We should have taken a taxi.', woman: false, where: ['night'] },
   { id: 'pal-noodles', by: 'f1', yue: '', en: 'One bowl of noodles, and then we go.', woman: false, where: ['night'] },
   { id: 'pal-seats', by: 'f0', yue: '', en: 'Best seats in the city, man.', woman: false, where: ['ferry'] },
@@ -45,6 +51,12 @@ export const TREAT: Record<'thanks' | 'pal-finally' | 'pal-best', Line> = {
   thanks: { id: 'thanks', yue: '多謝晒！三個雪糕！', en: 'Many thanks! Three ice creams!', woman: false, where: [] },
   'pal-finally': { id: 'pal-finally', yue: '', en: 'Took you long enough. Thanks, man!', woman: false, where: [] },
   'pal-best': { id: 'pal-best', yue: '', en: 'Okay. You are the best.', woman: false, where: [] },
+}
+
+/** What a stall says when he orders. */
+export const SOLD: Record<string, Line> = {
+  waffle: { id: 'hot-waffle', yue: '新鮮熱辣雞蛋仔！', en: 'Egg waffles, fresh and hot!', woman: false, where: [] },
+  tea: { id: 'iced-tea', yue: '凍奶茶一杯，多謝！', en: 'One iced milk tea, thank you!', woman: true, where: [] },
 }
 
 interface Body { x: number; z: number }
