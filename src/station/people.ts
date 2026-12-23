@@ -9,7 +9,7 @@ import type { Engine, Pose } from './engine'
 export const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
 /** A soft dark patch, so feet meet the floor. */
-function shade(w: number, d: number) {
+export function shade(w: number, d: number) {
   const el = document.createElement('canvas')
   el.width = el.height = 128
   const c = el.getContext('2d')!

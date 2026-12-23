@@ -3,6 +3,7 @@ import { EXPOSURE, type Engine } from './engine'
 import { LINES, STATIONS, type Station } from './data'
 import * as S from './signs'
 import { tex } from './materials'
+import { shade } from './people'
 import { MAP_H, MAP_W, PATHS } from './map'
 
 /** Hangs the signs, adverts and names in the two rooms and changes them from station to station. */
@@ -153,15 +154,19 @@ export class Hall {
     })
     for (const [x, zh, en] of [[-4.3, '往月台', 'To platforms'], [4.3, '往月台', 'To platforms']] as const) plane(g, 1.8, 0.4, lit(tag(zh, en)), [x, 2.78, -8.93])
     // the notice stands on the floor beside the seats
-    const post = new THREE.MeshBasicMaterial({ color: '#4b4e52' })
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), post)
+    const steel = new THREE.MeshStandardMaterial({ color: '#b9bcc0', metalness: 1, roughness: 0.34 })
+    e.wear([steel], e.hallRoom)
+    const part = (geo: THREE.BufferGeometry, x: number, y: number, z: number) => {
+      const m = new THREE.Mesh(geo, steel)
       m.position.set(x, y, z)
       g.add(m)
     }
-    box(0.44, 0.58, 0.02, -0.82, 1.0, 9.76)
-    box(0.03, 0.72, 0.03, -0.82, 0.36, 9.74)
-    box(0.34, 0.02, 0.26, -0.82, 0.01, 9.74)
+    part(new THREE.BoxGeometry(0.44, 0.58, 0.02), -0.82, 1.0, 9.76)
+    part(new THREE.CylinderGeometry(0.014, 0.014, 0.72, 20), -0.82, 0.36, 9.74)
+    part(new THREE.CylinderGeometry(0.17, 0.18, 0.018, 48), -0.82, 0.009, 9.74)
+    const under = shade(0.62, 0.62)
+    under.position.set(-0.82, under.position.y, 9.74)
+    g.add(under)
     plane(g, 0.42, 0.56, lit(S.noDogs(), 0.9), [-0.82, 1.0, 9.772])
     this.addGateLights(g)
     this.tia = this.wake(g.children.find((o) => o.name.startsWith('tia')) as THREE.Mesh)

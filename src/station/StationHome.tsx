@@ -361,6 +361,8 @@ export default function StationHome() {
       removeEventListener('pointermove', lean)
       sound.harbour(false)
       e.renderer.dispose()
+      // give the graphics memory back at once, unless React is only remounting onto the same canvas
+      setTimeout(() => { if (!el.isConnected) e.renderer.forceContextLoss() }, 0)
       world.current = null
     }
     // the world is put up once
