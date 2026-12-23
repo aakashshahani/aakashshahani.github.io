@@ -132,7 +132,7 @@ export default function RecommenderTile({ className = '' }: { className?: string
       what="News recommendations based on what you click"
       status={engine ? 'idle' : 'connecting'}
       statusText={engine ? (result ? `re-ranked 5,369 in ${result.ms.toFixed(1)} ms` : 'ready') : 'loading the model'}
-      metric={{ value: '+0.124', label: 'AUC over the best classical recommender' }}
+      metric={{ value: '+0.139', label: 'AUC over the best classical recommender' }}
       demo="https://newsrec.vercel.app"
       className={className}
     >
