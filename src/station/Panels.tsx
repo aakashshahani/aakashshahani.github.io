@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { experience, profile, projects, resumes } from '../data/content'
+import { education, experience, profile, projects, resumes } from '../data/content'
 import { LINES, STATIONS, type Station } from './data'
 import { Show } from './Show'
 
@@ -32,7 +32,7 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station;
   return (
     <section className="st-cap" style={paint(LINES[s.line].color)} aria-labelledby="st-title">
       <div className="what">
-        <h2 id="st-title" tabIndex={-1}>{p.name} <span className="stop"><span lang="zh-Hant">{s.zh}</span> {s.en}</span></h2>
+        <h2 id="st-title" tabIndex={-1}>{p.name} <span className="stop">{s.what}</span></h2>
         <p>
           {p.tagline}{' '}
           {p.demo && <Out href={p.demo}>Full site</Out>}
@@ -62,6 +62,12 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
           {onClose && <button onClick={onClose}>Back to the station</button>}
         </div>
         <Reach />
+        <section id="experience" className="cv" aria-labelledby="st-cv">
+          <h2 id="st-cv">Experience and education</h2>
+          {experience.map((x) => <p key={x.role}><b>{x.role}</b> {x.org} <span>{x.period}</span></p>)}
+          <p><b>{education.degree}</b> {education.school} <span>{education.period}</span></p>
+        </section>
+        <h2 className="built">Projects</h2>
         {Object.values(LINES).map((l) => (
           <section key={l.id} style={paint(l.color)} className="line" aria-label={l.en}>
             <ul>
@@ -69,7 +75,7 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
                 const p = projects.find((x) => x.id === s.id)!
                 return (
                   <li key={s.id}>
-                    <h2>{p.name} <span><span lang="zh-Hant">{s.zh}</span> {s.en}</span></h2>
+                    <h3>{p.name} <span>{s.what}</span></h3>
                     <p>{p.tagline}</p>
                     <p className="st-links">
                       {onRide && <button onClick={() => onRide(s.id)}>Ride there</button>}
@@ -82,9 +88,12 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
             </ul>
           </section>
         ))}
-        <section id="experience" className="cv" aria-label="Experience">
-          {experience.map((x) => <p key={x.role}><b>{x.role}</b>, {x.org}. {x.period}</p>)}
-        </section>
+        <h2>More projects</h2>
+        <ul className="more">
+          {projects.filter((p) => !STATIONS.some((s) => s.id === p.id)).map((p) => (
+            <li key={p.id}><h3>{p.name}</h3><p>{p.tagline} {p.demo && <Out href={p.demo}>Open it</Out>} <a href={`/work/${p.id}`}>How it works</a></p></li>
+          ))}
+        </ul>
       </div>
     </div>
   )

@@ -14,6 +14,15 @@ const RUN: Record<string, { src?: string; label: string; note?: string; port?: n
   highwater: { src: 'https://highwater-brown.vercel.app/?story', label: 'Run the storm', note: 'Runs on your graphics card, needs WebGPU', port: 5191 },
 }
 
+/** The measurements that only an engineer in that field would follow, said for everybody else. */
+const PLAIN: Record<string, string> = {
+  'ITCH messages replayed': 'real Nasdaq messages replayed',
+  'peak error in Idalia (no surge: 1.21 m)': 'off the measured peak in Hurricane Idalia',
+  'scenes above the paper on PSNR and SSIM': 'scenes beat the original paper on two image-quality scores',
+  'nDCG@5 on a 25-query test': 'out of 1 for search quality, on a small 25-query test',
+  'tests, on a real pgvector database': 'tests, run on a real database',
+}
+
 /** Some of the sites only allow the published portfolio to frame them. While this is being built on
  * a laptop, the dev server passes them through (see vite.config.ts), so they work here too. */
 const here = (id: string) => {
@@ -43,7 +52,7 @@ export function Show({ id, live, onLive }: { id: string; live: boolean; onLive: 
   return (
     <div className="st-show">
       <video key={String(calm)} src={`/station/live/${id}.mp4`} poster={`/station/live/${id}.webp`} autoPlay={!calm} controls={calm} muted loop playsInline aria-label={`A recording of ${p.name} running`} />
-      <div className="fact" key={n}><b>{m.value}</b><span>{m.label}</span></div>
+      <div className="fact" key={n}><b>{m.value}</b><span>{PLAIN[m.label] ?? m.label}</span></div>
       <button className="run" onClick={onLive}>{run.label}{run.note && <small>{run.note}</small>}</button>
     </div>
   )
