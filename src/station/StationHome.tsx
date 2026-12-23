@@ -166,12 +166,12 @@ export default function StationHome() {
   const [photo, setPhoto] = useState('')
   const snap = useRef(async () => {})
   /** which button was pressed before there was anything to walk into */
-  const [asked, setAsked] = useState<'in' | 'map' | null>(null)
+  const [asked, setAsked] = useState('')
   /** the first view, as a picture, until the real one is there. A link to one project skips the harbour */
   const [still] = useState(() => !byId(location.hash.slice(1)))
   useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own first picture
   const [linked] = useState(() => byId(location.hash.slice(1)))
-  const keen = useRef<'' | 'in' | 'map'>('') // what was asked for meanwhile
+  const keen = useRef('') // what was asked for meanwhile: 'in', 'map' or a project
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
   const [live, setLive] = useState('') // the project whose own site is running in the screen
@@ -640,7 +640,7 @@ export default function StationHome() {
         })()
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)
-        const id = location.hash.slice(1)
+        const id = byId(keen.current) ? keen.current : location.hash.slice(1)
         if (byId(id)) { // a link to a project opens on the project, as fast as it can
           e.haste = true
           await inside.current
@@ -664,7 +664,7 @@ export default function StationHome() {
         } else harbour.drones.draw(45)
         if (!alive) return
         to('harbour')
-        if (keen.current) act.current[keen.current]()
+        if (keen.current) act.current(keen.current)
       } catch (err) {
         console.error(err)
         to('flat')
@@ -820,14 +820,17 @@ export default function StationHome() {
     const w = world.current
     const s = byId(id)
     if (!w || !s || stageNow.current === 'moving') return
-    const { e, man, plat, between, extras } = w
+    const { e, man } = w
     const boarded = stageNow.current === 'train'
-    const from = boarded ? plat.station : START
+    const from = boarded ? w.plat.station : START
     const out = roamNow.current && man.pos.z > -0.6
     const walking = roamNow.current
     to('moving')
     setList(false)
     history.replaceState(null, '', `#${id}`)
+    if (!w.extras) { setDark(true); await built() } // asked for from the list before the station is up
+    if (!w.extras) return
+    const { plat, between, extras } = w
     const inCar = () => { man.put(-1.0, -1.62, Math.PI, CAR); e.pose(POSES.inside) }
     if (calm.current || straight) {
       await cut(async () => {
@@ -928,7 +931,7 @@ export default function StationHome() {
     place()
     requestAnimationFrame(() => document.getElementById('st-title')?.focus({ preventScroll: true }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cut, place, to])
+  }, [built, cut, place, to])
   /** The dark of a tunnel mouth, for a moment. */
   const flash = async (change: () => Promise<void>) => { setDark(true); await wait(0.3); await change(); await drawn(); setDark(false) }
 
@@ -940,12 +943,14 @@ export default function StationHome() {
     sound.tap()
     await w.man.walk([[Math.min(w.man.pos.x, 0) - 1.2, 0.4], [-13.4, 1.4], [-18.6, 1.4]], 2.7)
   }, [enter])
-  const act = useRef({ in: () => {}, map: () => {} })
-  useEffect(() => { act.current = { in: () => void goIn(), map: () => void toMap() } }, [goIn, toMap])
+  const act = useRef<(what: string) => void>(() => {})
+  useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : ride(what, true)) }, [goIn, toMap, ride])
   /** Asked for before the opening is over: finish it quickly, then go. */
-  const want = (what: 'in' | 'map') => {
+  const want = (what: string) => {
+    const e = world.current?.e, up = inside.current
+    if (e && up) { e.haste = true; void up.then(() => { e.haste = false }) } // no more building at leisure
     if (stageNow.current === 'loading') { keen.current = what; setAsked(what); return }
-    if (stageNow.current !== 'moving') { act.current[what](); return }
+    if (stageNow.current !== 'moving') { act.current(what); return }
     keen.current = what
     hurry = 7
   }
@@ -1051,7 +1056,7 @@ export default function StationHome() {
           )}
         </nav>
       )}
-      {list && <Directory onClose={() => setList(false)} onRide={(id) => { if (stageNow.current === 'moving') return; void ride(id) }} />}
+      {list && <Directory onClose={() => setList(false)} onRide={(id) => { if (stageNow.current === 'moving' && !opening) return; setList(false); want(id) }} />}
     </main>
   )
 }

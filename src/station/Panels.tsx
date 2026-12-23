@@ -79,7 +79,7 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
                     <h3>{p.name} <span>{s.what}</span></h3>
                     <p>{p.tagline}</p>
                     <p className="st-links">
-                      {onRide && <button onClick={() => onRide(s.id)}>Ride there</button>}
+                      {onRide && <button onClick={() => onRide(s.id)}>See it in the station</button>}
                       {p.demo && <Out href={p.demo}>Open it</Out>}
                       <a href={`/work/${s.id}`}>How it works</a>
                     </p>
