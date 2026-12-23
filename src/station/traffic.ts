@@ -303,7 +303,7 @@ interface Built { body: Kit; glass: Kit; seats: V3[]; eye?: THREE.Vector3 }
 function tram(): Built {
   const k = new Kit(), g = new Kit()
   const sk = new Skin({ xf: (y) => 4.55 - 0.05 * ease((y - 2.9) / 1.4), xr: (y) => -4.55 + 0.05 * ease((y - 2.9) / 1.4), b: (y) => 0.99 - 0.035 * ease((y - 3.3) / 1.0), rf: 0.4, rr: 0.4, bow: 0.13, bowr: 0.13, y0: 1.2 })
-  const low: Lit = { c: [1.0, 0.8, 0.52], y: 2.52 }, up: Lit = { c: [0.8, 0.655, 0.44], y: 4.4 }
+  const low: Lit = { c: [1.0, 0.8, 0.52], y: 2.52 }, up: Lit = { c: [0.30, 0.235, 0.15], y: 4.4 }
   const green: Paint = { c: '#0d3b28', r: 0.24 }, cream: Paint = { c: '#d8cba4', r: 0.34 }, line: Paint = { c: '#c9b26a', r: 0.35 }
   const teak: Paint = { c: '#5a3119', r: 0.35, f: 6 }
   const wood = (l: Lit): Paint => ({ c: '#a5673a', r: 0.42, room: l }), wall = (l: Lit): Paint => ({ c: '#c2b991', r: 0.5, room: l, f: 5 }), iron = (l: Lit): Paint => ({ c: '#2b4a38', r: 0.4, room: l }), brass = (l: Lit): Paint => ({ c: '#a87f3c', r: 0.22, room: l })
@@ -434,7 +434,7 @@ function tram(): Built {
   k.box(0.7, 0.1, 0.34, 0.2, 4.74, 0, BLACK); k.add(new THREE.CylinderGeometry(0.06, 0.13, 0.2, 8).translate(0.2, 4.87, 0), BLACK)
   for (const z of [-0.09, 0.09]) k.rod([0.55, 4.86, z], [-0.35, 4.99, z * 0.4], 0.02, { c: '#5a5d60', r: 0.4, m: 0.8 })
   k.rod([0.3, 4.93, 0], [-4.05, 5.55, 0], 0.022, { c: '#2a2c2e', r: 0.45, m: 0.6 }, 8); k.add(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10).rotateX(Math.PI / 2).translate(-4.1, 5.57, 0), { c: '#a87a3c', r: 0.35, m: 0.9 })
-  return { body: k, glass: g, seats, eye: new THREE.Vector3(2.56, 3.86, 0.34) }
+  return { body: k, glass: g, seats, eye: new THREE.Vector3(3.42, 3.88, 0.26) }
 }
 
 // ---------------------------------------------------------------- the double-decker bus
