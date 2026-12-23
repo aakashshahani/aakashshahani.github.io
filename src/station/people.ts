@@ -188,10 +188,28 @@ export class Person {
   /** Both hands over a drum: they come down in turn, one for each stroke. */
   strike() { this.hit ^= 1; this.struck[this.hit] = 0 }
   drumming(skin: THREE.Vector3, dt: number) {
-    const bone = (n: string) => this.body.getObjectByName(n)
+    const { side, ahead } = this.way(), a = new THREE.Vector3(), b = new THREE.Vector3()
+    ;[0, 1].forEach((i) => {
+      const t = (this.struck[i] += dt), high = 0.05 + 0.24 * THREE.MathUtils.smoothstep(t, 0.03, 0.2), k = i ? -1 : 1
+      const to = skin.clone().addScaledVector(side, k * 0.17).addScaledVector(ahead, -0.30); to.y += 0.06 + high
+      const hand = this.reach(i, to)
+      if (!hand) return
+      let stick = this.sticks[i]
+      if (!stick) { stick = this.sticks[i] = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.013, 0.36, 8).rotateX(Math.PI / 2).translate(0, 0, 0.14), new THREE.MeshStandardMaterial({ color: '#d8a868', roughness: 0.6, emissive: '#d8a868', emissiveIntensity: 0.15 })); stick.frustumCulled = false; this.root.add(stick) }
+      hand.getWorldPosition(a).addScaledVector(ahead, 0.06)
+      stick.position.copy(this.root.worldToLocal(a.clone()))
+      stick.lookAt(b.copy(a).addScaledVector(ahead, 0.3).addScaledVector(side, -k * 0.1).setY(a.y - 0.02 - 0.5 * (0.29 - high)))
+    })
+  }
+  /** His left, and straight ahead of him. */
+  way() { const h = this.move.heading; return { side: new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)), ahead: new THREE.Vector3(Math.sin(h), 0, Math.cos(h)) } }
+  /** Put a hand somewhere (0 left, 1 right), the elbow out and down. `much`: how far from what the arm was doing already. */
+  reach(i: number, to: THREE.Vector3, much = 1) {
+    const bone = (n: string) => this.body.getObjectByName(`Bip01_${i ? 'R' : 'L'}_${n}`), arm = bone('UpperArm'), fore = bone('Forearm'), hand = bone('Hand')
+    if (!arm || !fore || !hand) return null
     this.root.updateMatrixWorld(true)
     const out = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Quaternion(), w = new THREE.Quaternion(), up = new THREE.Quaternion()
-    const side = new THREE.Vector3(Math.cos(this.move.heading), 0, -Math.sin(this.move.heading)), ahead = new THREE.Vector3(Math.sin(this.move.heading), 0, Math.cos(this.move.heading))
+    const { side } = this.way(), k = i ? -1 : 1
     const aim = (o: THREE.Object3D, tip: THREE.Object3D, to: THREE.Vector3) => {
       o.getWorldPosition(a); tip.getWorldPosition(b)
       q.setFromUnitVectors(b.sub(a).normalize(), c.copy(to).sub(a).normalize())
@@ -199,22 +217,13 @@ export class Person {
       o.quaternion.copy(up.invert().multiply(q.multiply(w)))
       o.updateMatrixWorld(true)
     }
-    ;['L', 'R'].forEach((s, i) => {
-      const arm = bone(`Bip01_${s}_UpperArm`), fore = bone(`Bip01_${s}_Forearm`), hand = bone(`Bip01_${s}_Hand`)
-      if (!arm || !fore || !hand) return
-      const t = (this.struck[i] += dt), high = 0.05 + 0.24 * THREE.MathUtils.smoothstep(t, 0.03, 0.2), k = i ? -1 : 1
-      const to = skin.clone().addScaledVector(side, k * 0.17).addScaledVector(ahead, -0.30); to.y += 0.06 + high
-      const from = arm.getWorldPosition(new THREE.Vector3()), l1 = from.distanceTo(fore.getWorldPosition(b)), l2 = b.distanceTo(hand.getWorldPosition(c))
-      const d = Math.min(l1 + l2 - 0.005, from.distanceTo(to)), dir = to.clone().sub(from).normalize(), along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), off = Math.sqrt(Math.max(0, l1 * l1 - along * along))
-      out.set(0, -1, 0).addScaledVector(side, k * 0.5); out.addScaledVector(dir, -out.dot(dir)).normalize()
-      aim(arm, fore, from.clone().addScaledVector(dir, along).addScaledVector(out, off))
-      aim(fore, hand, to)
-      let stick = this.sticks[i]
-      if (!stick) { stick = this.sticks[i] = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.013, 0.36, 8).rotateX(Math.PI / 2).translate(0, 0, 0.14), new THREE.MeshStandardMaterial({ color: '#d8a868', roughness: 0.6, emissive: '#d8a868', emissiveIntensity: 0.15 })); stick.frustumCulled = false; this.root.add(stick) }
-      hand.getWorldPosition(a).addScaledVector(ahead, 0.06)
-      stick.position.copy(this.root.worldToLocal(a.clone()))
-      stick.lookAt(b.copy(a).addScaledVector(ahead, 0.3).addScaledVector(side, -k * 0.1).setY(a.y - 0.02 - 0.5 * (0.29 - high)))
-    })
+    if (much < 1) to = hand.getWorldPosition(new THREE.Vector3()).lerp(to, much)
+    const from = arm.getWorldPosition(new THREE.Vector3()), l1 = from.distanceTo(fore.getWorldPosition(b)), l2 = b.distanceTo(hand.getWorldPosition(c))
+    const d = Math.min(l1 + l2 - 0.005, from.distanceTo(to)), dir = to.clone().sub(from).normalize(), along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), off = Math.sqrt(Math.max(0, l1 * l1 - along * along))
+    out.set(0, -1, 0).addScaledVector(side, k * 0.5); out.addScaledVector(dir, -out.dot(dir)).normalize()
+    aim(arm, fore, from.clone().addScaledVector(dir, along).addScaledVector(out, off))
+    aim(fore, hand, to)
+    return hand
   }
   carry(what: 'waffle' | 'tea' | 'dimsum' | '') {
     const hand = this.body.getObjectByName('Bip01_R_Hand')
