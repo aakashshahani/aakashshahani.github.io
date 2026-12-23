@@ -38,6 +38,7 @@ TALK = {
     "photo": ("快啲影相啦！", WOMAN), "octopus": ("你張八達通增咗值未呀？", WOMAN), "dog": ("嗰隻狗仔好得意呀！", WOMAN2), "rush": ("趕時間呀，行快啲啦！", MAN2),
     "cold": ("冷氣好凍呀！", WOMAN), "fares": ("咩話？又加價呀？", MAN), "tired": ("好攰呀，想返屋企瞓覺。", MAN), "late": ("死啦，又遲到呀！", WOMAN2),
     "yumcha": ("聽日去飲茶囉！", MAN2), "goon": ("加油呀！", WOMAN2), "tea": ("我要凍檸茶，少甜。", WOMAN), "typhoon": ("八號風球，唔使返工啦！", MAN), "thanks": ("多謝晒！三個雪糕！", MAN2),
+    "neon": ("嘩，好多霓虹燈呀！", WOMAN2), "dingding": ("叮叮嚟喇！", WOMAN), "noodles": ("去食碗雲吞麵先啦！", MAN), "view": ("嘩，夜景好靚呀！", WOMAN), "windy": ("好大風呀！", MAN2), "breeze": ("海風好舒服呀！", WOMAN2),
 }
 
 # the two friends speak English
@@ -45,6 +46,8 @@ PALS = {
     "pal-late": ("There he is! Late again.", "am_michael"), "pal-minutes": ("We've been standing here for twenty minutes, man.", "am_michael"), "pal-stop": ("Wait, which stop is ours?", "am_michael"),
     "pal-icecream": ("You're buying the ice cream.", "am_puck"), "pal-jacket": ("Leather jacket? In this humidity?", "am_puck"), "pal-wake": ("Wake me up at the last stop.", "am_puck"),
     "pal-finally": ("Took you long enough. Thanks, man!", "am_michael"), "pal-best": ("Okay. You are the best.", "am_puck"),
+    "pal-tram": ("We should have taken a taxi.", "am_michael"), "pal-seats": ("Best seats in the city, man.", "am_michael"), "pal-view": ("Okay. This never gets old.", "am_michael"),
+    "pal-noodles": ("One bowl of noodles, and then we go.", "am_puck"), "pal-hair": ("My hair did not need this wind.", "am_puck"), "pal-carry": ("Next time, you are carrying me up here.", "am_puck"),
 }
 
 

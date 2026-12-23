@@ -1,26 +1,38 @@
 /** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
 
-type Where = 'harbour' | 'hall' | 'stop' | 'car'
+type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak'
 export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string }
 
 export const CHATTER: Line[] = [
   { id: 'dragon', yue: '嘩，條龍好靚呀！', en: 'Wow, look at that dragon!', woman: true, where: ['harbour'] },
-  { id: 'photo', yue: '快啲影相啦！', en: 'Quick, take a photo!', woman: true, where: ['harbour'] },
-  { id: 'eaten', yue: '食咗飯未呀？', en: 'Have you eaten yet?', woman: false, where: ['harbour', 'hall', 'stop'] },
-  { id: 'supper', yue: '收工未呀？一齊去食宵夜啦！', en: 'Off work yet? Let\u2019s get a late-night bite.', woman: false, where: ['harbour', 'stop'] },
+  { id: 'photo', yue: '快啲影相啦！', en: 'Quick, take a photo!', woman: true, where: ['harbour', 'peak', 'ferry'] },
+  { id: 'eaten', yue: '食咗飯未呀？', en: 'Have you eaten yet?', woman: false, where: ['harbour', 'hall', 'stop', 'night'] },
+  { id: 'supper', yue: '收工未呀？一齊去食宵夜啦！', en: 'Off work yet? Let\u2019s get a late-night bite.', woman: false, where: ['harbour', 'stop', 'night'] },
   { id: 'yumcha', yue: '聽日去飲茶囉！', en: 'Dim sum tomorrow!', woman: false, where: ['harbour', 'hall'] },
   { id: 'goon', yue: '加油呀！', en: 'Go, go, go!', woman: true, where: ['harbour', 'hall', 'stop'], running: true },
   { id: 'rush', yue: '趕時間呀，行快啲啦！', en: 'I\u2019m in a hurry, walk faster!', woman: false, where: ['hall', 'stop'] },
   { id: 'octopus', yue: '你張八達通增咗值未呀？', en: 'Did you top up your Octopus card?', woman: true, where: ['hall'] },
   { id: 'dog', yue: '嗰隻狗仔好得意呀！', en: 'That little dog is so cute!', woman: true, where: ['hall'] },
-  { id: 'excuse', yue: '唔該借借！', en: 'Excuse me, coming through!', woman: true, where: ['hall', 'stop', 'car'] },
+  { id: 'excuse', yue: '唔該借借！', en: 'Excuse me, coming through!', woman: true, where: ['hall', 'stop', 'car', 'night'] },
   { id: 'tea', yue: '我要凍檸茶，少甜。', en: 'Iced lemon tea, less sweet.', woman: true, where: ['stop', 'harbour'] },
   { id: 'late', yue: '死啦，又遲到呀！', en: 'Oh no, late again.', woman: true, where: ['stop', 'car'] },
   { id: 'cold', yue: '冷氣好凍呀！', en: 'This air con is freezing!', woman: true, where: ['car'] },
   { id: 'tired', yue: '好攰呀，想返屋企瞓覺。', en: 'So tired. I want to go home and sleep.', woman: false, where: ['car'] },
   { id: 'typhoon', yue: '八號風球，唔使返工啦！', en: 'Typhoon signal 8. No work today!', woman: false, where: ['car', 'stop'], at: 'highwater' },
   { id: 'fares', yue: '咩話？又加價呀？', en: 'What? The fares went up again?', woman: false, where: ['car', 'hall'] },
+  { id: 'neon', yue: '嘩，好多霓虹燈呀！', en: 'Wow, so many neon signs!', woman: true, where: ['night'] },
+  { id: 'dingding', yue: '叮叮嚟喇！', en: 'The tram is coming!', woman: true, where: ['night'] },
+  { id: 'noodles', yue: '去食碗雲吞麵先啦！', en: 'Let\u2019s get a bowl of wonton noodles first.', woman: false, where: ['night'] },
+  { id: 'view', yue: '嘩，夜景好靚呀！', en: 'Wow, the night view is beautiful!', woman: true, where: ['peak'] },
+  { id: 'windy', yue: '好大風呀！', en: 'It\u2019s so windy!', woman: false, where: ['peak', 'ferry'] },
+  { id: 'breeze', yue: '海風好舒服呀！', en: 'The sea breeze feels so good!', woman: true, where: ['ferry'] },
   // the two friends, in English
+  { id: 'pal-tram', by: 'f0', yue: '', en: 'We should have taken a taxi.', woman: false, where: ['night'] },
+  { id: 'pal-noodles', by: 'f1', yue: '', en: 'One bowl of noodles, and then we go.', woman: false, where: ['night'] },
+  { id: 'pal-seats', by: 'f0', yue: '', en: 'Best seats in the city, man.', woman: false, where: ['ferry'] },
+  { id: 'pal-hair', by: 'f1', yue: '', en: 'My hair did not need this wind.', woman: false, where: ['ferry'] },
+  { id: 'pal-view', by: 'f0', yue: '', en: 'Okay. This never gets old.', woman: false, where: ['peak'] },
+  { id: 'pal-carry', by: 'f1', yue: '', en: 'Next time, you are carrying me up here.', woman: false, where: ['peak'] },
   { id: 'pal-late', by: 'f0', yue: '', en: 'There he is! Late again.', woman: false, where: ['harbour'] },
   { id: 'pal-icecream', by: 'f1', yue: '', en: 'You\u2019re buying the ice cream.', woman: false, where: ['harbour'] },
   { id: 'pal-minutes', by: 'f0', yue: '', en: 'We\u2019ve been standing here for twenty minutes, man.', woman: false, where: ['hall'] },
