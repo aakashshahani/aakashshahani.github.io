@@ -1,11 +1,10 @@
 import * as THREE from 'three'
-import type { Engine } from './engine'
 import { sign } from './signs'
 
 /**
  * On the way to a project the ride starts to turn into it: an order book stands up like a skyline,
- * cards fall past the shops, taxi trips arc over the street, papers drift in the harbour, or the
- * water gets into the train. (For splatforge the picture itself breaks into splats: Engine.splat.)
+ * cards fall past the shops, taxi trips arc over the street, papers drift in the harbour. (For splatforge
+ * the picture itself breaks into splats, Engine.splat; for highwater there is a typhoon outside, Storm.)
  */
 
 const HASH = 'float h1( float p ) { p = fract( p * 0.1031 ); p *= p + 33.33; p *= p + p; return fract( p ); }\n'
@@ -26,28 +25,19 @@ export class Omens {
   root = new THREE.Group()
   private time: { value: number }
   private parts: Record<string, THREE.Object3D> = {}
-  private flood: THREE.Mesh
-  private level = { value: 0 }
-  private e: Engine
 
-  constructor(e: Engine, time: { value: number }) {
-    this.e = e
+  constructor(time: { value: number }) {
     this.time = time
     this.parts.tickforge = this.book()
     this.parts.pokersim = this.cards()
     this.parts.urbanflow = this.trips()
     this.parts.scholarlens = this.papers()
     for (const p of Object.values(this.parts)) { p.visible = false; p.traverse((o) => { o.frustumCulled = false }); this.root.add(p) }
-    this.flood = this.water()
   }
 
   show(id: string | null) {
     for (const [k, p] of Object.entries(this.parts)) p.visible = k === id
-    this.flood.visible = id === 'highwater'
-    this.level.value = 0
   }
-  /** How deep the water in the car is, in metres. */
-  fill(v: number) { this.level.value = v; this.flood.position.y = v }
 
   /** Buyers on one side, sellers on the other, the best prices in the middle. */
   private book() {
@@ -172,37 +162,5 @@ export class Omens {
         gl_FragColor = vec4( ( same > 0.5 ? vec3( 0.08, 1.0, 0.45 ) : vec3( 1.0, 0.10, 0.08 ) ) * a * show * ( 0.75 + 2.0 * run ), 1.0 ); }`,
     }))
     return new THREE.Group().add(sheets, threads)
-  }
-
-  /** The harbour, inside the car. */
-  private water() {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(26, 2.72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { t: this.time, level: this.level },
-      vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }',
-      fragmentShader: `uniform float t, level; varying vec3 w; ${HASH}
-        float h( vec2 p ) { return h1( p.x * 1.31 + p.y * 57.7 ); }
-        float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + vec2( 1, 1 ) ), f.x ), f.y ); }
-        float wave( vec2 p ) { return n( p * 2.1 + vec2( t * 0.9, t * 0.35 ) ) * 0.60 + n( p * 5.3 - vec2( t * 1.3, -t * 0.7 ) ) * 0.24 + n( p * 13.0 + t * 1.7 ) * 0.07 + 0.35 * sin( p.x * 1.1 - t * 2.1 ); }
-        void main() {
-          vec2 p = w.xz; float s = 0.02, a = wave( p ); vec2 g = vec2( wave( p + vec2( s, 0.0 ) ) - a, wave( p + vec2( 0.0, s ) ) - a ) / s;
-          vec3 N = normalize( vec3( -g.x * 0.065, 1.0, -g.y * 0.065 ) ), V = normalize( cameraPosition - w ), R = reflect( -V, N );
-          // what it mirrors: the windows' light on one side, the dark wall on the other, the ceiling's two strips
-          float up = max( R.y, 0.02 ); vec3 hit = w + R * ( 2.29 - w.y ) / up; float side = R.z > 0.0 ? ( -0.05 - w.z ) / R.z : ( w.z + 2.75 ) / -R.z; float y = w.y + R.y * side;
-          float bay = abs( fract( ( w.x + R.x * side ) / 6.0 + 0.5 ) - 0.5 ) * 6.0;
-          float glass = R.z > 0.0 ? smoothstep( 0.85, 0.95, y ) * smoothstep( 2.0, 1.9, y ) * step( min( abs( bay ), abs( bay - 3.0 ) ), 1.15 ) : 0.0;
-          float cz = min( abs( hit.z + 0.85 ), abs( hit.z + 2.35 ) ), strip = y > 2.29 ? smoothstep( 0.16, 0.05, cz ) : 0.0;
-          vec3 sky = vec3( 0.006, 0.030, 0.036 ) + vec3( 0.03, 0.22, 0.25 ) * glass + vec3( 0.05, 0.16, 0.18 ) * strip;
-          float F = 0.03 + 0.97 * pow( 1.0 - max( dot( N, V ), 0.0 ), 4.0 );
-          vec2 cp = p * 5.0 + g * 0.06; float ca = pow( 1.0 - abs( n( cp + t * 0.6 ) - n( cp * 1.27 - t * 0.5 + 9.0 ) ), 14.0 );
-          vec3 c = vec3( 0.002, 0.018, 0.022 ) + vec3( 0.02, 0.13, 0.13 ) * ca * 0.5; c = mix( c, sky, F ) + sky * 0.10;
-          float wall = min( abs( w.z + 0.05 ), abs( w.z + 2.75 ) ); c += vec3( 0.10, 0.22, 0.22 ) * smoothstep( 0.05, 0.0, wall ) * n( p * 9.0 + t ) * 0.5;
-          gl_FragColor = vec4( c, mix( 0.70, 0.95, F ) * smoothstep( 0.0, 0.06, level ) ); }`,
-    }))
-    m.position.set(0, 0, -1.4)
-    m.visible = false
-    m.renderOrder = 8
-    this.e.train.add(m)
-    this.e.floor.push(m)
-    return m
   }
 }

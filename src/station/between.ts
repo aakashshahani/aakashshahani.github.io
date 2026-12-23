@@ -2,11 +2,12 @@ import * as THREE from 'three'
 import type { Engine } from './engine'
 import { sign } from './signs'
 import { Omens } from './omens'
+import { Storm } from './storm'
 
 /**
  * What passes the train's windows between stations. Trains to the Island cross under Victoria
  * Harbour, so the water is there, with the city's light coming down through it and the harbour's
- * pink dolphins. Trains into Kowloon run under Nathan Road, so its shops, flats and old neon signs go by.
+ * pink dolphins. The last stop is on the open sea, in a typhoon. Trains into Kowloon run under Nathan Road, so its shops, flats and old neon signs go by.
  */
 
 const NOISE = `
@@ -44,6 +45,7 @@ export class Between {
   root = new THREE.Group()
   sea = new THREE.Group()
   neon = new THREE.Group()
+  storm = new Storm(NOISE)
   private time = { value: 0 }
   private pod: { m: THREE.Mesh; y: number; z: number; k: number }[] = []
   private signs: { m: THREE.Object3D; v: number }[] = []
@@ -60,8 +62,8 @@ export class Between {
     this.street()
     this.lamp.position.set(0, 2.0, 1.2)
     e.platform.add(this.lamp)
-    this.omens = new Omens(e, this.time)
-    this.root.add(this.sea, this.neon, this.omens.root)
+    this.omens = new Omens(this.time)
+    this.root.add(this.sea, this.neon, this.storm.root, this.omens.root)
     this.root.visible = false
     e.scene.add(this.root)
   }
@@ -242,12 +244,14 @@ export class Between {
   }
 
   /** Hide the platform and let the other place in. */
-  show(what: 'sea' | 'neon' | null, to = '') {
+  show(what: 'sea' | 'neon' | 'storm' | null, to = '') {
     this.omens.show(what && to)
     this.on = !!what
     this.root.visible = !!what
     this.sea.visible = what === 'sea'
     this.neon.visible = what === 'neon'
+    this.storm.root.visible = what === 'storm'
+    if (what === 'storm') this.storm.start()
     for (const c of this.e.platform.children) if (c !== this.e.train && c !== this.lamp && c.name !== 'man') c.visible = !what
     this.time.value = 0
     if (!what) this.lamp.intensity = 0
@@ -257,7 +261,8 @@ export class Between {
     if (!this.on) return
     this.time.value += dt
     const t = this.time.value
-    if (this.sea.visible) {
+    if (this.storm.root.visible) this.storm.step(dt, this.lamp)
+    else if (this.sea.visible) {
       this.pod.forEach(({ m, y, z, k }, i) => {
         const come = 1 - Math.exp(-Math.max(0, t - 0.3 - i * 0.3) * 1.3)
         m.position.set(-8 + come * (9.3 + [0, 1.9, -1.6, 1.2][i]) + Math.sin(t * 0.55 + k) * 0.9, y + Math.sin(t * 1.05 + k) * 0.32, z)
