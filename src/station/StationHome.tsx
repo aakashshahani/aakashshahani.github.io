@@ -22,6 +22,30 @@ import './station.css'
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras }
 
+/** How sharp to draw. When frames come slowly the picture is made a little coarser, and if that did not
+ * make them any quicker (the processor is what is slow, not the graphics card) it goes back. */
+class Sharpness {
+  private took: number[] = []
+  private before = 0
+  private was = 1
+  private least = 0.55
+  next(ms: number, scale: number) {
+    if (ms > 250) return scale // a pause, not a slow frame
+    if (this.took.push(ms) < 45) return scale
+    const mid = this.took.sort((a, b) => a - b)[22]
+    this.took = []
+    if (this.before) {
+      const helped = mid < this.before * 0.92
+      this.before = 0
+      if (!helped) { this.least = this.was; return this.was }
+    }
+    if (mid < 21 || scale <= this.least) return scale
+    this.before = mid
+    this.was = scale
+    return Math.max(this.least, scale - 0.15)
+  }
+}
+
 /** A click while something is moving hurries it along. */
 let hurry = 1
 /** On the Island side of the harbour. */
@@ -174,11 +198,13 @@ export default function StationHome() {
   // the project sits in the screen's frame from its first moment, before the next drawn frame
   useLayoutEffect(() => { const w = world.current; if (w && tv.current) pin(tv.current, w.e, rest.current) }, [stage, box, roam, at])
 
+  /** The first pictures of a new place take longest: draw them behind the curtain. */
+  const drawn = async () => { const e = world.current?.e; await e?.rest(); await e?.rest() }
   const cut = useCallback(async (change: () => void | Promise<void>) => {
     setDark(true)
     await wait(0.38)
     await change()
-    await wait(0.08)
+    await drawn()
     setDark(false)
   }, [])
 
@@ -349,7 +375,8 @@ export default function StationHome() {
     const e = engine(canvas.current!)
     if (!e) { to('flat'); return }
     if (localStorage.getItem('station-sound') !== 'off') sound.ready()
-    let alive = true, raf = 0, last = 0, slow = 0, frames = 0
+    let alive = true, raf = 0, last = 0, frames = 0
+    const sharp = new Sharpness()
     const dpr = Math.min(devicePixelRatio, 2)
     const size = () => {
       e.resize(innerWidth, innerHeight, dpr)
@@ -380,8 +407,8 @@ export default function StationHome() {
       e.render()
       if (tv.current) pin(tv.current, e, rest.current)
       if (!still && !quiet) {
-        slow = real > 21 ? slow + 1 : Math.max(0, slow - 1)
-        if (slow > 24 && e.scale > 0.55) { e.scale = Math.max(0.55, e.scale - 0.15); slow = 0; size() }
+        const k = sharp.next(real, e.scale)
+        if (k !== e.scale) { e.scale = k; size() }
       }
     }
     /** Things that happen because of where he is. */
@@ -796,7 +823,7 @@ export default function StationHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cut, place, to])
   /** The dark of a tunnel mouth, for a moment. */
-  const flash = async (change: () => Promise<void>) => { setDark(true); await wait(0.3); await change(); setDark(false) }
+  const flash = async (change: () => Promise<void>) => { setDark(true); await wait(0.3); await change(); await drawn(); setDark(false) }
 
   /** Walk him to the station without steering. */
   const goIn = useCallback(async () => {
