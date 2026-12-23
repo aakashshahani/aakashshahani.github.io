@@ -221,6 +221,7 @@ export class Engine {
   /** makes blurred reflections; kept, because its shaders take a while to build */
   private pm!: THREE.PMREMGenerator
   private envs = new Map<Room, THREE.Texture>()
+  private kept = new Map<Room, THREE.WebGLRenderTarget>()
   /** Someone who walks from room to room is lit by whichever one they are in. */
   private worn = new Map<THREE.MeshStandardMaterial, Room>()
   wear(mats: THREE.MeshStandardMaterial[], room: Room) {
@@ -238,14 +239,15 @@ export class Engine {
     cam.update(this.renderer, this.scene)
     this.renderer.toneMapping = tm
     const pm = this.pm
-    const env = pm.fromCubemap(rt.texture).texture
+    const made = pm.fromCubemap(rt.texture), env = made.texture
     for (const m of apply) {
       if (!(m instanceof THREE.MeshStandardMaterial)) continue
       if (!m.envMap) m.needsUpdate = true
       m.envMap = env
     }
-    const old = this.envs.get(room)
+    const old = this.kept.get(room)
     this.envs.set(room, env)
+    this.kept.set(room, made)
     // the old picture is thrown away, so everyone lit by it needs the new one
     for (const [m, r] of this.worn) if (r === room) m.envMap = env
     old?.dispose()

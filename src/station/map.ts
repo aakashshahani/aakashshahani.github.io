@@ -30,11 +30,11 @@ export const PATHS: Record<LineId, string> = {
 const INK = '#1d2023'
 const esc = (s: string) => s.replace(/&/g, '&amp;')
 
-export function mapSvg({ here, live = false, visited = new Set<string>(), fonts = '' }: { here?: string; live?: boolean; visited?: Set<string>; fonts?: string }) {
+export function mapSvg({ here, live = false, still = false, visited = new Set<string>(), fonts = '' }: { here?: string; live?: boolean; still?: boolean; visited?: Set<string>; fonts?: string }) {
   const lines = Object.values(LINES)
     .map((l) => `<path d="${PATHS[l.id]}" fill="none" stroke="${l.color}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`)
     .join('')
-  const trains = live
+  const trains = live && !still
     ? Object.values(LINES)
         .map((l, i) => `<g class="mv"><rect x="-20" y="-6" width="40" height="12" rx="5" fill="#fff" stroke="${l.color}" stroke-width="3"/><animateMotion dur="${9 + i * 1.7}s" begin="${-i * 2.3}s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;1;0;0" keyTimes="0;.46;.5;.96;1" calcMode="linear" path="${PATHS[l.id]}"/></g>`)
         .join('')
@@ -49,7 +49,7 @@ export function mapSvg({ here, live = false, visited = new Set<string>(), fonts 
     const c = LINES[s.line].color
     if (s === START) return `<circle cx="${x}" cy="${y}" r="15" fill="${INK}" stroke="#fff" stroke-width="5"/><circle cx="${x}" cy="${y}" r="25" fill="none" stroke="${INK}" stroke-width="3.5" class="pulse"/><text x="${x + 40}" y="${y + 9}" font-family="StationSans,sans-serif" font-weight="600" font-size="27" fill="${INK}">You are here</text>`
     const seen = visited.has(s.id) ? `<path d="M${x - 8} ${y}l6 6 10-11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : ''
-    const attrs = live ? `class="stop" data-id="${s.id}" role="button" tabindex="0" aria-label="${esc(s.project)}"` : ''
+    const attrs = live ? `class="stop" data-id="${s.id}" role="button" tabindex="0" aria-label="${esc(s.project)}, ${esc(s.what)}"` : ''
     const hit = side === 'w' ? [x - 375, y - 46, 410, 92] : side === 'n' ? [x - 165, y - 122, 330, 157] : [x - 165, y - 34, 330, 146]
     return `<g ${attrs}><rect x="${hit[0]}" y="${hit[1]}" width="${hit[2]}" height="${hit[3]}" rx="14" class="hit" fill="#fff" fill-opacity="0"/><circle cx="${x}" cy="${y}" r="17" fill="${c}" stroke="#fff" stroke-width="5"/><circle cx="${x}" cy="${y}" r="20" fill="none" stroke="${INK}" stroke-width="2.5"/>${seen}${name(x, y, side, s.project, s.what)}${s.id === here ? `<circle cx="${x}" cy="${y}" r="32" fill="none" stroke="${INK}" stroke-width="4" class="pulse"/>` : ''}</g>`
   }).join('')

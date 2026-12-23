@@ -202,9 +202,10 @@ export class Extras {
     this.wall.needsUpdate = this.name.needsUpdate = true
   }
   /** The film runs only while someone is out there to see it. */
+  still = false // for people who asked for less movement
   private roll(v: boolean) {
     const f = this.film
-    if (!f || f.paused !== v) return
+    if (!f || this.still || f.paused !== v) return
     if (v) void f.play().catch(() => {}); else f.pause()
   }
 

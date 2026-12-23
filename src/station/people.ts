@@ -357,7 +357,7 @@ export class Walker extends Person {
   /** Move, sliding along whatever is in the way. */
   private go(by: number) {
     if (by <= 0) return
-    const p = this.pos, a = this.move.heading
+    const p = this.pos, a = this.move.heading, x0 = p.x, z0 = p.z
     let nx = p.x + Math.sin(a) * by, nz = p.z + Math.cos(a) * by
     const guided = this.path.length > 0 && !this.careful
     if (!guided) for (const o of this.others) {
@@ -370,6 +370,8 @@ export class Walker extends Person {
     else if (ok(nx, p.z)) p.x = nx
     else if (ok(p.x, nz)) p.z = nz
     else { this.move.speed *= 0.8; if (this.path.length) this.stop() }
+    // sent somewhere he cannot get to, he stands at the rail rather than walking on the spot
+    if (this.careful && this.path.length && Math.hypot(p.x - x0, p.z - z0) < by * 0.2) this.stop()
   }
 
   /** The camera is on a loose string: it trails him and swings round behind him, unless it is being turned by hand. */
