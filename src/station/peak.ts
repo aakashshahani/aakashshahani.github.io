@@ -778,8 +778,8 @@ export class Peak {
   /** The hillside falling away under the terrace: the crowns of trees, edged by the light of the city beyond them. */
   private wood() {
     const r = dice(11), spot: number[] = [], size: number[] = []
-    for (let i = 0; i < 9000 && spot.length < 1500 * 3; i++) {
-      const a = (r() - 0.5) * (i % 5 ? 3.7 : 6.28), d = 9 + 330 * r() ** 1.7, x = Math.sin(a) * d, z = -Math.cos(a) * d, s = (2.7 + r() * 2.9) * (0.75 + d / 160)
+    for (let i = 0; i < 9000 && spot.length < 1650 * 3; i++) {
+      const back = i % 4 === 0, a = back ? Math.PI + (r() - 0.5) * 2.7 : (r() - 0.5) * 3.8, d = back ? 12 + 110 * r() ** 1.3 : 9 + 330 * r() ** 1.7, x = Math.sin(a) * d, z = -Math.cos(a) * d, s = (2.7 + r() * 2.9) * (0.75 + d / 160)
       if ((Math.abs(x) < 10.6 + s && z > -4.6 - s * 0.6 && z < 13 + s)) continue
       const y = lift(x, z); if (y > SEA + 60) continue
       spot.push(x, y + s * 0.15, z); size.push(s * (0.8 + r() * 0.5), s * (0.75 + r() * 0.5), r() * 6.28)
@@ -795,7 +795,7 @@ export class Peak {
       fragmentShader: `varying vec3 w, q, k; ${HASH}
         void main() {
           vec3 N = normalize( normalize( k ) + 0.9 * vec3( n( q.xz * 0.9 ) - 0.5, 0.0, n( q.zx * 0.9 + 7.0 ) - 0.5 ) ), V = normalize( cameraPosition - w ); float d = length( cameraPosition - w );
-          vec2 p = q.xz * 2.3 + q.y * vec2( 1.9, -1.6 ); float a = n( p ), b = n( p * 2.7 + 5.0 ), leaf = a * 0.6 + b * 0.4;
+          vec3 f = abs( normalize( k ) ); vec2 p = ( f.y > f.x && f.y > f.z ? q.xz : f.x > f.z ? q.zy : q.xy ) * 2.3 + 0.7 * n( q.xz * 1.7 + q.y ); float a = n( p ), b = n( p * 2.7 + 5.0 ), leaf = a * 0.6 + b * 0.4;
           float close = smoothstep( 60.0, 12.0, d ); leaf = mix( leaf, a * 0.25 + n( p * 5.3 ) * 0.4 + n( p * 11.0 + 3.0 ) * 0.35, close );
           if ( dot( N, V ) < 0.55 * leaf - 0.02 ) discard; // a ragged edge
           float edge = pow( 1.0 - max( 0.0, dot( N, V ) ), 2.0 );
@@ -931,9 +931,9 @@ export class Peak {
         add(dull, new THREE.BoxGeometry(l + 0.1, 0.3, 0.2).rotateY(t).translate((x + x2) / 2, Y + 2.8, (z + z2) / 2), '#c9c5b8')
         if (i !== 5 && i !== 1) { for (const y of [0.45, 1.0]) add(dull, new THREE.BoxGeometry(l, 0.06, 0.07).rotateY(t).translate((x + x2) / 2, Y + y, (z + z2) / 2), GREEN, 2); for (let k = 1; k < 9; k++) add(dull, new THREE.BoxGeometry(0.035, 0.5, 0.035).translate(x + ((x2 - x) * k) / 9, Y + 0.72, z + ((z2 - z) * k) / 9), GREEN, 2) }
         // ribs down the tiled roof
-        const c = Math.cos(a), s = Math.sin(a), rib = new THREE.CylinderGeometry(0.05, 0.07, 3.4, 6).rotateZ(Math.PI / 2 - 0.42).rotateY(-a); add(dull, rib.translate(X + c * 1.55, Y + 3.62, Z + s * 1.55), '#2f6a50')
+        const c = Math.cos(a), s = Math.sin(a), rib = new THREE.CylinderGeometry(0.05, 0.07, 3.4, 6).rotateZ(Math.PI / 2 - 0.42).rotateY(-a); add(dull, rib.translate(X + c * 1.55, Y + 3.62, Z + s * 1.55), '#8fd8b8')
       }
-      add(dull, new THREE.CylinderGeometry(0.1, R + 0.75, 1.42, 8, 6).rotateY(Math.PI / 8).translate(X, Y + 3.65, Z), '#225440'); add(dull, new THREE.CylinderGeometry(R + 0.75, R + 0.75, 0.08, 8).rotateY(Math.PI / 8).translate(X, Y + 2.95, Z), '#d4d0c4')
+      add(dull, new THREE.CylinderGeometry(0.1, R + 0.75, 1.42, 8, 6).rotateY(Math.PI / 8).translate(X, Y + 3.65, Z), '#5fb592'); add(dull, new THREE.CylinderGeometry(R + 0.75, R + 0.75, 0.08, 8).rotateY(Math.PI / 8).translate(X, Y + 2.95, Z), '#d4d0c4')
       add(dull, new THREE.SphereGeometry(0.17, 14, 10).translate(X, Y + 4.5, Z), '#c9c5b8')
       add(glow, new THREE.CylinderGeometry(R - 0.1, R - 0.1, 0.02, 8).rotateY(Math.PI / 8).translate(X, Y + 2.9, Z), '#ffb35c', 0.34); add(glow, new THREE.SphereGeometry(0.13, 14, 10).translate(X, Y + 2.72, Z), '#ffe0ac', 3.5)
       // the path, and steps up to it through the gap in the wall
