@@ -163,7 +163,23 @@ export class Person {
     hand.add(p)
     return this
   }
+  private cornet: THREE.Object3D | null = null
+  /** A soft ice cream in the right hand, kept upright. */
+  cone() {
+    const hand = this.body.getObjectByName('Bip01_R_Hand')
+    if (!hand || this.cornet) return this
+    const g = new THREE.Group()
+    const mat = (c: string, r: number, glow = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: c, emissiveIntensity: glow })
+    g.add(new THREE.Mesh(new THREE.ConeGeometry(2.7, 11, 14).rotateX(Math.PI).translate(0, 1, 0), mat('#c98a43', 0.8, 0.05)))
+    for (let i = 0; i < 4; i++) g.add(new THREE.Mesh(new THREE.TorusGeometry(2.3 - i * 0.6, 1.35 - i * 0.18, 8, 16).rotateX(Math.PI / 2 + 0.12).translate(0, 7.2 + i * 1.7, 0), mat('#fff3de', 0.45, 0.16)))
+    g.traverse((o) => { o.frustumCulled = false })
+    g.position.set(9, 3.5, 0)
+    hand.add(g)
+    this.cornet = g
+    return this
+  }
   place() {
+    if (this.cornet) this.cornet.parent!.getWorldQuaternion(this.cornet.quaternion).invert()
     const m = this.move
     this.root.position.copy(m.pos)
     this.root.rotation.set(0, m.heading, 0)
@@ -467,7 +483,7 @@ export class Crowd {
   }
 }
 
-interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean }
+interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean; treat?: () => void }
 
 /** The passengers' twins, up and about in the other rooms: each has a round of places to be, walks between
  * them the way he does, and stops to look at something or answer a message. */
@@ -516,6 +532,11 @@ export class Passers {
           if (d < (halt ? 0.12 : 0.6)) {
             if (halt) {
               p.left = secs ?? 6
+              if (p.treat) { // got there: a cornet each, and thanks
+                p.still = true; p.stops = [[x, z, 'stand', 0, face]]; p.i = 0; p.left = 0; p.met = true
+                p.who.cone(); m.rest('idle', 'text'); p.treat(); p.treat = undefined
+                continue
+              }
               if (act === 'text') m.rest(p.who.woman ? 'ftext' : 'text')
               if (act === 'call' && !p.who.woman) m.rest('call')
               if (act === 'look') m.gesture(p.who.woman ? 'fidle' : 'look')
@@ -537,7 +558,7 @@ export class Passers {
         m.gesture(p.does[Math.floor(Math.random() * p.does.length)])
         p.next = 8 + Math.random() * 10
       }
-      if (p.friend) { // they know him: a wave as he comes up, and they turn to him while he is there
+      if (p.friend && p.still) { // they know him: a wave as he comes up, and they turn to him while he is there
         if (away < 3.4) {
           aim = Math.atan2(man.pos.x - m.pos.x, man.pos.z - m.pos.z)
           if (!p.met) { p.met = true; m.gesture('wave'); p.next = 7 }

@@ -16,7 +16,7 @@ import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
 import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
-import { Chatter, type Line } from './chatter'
+import { Chatter, TREAT, type Line } from './chatter'
 import './station.css'
 
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
@@ -157,6 +157,10 @@ export default function StationHome() {
   const [roam, setRoam] = useState(false) // walking about in the train
   const [walked, setWalked] = useState(false)
   const [opening, setOpening] = useState(false) // the first look at the city, before you can walk
+  /** at the ice cream van's hatch, and whether the round has been bought */
+  const [van, setVan] = useState(false)
+  const [treated, setTreated] = useState(false)
+  const treat = useRef(() => {})
   /** which button was pressed before there was anything to walk into */
   const [asked, setAsked] = useState<'in' | 'map' | null>(null)
   /** the first view, as a picture, until the real one is there. A link to one project skips the harbour */
@@ -423,9 +427,35 @@ export default function StationHome() {
       }
     }
     /** Things that happen because of where he is. */
-    let greeted = false
+    let greeted = false, atVan = false
     const chatter = new Chatter()
     let speaker: { x: number; z: number } | null = null, until = 0
+    const say = (line: Line, from: { x: number; z: number }) => {
+      speaker = from
+      until = 3.8
+      setTalk(line)
+      const side = new THREE.Vector3(from.x, 1.6, from.z).applyMatrix4(e.camera.matrixWorldInverse).x
+      void sound.talk(line.id, Math.max(-1, Math.min(1, side / 2)))
+    }
+    /** Three ice creams: the friends hear the word and come running. */
+    treat.current = () => {
+      const all = world.current?.out?.all
+      if (!all) return
+      chatter.done.add('pal-icecream').add('pal-late')
+      sound.tap()
+      let thanked = 0
+      const seller = all.find((q) => q.stops[0][1] > 7)!
+      seller.who.move.gesture('talk')
+      say(TREAT.thanks, seller.who.move.pos)
+      all.filter((q) => q.friend).forEach((q, i) => {
+        q.still = false
+        q.pace = 2.5 - i * 0.25
+        q.i = 0
+        q.stops = i ? [[7.75, 4.95, 'stand', 1, 1.2]] : [[10.5, 5.1, 'stand', 1, -1.2]]
+        // one at a time
+        q.treat = () => { const line = TREAT[i ? 'pal-best' : 'pal-finally'], turn = thanked++; setTimeout(() => { if (stageNow.current === 'harbour') say(line, q.who.move.pos) }, Math.max(0, speaker ? until : 0) * 1000 + turn * 4100 + 250) }
+      })
+    }
     const chat = (w: World, dt: number) => {
       const { man } = w, r = w.e.room_, car = r === 'platform' && man.pos.z < -0.3
       if (speaker && (until -= dt) < 0) { speaker = null; setTalk(null) }
@@ -440,15 +470,13 @@ export default function StationHome() {
       if (!all) return
       const got = chatter.step(dt, { x: man.pos.x, z: man.pos.z, running: man.speed > 2.2 }, all.map(({ who }) => ({ who, pos: who.move.pos, woman: who.woman })), r === 'harbour' || r === 'hall' ? r : car ? 'car' : 'stop', w.plat?.station?.id ?? '')
       if (!got) return
-      speaker = got.by.pos
-      until = 3.8
-      setTalk(got.line)
-      const side = new THREE.Vector3(speaker.x, 1.6, speaker.z).applyMatrix4(e.camera.matrixWorldInverse).x
-      void sound.talk(got.line.id, Math.max(-1, Math.min(1, side / 2)))
+      say(got.line, got.by.pos)
     }
     const watch = (w: World) => {
       const { man } = w, s = stageNow.current, p = man.pos
       if (s === 'harbour' && p.x < STAIR - 1.6) void enter()
+      const hatch = s === 'harbour' && !!w.out && Math.hypot(p.x - 9.1, p.z - 5.4) < 2.9
+      if (hatch !== atVan) { atVan = hatch; setVan(hatch) }
       if (s === 'hall') {
         const lane = Math.round(p.x / 0.88) + 2
         if (lane > 0 && lane < 5 && gate.current < 0 && ((p.z < 4.3 && p.z > 3.3 && Math.cos(man.heading) < -0.4) || (p.z > 1.2 && p.z < 1.95 && Math.cos(man.heading) > 0.4))) void open(lane)
@@ -935,6 +963,7 @@ export default function StationHome() {
           <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Tap in' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
         </div>
       )}
+      {van && !treated && stage === 'harbour' && <button className="st-treat" onClick={() => { setTreated(true); treat.current() }}>Buy your friends an ice cream</button>}
       {tag && stage === 'harbour' && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
       {talk && <p ref={bubble} key={talk.id} className="st-talk">{talk.yue && <b lang="zh-Hant">{talk.yue}</b>}{talk.en}</p>}
       {says && <p className="st-says" role="status">{says}</p>}

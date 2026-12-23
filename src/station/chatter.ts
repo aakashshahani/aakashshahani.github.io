@@ -28,6 +28,12 @@ export const CHATTER: Line[] = [
   { id: 'pal-stop', by: 'f0', yue: '', en: 'Wait, which stop is ours?', woman: false, where: ['car'] },
   { id: 'pal-wake', by: 'f1', yue: '', en: 'Wake me up at the last stop.', woman: false, where: ['car'] },
 ]
+/** What is said over the ice creams. */
+export const TREAT: Record<'thanks' | 'pal-finally' | 'pal-best', Line> = {
+  thanks: { id: 'thanks', yue: '多謝晒！三個雪糕！', en: 'Many thanks! Three ice creams!', woman: false, where: [] },
+  'pal-finally': { id: 'pal-finally', yue: '', en: 'Took you long enough. Thanks, man!', woman: false, where: [] },
+  'pal-best': { id: 'pal-best', yue: '', en: 'Okay. You are the best.', woman: false, where: [] },
+}
 
 interface Body { x: number; z: number }
 /** Decides who speaks, and when: one person at a time, nobody twice in a row, no line again until the rest are used. */
@@ -36,6 +42,8 @@ export class Chatter {
   private said: string[] = []
   private spoke = new Map<object, number>()
   private now = 0
+  /** lines that no longer make sense */
+  done = new Set<string>()
 
   step(dt: number, him: Body & { running: boolean }, people: { who: { file: string }; pos: Body; woman: boolean }[], where: Where, stop: string) {
     this.now += dt
@@ -46,7 +54,7 @@ export class Chatter {
       if (d < near && this.now - (this.spoke.get(p.who) ?? -99) > 24) { near = d; best = p }
     }
     if (!best) return null
-    const fits = CHATTER.filter((l) => (l.by ? l.by === best.who.file : !best.who.file.startsWith('f') && l.woman === best.woman) && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop))
+    const fits = CHATTER.filter((l) => !this.done.has(l.id) && (l.by ? l.by === best.who.file : !best.who.file.startsWith('f') && l.woman === best.woman) && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop))
     if (!fits.length) return null
     const fresh = fits.filter((l) => !this.said.includes(l.id))
     const pool = fresh.length ? fresh : fits.filter((l) => l.id !== this.said.at(-1))

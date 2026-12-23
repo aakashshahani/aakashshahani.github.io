@@ -29,6 +29,8 @@
 .st-go button:hover { background: #ffd587; }
 .st-go .map { padding: 0 20px; background: #2b3850; color: #fff !important; font-size: 18px !important; font-weight: 600 !important; }
 .st-go .map:hover { background: #3a4a68; }
+.st-treat { position: absolute; left: 50%; bottom: 128px; z-index: 20; transform: translateX(-50%); height: 50px; padding: 0 22px; border: 0; border-radius: 4px; background: #fff !important; color: #b3161c !important; font-size: 19px !important; font-weight: 700 !important; white-space: nowrap; box-shadow: 0 8px 26px rgb(0 0 0 / .4); }
+.st-treat:hover { background: #ffe9ea !important; }
 .st-who { position: absolute; left: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 11; color: #fff; text-shadow: 0 1px 14px rgb(0 0 0 / .75); pointer-events: none; }
 .st-who p { margin: 0; font-size: 21px; line-height: 1.35; }
 .st-who p:first-child { font-size: clamp(34px, 3.6vw, 54px); font-weight: 600; line-height: 1.1; }
