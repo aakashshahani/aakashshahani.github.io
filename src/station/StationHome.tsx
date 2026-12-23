@@ -331,17 +331,17 @@ export default function StationHome() {
         raf = requestAnimationFrame(loop)
         const id = location.hash.slice(1)
         if (byId(id)) { await inside.current; void ride(id); return }
-        e.pose(calm.current ? () => man.shot() : POSES.city)
+        e.pose(calm.current ? () => man.shot() : POSES.causeway)
         setDark(false)
         if (!calm.current) {
-          // the city first; its windows come on and spell a name; then him, watching
+          // the city first, as the drones lift off; then him, watching
           to('moving')
           await wait(0.6)
           harbour.drones.start()
-          await during(3.4, (k) => harbour.write(k * 1.15))
-          await wait(0.5)
-          await e.go(() => man.shot(), 3.4)
-        } else { harbour.write(1.15); harbour.drones.draw(45) }
+          await e.go(POSES.city, 5.2)
+          await wait(0.9)
+          await e.go(() => man.shot(), 3)
+        } else harbour.drones.draw(45)
         if (alive) to('harbour')
       } catch (err) {
         console.error(err)

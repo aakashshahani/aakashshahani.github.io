@@ -2,15 +2,19 @@ import * as THREE from 'three'
 import type { Engine } from './engine'
 import { sign } from './signs'
 import { Drones } from './drones'
+import { landmarks } from './landmarks'
 
 /**
  * Victoria Harbour at night from the promenade at Tsim Sha Tsui East, looking south.
- * Towers stand where they really stand and are as tall as they really are (metres). -z is south,
+ * Towers stand in their real directions and are as tall as they really are (metres). -z is south,
  * so +x is west. Everything is drawn here: no photographs.
  */
 
 const HERE = { lat: 22.293, lon: 114.175 }
-const at = (lat: number, lon: number): [number, number] => [(HERE.lon - lon) * 102900, (lat - HERE.lat) * 111000]
+/** The far shore stands closer than it is, as a longer lens would show it: true heights and true
+ * directions, two thirds of the distance. */
+const NEAR = 0.68
+const at = (lat: number, lon: number): [number, number] => [(HERE.lon - lon) * 102900 * NEAR, (lat - HERE.lat) * 111000 * NEAR]
 
 /** Small numbers from a seed, the same on every visit. */
 function dice(seed: number) {
@@ -20,8 +24,8 @@ function dice(seed: number) {
 const HAZE = new THREE.Color('#1a1a26')
 
 /** Lit windows, floor by floor: some offices dark, some warm, some cool, whole floors left on. */
-const towerMaterial = (name: { value: THREE.Texture }, reveal: { value: number }, time: { value: number }) => new THREE.ShaderMaterial({
-  uniforms: { uHaze: { value: HAZE }, uName: name, uReveal: reveal, uTime: time },
+const towerMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { uHaze: { value: HAZE } },
   vertexShader: `
     attribute vec4 look; attribute vec3 tint;
     varying vec3 vP; flat varying vec3 vN; flat varying vec4 vLook; flat varying vec3 vTint; varying vec3 vW; flat varying float vH;
@@ -32,7 +36,7 @@ const towerMaterial = (name: { value: THREE.Texture }, reveal: { value: number }
       gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: `
-    uniform vec3 uHaze; uniform sampler2D uName; uniform float uReveal, uTime;
+    uniform vec3 uHaze;
     varying vec3 vP; flat varying vec3 vN; flat varying vec4 vLook; flat varying vec3 vTint; varying vec3 vW; flat varying float vH;
     float h( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
     void main() {
@@ -58,22 +62,10 @@ const towerMaterial = (name: { value: THREE.Texture }, reveal: { value: number }
         if ( wash > 0.8 ) c += mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.6, 0.78, 1.0 ), step( 0.9, wash ) ) * 0.16 * exp( -( vH - vP.y ) / 34.0 );
         // and along the water many are floodlit whole: bright walls, ribbed by their floors, brighter from the foot or the crown
         float flood = fract( vLook.x * 53.3 );
-        if ( flood > 0.80 && far < 1750.0 ) {
+        if ( flood > 0.80 && far < 1250.0 ) {
           vec3 tone = flood > 0.95 ? vec3( 0.50, 0.72, 1.0 ) : flood > 0.88 ? vec3( 0.92, 0.96, 1.0 ) : vec3( 1.0, 0.80, 0.54 );
           float rib = mix( 0.45 + 0.55 * step( 0.38, f.y ), 0.79, clamp( px.y * 1.4 - 0.2, 0.0, 1.0 ) ), up = vP.y / vH;
           c += tone * rib * ( 0.06 + 0.26 * ( fract( flood * 91.0 ) > 0.5 ? up * up : exp( -up * 2.4 ) ) ) * ( abs( vN.z ) > 0.5 ? 1.0 : 0.45 ) * ( 0.75 + 0.25 * r );
-        }
-        // the name, in windows left on
-        vec2 q = vec2( vW.x / -vW.z, ( vW.y - 1.6 ) / -vW.z );
-        vec2 u = vec2( ( atan( q.x ) - 0.13 ) / 0.58, ( vW.y - 1.6 ) / length( vW.xz ) );
-        u.y = ( u.y - 0.022 ) / 0.060;
-        if ( uReveal > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0 ) {
-          vec2 wg = vec2( along, vP.y ) / vec2( 4.6, 5.4 ), wf = fract( wg ), wp = fwidth( wg );
-          vec2 wi = smoothstep( vec2( 0.13, 0.16 ) - wp, vec2( 0.13, 0.16 ) + wp, wf ) * smoothstep( vec2( 0.13, 0.16 ) - wp, vec2( 0.13, 0.16 ) + wp, 1.0 - wf );
-          float big = wi.x * wi.y;
-          float ink = texture2D( uName, u ).r * smoothstep( u.x * 0.8, u.x * 0.8 + 0.2, uReveal );
-          c = mix( c, c * 0.15 + vec3( 1.0, 0.80, 0.46 ) * ( big * 0.9 + 0.04 ) * 3.1 * ( 0.4 + 0.9 * h( floor( wg ) + 5.0 ) ), ink );
-          c *= 1.0 - 0.45 * uReveal * ( 1.0 - ink );
         }
       } else c += vec3( 0.012 );
       float air = 1.0 - exp( -far / 5200.0 );
@@ -127,7 +119,6 @@ const rooms = (w: number, h: number, shop: boolean) => new THREE.ShaderMaterial(
 export class Harbour {
   root = new THREE.Group()
   private time = { value: 0 }
-  private reveal = { value: 0 }
   drones = new Drones()
   private ferry = new THREE.Group()
   private junk = new THREE.Group()
@@ -175,64 +166,13 @@ export class Harbour {
 
   private city() {
     const r = dice(7)
-    // Central Plaza: a three-sided tower with gold corners, a glass crown and a mast
-    {
-      const [x, z] = at(22.2799, 114.1736)
-      this.box(x, z, 46, 40, 0, 292, { lit: 0.42, cool: 0.2, bay: 2.8, tint: '#665a3a' })
-      this.box(x, z, 34, 30, 292, 309, { lit: 0.95, cool: 0.2 })
-      this.box(x, z, 20, 18, 309, 322, { lit: 0.9, cool: 0.9 })
-      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) this.line([x + s * (20 - i * 1.6), 60, z + 21], [x + s * (20 - i * 1.6), 262, z + 21], '#ffb52e', 1.5)
-      this.line([x, 322, z], [x, 374, z], '#cfd8ff', 2)
-      for (let i = 0; i < 4; i++) this.line([x - 2.5, 326 + i * 8, z], [x + 2.5, 326 + i * 8, z], '#ff5fa0', 2.4)
-      this.glow.push({ x, y: 300, z: z + 6, w: 190, h: 190, c: new THREE.Color('#ffb35a').multiplyScalar(0.5) })
-    }
-    // Bank of China: four shafts of different heights, edged and crossed in white
-    {
-      const [x, z] = at(22.2793, 114.1614), s = 26
-      const shafts: [number, number, number][] = [[-1, 1, 118], [1, 1, 178], [-1, -1, 240], [1, -1, 305]]
-      for (const [a, b, h] of shafts) this.box(x + (a * s) / 2, z + (b * s) / 2, s, s, 0, h, { lit: 0.2, cool: 0.9, bay: 2.6, tint: '#3a4660' })
-      const f = z + s + 1
-      const X = (x0: number, x1: number, y0: number, y1: number, zz: number) => {
-        this.line([x0, y0, zz], [x1, y1, zz], '#eef4ff', 1.7); this.line([x1, y0, zz], [x0, y1, zz], '#eef4ff', 1.7)
-        this.line([x0, y0, zz], [x0, y1, zz], '#eef4ff', 1.9); this.line([x1, y0, zz], [x1, y1, zz], '#eef4ff', 1.9)
-      }
-      for (const y of [18, 70]) X(x - s, x + s, y, y + 52, f)
-      X(x, x + s, 122, 178, f); X(x - s, x, 122, 178, f - s); X(x - s, x, 178, 240, f - s); X(x, x + s, 178, 240, f - s); X(x, x + s, 240, 305, f - s)
-      this.line([x + 8, 305, z - 12], [x + 8, 367, z - 12], '#ffffff', 2); this.line([x + 17, 305, z - 12], [x + 17, 367, z - 12], '#ffffff', 2)
-      this.glow.push({ x, y: 180, z: f + 10, w: 200, h: 330, c: new THREE.Color('#bcd0ff').multiplyScalar(0.28) })
-    }
-    // Two IFC: stepping in as it rises, washed in white, with claws at the top. One IFC beside it.
-    {
-      const [x, z] = at(22.2851, 114.1592)
-      for (const [w, y0, y1] of [[57, 0, 150], [54, 150, 250], [50, 250, 330], [45, 330, 378], [38, 378, 398]]) this.box(x, z, w, w, y0, y1, { lit: 0.72, cool: 0.75, bay: 2.4, tint: '#8a93a8' })
-      for (let i = 0; i < 9; i++) { const u = (i - 4) / 4; this.line([x + u * 21, 384, z + 20], [x + u * 13, 412 - u * u * 8, z + 12], '#ffffff', 3) }
-      for (const s of [-1, 1]) this.line([x + s * 28.6, 6, z + 28.6], [x + s * 27, 250, z + 27], '#dfe8ff', 0.8)
-      this.glow.push({ x, y: 392, z: z + 6, w: 260, h: 210, c: new THREE.Color('#e8efff').multiplyScalar(0.8) })
-      const [a, b] = at(22.2846, 114.1578)
-      this.box(a, b, 44, 40, 0, 188, { lit: 0.7, cool: 0.8, bay: 2.4, tint: '#8a93a8' }); this.box(a, b, 32, 30, 188, 210, { lit: 0.95, cool: 0.9 })
-    }
-    // The Center: a star-shaped shaft of coloured bars
-    {
-      const [x, z] = at(22.2846, 114.1547)
-      this.box(x, z, 44, 44, 0, 292, { lit: 0.25, cool: 0.9 }); this.box(x, z, 44, 44, 0, 290, { turn: Math.PI / 4, lit: 0.2, cool: 0.9 })
-      for (let i = 0; i < 46; i++) { const c = new THREE.Color().setHSL(0.56 + 0.2 * Math.sin(i * 0.11), 0.95, 0.5); this.line([x - 25, 60 + i * 5, z + 31], [x + 25, 60 + i * 5, z + 31], `#${c.getHexString()}`, 1.1) }
-      this.line([x, 292, z], [x, 346, z], '#8fd0ff', 2)
-      this.glow.push({ x, y: 230, z: z + 6, w: 170, h: 330, c: new THREE.Color('#3f7bff').multiplyScalar(0.4) })
-    }
-    // Cheung Kong Center: a plain block with a grid of small lights
-    { const [x, z] = at(22.2795, 114.1602); this.box(x, z, 47, 47, 0, 283, { lit: 0.62, cool: 0.55, bay: 4.6, tint: '#59606e' }); this.roofSign(x, 287, z + 24, 40, 5, '#dfe8ff') }
-    // HSBC: steel masts and hangers, with lit bands
-    {
-      const [x, z] = at(22.28, 114.1594)
-      this.box(x, z, 55, 60, 0, 179, { lit: 0.5, cool: 0.8, tint: '#7a808c' })
-      for (const y of [44, 78, 112, 146, 172]) { this.line([x - 28, y, z + 31], [x, y - 13, z + 31], '#ff4a4a', 1.6); this.line([x + 28, y, z + 31], [x, y - 13, z + 31], '#ffffff', 1.6); this.line([x - 28, y, z + 31], [x + 28, y, z + 31], '#ffffff', 1.4) }
-    }
-    // Jardine House, Exchange Square, Lippo Centre, Hopewell Centre, Pacific Place, The Henderson
+    const icons = landmarks(at, this.time)
+    this.root.add(icons.root)
+    this.glow.push(...icons.glow.map((q) => ({ ...q, x: q.x * 0.95, z: q.z * 0.95 })))
+    // others by the water that are not modelled one by one
     for (const [la, lo, w, h, lit, cool, tint] of [
-      [22.2828, 114.1590, 42, 179, 0.45, 0.3, '#777'], [22.2836, 114.1579, 40, 188, 0.4, 0.5, '#6a5550'], [22.2834, 114.1572, 40, 182, 0.4, 0.5, '#6a5550'],
-      [22.2792, 114.1635, 36, 186, 0.45, 0.8, '#4a5a7a'], [22.2795, 114.1643, 36, 172, 0.45, 0.8, '#4a5a7a'], [22.2747, 114.1716, 45, 216, 0.4, 0.3, '#665'],
-      [22.2772, 114.1655, 44, 213, 0.5, 0.3, '#665'], [22.2768, 114.1642, 44, 200, 0.5, 0.3, '#665'], [22.2808, 114.1608, 44, 190, 0.5, 0.85, '#68738a'],
-      [22.2782, 114.1822, 40, 194, 0.45, 0.4, '#665'], [22.2815, 114.1832, 38, 168, 0.4, 0.4, '#556'], [22.2805, 114.1755, 46, 172, 0.45, 0.6, '#4a5568'], [22.2806, 114.1712, 48, 180, 0.45, 0.6, '#4a5568'],
+      [22.2772, 114.1655, 44, 213, 0.5, 0.3, '#665'], [22.2768, 114.1642, 44, 200, 0.5, 0.3, '#665'], [22.2782, 114.1822, 40, 194, 0.45, 0.4, '#665'], [22.2815, 114.1842, 38, 168, 0.4, 0.4, '#556'],
+      [22.2803, 114.1762, 46, 190, 0.35, 0.6, '#4a5568'], [22.2806, 114.1722, 44, 178, 0.4, 0.6, '#4a5568'],
     ] as [number, number, number, number, number, number, string][]) { const [x, z] = at(la, lo); this.box(x, z, w, w * 0.9, 0, h, { lit, cool, tint }) }
     // the Convention Centre's roofs, low on the water, like a bird's wings
     {
@@ -252,12 +192,12 @@ export class Harbour {
       this.glow.push({ x, y: 22, z: z + 50, w: 330, h: 120, c: new THREE.Color('#ffc983').multiplyScalar(0.42) })
     }
     // everything else, thickest by the water and climbing the slope behind
-    const hero = this.boxes.map((b) => [b.m.elements[12], b.m.elements[14], b.m.elements[5], b.m.elements[0]])
-    const low = (x: number, z: number, w: number) => hero.reduce((m, [a, b, h, hw]) => (h > 170 && z > b && Math.abs(Math.atan2(x, -z) - Math.atan2(a, -b)) < (w * 0.75 + hw * 0.6) / Math.hypot(a, b) ? Math.min(m, (h * 0.36 * Math.hypot(x, z)) / Math.hypot(a, b)) : m), 999)
+    const hero = [...icons.heroes.map((q) => [q.x, q.z, q.h, q.w]), ...this.boxes.slice(0, 6).map((b) => [b.m.elements[12], b.m.elements[14], b.m.elements[5], b.m.elements[0]])]
+    const low = (x: number, z: number, w: number) => hero.reduce((m, [a, b, h, hw]) => (h > 100 && z > b && Math.abs(Math.atan2(x, -z) - Math.atan2(a, -b)) < (w * 0.75 + hw * 0.6) / Math.hypot(a, b) ? Math.min(m, (h * 0.36 * Math.hypot(x, z)) / Math.hypot(a, b)) : m), 999)
     const fill = (n: number, x0: number, x1: number, zz: (x: number) => number, depth: number, h0: number, h1: number, rise: number) => {
       for (let i = 0; i < n; i++) {
-        const x = x0 + (x1 - x0) * r(), back = r() ** 1.3 * depth, z = zz(x) - back
-        if (hero.some(([a, b]) => Math.abs(a - x) < 44 && Math.abs(b - z) < 44)) continue
+        const far = x0 + (x1 - x0) * r(), back = r() ** 1.3 * depth, x = far * NEAR, z = (zz(far) - back) * NEAR
+        if (hero.some(([a, b]) => Math.abs(a - x) < 46 && Math.abs(b - z) < 46)) continue
         const slender = r() < 0.35, w = slender ? 17 + r() * 9 : 24 + r() * 22, h = h0 + (h1 - h0) * r() ** 1.7 + back * rise * 0.12
         const home = r() < 0.55
         const y = back * rise * 0.42
@@ -267,31 +207,25 @@ export class Harbour {
       }
     }
     const shoreZ = (x: number) => (x < 520 ? -1190 - Math.abs(x - 150) * 0.16 : -1230 + (x - 520) * 0.36) // the reclaimed front runs north towards Central
-    // an unbroken row far back, so the name has windows all the way along
-    for (let a = 0.1; a < 0.75; a += 0.031) { const d = 1640, x = Math.sin(a) * d, z = -Math.cos(a) * d; this.box(x, z, 54, 40, 0, 143 + 22 * Math.sin(a * 71), { lit: 0.12, seed: (a * 7.31) % 1, tint: '#2a2c3a', turn: -a }) }
-    fill(170, -1500, 520, shoreZ, 430, 38, 175, 0.55)
-    fill(190, 420, 2300, shoreZ, 560, 40, 185, 0.6)
+    fill(120, -1500, 520, shoreZ, 430, 34, 140, 0.55)
+    fill(130, 420, 2300, shoreZ, 560, 34, 140, 0.6)
     fill(150, -4200, -1300, () => -2000, 900, 40, 130, 0.25)
     fill(60, 2200, 3600, () => -760, 500, 40, 150, 0.4)
     // rooftop signs, spread along the front
-    for (const [x, y, z, w, h, c, t] of [[-250, 150, -1270, 46, 13, '#ff2b2b', ''], [-420, 128, -1290, 40, 12, '#24c7ff', ''], [330, 142, -1230, 52, 13, '#ff5a1f', '香港'], [470, 158, -1240, 44, 13, '#ffffff', ''], [640, 118, -1200, 50, 13, '#2d7bff', ''], [820, 132, -1150, 46, 12, '#ff3e6b', ''], [1010, 126, -1080, 46, 12, '#38e0a0', ''], [-640, 116, -1320, 44, 12, '#ff3a2f', ''], [-900, 108, -1380, 44, 12, '#ffb52e', ''], [1920, 120, -760, 44, 12, '#ff2b2b', '']] as [number, number, number, number, number, string, string][]) {
-      this.box(x, z - 16, w * 0.9, 28, 0, y - h / 2, { lit: 0.4, cool: 0.7 })
-      this.roofSign(x, y, z, w, h, c, t)
+    for (const [x, y, z, w, h, c, t] of [[-250, 150, -1270, 46, 13, '#ff2b2b', ''], [-420, 128, -1290, 40, 12, '#24c7ff', ''], [330, 142, -1230, 52, 13, '#ff5a1f', '香港'], [470, 158, -1240, 44, 13, '#ffffff', ''], [640, 118, -1200, 50, 13, '#2d7bff', ''], [820, 132, -1150, 46, 12, '#ff3e6b', ''], [-640, 116, -1320, 44, 12, '#ff3a2f', ''], [-900, 108, -1380, 44, 12, '#ffb52e', ''], [1920, 120, -760, 44, 12, '#ff2b2b', '']] as [number, number, number, number, number, string, string][]) {
+      const sx = x * NEAR, sz = z * NEAR, sy = Math.min(y * 0.78, low(sx, sz, w) - 4)
+      this.box(sx, sz - 16, w * 0.9, 28, 0, sy - h / 2, { lit: 0.4, cool: 0.7 })
+      this.roofSign(sx, sy, sz, w, h, c, t)
     }
     // street lamps and piers along the far shore
-    for (let i = 0; i < 260; i++) { const x = -2600 + i * 19 + r() * 9, z = shoreZ(Math.max(-1500, Math.min(2300, x))) + 26; this.line([x, 5 + r() * 3, z], [x + 5, 5 + r() * 3, z], r() < 0.8 ? '#ffb766' : '#e8f0ff', 1.6) }
+    for (let i = 0; i < 260; i++) { const x = -2600 + i * 19 + r() * 9, z = shoreZ(Math.max(-1500, Math.min(2300, x))) + 26; this.line([x * NEAR, 5 + r() * 3, z * NEAR], [x * NEAR + 5, 5 + r() * 3, z * NEAR], r() < 0.8 ? '#ffb766' : '#e8f0ff', 1.6) }
 
     const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
     const look = new Float32Array(this.boxes.length * 4), tint = new Float32Array(this.boxes.length * 3)
     this.boxes.forEach((b, i) => { look.set(b.look, i * 4); tint.set([b.tint.r, b.tint.g, b.tint.b], i * 3) })
     g.setAttribute('look', new THREE.InstancedBufferAttribute(look, 4))
     g.setAttribute('tint', new THREE.InstancedBufferAttribute(tint, 3))
-    const name = sign(2048, 144, (c, w, h) => {
-      c.fillStyle = '#000'; c.fillRect(0, 0, w, h)
-      c.fillStyle = '#fff'; c.font = '700 150px "StationSans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'
-      c.fillText('AAKASH SHAHANI', w / 2, h / 2 + 10, w - 40)
-    })
-    const city = new THREE.InstancedMesh(g, towerMaterial({ value: name }, this.reveal, this.time), this.boxes.length)
+    const city = new THREE.InstancedMesh(g, towerMaterial(), this.boxes.length)
     this.boxes.forEach((b, i) => city.setMatrixAt(i, b.m))
     city.frustumCulled = false
     this.root.add(city)
@@ -351,16 +285,18 @@ export class Harbour {
     this.root.add(dome)
     // the Peak and its neighbours, dark, with a few houses and the road up
     const r = dice(3), pts: number[] = [], idx: number[] = []
-    const peaks: [number, number, number][] = [[...at(22.2759, 114.1455), 545], [...at(22.262, 114.172), 432], [...at(22.263, 114.183), 425], [...at(22.268, 114.193), 428], [...at(22.271, 114.158), 380], [...at(22.275, 114.215), 430], [...at(22.281, 114.133), 400]]
-    const ridge = (x: number) => peaks.reduce((m, [px, , h]) => Math.max(m, h * Math.exp(-(((x - px) / 760) ** 2))), 60) + 16 * Math.sin(x * 0.011) + 9 * Math.sin(x * 0.027 + 1)
+    // each summit in its own direction, as tall in the view as it is from here
+    const peaks = ([[22.2759, 114.1455, 552], [22.2700, 114.1400, 494], [22.262, 114.172, 432], [22.263, 114.183, 425], [22.2665, 114.193, 428], [22.267, 114.158, 440], [22.2655, 114.1635, 420], [22.275, 114.215, 430], [22.277, 114.133, 420], [22.262, 114.205, 436]] as [number, number, number][])
+      .map(([la, lo, h]) => { const [x, z] = at(la, lo), d = Math.hypot(x, z), b = Math.max(-1.05, Math.min(1.12, Math.atan2(x, -z))), px = Math.tan(b) * 2350; return [px, (h * Math.hypot(px, 2350)) / d] })
+    const ridge = (x: number) => peaks.reduce((m, [px, h]) => Math.max(m, h * Math.exp(-(((x - px) / (620 + Math.abs(px) * 0.2)) ** 2))), 170) + 16 * Math.sin(x * 0.011) + 9 * Math.sin(x * 0.027 + 1) + 6 * Math.sin(x * 0.061)
     const N = 220
-    for (let i = 0; i <= N; i++) { const x = -6500 + (i / N) * 12500; pts.push(x, 0, -2700, x, ridge(x), -3000) }
+    for (let i = 0; i <= N; i++) { const x = -6500 + (i / N) * 12500; pts.push(x, 0, -2100, x, ridge(x), -2350) }
     for (let i = 0; i < N; i++) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(idx)
     this.root.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#0b0b12', side: THREE.DoubleSide })))
     const dots: number[] = []
-    for (let i = 0; i < 420; i++) { const x = -1500 + r() * 5200, k = 0.32 + r() * 0.55 + 0.1 * Math.sin(x * 0.004); dots.push(x, ridge(x) * Math.min(0.94, k), -2700 - 300 * k + 14) }
+    for (let i = 0; i < 420; i++) { const x = -1500 + r() * 5200, k = 0.32 + r() * 0.55 + 0.1 * Math.sin(x * 0.004); dots.push(x, ridge(x) * Math.min(0.94, k), -2100 - 250 * k + 14) }
     const dg = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3))
     this.root.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: new THREE.Color('#ffb76a').multiplyScalar(0.9), size: 2.1, sizeAttenuation: false })))
   }
@@ -597,9 +533,6 @@ export class Harbour {
     add(new THREE.BoxGeometry(330, 0.5, 15.6), new THREE.MeshBasicMaterial({ color: '#15120f' }), 0, 6.4, 37)
     add(new THREE.BoxGeometry(330, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc98a').multiplyScalar(2.2) }), 0, 6.12, 29.4)
   }
-
-  /** Light the windows that spell the name. */
-  write(v: number) { this.reveal.value = v }
 
   step(dt: number, eye: THREE.Vector3) {
     this.time.value += dt

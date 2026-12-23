@@ -1,6 +1,7 @@
 """Modelling helpers for the station. Everything is written in the browser's axes
 (x along the track, y up, z towards the viewer) and converted to Blender's here."""
 import math
+import sys
 
 import bpy  # first: bmesh and mathutils only exist once it is loaded
 import bmesh
@@ -204,6 +205,14 @@ def cycles(samples, threads=10, bounces=6):
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     s.cycles.device = "CPU"
+    if "--gpu" in sys.argv:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "OPTIX"
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = d.type == "OPTIX"
+        print("rendering on", [d.name for d in prefs.devices if d.use], flush=True)
+        s.cycles.device = "GPU"
     s.cycles.samples = samples
     s.cycles.use_adaptive_sampling = False
     s.cycles.max_bounces = bounces
