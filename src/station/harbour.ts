@@ -57,17 +57,62 @@ const towerMaterial = (name: { value: THREE.Texture }, reveal: { value: number }
         if ( wash > 0.8 ) c += mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.6, 0.78, 1.0 ), step( 0.9, wash ) ) * 0.16 * exp( -( vH - vP.y ) / 34.0 );
         // the name, in windows left on
         vec2 q = vec2( vW.x / -vW.z, ( vW.y - 1.6 ) / -vW.z );
-        vec2 u = vec2( ( atan( q.x ) - 0.14 ) / 0.80, ( vW.y - 1.6 ) / length( vW.xz ) );
-        u.y = ( u.y - 0.020 ) / 0.074;
+        vec2 u = vec2( ( atan( q.x ) - 0.13 ) / 0.58, ( vW.y - 1.6 ) / length( vW.xz ) );
+        u.y = ( u.y - 0.022 ) / 0.060;
         if ( uReveal > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0 ) {
+          vec2 wg = vec2( along, vP.y ) / vec2( 4.6, 5.4 ), wf = fract( wg ), wp = fwidth( wg );
+          vec2 wi = smoothstep( vec2( 0.13, 0.16 ) - wp, vec2( 0.13, 0.16 ) + wp, wf ) * smoothstep( vec2( 0.13, 0.16 ) - wp, vec2( 0.13, 0.16 ) + wp, 1.0 - wf );
+          float big = wi.x * wi.y;
           float ink = texture2D( uName, u ).r * smoothstep( u.x * 0.8, u.x * 0.8 + 0.2, uReveal );
-          c = mix( c, c * 0.15 + vec3( 1.0, 0.80, 0.46 ) * ( pane * 0.94 + 0.06 ) * 2.6 * ( 0.55 + 0.75 * r ), ink );
+          c = mix( c, c * 0.15 + vec3( 1.0, 0.80, 0.46 ) * ( big * 0.9 + 0.04 ) * 3.1 * ( 0.4 + 0.9 * h( floor( wg ) + 5.0 ) ), ink );
           c *= 1.0 - 0.45 * uReveal * ( 1.0 - ink );
         }
       } else c += vec3( 0.012 );
       float air = 1.0 - exp( -far / 5200.0 );
       c = mix( c, uHaze * ( 0.55 + 0.7 * exp( -vW.y / 190.0 ) ), air );
       gl_FragColor = vec4( c, 1.0 );
+    }`,
+})
+
+/** A front of rooms seen through glass: each has a back wall, floor, ceiling and sides at their real
+ * depth, so they shift as you walk past. */
+const rooms = (w: number, h: number, shop: boolean) => new THREE.ShaderMaterial({
+  uniforms: { cell: { value: new THREE.Vector2(w, h) }, shop: { value: shop ? 1 : 0 } },
+  vertexShader: 'varying vec3 w; flat varying vec3 n; flat varying float id; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); w = q.xyz; n = normal; id = modelMatrix[3].x; gl_Position = projectionMatrix * viewMatrix * q; }',
+  fragmentShader: `uniform vec2 cell; uniform float shop; varying vec3 w; flat varying vec3 n; flat varying float id;
+    float h( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
+    void main() {
+      if ( abs( n.y ) > 0.5 ) { gl_FragColor = vec4( 0.004, 0.004, 0.005, 1.0 ); return; }
+      bool side = abs( n.x ) > 0.5;
+      vec2 at = vec2( side ? w.z : w.x, w.y ); vec2 g = at / cell, c = floor( g ), f = fract( g );
+      vec3 e = w - cameraPosition; vec3 dir = normalize( vec3( side ? e.z : e.x, e.y, abs( side ? e.x : e.z ) ) );
+      float a = h( c + id * 0.37 ), b = h( c * 1.7 + 9.1 + id ), k = h( c + 31.7 );
+      // the ray into the room, to whichever wall it meets first
+      float D = shop > 0.5 ? 6.0 : 4.5; vec3 o = vec3( f * cell, 0.0 );
+      vec3 t = vec3( ( dir.x > 0.0 ? cell.x - o.x : -o.x ) / dir.x, ( dir.y > 0.0 ? cell.y - o.y : -o.y ) / dir.y, D / dir.z );
+      float m = min( t.x, min( t.y, t.z ) ); vec3 p = o + dir * m;
+      vec3 warm = mix( vec3( 1.0, 0.70, 0.40 ), vec3( 1.0, 0.88, 0.72 ), b );
+      vec3 paint = mix( vec3( 0.62, 0.50, 0.40 ), vec3( 0.72, 0.68, 0.62 ), k );
+      vec3 q = paint; float lamp = 0.35 + 0.65 * smoothstep( 0.0, cell.y, p.y );
+      if ( m == t.y ) q = dir.y > 0.0 ? vec3( 0.9 ) + 1.6 * step( length( fract( p.xz / 1.4 ) - 0.5 ), 0.10 ) : vec3( 0.30, 0.22, 0.16 );
+      else if ( m == t.z ) {
+        if ( shop > 0.5 ) { vec2 s = vec2( p.x / 0.42, p.y / 0.62 ), i = floor( s ), r = fract( s ); float goods = step( 0.12, r.x ) * step( r.x, 0.85 ) * step( 0.1, r.y ) * step( r.y, 0.35 + 0.5 * h( i + c ) ) * step( p.y, cell.y * 0.6 );
+          q = mix( paint * 0.8, vec3( 0.42, 0.33, 0.25 ) * ( 0.4 + 1.1 * h( i + c * 3.0 ) ) + 0.10 * cos( vec3( 0.0, 1.7, 3.6 ) + h( i * 1.3 + c ) * 6.28 ), goods * 0.9 ); q *= 1.0 - 0.6 * step( r.y, 0.07 ) * step( p.y, cell.y * 0.6 ); }
+        else { float bed = step( p.y, 1.1 ) * step( abs( p.x - cell.x * 0.45 ), 1.1 ); q = mix( paint, vec3( 0.85, 0.82, 0.78 ), bed ); float art = step( abs( p.x - cell.x * 0.45 ), 0.6 ) * step( abs( p.y - 1.9 ), 0.32 ); q = mix( q, vec3( 0.25, 0.3, 0.36 ), art ); }
+      } else { float spot = 0.5 + 0.5 * cos( p.z * 4.2 ); q *= 0.30 + 0.75 * spot * smoothstep( 0.2, 1.0, p.y / cell.y ); q *= 1.0 - 0.45 * step( 0.5, shop ) * step( p.y, 2.4 ) * step( 0.25, fract( p.z / 1.1 ) ); }
+      float on = shop > 0.5 ? mix( 0.10, 1.0, step( 0.22, a ) ) : step( 0.72, a );
+      vec3 lit = q * warm * lamp * ( shop > 0.5 ? 0.46 : 0.42 ) * ( 0.45 + 0.75 * k ) * on;
+      // curtains part drawn, glowing
+      if ( shop < 0.5 ) { float drawn = b * 0.62; float cu = step( f.x, drawn ) + step( 1.0 - drawn, f.x ) * step( 0.4, k ); lit = mix( lit, warm * vec3( 0.19, 0.155, 0.12 ) * ( 0.75 + 0.25 * sin( f.x * 120.0 ) ) * on, clamp( cu, 0.0, 1.0 ) ); }
+      // glass: a little of the sky, and the lamps outside
+      lit += vec3( 0.007, 0.008, 0.012 ) + vec3( 0.02, 0.014, 0.01 ) * exp( -w.y / 12.0 );
+      // frames and stone
+      vec2 px = fwidth( g ), edge = shop > 0.5 ? vec2( 0.035, 0.05 ) : vec2( 0.11, 0.16 );
+      vec2 in_ = smoothstep( edge - px, edge + px, f ) * smoothstep( edge - px, edge + px, 1.0 - f );
+      float bar = shop > 0.5 ? smoothstep( 0.008, 0.012, abs( f.x - 0.5 ) ) : 1.0;
+      vec3 stone = mix( vec3( 0.044, 0.037, 0.031 ), vec3( 0.026, 0.024, 0.024 ), step( 0.5, h( vec2( id, 1.0 ) ) ) ) * ( 0.5 + 1.8 * exp( -w.y / 22.0 ) );
+      stone *= 0.85 + 0.3 * h( floor( at * vec2( 0.8, 1.6 ) ) );
+      gl_FragColor = vec4( mix( stone, lit, in_.x * in_.y * bar ), 1.0 );
     }`,
 })
 
@@ -212,6 +257,8 @@ export class Harbour {
       }
     }
     const shoreZ = (x: number) => (x < 520 ? -1190 - Math.abs(x - 150) * 0.16 : -1230 + (x - 520) * 0.36) // the reclaimed front runs north towards Central
+    // an unbroken row far back, so the name has windows all the way along
+    for (let a = 0.1; a < 0.75; a += 0.031) { const d = 1640, x = Math.sin(a) * d, z = -Math.cos(a) * d; this.box(x, z, 54, 40, 0, 143 + 22 * Math.sin(a * 71), { lit: 0.12, seed: (a * 7.31) % 1, tint: '#2a2c3a', turn: -a }) }
     fill(170, -1500, 520, shoreZ, 430, 38, 175, 0.55)
     fill(190, 420, 2300, shoreZ, 560, 40, 185, 0.6)
     fill(150, -4200, -1300, () => -2000, 900, 40, 130, 0.25)
@@ -374,7 +421,7 @@ export class Harbour {
       c.fillStyle = '#c9c2a8'; c.font = '700 50px "StationSong", serif'; c.fillText('天星小輪', 880, 462)
     })
     const flat = (m: THREE.Texture, k: number) => new THREE.MeshBasicMaterial({ map: m, color: new THREE.Color(k, k, k), transparent: true, side: THREE.DoubleSide })
-    put(F, new THREE.PlaneGeometry(35, 10.9), flat(side, 1.5), 0, 5.2, 4)
+    put(F, new THREE.PlaneGeometry(35, 10.9), flat(side, 0.8), 0, 5.2, 4)
     put(F, new THREE.BoxGeometry(27, 4.6, 7.6), lampM('#0a0e0c', 1), 0, 7.0, 0)
     put(F, new THREE.BoxGeometry(29.5, 0.25, 8.2), lampM('#3a372c', 0.5), 0, 9.55, 0)
     for (const s of [-1, 1]) { put(F, new THREE.BoxGeometry(2.6, 1.9, 4), lampM('#4b4738', 0.5), s * 10, 10.6, 0); put(F, new THREE.PlaneGeometry(2.1, 0.7), lampM('#ffcf8a', 0.5), s * 10, 10.9, 2.02); put(F, new THREE.CylinderGeometry(0.06, 0.06, 6), lampM('#777', 0.4), s * 7, 12.4, 0) }
@@ -464,8 +511,10 @@ export class Harbour {
       fragmentShader: `varying vec3 w; varying vec3 n; void main() {
         vec2 q = abs( n.x ) > 0.5 ? w.zy : w.xy; vec2 f = abs( fract( q / vec2( 0.6, 0.3 ) ) - 0.5 );
         float joint = smoothstep( 0.485, 0.495, max( f.x, f.y ) );
-        float lamp = 0.62 * exp( -abs( w.y - 2.6 ) / 2.4 ) + 0.10;
-        vec3 c = vec3( 0.80, 0.77, 0.70 ) * lamp * ( 1.0 - 0.35 * joint );
+        // the station's light comes up from below; the canopy's lamps fall off on the way down
+        float deep = clamp( ( -16.0 - w.x ) / 7.0, 0.0, 1.0 );
+        float lamp = 0.22 * exp( -abs( w.y - 2.4 ) / 1.5 ) + 0.13 + 0.52 * deep * deep;
+        vec3 c = mix( vec3( 0.80, 0.73, 0.62 ), vec3( 0.84, 0.84, 0.80 ), deep ) * lamp * ( 1.0 - 0.35 * joint );
         gl_FragColor = vec4( c * 0.55, 1.0 ); }`,
     })
     add(new THREE.BoxGeometry(8.4, 0.22, 4.4), dark, ex - 4, 3.15, 1.4)
@@ -477,11 +526,19 @@ export class Harbour {
     for (const z of [0.3, 2.5]) add(new THREE.BoxGeometry(7.4, 0.03, 0.12), lampW, ex - 4.2, 3.02, z)
     // steps down, lit from above
     for (let i = 0; i < 22; i++) {
-      const s = add(new THREE.BoxGeometry(0.32, 0.17, 3.9), new THREE.MeshBasicMaterial({ color: new THREE.Color('#a39d92').multiplyScalar(0.3 - i * 0.009) }), ex - 0.75 - i * 0.3, -0.085 - i * 0.16, 1.4)
+      const s = add(new THREE.BoxGeometry(0.32, 0.17, 3.9), new THREE.MeshBasicMaterial({ color: new THREE.Color('#a39d92').multiplyScalar(0.13 + i * 0.012) }), ex - 0.75 - i * 0.3, -0.085 - i * 0.16, 1.4)
       s.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 3.9).translate(0.15, 0.087, 0), new THREE.MeshBasicMaterial({ color: '#8f7a22' })))
     }
     for (const z of [-0.62, 3.42]) add(new THREE.BoxGeometry(8, 4.4, 0.05), inner, ex - 4.4, -2.1, z)
-    add(new THREE.BoxGeometry(0.1, 7, 4.2), inner, ex - 8.2, -0.6, 1.4)
+    add(new THREE.BoxGeometry(0.1, 7, 4.2), inner, ex - 8.2, -2.6, 1.4)
+    // the ceiling goes down with the steps, with its lights and the handrails
+    const slope = Math.atan(0.16 / 0.3), L = 7.4, sx = ex - 1.7 - (L / 2) * Math.cos(slope), sy = 3.02 - (L / 2) * Math.sin(slope)
+    const down = new THREE.Group()
+    down.position.set(sx, sy, 1.4); down.rotation.z = slope
+    g.add(down)
+    down.add(new THREE.Mesh(new THREE.BoxGeometry(L, 0.06, 4.1), inner))
+    for (const z of [-1.1, 1.1]) for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.03, 0.14), lampW); m.position.set(-2.8 + i * 1.8, -0.05, z); down.add(m) }
+    for (const z of [-1.86, 1.86]) for (const y of [-2.42, -2.68]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, L, 10).rotateZ(Math.PI / 2), steel); m.position.set(0.6, y, z); down.add(m) }
     const hole = add(new THREE.PlaneGeometry(6.9, 3.95).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ colorWrite: false }), ex - 4.05, 0.004, 1.4)
     hole.renderOrder = -5
     ;(stone as THREE.ShaderMaterial).fragmentShader = stone.fragmentShader.replace('void main() {\n          vec2 q', `void main() {\n          if ( w.x < ${(ex - 0.6).toFixed(2)} && w.x > ${(ex - 7.5).toFixed(2)} && w.z > -0.6 && w.z < 3.4 ) discard;\n          vec2 q`)
@@ -511,24 +568,18 @@ export class Harbour {
     // the ground behind, a hedge, and the lit shopfronts of the dockside
     add(new THREE.PlaneGeometry(400, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0c0b0d' }), 0, -0.02, 39)
     add(new THREE.BoxGeometry(90, 0.75, 1.1), env('#0f1a10', 0.95), 0, 0.37, 9.9)
-    const shops = sign(2048, 256, (c, w, h) => {
-      c.fillStyle = '#0a0908'; c.fillRect(0, 0, w, h)
-      const q = dice(5)
-      for (let x = 10; x < w; ) { const W = 60 + q() * 130, k = 0.35 + q() * 0.6, gr = c.createLinearGradient(0, 40, 0, 235); gr.addColorStop(0, `rgba(255,${200 + q() * 40 | 0},${130 + q() * 90 | 0},${k})`); gr.addColorStop(1, `rgba(120,80,45,${k * 0.6})`); c.fillStyle = gr; c.fillRect(x, 40, W, 195); c.fillStyle = 'rgba(10,8,6,.75)'; for (let i = 0; i < 3; i++) c.fillRect(x + q() * W * 0.8, 120 + q() * 50, 8 + q() * 18, 115); x += W + 12 }
-    })
-    add(new THREE.PlaneGeometry(170, 7.5), new THREE.MeshBasicMaterial({ map: shops, side: THREE.DoubleSide }), 0, 3.7, 30).rotation.y = Math.PI
-    // the buildings of Tsim Sha Tsui behind you
+    // the buildings of Tsim Sha Tsui behind you: rooms with depth, not painted windows
+    const hotel = rooms(4.2, 3.5, false), arcade = rooms(7.5, 6.2, true)
     const back = dice(11)
-    for (let i = 0; i < 16; i++) { const w = 22 + back() * 16; this.root.add(this.block(-150 + i * 20, 46 + back() * 26, w, 40 + back() * 70, back())) }
-  }
-  private block(x: number, z: number, w: number, h: number, seed: number) {
-    const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
-    g.setAttribute('look', new THREE.InstancedBufferAttribute(new Float32Array([seed, 3.2, 0.42, seed]), 4))
-    g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array([0.35, 0.3, 0.25]), 3))
-    const m = new THREE.InstancedMesh(g, towerMaterial({ value: new THREE.Texture() }, { value: 0 }, this.time), 1)
-    m.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(w, h, 24)))
-    m.frustumCulled = false
-    return m
+    for (let i = 0; i < 13; i++) {
+      const w = 20 + back() * 16, h = 34 + back() * 72, d = 24, x = -150 + i * 25, z = 48 + back() * 22
+      add(new THREE.BoxGeometry(w, h, d), hotel, x, 6 + h / 2, z).renderOrder = -1
+      const crown = new THREE.Color(back() > 0.5 ? '#ffd9a0' : '#bcd4ff').multiplyScalar(0.7)
+      add(new THREE.BoxGeometry(w + 0.3, 0.4, d + 0.3), new THREE.MeshBasicMaterial({ color: crown }), x, 6 + h, z)
+    }
+    add(new THREE.BoxGeometry(330, 6.2, 14), arcade, 0, 3.1, 37)
+    add(new THREE.BoxGeometry(330, 0.5, 15.6), new THREE.MeshBasicMaterial({ color: '#15120f' }), 0, 6.4, 37)
+    add(new THREE.BoxGeometry(330, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc98a').multiplyScalar(2.2) }), 0, 6.12, 29.4)
   }
 
   /** Light the windows that spell the name. */
