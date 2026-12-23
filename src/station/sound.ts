@@ -160,3 +160,65 @@ export function announce(lines: { yue?: string; cmn?: string; en: string }) {
   say(lines.cmn, ['zh-cn', 'cmn'])
   say(lines.en, ['en-gb', 'en'])
 }
+
+/** One shoe on stone. */
+export function step(place: 'out' | 'in' = 'in') {
+  if (!on || !ctx) return
+  const t = ctx.currentTime
+  const n = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+  f.type = 'bandpass'
+  f.frequency.value = 240 + Math.random() * 160
+  f.Q.value = 0.9
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(place === 'in' ? 0.34 : 0.22, t + 0.006)
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.13)
+  n.connect(f).connect(g).connect(place === 'in' ? room : out)
+  n.start(t, Math.random())
+  n.stop(t + 0.15)
+}
+
+/** Water against the sea wall, rising and falling, and a ferry's horn now and then. */
+let sea: GainNode | null = null
+export function harbour(v: boolean) {
+  if (!ctx) return
+  if (!sea) {
+    if (!v) return
+    sea = ctx.createGain()
+    sea.gain.value = 0
+    const n = noise(true), f = ctx.createBiquadFilter(), swell = ctx.createOscillator(), k = ctx.createGain(), a = ctx.createGain()
+    f.type = 'lowpass'
+    f.frequency.value = 620
+    a.gain.value = 0.16
+    swell.frequency.value = 0.17
+    k.gain.value = 0.09
+    swell.connect(k).connect(a.gain)
+    n.connect(f).connect(a).connect(sea).connect(out)
+    n.start()
+    swell.start()
+  }
+  sea.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.6)
+}
+export function horn() {
+  if (!on || !ctx) return
+  for (const [f, v] of [[138, 0.05], [174, 0.035]]) tone(f, 0, 2.2, v, 'sawtooth')
+}
+/** Under the harbour: a long low chord. Under Nathan Road: a mains hum with a flicker. */
+export function deep(what: 'sea' | 'neon', secs: number) {
+  if (!on || !ctx) return
+  const t = ctx.currentTime
+  const notes = what === 'sea' ? [65.4, 98, 146.8, 220, 329.6] : [50, 100, 150, 200]
+  notes.forEach((f, i) => {
+    const o = ctx!.createOscillator(), g = ctx!.createGain(), lp = ctx!.createBiquadFilter()
+    o.type = what === 'sea' ? 'triangle' : 'sawtooth'
+    o.frequency.value = f
+    o.detune.value = (i % 2 ? 5 : -5)
+    lp.type = 'lowpass'
+    lp.frequency.value = what === 'sea' ? 700 : 420
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime((what === 'sea' ? 0.075 : 0.03) / (1 + i * 0.35), t + secs * 0.35)
+    g.gain.linearRampToValueAtTime(0.0001, t + secs)
+    o.connect(lp).connect(g).connect(room)
+    o.start(t)
+    o.stop(t + secs + 0.05)
+  })
+}
