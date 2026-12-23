@@ -71,7 +71,7 @@
 .st-cap h2 { margin: 0; font-size: 34px; font-weight: 600; line-height: 1.15; }
 .st-cap h2 span { margin-right: 6px; }
 .st-cap p { margin: 2px 0 0; font-size: 19px; line-height: 1.35; }
-.st-cap p a { margin-left: 12px; color: var(--lamp); font-weight: 600; text-underline-offset: 3px; }
+.st-cap p a { white-space: nowrap; margin-left: 12px; color: var(--lamp); font-weight: 600; text-underline-offset: 3px; }
 .st-cap button { flex: none; height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #2b3850; color: #fff; font-size: 19px; font-weight: 600; }
 .st-cap button:hover { background: #3a4a68; }
 .st-cap .nx { background: var(--lamp); color: var(--ink); }
@@ -163,3 +163,4 @@
 .st-talk { position: absolute; left: 0; top: 0; z-index: 9; margin: 0; padding: 9px 15px 10px; border-radius: 14px 14px 14px 3px; background: rgb(250 249 245 / .95); color: #15181d; font-size: 15px; line-height: 1.3; white-space: nowrap; pointer-events: none; animation: st-hear .22s ease-out; }
 .st-talk b { display: block; font-size: 21px; font-weight: 700; }
 @keyframes st-hear { from { opacity: 0 } }
+@media (max-width: 819px), (max-height: 519px) { .st .st-acts { bottom: 78px } .st-talk { white-space: normal; width: max-content; max-width: 70vw } }

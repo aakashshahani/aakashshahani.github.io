@@ -345,6 +345,8 @@ export class Walker extends Person {
     const tight = 1 - THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.5, b * 0.72)
     const y = Math.min(roof, Math.max(0.35, p.y + 1.62 + this.tilt * b * 0.8 + tight * 0.34))
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k; this.cam.z += (cz - this.cam.z) * k
+    // pressed right up against him, look past him
+    this.clear.value = 0.12 + 0.88 * THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.45, 0.95)
     this.mark.set(p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 + tight * 0.22 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6)
   }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { projects } from '../data/content'
 import LiveTile from '../live/LiveTile'
+import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 
 /** What running each project here means: its own site in the screen, or for the two whose sites do not
  * allow that, the part of it built into this page. */
@@ -27,6 +28,7 @@ export function Show({ id, live, onLive }: { id: string; live: boolean; onLive: 
   const p = projects.find((x) => x.id === id)!
   const run = RUN[id]
   const [n, setN] = useState(0)
+  const calm = usePrefersReducedMotion()
   useEffect(() => {
     if (live) return
     const t = setInterval(() => setN((v) => (v + 1) % p.metrics.length), 5200)
@@ -40,7 +42,7 @@ export function Show({ id, live, onLive }: { id: string; live: boolean; onLive: 
   const m = p.metrics[n]
   return (
     <div className="st-show">
-      <video src={`/station/live/${id}.mp4`} poster={`/station/live/${id}.webp`} autoPlay muted loop playsInline aria-label={`A recording of ${p.name} running`} />
+      <video key={String(calm)} src={`/station/live/${id}.mp4`} poster={`/station/live/${id}.webp`} autoPlay={!calm} controls={calm} muted loop playsInline aria-label={`A recording of ${p.name} running`} />
       <div className="fact" key={n}><b>{m.value}</b><span>{m.label}</span></div>
       <button className="run" onClick={onLive}>{run.label}{run.note && <small>{run.note}</small>}</button>
     </div>
