@@ -277,8 +277,10 @@ const ART: Record<string, string> = {
 /** A project's picture, for the train's screen when nobody is using it. */
 export async function poster(id: string) {
   const pic = await img(ART[id])
-  return sign(1240, 700, (c, w, h) => { const k = Math.max(w / pic.width, h / pic.height); c.drawImage(pic, (w - pic.width * k) / 2, (h - pic.height * k) / 2, pic.width * k, pic.height * k) })
+  return sign(1240, 700, (c, w, h) => { const k = Math.max(w / pic.width, h / pic.height); dim(c, id); c.drawImage(pic, (w - pic.width * k) / 2, (h - pic.height * k) / 2, pic.width * k, pic.height * k) })
 }
+/** UrbanFlow's screenshot is a white page; a lit sign needs it dark. */
+const dim = (c: CanvasRenderingContext2D, id: string) => { c.filter = id === 'urbanflow' ? 'invert(0.93) hue-rotate(180deg) saturate(1.5)' : 'none' }
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 
 /** A lit advert for one project, 1.76 m by 1.7 m. */
@@ -293,6 +295,7 @@ export function advert(s: Station) {
       const k = Math.max(W / pic.width, top / pic.height)
       c.save()
       c.beginPath(); c.rect(0, 0, W, top); c.clip()
+      dim(c, s.id)
       c.drawImage(pic, (W - pic.width * k) / 2, Math.min(0, (top - pic.height * k) * 0.35), pic.width * k, pic.height * k)
       c.restore()
     } else text(c, s.zh, W / 2, 520, Math.min(400, 900 / s.zh.length), SONG, s.ink, 700, 'center')

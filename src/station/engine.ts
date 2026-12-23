@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { cabMaterials, glass, lightmap, materials, type MaterialSet, type Room } from './materials'
+import { loader } from './people'
+import { cabMaterials, glass, lightmap, materials, patch, type MaterialSet, type Room } from './materials'
 
 export const EXPOSURE = 2.15
 const BAY = 6
@@ -23,7 +23,7 @@ export const POSES = {
   platform: { p: [-2.3, 1.58, 2.5], t: [4.4, 1.5, 0.1], fov: 56 },
   door: { p: [0, 1.52, 2.3], t: [0, 1.44, -2.9], fov: 50 },
   window: { p: [0.62, 1.42, -2.5], t: [-0.12, 1.5, 0.4], fov: 60 },
-  city: { p: [0.4, 2.2, -2.5], t: [330, 92, -560], fov: 40 },
+  city: { p: [0.4, 2.2, -2.5], t: [330, 92, -560], fov: 46 },
   inside: { p: [0, 1.36, -0.98], t: [0, 1.3, -2.95], fov: 55 },
 } satisfies Record<string, Pose>
 
@@ -35,6 +35,11 @@ const PIXELS = 1.9e6
 const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (6 * x - 15) + 10) }
 const UP = new THREE.Vector3(0, 1, 0)
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
+
+const facing = ({ p, t }: Pose) => {
+  const x = t[0] - p[0], y = t[1] - p[1], z = t[2] - p[2], d = Math.hypot(x, y, z)
+  return [Math.atan2(x, z), Math.asin(y / d), d]
+}
 
 export class Engine {
   canvas: HTMLCanvasElement
@@ -66,7 +71,7 @@ export class Engine {
   }
 
   async load() {
-    const gltf = await new GLTFLoader().loadAsync('/station/platform.glb')
+    const gltf = await loader.loadAsync('/station/platform.glb')
     const light = lightmap('platform')
     this.mats = materials(light, this.room, this.mirrorTex, this.mirrorSize)
     const car = materials(light, this.carRoom, this.mirrorTex, this.mirrorSize)
@@ -90,10 +95,9 @@ export class Engine {
         return
       }
       const onTrain = group === 'train' || group.startsWith('td')
-      const bins = group === 'bins'
-      const n = onTrain ? CARS : bins ? 4 : BAYS
+      const n = onTrain ? CARS : BAYS
       const im = new THREE.InstancedMesh(o.geometry, (onTrain ? car : this.mats)[mat], n)
-      for (let i = 0; i < n; i++) im.setMatrixAt(i, at.makeTranslation(bins ? (i - 1) * 2 * BAY + BAY : (i - (n - 1) / 2) * BAY, 0, 0))
+      for (let i = 0; i < n; i++) im.setMatrixAt(i, at.makeTranslation((i - (n - 1) / 2) * BAY, 0, 0))
       im.frustumCulled = false
       im.name = o.name
       if (group in this.doors) this.doors[group].push(im)
@@ -112,9 +116,10 @@ export class Engine {
   hallMats!: MaterialSet
   flaps: THREE.Mesh[] = []
   async loadHall() {
-    const gltf = await new GLTFLoader().loadAsync('/station/hall.glb')
+    const gltf = await loader.loadAsync('/station/hall.glb')
     this.hallMats = materials(lightmap('hall'), this.hallRoom, this.mirrorTex, this.mirrorSize)
     this.hallMats.tile.color.set('#b3261c')
+    for (const [n, even] of [['cabinet', 2.05], ['seat', 1.6], ['flap', 2.6]] as [string, number][]) patch(this.hallMats[n] as THREE.MeshStandardMaterial, { room: this.hallRoom, even })
     for (const o of [...gltf.scene.children]) {
       if (!(o instanceof THREE.Mesh)) continue
       const [group, mat] = o.name.split('__')
@@ -203,14 +208,16 @@ export class Engine {
 
   private envs = new Map<Room, THREE.Texture>()
   /** Someone who walks from room to room is lit by whichever one they are in. */
+  private worn = new Map<THREE.MeshStandardMaterial, Room>()
   wear(mats: THREE.MeshStandardMaterial[], room: Room) {
     const env = this.envs.get(room)
+    for (const m of mats) this.worn.set(m, room)
     if (env) for (const m of mats) { if (!m.envMap) m.needsUpdate = true; m.envMap = env }
   }
   /** Photograph the surroundings once, for everything shiny. */
   capture(room: Room, apply: THREE.Material[]) {
     const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
-    const cam = new THREE.CubeCamera(0.05, 60, rt)
+    const cam = new THREE.CubeCamera(0.05, this.room_ === 'harbour' ? 9000 : 60, rt)
     cam.position.copy(room.probe)
     const tm = this.renderer.toneMapping
     this.renderer.toneMapping = THREE.NoToneMapping
@@ -225,9 +232,34 @@ export class Engine {
     }
     const old = this.envs.get(room)
     this.envs.set(room, env)
+    // the old picture is thrown away, so everyone lit by it needs the new one
+    for (const [m, r] of this.worn) if (r === room) m.envMap = env
     old?.dispose()
     rt.dispose()
     pm.dispose()
+  }
+
+  /** Build a room's shaders ahead of time, off the main thread where the browser can, so that walking
+   * in does not stall. A stand-in reflection keeps them from being built twice. */
+  private stand: THREE.Texture | null = null
+  async warm(which: Place) {
+    const root = which === 'harbour' ? this.harbour : which === 'hall' ? this.hall : this.platform
+    if (!root) return
+    if (!this.stand) {
+      const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType })
+      const pm = new THREE.PMREMGenerator(this.renderer)
+      this.stand = pm.fromCubemap(rt.texture).texture
+      pm.dispose()
+      rt.dispose()
+    }
+    root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && !o.material.envMap) o.material.envMap = this.stand })
+    const was = this.room_
+    this.show(which)
+    this.renderer.setRenderTarget(this.film)
+    const built = this.renderer.compileAsync(root, this.camera)
+    this.renderer.setRenderTarget(null)
+    this.show(was)
+    await built
   }
 
   captureAll(which = this.room_) {
@@ -263,6 +295,22 @@ export class Engine {
     this.film.setSize(s.x, s.y)
     this.lens.uniforms.px.value.set(1 / s.x, 1 / s.y)
     this.mirror.setSize(Math.max(4, Math.round(s.x / 3)), Math.max(4, Math.round(s.y / 3)))
+  }
+
+  /** 1 is the train's lights on, 0 off: under the harbour the water lights the car. */
+  private litBy = new Map<THREE.Material, [number, number, THREE.Color | null]>()
+  carLight(k: number) {
+    if (!this.litBy.size) this.train.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      const m = o.material as THREE.Material
+      if (m instanceof THREE.MeshStandardMaterial) this.litBy.set(m, [m.lightMapIntensity, m.envMapIntensity, null])
+      else if (m instanceof THREE.MeshBasicMaterial) this.litBy.set(m, [0, 0, m.color.clone()])
+    })
+    for (const [m, [a, b, c]] of this.litBy) {
+      if (m instanceof THREE.MeshStandardMaterial) { m.lightMapIntensity = a * k; m.envMapIntensity = b * (0.06 + 0.94 * k) }
+      else (m as THREE.MeshBasicMaterial).color.copy(c!).multiplyScalar(k * k)
+    }
+    if (k === 1) this.litBy.clear()
   }
 
   private from: Pose = POSES.hall
@@ -323,7 +371,11 @@ export class Engine {
       this.k = Math.min(1, this.k + (dt * hurry) / this.secs)
       const e = smooth(this.k), a = this.from, b = typeof this.to === 'function' ? this.to() : this.to
       const v = (u: [number, number, number], w: [number, number, number]) => u.map((n, i) => mix(n, w[i], e)) as [number, number, number]
-      this.now = { p: v(a.p, b.p), t: v(a.t, b.t), fov: mix(a.fov, b.fov, e) }
+      const p = v(a.p, b.p)
+      // turn the head rather than sliding the point looked at, which can pass through the eye
+      const [ya, pa, da] = facing(a), [yb, pb, db] = facing(b)
+      const y = ya + (((yb - ya + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * e, q = mix(pa, pb, e), d = mix(da, db, e)
+      this.now = { p, t: [p[0] + Math.sin(y) * Math.cos(q) * d, p[1] + Math.sin(q) * d, p[2] + Math.cos(y) * Math.cos(q) * d], fov: mix(a.fov, b.fov, e) }
       if (this.k === 1) { const d = this.done; this.done = null; d?.() }
     } else if (typeof this.to === 'function') this.now = this.to()
     this.apply()
@@ -374,7 +426,8 @@ export class Engine {
     m.lookAt(m.position.x + dir.x, m.position.y - dir.y, m.position.z + dir.z)
     m.projectionMatrix.copy(c.projectionMatrix)
     m.projectionMatrixInverse.copy(c.projectionMatrixInverse)
-    for (const f of this.floor) f.visible = false
+    const seen = this.floor.filter((f) => f.visible)
+    for (const f of seen) f.visible = false
     this.renderer.clippingPlanes = [this.below]
     const tm = this.renderer.toneMapping
     this.renderer.toneMapping = THREE.NoToneMapping
@@ -383,7 +436,7 @@ export class Engine {
     this.renderer.setRenderTarget(null)
     this.renderer.toneMapping = tm
     this.renderer.clippingPlanes = []
-    for (const f of this.floor) f.visible = true
+    for (const f of seen) f.visible = true
     this.mirrorTex.value = this.mirror.texture
     this.renderer.setRenderTarget(this.film)
     this.renderer.render(this.scene, c)

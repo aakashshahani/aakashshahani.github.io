@@ -18,11 +18,14 @@ interface Options {
   mirror?: { value: THREE.Texture | null }
   mirrorSize?: { value: THREE.Vector2 }
   lm?: boolean
+  /** small parts get few points in the bake and come out blotchy, so they take their light from
+   * which way they face and how high they are, at this strength, with only a hint of the bake */
+  even?: number
 }
 
 const LIGHT_SCALE = 2.5 // station/light.py
 
-export function patch(mat: THREE.MeshStandardMaterial, { room, mirror, mirrorSize, lm = true }: Options) {
+export function patch(mat: THREE.MeshStandardMaterial, { room, mirror, mirrorSize, lm = true, even }: Options) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uProbe: { value: room.probe }, uMin: { value: room.min }, uMax: { value: room.max } })
     if (mirror) Object.assign(s.uniforms, { uMirror: mirror, uMirrorSize: mirrorSize })
@@ -65,12 +68,20 @@ export function patch(mat: THREE.MeshStandardMaterial, { room, mirror, mirrorSiz
          }
          radiance += m_ / w_;`,
       )
+    if (even)
+      maps = maps.replace(
+        'irradiance += lightMapIrradiance;',
+        `vec3 up_ = inverseTransformDirection( geometryNormal, viewMatrix );
+         vec3 even_ = vec3( 1.0, 0.955, 0.90 ) * ${even.toFixed(3)} * ( 0.66 + 0.34 * up_.y + 0.07 * up_.z ) * ( 0.52 + 0.48 * smoothstep( -0.05, 0.75, vWp.y ) );
+         lightMapIrradiance = mix( even_, lightMapIrradiance, 0.1 );
+         irradiance += lightMapIrradiance;`,
+      )
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWp;\nuniform vec3 uProbe, uMin, uMax;\n${mirror ? 'uniform sampler2D uMirror; uniform vec2 uMirrorSize;' : ''}`)
       .replace('#include <envmap_physical_pars_fragment>', env)
       .replace('#include <lights_fragment_maps>', maps)
   }
-  mat.customProgramCacheKey = () => `station-${mirror ? 'mirror' : ''}-${lm}`
+  mat.customProgramCacheKey = () => `station-${mirror ? 'mirror' : ''}-${lm}-${even ?? ''}`
   return mat
 }
 

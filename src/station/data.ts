@@ -37,7 +37,7 @@ const INK = '#1d2023'
 export const START: Station = { id: 'tsimshatsui', project: '', en: 'Tsim Sha Tsui', zh: '尖沙咀', line: 'tsuenwan', toward: { zh: '中環', en: 'Central' }, tile: '#d8d2c4', ink: INK, near: ['金鐘', 'Admiralty', '佐敦', 'Jordan'] }
 
 export const STATIONS: Station[] = [
-  { id: 'tickforge', project: 'tickforge', en: 'Central', zh: '中環', line: 'tsuenwan', toward: { zh: '中環', en: 'Central' }, tile: '#a5211c', ink: WHITE, near: ['', '', '金鐘', 'Admiralty'] },
+  { id: 'tickforge', project: 'tickforge', en: 'Central', zh: '中環', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#a5211c', ink: WHITE, near: ['', '', '金鐘', 'Admiralty'] },
   { id: 'pokersim', project: 'PokerSim', en: 'Jordan', zh: '佐敦', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#3f8f57', ink: WHITE, near: ['尖沙咀', 'Tsim Sha Tsui', '油麻地', 'Yau Ma Tei'] },
   { id: 'urbanflow', project: 'UrbanFlow', en: 'Mong Kok', zh: '旺角', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#b52a22', ink: WHITE, near: ['油麻地', 'Yau Ma Tei', '太子', 'Prince Edward'] },
   { id: 'splatforge', project: 'splatforge', en: 'Sham Shui Po', zh: '深水埗', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#14573c', ink: WHITE, near: ['太子', 'Prince Edward', '長沙灣', 'Cheung Sha Wan'] },

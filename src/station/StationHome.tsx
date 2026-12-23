@@ -11,16 +11,18 @@ import { Engine, POSES } from './engine'
 import { Harbour } from './harbour'
 import { mapSvg } from './map'
 import { Caption, Directory, Screen } from './Panels'
-import { Crowd, Walker, type Ground } from './people'
+import { Crowd, Passers, Walker, type Ground } from './people'
 import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
 import './station.css'
 
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
-interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd }
+interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers }
 
 /** A click while something is moving hurries it along. */
 let hurry = 1
+/** On the Island side of the harbour. */
+const southOf = (q: Station) => q.line === 'island' || q.id === 'tickforge'
 const wait = (s: number) => during(s, () => {})
 const has3d = () => { try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false } }
 const clock = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit' })
@@ -28,7 +30,7 @@ const clock = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hon
 // where he can walk, room by room
 const STAIR = -15.6
 const QUAY: Ground = {
-  edges: [-19.4, 15, -2.62, 6.1], camera: [-22, 18, -2.8, 6.4], back: 3.0, roof: 6,
+  edges: [-19.4, 15, -2.62, 6.1], camera: [-22, 18, -2.8, 6.4], back: 3.0, roof: 6, side: -0.62,
   blocks: [[-23, -15, -0.8, -0.6], [-23, -15, 3.4, 3.6], [-30, -14.9, -2.6, -0.7], [-30, -14.9, 3.5, 7]],
   height: (x) => (x < STAIR ? Math.floor((x - STAIR) / 0.3) * 0.16 : 0),
 }
@@ -251,8 +253,8 @@ export default function StationHome() {
       w.man.step(Math.min(0.1, step), hurry)
       watch(w)
       e.step(step, hurry)
-      if (e.room_ === 'harbour') w.harbour.step(step, e.camera.position)
-      if (e.room_ === 'hall') w.hall?.step(step)
+      if (e.room_ === 'harbour') { w.harbour.step(step, e.camera.position); w.out?.step(step, w.man) }
+      if (e.room_ === 'hall') { w.hall?.step(step); w.in_?.step(step, w.man) }
       if (e.room_ === 'platform') { w.crowd?.step(step); w.between?.step(step) }
       e.render()
       if (tv.current) pin(tv.current, e, rest.current)
@@ -302,17 +304,27 @@ export default function StationHome() {
           w.hall = new Hall(e)
           w.plat = new Platform(e)
           w.between = new Between(e)
+          w.crowd = await new Crowd().load(e)
+          w.out = new Passers(w.crowd, man, [[6, [5.6, -2.0], [5.4, -9], 0], [7, [6.35, -2.05], [6.8, -9], 0], [2, [-5.2, -2.1], [-4.6, -9], 0], [0, [22, 5.2], [-24, 4.7], 1.15], [5, [-22, 5.7], [20, 3.9], 1.3], [4, [16, 0.6], [30, 0.9], 1.0]])
+          w.in_ = new Passers(w.crowd, man, [[5, [3.55, 13.6], [3.6, 4.4], 1.2], [0, [-5.6, 7.1], [5.6, 7.5], 1.1], [7, [-5.35, 8.4], [-9, 8.4], 0], [6, [2.5, -7.3], [2.2, -12], 0]])
+          e.wear(w.out.mats, air)
+          harbour.root.add(w.out.root)
+          e.hall.add(w.in_.root)
+          await e.warm('harbour')
+          await e.warm('hall')
+          await e.warm('platform')
+          if (!alive) return
           const room = e.room_
           const here = man.root.visible
-          man.root.visible = false
+          man.root.visible = w.in_.root.visible = false
           e.captureAll('hall')
           w.plat.set(START)
           e.captureAll('platform')
           man.root.visible = here
           e.show(room)
-          w.crowd = await new Crowd().load(e)
+          w.in_.root.visible = true
           for (const p of w.crowd.people) e.wear(p.mats, e.carRoom)
-          await e.renderer.compileAsync(e.scene, e.camera)
+          e.wear(w.in_.mats, e.hallRoom)
         })()
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)
@@ -369,12 +381,11 @@ export default function StationHome() {
     if (!w || !roamNow.current) return
     w.man.on = false
     w.man.keys.clear()
+    await cut(() => { w.man.put(-1.0, -1.62, Math.PI, CAR); w.e.pose(POSES.inside) })
     w.man.orbit = w.man.tilt = 0
-    void w.man.walk([[-1.05, -1.5], [-1.0, -1.62]], 1.6)
-    await w.e.go(POSES.inside, 0.9)
     roamNow.current = false
     setRoam(false)
-  }, [])
+  }, [cut])
   const wander = useCallback(() => {
     const w = world.current
     if (!w || stageNow.current !== 'train' || roamNow.current) return
@@ -477,7 +488,7 @@ export default function StationHome() {
     if (calm.current) {
       await cut(async () => {
         await inside.current
-        e.show('platform'); e.platform.add(man.root); e.wear(man.mats, e.carRoom)
+        e.show('platform'); e.train.add(man.root); e.wear(man.mats, e.carRoom)
         e.train.position.x = 0; e.setDoors(0); plat.set(s); e.captureAll('platform'); inCar()
       })
     } else {
@@ -487,7 +498,7 @@ export default function StationHome() {
         await cut(async () => {
           await inside.current
           man.root.visible = false
-          plat.set({ ...START, toward: s.toward.en === 'Tsuen Wan' ? s.toward : START.toward })
+          plat.set({ ...START, toward: southOf(s) ? START.toward : s.toward })
           e.setDoors(0)
           e.captureAll('platform')
           man.root.visible = true
@@ -509,38 +520,48 @@ export default function StationHome() {
         sound.doorChime()
         void slideDoors(e, 0, 1, 1.1)
         await wait(0.55)
-        const board = man.walk([[0, 1.0], [0, -1.05], [-0.28, -1.0]], 1.5)
-        await wait(0.95)
-        void e.go(POSES.window, 1.5)
+        const board = man.walk([[0, 1.0], [0, -1.25]], 1.5)
         await board
+        // the doors close behind him and the train takes him away
+        e.train.add(man.root)
         e.wear(man.mats, e.carRoom)
-        man.ground = CAR
+        void e.go({ ...man.shot() }, 0.1)
         sound.doorChime()
         await slideDoors(e, 1, 0, 0.8)
+        sound.train(1.6, true)
+        await Promise.all([during(2.1, (k) => { e.train.position.x = -34 * k ** 2.4 }), wait(1.75).then(() => setDark(true))])
+        await wait(0.2)
+        e.train.position.x = 0
+        man.put(-0.28, -1.0, 0, CAR)
+        man.ground = CAR
+        e.pose(POSES.window)
       } else {
         man.ground = CAR
         sound.doorChime()
-        void man.walk([[-0.6, -1.3], [-0.28, -1.0]], 1.3)
+        man.put(-0.28, -0.9, 0, CAR) // out of sight, behind the eye
         await e.go(POSES.window, 1.1)
       }
       // under the harbour, or under Nathan Road
-      const south = (q: Station) => q.line === 'island' || q.id === 'tickforge'
-      const what = south(s) !== south(from) || (south(s) && south(from) && aboard) ? 'sea' : 'neon'
+      const what = southOf(s) || southOf(from) ? 'sea' : 'neon'
       void man.walk([[-0.28, -0.86], [-0.27, -0.8]], 0.5)
       sound.announce({ yue: `下一站，${s.zh}。`, cmn: `下一站，${s.zh}。`, en: `Next station, ${s.en}.` })
-      sound.train(1.6, true)
+      if (aboard) sound.train(1.6, true)
       e.shake = 1
-      await wait(0.7)
+      if (aboard) await wait(0.7)
+      const lights = (a: number, b: number, s: number) => during(s, (k) => e.carLight(a + (b - a) * k))
       await flash(async () => between.show(what))
+      const low = what === 'sea' ? 0.035 : 0.12
+      void wait(0.9).then(() => lights(1, low, 1.1))
       sound.deep(what, 7)
       await wait(6.4)
+      await lights(low, 1, 0.35)
       sound.train(1.8)
       await flash(async () => { between.show(null); plat.set(s); man.root.visible = false; e.captureAll('platform'); man.root.visible = true; e.wear(man.mats, e.carRoom) })
       e.shake = 0
       await wait(0.5)
       sound.doorChime()
-      void man.walk([[-0.95, -1.45], [-1.0, -1.62]], 1.5)
       await e.go(POSES.inside, 1.3)
+      man.put(-1.0, -1.62, Math.PI, CAR)
     }
     setAt(s)
     setSeen((v) => new Set(v).add(id))
@@ -666,7 +687,7 @@ function during(secs: number, f: (k: number) => void) {
       k = Math.min(1, k + ((now - last) / 1000 / secs) * hurry)
       last = now
       f(k)
-      if (k < 1) setTimeout(go, 12)
+      if (k < 1) requestAnimationFrame(go)
       else ok()
     }
     go()
