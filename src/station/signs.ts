@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { LINES, STATIONS, type Station } from './data'
+import { bound, LINES, STATIONS, type Station } from './data'
 import { projects } from '../data/content'
 import { MAP_H, MAP_W, mapSvg } from './map'
 
@@ -75,11 +75,11 @@ export function band(s: Station) {
     c.fillRect(0, 0, w, h)
     c.fillStyle = l.color
     c.fillRect(0, h - 40, w, 26)
-    const stops = [[s.near[0], s.near[1]], [s.zh, s.en], [s.near[2], s.near[3]]].filter((q) => q[0])
-    const zh = `往${s.toward.zh}`
-    const a = text(c, zh, 90, 190, 128, SONG, INK, 700)
-    const b = text(c, `To ${s.toward.en}`, 92, 292, 70, SANS, INK, 500)
-    const x = 90 + Math.max(a, b) + 130
+    const at = STATIONS.indexOf(s)
+    const stops = [at > 0 ? STATIONS[at - 1].project : '', s.project || s.en, bound(s)].filter(Boolean)
+    const a = text(c, '下一站', 90, 142, 82, SONG, INK, 700)
+    const b = text(c, 'Next stop', 90 + a + 34, 138, 70, SANS, INK, 500)
+    const x = 90 + Math.max(a + 34 + b, text(c, bound(s), 90, 296, 146, SANS, INK, 700)) + 130
     c.fillStyle = l.color
     c.beginPath()
     c.arc(x, 195, 92, 0, 7)
@@ -93,16 +93,14 @@ export function band(s: Station) {
     c.moveTo(x0, y)
     c.lineTo(x1, y)
     c.stroke()
-    stops.map(([zh, en]) => ({ zh, en })).forEach((q, i) => {
+    stops.forEach((q, i) => {
       const px = x0 + ((x1 - x0) * i) / (stops.length - 1)
-      const me = q.zh === s.zh
+      const me = q === (s.project || s.en)
       if (me) {
-        c.font = `700 62px ${SONG}`
-        const tw = Math.max(c.measureText(q.zh).width, 0)
-        c.font = `600 40px ${SANS}`
-        const bw = Math.max(tw, c.measureText(q.en).width) + 44
+        c.font = `700 74px ${SANS}`
+        const bw = c.measureText(q).width + 60
         c.fillStyle = NAVY
-        c.fillRect(px - bw / 2, y - 188, bw, 142)
+        c.fillRect(px - bw / 2, y - 166, bw, 112)
       }
       c.fillStyle = me ? NAVY : '#fff'
       c.strokeStyle = me ? NAVY : l.color
@@ -111,9 +109,7 @@ export function band(s: Station) {
       c.arc(px, y, 21, 0, 7)
       c.fill()
       c.stroke()
-      const up = me || i % 2 === 0
-      text(c, q.zh, px, up ? y - 112 : y + 78, 62, SONG, me ? '#fff' : INK, 700, 'center')
-      text(c, q.en, px, up ? y - 62 : y + 124, 40, SANS, me ? '#fff' : INK, 600, 'center')
+      text(c, q, px, y - 84, 74, SANS, me ? '#fff' : INK, me ? 700 : 600, 'center')
     })
   })
 }
@@ -134,16 +130,28 @@ export function strip(s: Station) {
       c.arc(X(i), 31, me ? 16 : 11, 0, 7)
       c.fill()
       c.stroke()
-      text(c, q.zh, X(i), 75, 29, SONG, INK, 700, 'center')
-      text(c, q.en, X(i), 100, 23, SANS, INK, 600, 'center')
+      text(c, q.project, X(i), 88, 38, SANS, INK, me ? 700 : 600, 'center')
     })
   })
 }
 
-/** Station name for a column: characters stacked, English running up the side. */
+/** The largest size, up to `most`, at which the words fit in this width. */
+function fit(c: CanvasRenderingContext2D, s: string, width: number, most: number) {
+  c.font = `700 100px ${SANS}`
+  return Math.min(most, (width / c.measureText(s).width) * 100)
+}
+
+/** The stop's name for a column, running down it. Tsim Sha Tsui, where you start, has its characters stacked. */
 export function column(s: Station) {
   return sign(512, 1536, (c, w, h) => {
     c.clearRect(0, 0, w, h)
+    if (s.project) {
+      const k = fit(c, s.project, h - 120, 330)
+      c.translate(w / 2, h / 2)
+      c.rotate(Math.PI / 2)
+      text(c, s.project, 0, k * 0.34, k, SANS, s.ink, 700, 'center')
+      return
+    }
     const n = s.zh.length
     const size = Math.min(330, (h - 60) / n / 1.08)
     const y0 = (h - n * size * 1.08) / 2
@@ -156,10 +164,14 @@ export function column(s: Station) {
   })
 }
 
-/** Station name on the back wall: 5 m by 1.1 m. */
+/** The stop's name on the back wall: 5 m by 1.1 m. */
 export function wall(s: Station) {
   return sign(2560, 563, (c, w, h) => {
     c.clearRect(0, 0, w, h)
+    if (s.project) {
+      const k = fit(c, s.project, w - 160, 400)
+      return void text(c, s.project, w / 2, h / 2 + k * 0.34, k, SANS, s.ink, 700, 'center')
+    }
     const a = text(c, s.zh, 0, -999, 420, SONG, s.ink, 700)
     const b = text(c, s.en, 0, -999, 210, SANS, s.ink, 600)
     const x = (w - a - b - 90) / 2
@@ -182,6 +194,10 @@ export function hanging(s: Station, flip = false) {
     c.fill()
     text(c, String(platformNo(s)), x + 95, h / 2 + 53, 150, SANS, '#fff', 600, 'center')
     const tx = flip ? x + 235 : 560
+    if (s.project) {
+      const k = fit(c, s.project, 660, 150)
+      return void text(c, s.project, tx, h / 2 + k * 0.34, k, SANS, '#fff', 600)
+    }
     text(c, s.zh, tx, 168, 118, SONG, '#fff', 700)
     text(c, s.en, tx, 252, 72, SANS, '#fff', 500)
   })
@@ -197,8 +213,9 @@ export function drawBoard(t: THREE.Texture, s: Station, eta: string) {
     c.fillRect(0, 0, w, h)
     c.fillStyle = LINES[s.line].color
     c.fillRect(0, 0, 30, h)
-    text(c, s.toward.zh, 88, 205, 150, SONG, '#fff', 700)
-    text(c, s.toward.en, 92, 306, 78, SANS, '#cfd8e6', 500)
+    const a = text(c, '下一站', 88, 128, 74, SONG, '#cfd8e6', 700)
+    text(c, 'Next stop', 88 + a + 26, 124, 60, SANS, '#cfd8e6', 500)
+    text(c, bound(s), 88, 290, fit(c, bound(s), 500, 140), SANS, '#fff', 600)
     text(c, eta, w - 60, 250, 130, SANS, '#ffc35a', 600, 'right')
   })
 }
@@ -312,14 +329,12 @@ export function advert(s: Station) {
       dim(c, s.id)
       c.drawImage(pic, (W - pic.width * k) / 2, Math.min(0, (top - pic.height * k) * 0.35), pic.width * k, pic.height * k)
       c.restore()
-    } else text(c, s.zh, W / 2, 520, Math.min(400, 900 / s.zh.length), SONG, s.ink, 700, 'center')
+    } else text(c, p.name, W / 2, 440, fit(c, p.name, 900, 200), SANS, s.ink, 700, 'center')
     c.fillStyle = '#fdfdfb'
     c.fillRect(0, top, W, H - top)
     c.fillStyle = LINES[s.line].color
     c.fillRect(0, top, W, 14)
-    text(c, p.name, 48, top + 126, 92, SANS, INK, 700)
-    text(c, s.zh, W - 48, top + 92, 62, SONG, INK, 700, 'right')
-    text(c, s.en, W - 48, top + 146, 42, SANS, '#545b64', 600, 'right')
+    text(c, p.name, 48, top + 140, 116, SANS, INK, 700)
   }
   const t = sign(W, H, paint())
   if (ART[s.id]) img(ART[s.id]).then((pic) => (t.userData.redraw as (d: Draw) => void)(paint(pic))).catch(() => {})

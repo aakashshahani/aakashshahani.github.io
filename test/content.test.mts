@@ -49,5 +49,6 @@ test('every stop holds a real project and is on the map', () => {
   for (const [id, name] of stops) {
     assert.equal(projects.find((p) => p.id === id)?.name, name, `${id} is not a project called ${name}`)
     assert.match(map, new RegExp(`^  ${id}: \\[`, 'm'), `${id} is not on the map`)
+    assert.match(data, new RegExp(`project: '${name}', what: '[^']{8,34}'`), `${id} does not say what it is`)
   }
 })

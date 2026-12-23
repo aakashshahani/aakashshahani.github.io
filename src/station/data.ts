@@ -1,4 +1,5 @@
-/** Where each project lives: a real stop on the MTR that suits it, on its real line. */
+/** Where each project lives: a real stop on the MTR that suits it, on its real line. Everything written
+ * calls the stop by its project; only the spoken announcements use the real name. */
 
 export type LineId = 'tsuenwan' | 'island'
 
@@ -18,6 +19,8 @@ export interface Station {
   id: string
   /** the project that lives here, or nothing for the stop you start from */
   project: string
+  /** what it is, in a few words anyone understands */
+  what: string
   en: string
   zh: string
   line: LineId
@@ -26,23 +29,28 @@ export interface Station {
   /** the colour of the station's walls */
   tile: string
   ink: string
-  /** the station before and after it on the line */
-  near: [string, string, string, string]
+  /** where the next train goes, when that is not simply the next stop */
+  bound?: string
 }
 
 const WHITE = '#fbfaf5'
 const INK = '#1d2023'
 
 /** You start here. */
-export const START: Station = { id: 'tsimshatsui', project: '', en: 'Tsim Sha Tsui', zh: '尖沙咀', line: 'tsuenwan', toward: { zh: '中環', en: 'Central' }, tile: '#d8d2c4', ink: INK, near: ['金鐘', 'Admiralty', '佐敦', 'Jordan'] }
+export const START: Station = { id: 'tsimshatsui', project: '', what: '', en: 'Tsim Sha Tsui', zh: '尖沙咀', line: 'tsuenwan', toward: { zh: '中環', en: 'Central' }, tile: '#d8d2c4', ink: INK }
 
 export const STATIONS: Station[] = [
-  { id: 'tickforge', project: 'tickforge', en: 'Central', zh: '中環', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#a5211c', ink: WHITE, near: ['', '', '金鐘', 'Admiralty'] },
-  { id: 'pokersim', project: 'PokerSim', en: 'Jordan', zh: '佐敦', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#3f8f57', ink: WHITE, near: ['尖沙咀', 'Tsim Sha Tsui', '油麻地', 'Yau Ma Tei'] },
-  { id: 'urbanflow', project: 'UrbanFlow', en: 'Mong Kok', zh: '旺角', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#b52a22', ink: WHITE, near: ['油麻地', 'Yau Ma Tei', '太子', 'Prince Edward'] },
-  { id: 'splatforge', project: 'splatforge', en: 'Sham Shui Po', zh: '深水埗', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#14573c', ink: WHITE, near: ['太子', 'Prince Edward', '長沙灣', 'Cheung Sha Wan'] },
-  { id: 'scholarlens', project: 'ScholarLens', en: 'HKU', zh: '香港大學', line: 'island', toward: { zh: '堅尼地城', en: 'Kennedy Town' }, tile: '#8fcab0', ink: INK, near: ['堅尼地城', 'Kennedy Town', '西營盤', 'Sai Ying Pun'] },
-  { id: 'highwater', project: 'highwater', en: 'Heng Fa Chuen', zh: '杏花邨', line: 'island', toward: { zh: '柴灣', en: 'Chai Wan' }, tile: '#c63f26', ink: WHITE, near: ['筲箕灣', 'Shau Kei Wan', '柴灣', 'Chai Wan'] },
+  { id: 'tickforge', project: 'tickforge', what: 'Trading exchange engine in C++', en: 'Central', zh: '中環', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#a5211c', ink: WHITE },
+  { id: 'pokersim', project: 'PokerSim', what: 'AI agents that play poker', en: 'Jordan', zh: '佐敦', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#3f8f57', ink: WHITE },
+  { id: 'urbanflow', project: 'UrbanFlow', what: 'New York taxi data pipeline', en: 'Mong Kok', zh: '旺角', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#b52a22', ink: WHITE },
+  { id: 'splatforge', project: 'splatforge', what: '3D scenes from photos', en: 'Sham Shui Po', zh: '深水埗', line: 'tsuenwan', toward: { zh: '荃灣', en: 'Tsuen Wan' }, tile: '#14573c', ink: WHITE },
+  { id: 'scholarlens', project: 'ScholarLens', what: 'Finds papers that disagree', en: 'HKU', zh: '香港大學', line: 'island', toward: { zh: '堅尼地城', en: 'Kennedy Town' }, tile: '#8fcab0', ink: INK },
+  { id: 'highwater', project: 'highwater', what: 'Hurricane flood simulator', en: 'Heng Fa Chuen', zh: '杏花邨', line: 'island', toward: { zh: '柴灣', en: 'Chai Wan' }, tile: '#c63f26', ink: WHITE },
 ]
+
+/** The stop after this one, going round all six. */
+export const after = (s: Station) => STATIONS[(STATIONS.indexOf(s) + 1) % STATIONS.length]
+/** What a sign calls the place the next train goes. */
+export const bound = (s: Station) => s.bound ?? after(s).project
 
 export const byId = (id: string) => STATIONS.find((s) => s.id === id)
