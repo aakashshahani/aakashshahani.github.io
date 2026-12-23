@@ -1,6 +1,6 @@
 /** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
 
-type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market' | 'court'
+type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn'
 export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string }
 
 export const CHATTER: Line[] = [
@@ -31,6 +31,9 @@ export const CHATTER: Line[] = [
   { id: 'win', yue: '食糊！', en: 'Mahjong! I win!', woman: true, where: ['market'] },
   { id: 'goldfish', yue: '啲金魚好靚呀！', en: 'The goldfish are so pretty!', woman: true, where: ['market'] },
   // the two friends, in English
+  { id: 'sunrise', yue: '嘩，日出呀！', en: 'Wow, the sunrise!', woman: true, where: ['dawn'] },
+  { id: 'pal-steps', by: 'f1', yue: '', en: 'Two hundred and sixty-eight steps. Whose idea was this?', woman: false, where: ['dawn'] },
+  { id: 'pal-dawn', by: 'f0', yue: '', en: 'Okay. That was worth getting up for.', woman: false, where: ['dawn'] },
   { id: 'pal-luck', by: 'f0', yue: '', en: 'My fortune said to eat more.', woman: false, where: ['market'] },
   { id: 'pal-food', by: 'f1', yue: '', en: 'I could eat everything on this street.', woman: false, where: ['market'] },
   { id: 'pal-tram', by: 'f0', yue: '', en: 'We should have taken a taxi.', woman: false, where: ['night'] },

@@ -93,6 +93,16 @@ export function Stall({ s, stick }: { s: { zh: string; en: string; note: string 
 }
 
 /** On the ferry there is time for where he has worked, one place at a time. */
+export function Hello() {
+  return (
+    <section className="st-shop st-hello" aria-label="Get in touch">
+      <h2>You made it to the top</h2>
+      <p>{profile.availability}</p>
+      <p className="go"><a href={`mailto:${profile.email}`}>Email</a><Out href={resumes[0].file}>Resume</Out><Out href={profile.linkedin}>LinkedIn</Out><Out href={profile.github}>GitHub</Out></p>
+    </section>
+  )
+}
+
 export function Passage({ n }: { n: number }) {
   const [what, where, when] = n < experience.length ? [experience[n].role, experience[n].org, experience[n].period] : [education.degree, education.school, education.period]
   return <p className="st-tale" key={n}><b>{what}</b>{where}<span>{when}</span></p>

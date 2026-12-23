@@ -11,13 +11,14 @@ import type { Ferry } from './ferry'
 import type { Airliner } from './above'
 import type { Market } from './market'
 import type { Court } from './court'
+import type { Dawn } from './dawn'
 import { STOPS } from './stands'
 import { poster } from './signs'
 import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court'
+export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -33,6 +34,7 @@ export class Abroad {
   peak!: Peak
   market!: Market
   court!: Court
+  dawn!: Dawn
   spots: Partial<Record<Far, Spot>> = {}
   private coming: Partial<Record<Far, Promise<Spot>>> = {}
   private e: Engine
@@ -45,7 +47,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -192,6 +194,27 @@ export class Abroad {
     } else if (c.state === 'back' && c.near(this.hold) < 1.6) for (const i of [0, 1]) man.reach(i, this.hold.clone().addScaledVector(side, i ? -0.1 : 0.16), 0.7)
   }
 
+  private async summit() {
+    const { Dawn, rise } = await import('./dawn')
+    const d = this.dawn = new Dawn(this.e)
+    await d.build()
+    const people = new Passers(this.crowd, [
+      { who: 9, stops: [[-2.9, 3.6, 'stand', 0, 0.9]], rest: 'idle', does: ['yawn', 'look'], friend: true }, // getting his breath back
+      { who: 8, stops: [[2.7, -16.4, 'stand', 0, Math.PI + 0.75]], rest: 'idle', does: ['look', 'talk'], friend: true },
+      { who: 2, stops: [[-8.6, -17.6, 'stand', 0, Math.PI + 0.62]], rest: 'flisten', does: ['flaugh'] },
+      { who: 7, stops: [[-8.5, -16.4, 'stand', 0, Math.PI + 0.75]], rest: 'talk', does: ['look'] },
+      { who: 6, stops: [[8.4, -22.6, 'stand', 0, 2.2]], rest: 'ftext', phone: true },
+    ])
+    for (const p of people.all) { p.who.move.pos.y = rise(p.who.move.pos.z); p.who.place() }
+    d.hour(0.75) // what shines in a leather jacket is the sky at sunrise
+    const spot = await this.open('dawn', d.root, { ground: d.ground, start: d.start, room: room(0, 11, -16), people })
+    d.hour(0.1)
+    return spot
+  }
+  private rung = 0
+  /** Under a blue sky his black clothes would shine blue. */
+  private gleam(k: number) { for (const m of this.man.mats) m.envMapIntensity = k }
+
   private async hill() {
     const { Peak } = await import('./peak')
     const p = this.peak = new Peak(this.e)
@@ -297,6 +320,7 @@ export class Abroad {
   step(dt: number, hurry = 1) {
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
+    if (man.mats[0].envMapIntensity !== (r === 'dawn' ? 0.7 : 1.75)) this.gleam(r === 'dawn' ? 0.7 : 1.75)
     if (r === 'night') {
       this.night.signal = this.traffic.signal
       this.night.step(dt, cam)
@@ -326,6 +350,13 @@ export class Abroad {
       this.ferry.step(dt, this.across, cam)
     } else if (r === 'peak') this.peak.step(dt, cam)
     else if (r === 'court') this.play(dt)
+    else if (r === 'dawn') {
+      this.dawn.step(dt, man.pos)
+      // he looks up at it, unless the visitor is steering
+      if (man.settled > 1.2) man.tilt += ((Math.cos(man.view) < -0.6 ? -0.17 - 0.09 * this.dawn.up : 0) - man.tilt) * Math.min(1, dt * 0.8)
+      // the bell in the monastery below: once when he sets out, and again from time to time
+      if ((this.rung -= dt) < 0) { this.rung = 26; sound.bell() }
+    }
     else if (r === 'market') {
       this.market.step(dt, cam)
       this.strokes?.(dt)
@@ -337,6 +368,6 @@ export class Abroad {
     }
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+  hush() { this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)

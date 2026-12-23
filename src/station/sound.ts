@@ -430,6 +430,17 @@ export function ball(what: 'floor' | 'rim' | 'board' | 'net', how: number) {
   q.type = 'lowpass'; q.frequency.value = what === 'rim' ? 3400 : 1300; a.gain.setValueAtTime(v * 0.5, t); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.03)
   n.connect(q).connect(a).connect(g); n.start(t); n.stop(t + 0.04)
 }
+/** A big bronze temple bell, struck once, some way off. */
+export function bell() {
+  if (!on || !ctx) return
+  const t = ctx.currentTime
+  for (const [hz, vol, secs] of [[98, 0.20, 9], [99.1, 0.12, 8], [196.5, 0.10, 6], [247, 0.07, 4.5], [331, 0.05, 3.2], [512, 0.022, 1.8], [803, 0.012, 0.8]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain()
+    o.frequency.value = hz
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + secs)
+    o.connect(g).connect(room); o.start(t); o.stop(t + secs + 0.05)
+  }
+}
 /** Sticks shaken in a bamboo cup, then one on the floor. */
 export function rattle() {
   if (!on || !ctx) return
