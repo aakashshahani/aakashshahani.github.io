@@ -180,6 +180,10 @@
   .st-go button { height: 52px; padding: 0 16px; font-size: 18px !important; }
   .st-go .map { padding: 0 13px; font-size: 16px !important; }
   .st-who { bottom: 96px; }
+  .st[data-stage='harbour'] .st-go, .st[data-stage='moving'] .st-go, .st[data-stage='loading'] .st-go { flex-wrap: wrap; }
+  .st-go button:last-child:nth-child(3) { flex: 1 0 100%; order: -1; }
+  .st-go button:nth-child(-n+2):not(:last-child) { flex: 1; }
+  .st[data-stage='harbour'] .st-who { bottom: 156px; }
   .st .st-keys { bottom: auto; top: 118px; right: 18px; }
   .st .st-keys.up { top: 72px; }
   .st-cap p a { display: inline-block; padding: 11px 6px; margin: -11px 0 -11px 8px; }

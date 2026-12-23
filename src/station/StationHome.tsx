@@ -364,6 +364,12 @@ export default function StationHome() {
     void w.man.walk([[-4.2, -6.6], [-3.4, -4.6]], 1.4)
   }, [cut, to])
   useEffect(() => { below.current = toHall }, [toHall])
+  // the street goes up while a project has the screen: anywhere else the work would show as a stutter
+  useEffect(() => {
+    if (stage !== 'train' || roam || small()) return
+    const t = setTimeout(() => void world.current?.far?.raise('night').catch(() => {}), 3500)
+    return () => clearTimeout(t)
+  }, [stage, roam])
 
   /** To the street, the ferry or the Peak, which are put up the first time somebody goes. */
   const travel = useCallback(async (where: Far, what = '') => {
@@ -416,9 +422,6 @@ export default function StationHome() {
     if (where === 'ferry') { sound.harbour(true); sound.horn(); void w.man.walk([[0, -8.4], [-1.55, -10.6]], 1.25) }
     if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'peak') { sound.hill(true); void w.man.walk([[w.far.spots.peak!.start.x * 0.4, -2.0]], 1.35) }
-    // the next place along goes up while he looks round, where there is memory to spare
-    const next: Far | null = where === 'ferry' ? 'night' : where === 'night' ? 'peak' : null
-    if (next && !small()) setTimeout(() => { if (world.current === w) void w.far.raise(next).catch(() => {}) }, 5000)
   }, [built, cut, to])
 
   /** Upstairs at the front of a tram, along the street and off towards the Peak. */
@@ -461,8 +464,9 @@ export default function StationHome() {
     man.root.visible = !v
     if (!v) { e.pose(() => man.shot()); return }
     sound.tap()
-    const p: [number, number, number] = [man.pos.x, 1.6, -3.4], [vx, vy, vz] = w.far.peak.view.t, a = Math.atan2(vx - p[0], -(vz - p[2])), b = Math.atan2(vy - p[1], Math.hypot(vx - p[0], vz - p[2]))
-    e.pose(() => { const x = a + e.look.x, y = Math.max(-0.6, Math.min(0.12, b + e.look.y)); return { p, t: [p[0] + Math.sin(x) * Math.cos(y) * 100, p[1] + Math.sin(y) * 100, p[2] - Math.cos(x) * Math.cos(y) * 100], fov: 15 } })
+    const p: [number, number, number] = [man.pos.x, 1.6, -3.4], [vx, vy, vz] = w.far.peak.names[1].at.toArray(), a = Math.atan2(vx - p[0], -(vz - p[2])), b = Math.atan2(vy - p[1], Math.hypot(vx - p[0], vz - p[2]))
+    // the engine turns it from here as the visitor drags
+    e.pose({ p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.sin(b) * 100, p[2] - Math.cos(a) * Math.cos(b) * 100], fov: 15 })
   }, [])
 
   /** Out through the doors, up the steps to the water. */
@@ -584,9 +588,9 @@ export default function StationHome() {
       const near = s === 'peak' && !!far.peak.scopes.some((q) => Math.hypot(man.pos.x - q.x, man.pos.z - q.z) < 1.5)
       if (near !== byScope) { byScope = near; setScoped(near) }
       if (scopeNow.current && names.current) {
-        const k = man.keys, by = 0.006
-        e.look.x += (Number(k.has('d')) - Number(k.has('a'))) * by
-        e.look.y += (Number(k.has('w')) - Number(k.has('s'))) * by
+        const k = man.keys, by = 0.005
+        e.look.x = Math.max(-0.9, Math.min(0.75, e.look.x + (Number(k.has('a')) - Number(k.has('d'))) * by))
+        e.look.y = Math.max(-0.3, Math.min(0.12, e.look.y + (Number(k.has('w')) - Number(k.has('s'))) * by))
         far.peak.names.forEach((q, i) => {
           const el = names.current!.children[i] as HTMLElement | undefined
           if (!el) return
@@ -959,7 +963,7 @@ export default function StationHome() {
       // a finger is never quite still
       g.far = Math.max(g.far, Math.hypot(ev.clientX - g.x, ev.clientY - g.y) / (ev.pointerType === 'mouse' ? 5 : 14))
       if (g.far < 1) { g.last = ev.clientX; return }
-      if (scopeNow.current) w.e.look.set(Math.max(-1.1, Math.min(1.1, g.a - dx * 0.5)), Math.max(-0.4, Math.min(0.4, g.b + dy * 0.3)))
+      if (scopeNow.current) w.e.look.set(Math.max(-0.9, Math.min(0.75, g.a + dx * 0.5)), Math.max(-0.3, Math.min(0.12, g.b + dy * 0.3)))
       else if (stageNow.current === 'train' && !roamNow.current) w.e.look.set(g.a + dx * 2.6, Math.max(-0.45, Math.min(0.45, g.b + dy * 1.1)))
       else { w.man.orbit += ((ev.clientX - g.last) / innerWidth) * 3.8; w.man.settled = 0; w.man.tilt = Math.max(-0.5, Math.min(0.75, g.b + dy * 1.2)); g.last = ev.clientX }
     },
