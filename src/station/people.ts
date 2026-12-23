@@ -317,12 +317,15 @@ export class Walker extends Person {
       if (Math.abs(off) > (this.about ? 0.7 : 1.35)) { this.about = true; aim = this.view + this.orbit; want = 0.42 } else this.about = false
     } else this.about = false
     this.led = !!steered
-    if (!steered && this.path.length) {
+    // looked at afresh every small step: with the ride hurried along on a slow machine one frame covers
+    // metres, and he would stride past the spot and circle it for good
+    const follow = () => {
       const to = this.path[0], last = this.path.length === 1
       const dx = to.x - this.pos.x, dz = to.y - this.pos.z, d = Math.hypot(dx, dz)
       // corners are cut a little, the last spot is reached
       if (d < (last ? 0.06 : 0.35)) {
         this.path.shift()
+        want = this.path.length ? this.pace : 0
         if (!this.path.length) this.stop()
       } else {
         aim = Math.atan2(dx, dz)
@@ -331,6 +334,7 @@ export class Walker extends Person {
     }
     for (let left = dt * hurry; left > 0; left -= 0.033) {
       const h = Math.min(left, 0.033)
+      if (!steered && this.path.length) follow()
       m.steer(h, aim, want)
       this.go(m.speed * h)
     }

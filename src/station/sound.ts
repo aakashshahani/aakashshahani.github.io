@@ -52,6 +52,7 @@ function noise(loop = false) {
 /** Get everything ready, silently, so that the first click does not have to wait for it. */
 export function ready() { if (!ctx) try { start() } catch { ctx = null } }
 export function setSound(v: boolean) {
+  if (!ctx && 'AudioContext' in window === false) return // no sound here; the visit goes on without it
   on = v
   if (v && !ctx) start()
   if (!ctx) return
