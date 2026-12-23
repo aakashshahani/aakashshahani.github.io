@@ -165,6 +165,7 @@ export default function StationHome() {
   const [asked, setAsked] = useState<'in' | 'map' | null>(null)
   /** the first view, as a picture, until the real one is there. A link to one project skips the harbour */
   const [still] = useState(() => !byId(location.hash.slice(1)))
+  const [linked] = useState(() => byId(location.hash.slice(1)))
   const keen = useRef<'' | 'in' | 'map'>('') // what was asked for meanwhile
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
@@ -587,7 +588,13 @@ export default function StationHome() {
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)
         const id = location.hash.slice(1)
-        if (byId(id)) { await inside.current; void ride(id); return }
+        if (byId(id)) { // a link to a project opens on the project, as fast as it can
+          e.haste = true
+          await inside.current
+          e.haste = false
+          if (alive) void ride(id, true)
+          return
+        }
         e.pose(calm.current || keen.current ? () => man.shot() : POSES.causeway)
         for (let i = 0; i < 3; i++) await e.rest() // the first few pictures take longest; draw them behind the curtain
         setDark(false)
@@ -756,7 +763,7 @@ export default function StationHome() {
   const { hash } = useLocation()
   useEffect(() => { if (['#work', '#experience', '#journey', '#contact'].includes(hash)) setList(true) }, [hash])
 
-  const ride = useCallback(async (id: string) => {
+  const ride = useCallback(async (id: string, straight = false) => {
     const w = world.current
     const s = byId(id)
     if (!w || !s || stageNow.current === 'moving') return
@@ -769,7 +776,7 @@ export default function StationHome() {
     setList(false)
     history.replaceState(null, '', `#${id}`)
     const inCar = () => { man.put(-1.0, -1.62, Math.PI, CAR); e.pose(POSES.inside) }
-    if (calm.current) {
+    if (calm.current || straight) {
       await cut(async () => {
         await inside.current
         e.show('platform'); e.train.add(man.root); e.wear(man.mats, e.carRoom)
@@ -946,7 +953,8 @@ export default function StationHome() {
 
       <div className={`st-dark ${dark ? 'on' : ''} ${still && (stage === 'loading' || opening) ? 'still' : ''}`} aria-hidden>
         {still && (stage === 'loading' || opening) && <img src="/station/first.webp" alt="" />}
-        {(stage === 'loading' || late) && <div className="st-load"><i />{(late || !still) && <span>{late ? 'Opening the station' : 'Hong Kong'}</span>}</div>}
+        {linked && stage === 'loading' && <img className="shot" src={`/station/live/${linked.id}.webp`} alt="" />}
+        {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? 'Opening the station' : <><b>{linked.project}</b> {linked.what}</>}</span>}</div>}
       </div>
 
       {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
