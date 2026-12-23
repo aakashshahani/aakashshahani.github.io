@@ -34,8 +34,10 @@ export class Person {
   move!: Mover
   mats: THREE.MeshStandardMaterial[] = []
   woman = false
+  file = ''
 
   async load(file: string, light = 1, woman = false) {
+    this.file = file
     const [gltf] = await Promise.all([loader.loadAsync(`/station/people/${file}.glb`), loadMoves()])
     this.woman = woman
     gltf.scene.traverse((o) => {
@@ -53,6 +55,7 @@ export class Person {
   twin() {
     const who = new Person()
     who.woman = this.woman
+    who.file = this.file
     const body = clone(this.body.children[0])
     const own = new Map<THREE.Material, THREE.MeshStandardMaterial>()
     body.traverse((o) => {

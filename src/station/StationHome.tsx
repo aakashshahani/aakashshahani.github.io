@@ -504,13 +504,14 @@ export default function StationHome() {
             { who: 4, pace: 1.34, stops: [...ROUND.slice(8), ...ROUND.slice(0, 8)] },
             { who: 7, stops: [[-5.35, 8.4, 'stand', 0, -Math.PI / 2]], does: ['look'] },
             { who: 6, stops: [[2.5, -7.2, 'stand', 0, Math.PI + 0.1]], rest: 'ftext', phone: true },
-            { who: 8, stops: [[-2.5, -6.3, 'stand', 0, 0.5]], rest: 'listen', does: ['talk', 'look'], friend: true },
-            { who: 9, stops: [[-2.05, -5.4, 'stand', 0, Math.PI + 0.4]], rest: 'talk', does: ['excited'], friend: true },
+            { who: 8, stops: [[-3.05, -7.0, 'stand', 0, 0.5]], rest: 'listen', does: ['talk', 'look'], friend: true },
+            { who: 9, stops: [[-2.65, -6.1, 'stand', 0, Math.PI + 0.4]], rest: 'talk', does: ['excited'], friend: true },
             { who: 2, stops: [[3.9, 11.6, 'stand', 0, -0.7]], rest: 'ftalk', does: ['flaugh'] },
             { who: 3, stops: [[4.5, 12.5, 'stand', 0, Math.PI - 0.55]], rest: 'listen', does: ['talk'] },
           ])
           w.extras = new Extras(e, w.crowd)
           e.wear(w.out.mats, outdoors)
+          for (const m of w.out.mats) m.envMapIntensity = 2.3 // shop windows and lamps on their faces
           w.out.root.visible = false // until their shaders are built
           harbour.root.add(w.out.root)
           e.hall.add(w.in_.root)
@@ -919,7 +920,7 @@ export default function StationHome() {
         </div>
       )}
       {tag && stage === 'harbour' && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
-      {talk && <p ref={bubble} key={talk.id} className="st-talk"><b lang="zh-Hant">{talk.yue}</b>{talk.en}</p>}
+      {talk && <p ref={bubble} key={talk.id} className="st-talk">{talk.yue && <b lang="zh-Hant">{talk.yue}</b>}{talk.en}</p>}
       {says && <p className="st-says" role="status">{says}</p>}
 
       {stage !== 'loading' && (

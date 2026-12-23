@@ -1,7 +1,7 @@
 /** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
 
 type Where = 'harbour' | 'hall' | 'stop' | 'car'
-export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string }
+export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string }
 
 export const CHATTER: Line[] = [
   { id: 'dragon', yue: '嘩，條龍好靚呀！', en: 'Wow, look at that dragon!', woman: true, where: ['harbour'] },
@@ -20,6 +20,13 @@ export const CHATTER: Line[] = [
   { id: 'tired', yue: '好攰呀，想返屋企瞓覺。', en: 'So tired. I want to go home and sleep.', woman: false, where: ['car'] },
   { id: 'typhoon', yue: '八號風球，唔使返工啦！', en: 'Typhoon signal 8. No work today!', woman: false, where: ['car', 'stop'], at: 'highwater' },
   { id: 'fares', yue: '咩話？又加價呀？', en: 'What? The fares went up again?', woman: false, where: ['car', 'hall'] },
+  // the two friends, in English
+  { id: 'pal-late', by: 'f0', yue: '', en: 'There he is! Late again.', woman: false, where: ['harbour'] },
+  { id: 'pal-icecream', by: 'f1', yue: '', en: 'You\u2019re buying the ice cream.', woman: false, where: ['harbour'] },
+  { id: 'pal-minutes', by: 'f0', yue: '', en: 'We\u2019ve been standing here for twenty minutes, man.', woman: false, where: ['hall'] },
+  { id: 'pal-jacket', by: 'f1', yue: '', en: 'Leather jacket? In this humidity?', woman: false, where: ['hall'] },
+  { id: 'pal-stop', by: 'f0', yue: '', en: 'Wait, which stop is ours?', woman: false, where: ['car'] },
+  { id: 'pal-wake', by: 'f1', yue: '', en: 'Wake me up at the last stop.', woman: false, where: ['car'] },
 ]
 
 interface Body { x: number; z: number }
@@ -30,7 +37,7 @@ export class Chatter {
   private spoke = new Map<object, number>()
   private now = 0
 
-  step(dt: number, him: Body & { running: boolean }, people: { who: object; pos: Body; woman: boolean }[], where: Where, stop: string) {
+  step(dt: number, him: Body & { running: boolean }, people: { who: { file: string }; pos: Body; woman: boolean }[], where: Where, stop: string) {
     this.now += dt
     if ((this.quiet -= dt) > 0) return null
     let best: (typeof people)[number] | null = null, near = 2.3
@@ -39,7 +46,7 @@ export class Chatter {
       if (d < near && this.now - (this.spoke.get(p.who) ?? -99) > 24) { near = d; best = p }
     }
     if (!best) return null
-    const fits = CHATTER.filter((l) => l.woman === best.woman && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop))
+    const fits = CHATTER.filter((l) => (l.by ? l.by === best.who.file : !best.who.file.startsWith('f') && l.woman === best.woman) && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop))
     if (!fits.length) return null
     const fresh = fits.filter((l) => !this.said.includes(l.id))
     const pool = fresh.length ? fresh : fits.filter((l) => l.id !== this.said.at(-1))

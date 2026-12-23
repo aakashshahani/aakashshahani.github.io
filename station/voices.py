@@ -40,6 +40,12 @@ TALK = {
     "yumcha": ("聽日去飲茶囉！", MAN2), "goon": ("加油呀！", WOMAN2), "tea": ("我要凍檸茶，少甜。", WOMAN), "typhoon": ("八號風球，唔使返工啦！", MAN),
 }
 
+# the two friends speak English
+PALS = {
+    "pal-late": ("There he is! Late again.", "am_michael"), "pal-minutes": ("We've been standing here for twenty minutes, man.", "am_michael"), "pal-stop": ("Wait, which stop is ours?", "am_michael"),
+    "pal-icecream": ("You're buying the ice cream.", "am_puck"), "pal-jacket": ("Leather jacket? In this humidity?", "am_puck"), "pal-wake": ("Wake me up at the last stop.", "am_puck"),
+}
+
 
 def another(wav, pitch, size):
     """The same words from another throat: pitch moves the voice, size stretches its resonances."""
@@ -119,7 +125,11 @@ else:
             save(f"{key}.cmn", RAW / f"{key}.cmn.wav")
     else:
         k = Kokoro(str(TOOLS / "en.onnx"), str(TOOLS / "en.bin"))
-        for key, v in LINES.items():
+        for key, (text, who) in PALS.items():
+            a, rate = k.create(text, voice=who, speed=1.05, lang="en-us")
+            sf.write(RAW / f"{key}.wav", a, rate)
+            save(f"say-{key}", RAW / f"{key}.wav")
+        for key, v in LINES.items() if len(sys.argv) < 5 else ():
             a, rate = k.create(v[2], voice="bf_emma", speed=0.94, lang="en-gb")
             sf.write(RAW / f"{key}.en.wav", a, rate)
             save(f"{key}.en", RAW / f"{key}.en.wav")
