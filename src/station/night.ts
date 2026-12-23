@@ -17,7 +17,8 @@ type Cell = [number, number, number, number]
 type Three = [number, number, number]
 const SONG = '"StationSong", "Noto Serif TC", "PMingLiU", serif', SANS = '"StationSans", sans-serif'
 const RED = '#ff3b30', GREEN = '#2dff9a', BLUE = '#3aa0ff', PINK = '#ff4fa3', GOLD = '#ffb52e', WHITE = '#ffe9cf', CYAN = '#4fe9ff'
-const KERB = 6.4, FRONT = 10.4, UP = 0.12
+const FRONT = 10.4
+export const KERB = 6.4, UP = 0.12
 /** where people cross and where the trams stop: the same places as in traffic.ts */
 const CROSS = -12, TRAM = 10
 /** the hole in the pavement where the stairs go down to the trains */
@@ -156,7 +157,7 @@ const NOISE = `
   float h0( float x ) { return fract( sin( x * 91.17 ) * 4375.85 ); }
   float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h1( i ), h1( i + vec2( 1, 0 ) ), f.x ), mix( h1( i + vec2( 0, 1 ) ), h1( i + vec2( 1, 1 ) ), f.x ), f.y ); }`
 /** Light from the box, and the wet air that everything far away is seen through. */
-const LIGHT = `
+export const LIGHT = `
   precision highp sampler3D;
   uniform sampler3D uGlow, uWay; uniform float t;
   vec3 lit( vec3 p ) { vec3 g = texture( uGlow, ( p - vec3( ${BOX.x}.0, 0.0, ${BOX.z}.0 ) ) / vec3( ${BOX.w}.0, ${BOX.h}.0, ${BOX.d}.0 ) ).rgb; return mix( vec3( dot( g, vec3( 0.34 ) ) ), g, 0.82 ); }
@@ -608,7 +609,7 @@ export class Night {
   private t = { value: 0 }
   private e: Engine
   private glow = new Glow()
-  private box: { uGlow: { value: THREE.Data3DTexture | null }; uWay: { value: THREE.Data3DTexture | null }; t: { value: number } }
+  box: { uGlow: { value: THREE.Data3DTexture | null }; uWay: { value: THREE.Data3DTexture | null }; t: { value: number } }
   /** everything solid, in five lengths of street, so what is behind the camera is not drawn */
   private solid = Array.from({ length: 5 }, () => new Bag())
   private panes = new Bag()

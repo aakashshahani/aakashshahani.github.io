@@ -338,6 +338,27 @@ export function passing(q: { x: number; speed: number; distance: number } | unde
 /** The crossing's signal for people who cannot see it: slow while the light is red for them, quick on green. */
 export function tick(vol: number) { if (on && ctx && vol > 0.004) tone(1750, 0, 0.028, vol * 0.1, 'square') }
 
+/** An airliner low over the roofs: a whine while it comes, a roar as it passes, a rumble as it goes. */
+let jet: { bus: GainNode; roar: BiquadFilterNode; whine: GainNode; note: OscillatorNode } | null = null
+export function overhead(near: number, ahead: number) {
+  if (!ctx || (!jet && near < 0.02)) return
+  if (!jet) {
+    const bus = ctx.createGain(), roar = ctx.createBiquadFilter(), whine = ctx.createGain(), note = ctx.createOscillator(), n = noise(true)
+    bus.gain.value = whine.gain.value = 0
+    roar.type = 'lowpass'; roar.frequency.value = 200; roar.Q.value = 0.3
+    note.type = 'triangle'; note.frequency.value = 2100
+    n.connect(roar).connect(bus); note.connect(whine).connect(bus); bus.connect(out)
+    n.start(); note.start()
+    jet = { bus, roar, whine, note }
+  }
+  const t = ctx.currentTime, to = within(ahead / 160)
+  jet.bus.gain.setTargetAtTime(near < 0.02 ? 0 : 0.5 * near, t, 0.25)
+  jet.roar.frequency.setTargetAtTime(160 + near * 900 * (1 + 0.5 * to), t, 0.2)
+  jet.whine.gain.setTargetAtTime(0.012 * Math.max(0, to), t, 0.3)
+  jet.note.frequency.setTargetAtTime(1900 + 420 * to, t, 0.25) // higher coming than going
+}
+const within = (v: number) => Math.max(-1, Math.min(1, v))
+
 /** Up on the hill: wind in the trees, and crickets. */
 let breeze: GainNode | null = null
 export function hill(v: boolean) {

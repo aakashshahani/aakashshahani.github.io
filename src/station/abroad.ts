@@ -8,6 +8,7 @@ import type { Peak } from './peak'
 import type { Night } from './night'
 import type { Traffic } from './traffic'
 import type { Ferry } from './ferry'
+import type { Airliner } from './above'
 import { poster } from './signs'
 import * as sound from './sound'
 
@@ -61,7 +62,7 @@ export class Abroad {
 
   private async street() {
     const { e } = this
-    const [{ Night }, { Traffic, bell, CROSSING }] = await Promise.all([import('./night'), import('./traffic')])
+    const [{ Night, LIGHT, KERB, UP }, { Traffic, bell, CROSSING }, { Airliner, rain }] = await Promise.all([import('./night'), import('./traffic'), import('./above')])
     const night = this.night = new Night(e)
     await night.build()
     // the metal boxes on the pavement stand as high as the camera: it comes in front of them
@@ -69,6 +70,9 @@ export class Abroad {
     await e.rest()
     const traffic = this.traffic = new Traffic()
     night.root.add(traffic.root)
+    for (const m of rain(night.box, LIGHT, KERB, UP)) { night.root.add(m); e.floor.push(m) }
+    this.plane = new Airliner()
+    night.root.add(this.plane.root)
     traffic.onBell = () => {
       const g = sound.graph(), far = traffic.near.find((q) => q.kind === 'tram')?.distance ?? 30
       if (g && e.room_ === 'night') bell(g.ctx, g.room, this.seat ? 0.8 : 0.9 / (1 + (far / 7) ** 2))
@@ -175,6 +179,7 @@ export class Abroad {
     void v.play().catch(() => {})
   }
   private beat = 0
+  plane!: Airliner
   private crossing = -12
   /** Which shop he is looking in at, if any. */
   shop = ''
@@ -211,6 +216,13 @@ export class Abroad {
       this.night.signal = this.traffic.signal
       this.night.step(dt, cam)
       this.traffic.step(dt, this.seat ? cam : man.pos)
+      const jet = this.plane, ahead = Math.cos(this.seat ? 0 : man.view - Math.PI / 2)
+      if (!this.calm) jet.step(dt, cam, ahead)
+      sound.overhead(jet.near, jet.coming ? jet.ahead(cam.x) : 0)
+      e.shake = jet.near > 0.35 && !this.seat ? (jet.near - 0.35) * 3 : 0
+      // he looks up as it comes, unless the visitor is steering
+      if (jet.coming && man.settled > 2.5 && man.on && jet.ahead(man.pos.x) > 40 && jet.ahead(man.pos.x) < 430) man.tilt += (-0.27 - man.tilt) * Math.min(1, dt * 0.9)
+      else if (jet.coming && man.settled > 2.5 && jet.ahead(man.pos.x) < 0) man.tilt *= Math.exp(-dt * 0.8)
       sound.passing(this.traffic.near[0], this.seat ? cam.x : man.pos.x)
       if ((this.beat -= dt) < 0) {
         this.beat = this.traffic.signal === 'red' ? 0.12 : 0.92 // red for cars is green for people
@@ -230,6 +242,6 @@ export class Abroad {
     } else if (r === 'peak') this.peak.step(dt, cam)
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { this.shop = ''; if (this.night) this.windows('') }
+  hush() { this.shop = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)
