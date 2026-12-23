@@ -36,6 +36,10 @@ const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * 
 const UP = new THREE.Vector3(0, 1, 0)
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 
+// One broken pixel is enough to blot the reflections and the glow, which are blurred copies of the
+// picture. Very thin things can make one, so no material may write a value that is not a number.
+THREE.ShaderChunk.opaque_fragment = `if ( ! ( outgoingLight.r + outgoingLight.g + outgoingLight.b < 1.0e4 ) ) outgoingLight = vec3( 0.0 );\n${THREE.ShaderChunk.opaque_fragment}`
+
 const facing = ({ p, t }: Pose) => {
   const x = t[0] - p[0], y = t[1] - p[1], z = t[2] - p[2], d = Math.hypot(x, y, z)
   return [Math.atan2(x, z), Math.asin(y / d), d]

@@ -323,12 +323,13 @@ export class Harbour {
       vertexShader: 'varying vec3 d; void main() { d = normalize( position ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
       fragmentShader: `
         uniform float t; varying vec3 d;
+        float sq( float x ) { return x * x; }
         float h( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
         float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + vec2( 1, 1 ) ), f.x ), f.y ); }
         float fbm( vec2 p ) { float a = 0.5, s = 0.0; for ( int i = 0; i < 5; i ++ ) { s += a * n( p ); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
         void main() {
           vec3 q = normalize( d ); float up = max( q.y, 0.0 );
-          float city = 0.45 + 0.55 * exp( -pow( ( q.x / max( 0.2, -q.z ) - 0.45 ) * 1.1, 2.0 ) );
+          float city = 0.45 + 0.55 * exp( -1.21 * sq( q.x / max( 0.2, -q.z ) - 0.45 ) );
           vec3 c = mix( vec3( 0.075, 0.060, 0.072 ) * city * 1.2, vec3( 0.010, 0.013, 0.026 ), smoothstep( 0.0, 0.42, up ) );
           vec2 p = q.xz / ( up + 0.16 ) * 1.4 + vec2( t * 0.004, 0.0 );
           float cl = smoothstep( 0.44, 0.86, fbm( p + fbm( p * 1.7 ) * 0.7 ) ) * smoothstep( 0.02, 0.16, up );
@@ -469,7 +470,7 @@ export class Harbour {
           vec3 light = vec3( 1.0, 0.74, 0.47 ) * lamp * 0.42 + vec3( 0.95, 0.98, 1.0 ) * door * 0.85 + vec3( 0.05, 0.055, 0.08 );
           vec3 c = base * light * mix( 1.0, 0.5, wet );
           vec2 uv = gl_FragCoord.xy / uSize; uv.x = 1.0 - uv.x;
-          vec3 v = normalize( cameraPosition - w ); float fr = 0.04 + 0.96 * pow( 1.0 - max( v.y, 0.0 ), 5.0 );
+          vec3 v = normalize( cameraPosition - w ); float fr = 0.04 + 0.96 * pow( 1.0 - clamp( v.y, 0.0, 1.0 ), 5.0 );
           vec3 m = vec3( 0.0 ); float lod = mix( 4.6, 1.0, wet );
           for ( int i = 0; i < 5; i ++ ) m += textureLod( uMirror, uv + vec2( ( grain - 0.5 ) * 0.004, float( i ) * mix( 0.03, 0.008, wet ) ), lod ).rgb;
           c += m / 5.0 * fr * mix( 0.45, 1.0, wet ) + m / 5.0 * wet * 0.05;
@@ -489,10 +490,13 @@ export class Harbour {
     // rail
     const rail = (y: number, r: number, m = steel) => { const o = add(new THREE.CylinderGeometry(r, r, 90, 14), m, 0, y, -2.95); o.rotation.z = Math.PI / 2 }
     rail(1.12, 0.036)
-    for (const y of [0.42, 0.58, 0.74, 0.9]) rail(y, 0.008)
     const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.85, 0.09), steel, 61), M = new THREE.Matrix4()
     for (let i = 0; i < 61; i++) posts.setMatrixAt(i, M.makeTranslation(-45 + i * 1.5, 0.7, -2.95))
     g.add(posts)
+    // the cables, in lengths from post to post
+    const cables = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.014, 0.014), new THREE.MeshBasicMaterial({ color: '#5b5450' }), 240)
+    for (let i = 0; i < 240; i++) cables.setMatrixAt(i, M.makeTranslation(-44.25 + (i % 60) * 1.5, 0.42 + Math.floor(i / 60) * 0.16, -2.95))
+    g.add(cables)
     // warm strip under the handrail
     add(new THREE.BoxGeometry(90, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc98a').multiplyScalar(1.3) }), 0, 1.078, -2.93)
     // lamps

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import * as THREE from 'three'
 import { profile, resumes } from '../data/content'
@@ -142,6 +142,9 @@ export default function StationHome() {
     rest.current = at
     setBox(stageNow.current === 'map' ? at : { width: at.width, height: at.height })
   }, [])
+
+  // the project sits in the screen's frame from its first moment, before the next drawn frame
+  useLayoutEffect(() => { const w = world.current; if (w && tv.current) pin(tv.current, w.e, rest.current) }, [stage, box, roam, at])
 
   const cut = useCallback(async (change: () => void | Promise<void>) => {
     setDark(true)

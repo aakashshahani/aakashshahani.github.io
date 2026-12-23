@@ -34,7 +34,7 @@ function dolphin(time: { value: number }, phase: number) {
         vec3 skin = mix( vec3( 1.0, 0.50, 0.54 ), vec3( 0.88, 0.34, 0.42 ), n( o.xy * 5.0 ) );
         vec3 c = skin * ( vec3( 0.03, 0.10, 0.12 ) + vec3( 0.32, 0.55, 0.58 ) * up * up + vec3( 0.7, 0.95, 0.9 ) * ca * up );
         float eye = smoothstep( 0.024, 0.014, distance( o.xy, vec2( 0.76, -0.035 ) ) ); c *= 1.0 - eye;
-        c += vec3( 0.75, 0.86, 0.9 ) * 0.25 * pow( 1.0 - abs( dot( m, normalize( cameraPosition - w ) ) ), 3.0 );
+        c += vec3( 0.75, 0.86, 0.9 ) * 0.25 * pow( clamp( 1.0 - abs( dot( m, normalize( cameraPosition - w ) ) ), 0.0, 1.0 ), 3.0 );
         float d = distance( cameraPosition, w ); c = mix( vec3( 0.006, 0.035, 0.045 ), c, exp( -d * 0.115 ) ); gl_FragColor = vec4( c, 1.0 ); }`,
   }))
 }
