@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { Engine, Pose } from './engine'
+import { loadMoves, Mover, turnTo } from './moves'
 
 /** The man in black, who walks through all of this, and the passengers in the train. */
 
@@ -28,13 +29,15 @@ export function shade(w: number, d: number) {
 
 export class Person {
   root = new THREE.Group()
-  mixer!: THREE.AnimationMixer
-  actions: Record<string, THREE.AnimationAction> = {}
+  /** holds the body at the height that puts its soles on the ground */
+  body = new THREE.Group()
+  move!: Mover
   mats: THREE.MeshStandardMaterial[] = []
+  woman = false
 
-  async load(file: string, light = 1) {
-    const gltf = await loader.loadAsync(`/station/people/${file}.glb`)
-    this.root.add(gltf.scene)
+  async load(file: string, light = 1, woman = false) {
+    const [gltf] = await Promise.all([loader.loadAsync(`/station/people/${file}.glb`), loadMoves()])
+    this.woman = woman
     gltf.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
       o.frustumCulled = false
@@ -44,11 +47,61 @@ export class Person {
       if (m.map) m.map.anisotropy = 4
       this.mats.push(m)
     })
-    this.mixer = new THREE.AnimationMixer(gltf.scene)
-    for (const a of gltf.animations) this.actions[a.name] = this.mixer.clipAction(a)
+    return this.dress(gltf.scene.children[0])
+  }
+  /** Another of the same person, for another room, lit by that room. */
+  twin() {
+    const who = new Person()
+    who.woman = this.woman
+    const body = clone(this.body.children[0])
+    const own = new Map<THREE.Material, THREE.MeshStandardMaterial>()
+    body.traverse((o) => {
+      if (o.userData.phone) { o.removeFromParent(); return }
+      if (!(o instanceof THREE.Mesh)) return
+      o.frustumCulled = false
+      if (!own.has(o.material)) { const m = o.material.clone() as THREE.MeshStandardMaterial; own.set(o.material, m); who.mats.push(m) }
+      o.material = own.get(o.material)
+    })
+    return who.dress(body)
+  }
+  private dress(rig: THREE.Object3D) {
+    this.body.add(rig)
+    this.root.add(this.body)
+    this.move = new Mover(rig, this.woman)
+    this.stand()
     return this
   }
+  /** Find the soles and stand them on the ground. */
+  stand() {
+    this.move.animate(0.001)
+    this.root.updateMatrixWorld(true)
+    let sole = Infinity
+    this.body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); sole = Math.min(sole, o.boundingBox!.clone().applyMatrix4(o.matrixWorld).min.y) } })
+    sole -= this.root.position.y
+    if (Math.abs(sole) < 0.8) this.body.position.y -= sole
+    return this
+  }
+  /** A phone in the right hand, its screen lit. */
+  phone() {
+    const hand = this.body.getObjectByName('Bip01_R_Hand')
+    if (!hand) return this
+    const p = new THREE.Mesh(new THREE.BoxGeometry(14.5, 7.2, 0.8), new THREE.MeshBasicMaterial({ color: '#0b0c0e' }))
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 6.5), new THREE.MeshBasicMaterial({ color: new THREE.Color('#bcd2ff').multiplyScalar(1.1) }))
+    s.position.z = 0.45
+    p.add(s)
+    p.userData.phone = true
+    p.position.set(...PHONE.p)
+    p.rotation.set(...PHONE.r)
+    hand.add(p)
+    return this
+  }
+  place() {
+    const m = this.move
+    this.root.position.copy(m.pos)
+    this.root.rotation.set(0, m.heading, 0)
+  }
 }
+const PHONE = { p: [9, 3, 0] as [number, number, number], r: [Math.PI / 2, 0, 0] as [number, number, number] }
 
 /** Where he may stand in a room: inside the edges, and outside the furniture. */
 export interface Ground {
@@ -58,50 +111,64 @@ export interface Ground {
   back: number // how far behind him the camera follows
   height?: (x: number, z: number) => number
   roof: number
+  /** keeps the camera out of walls that change with where he is: takes and gives x, z and the highest it may go */
+  lens?: (cx: number, cz: number, x: number, z: number) => [number, number, number]
   /** how far to his right the camera stands; less than nothing is his left */
   side?: number
 }
 
 const inBox = (x: number, z: number, [x0, x1, z0, z1]: number[], m: number) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m
 
+/** How fast he goes: an easy walk, and a run with Shift held. */
+const WALK = 1.52, RUN = 3.1
+
 export class Walker extends Person {
   ground!: Ground
-  pos = new THREE.Vector3()
-  heading = Math.PI
-  speed = 0
+  get pos() { return this.move.pos }
+  get heading() { return this.move.heading }
+  get speed() { return this.move.speed }
   /** the camera's turn around him, set by dragging */
   orbit = 0
   tilt = 0
   view = Math.PI
+  /** seconds since the visitor last turned the camera */
+  settled = 9
   keys = new Set<string>()
+  /** other people, who are walked round rather than through */
+  others: { x: number; z: number }[] = []
   private path: THREE.Vector2[] = []
   private done: (() => void) | null = null
-  private pace = 1.45
+  private pace = WALK
   /** going where someone clicked: mind the furniture */
   private careful = false
   on = false
-  stepped = 0
   onStep: (() => void) | null = null
+  private eye = new THREE.Vector3()
+  private bank = 0
+  private pitch = 0
+  private was = 0
+  private bored = 6
+  private wide = 0
+  private eyes = new THREE.Vector3()
+  /** where people look when they look at him */
+  get head() { return this.eyes.set(this.pos.x, this.pos.y + 1.66, this.pos.z) }
 
   async ready() {
     await this.load('man', 1.45)
     this.root.add(shade(1.05, 1.05))
-    for (const a of Object.values(this.actions)) { a.play(); a.setEffectiveWeight(0) }
-    this.actions.idle.setEffectiveWeight(1)
+    this.move.onStep = () => this.onStep?.()
     return this
   }
 
   put(x: number, z: number, heading: number, ground: Ground) {
     this.stop()
     this.ground = ground
-    this.pos.set(x, ground.height?.(x, z) ?? 0, z)
-    this.heading = this.view = heading
-    this.orbit = this.tilt = this.speed = 0
+    this.move.pos.set(x, ground.height?.(x, z) ?? 0, z)
+    this.move.heading = this.view = heading
+    this.orbit = this.tilt = this.move.speed = this.move.spin = 0
+    this.eye.copy(this.pos)
+    this.film(1)
     this.place()
-  }
-  private place() {
-    this.root.position.copy(this.pos)
-    this.root.rotation.y = this.heading
   }
   free(x: number, z: number) {
     const [x0, x1, z0, z1] = this.ground.edges
@@ -109,7 +176,7 @@ export class Walker extends Person {
   }
 
   /** Walk through these spots, one after another. Resolves on arrival; any key takes over. */
-  walk(spots: [number, number][], pace = 1.45, careful = false) {
+  walk(spots: [number, number][], pace = WALK, careful = false) {
     this.done?.()
     this.careful = careful
     this.path = spots.map(([x, z]) => new THREE.Vector2(x, z))
@@ -126,158 +193,238 @@ export class Walker extends Person {
   get moving() { return this.speed > 0.05 }
 
   step(dt: number, hurry = 1) {
-    const k = this.keys
+    const k = this.keys, m = this.move
     const f = Number(k.has('w')) - Number(k.has('s')), r = Number(k.has('d')) - Number(k.has('a'))
-    let want = 0, aim = this.heading
-    if (this.on && (f || r)) {
+    let want = 0, aim = m.heading
+    const steered = this.on && (f || r)
+    if (steered) {
       if (this.path.length) this.stop()
       aim = this.view + this.orbit + Math.atan2(-r, f)
-      want = k.has('shift') ? 2.5 : 1.5
+      want = k.has('shift') ? RUN : WALK
     } else if (this.path.length) {
-      const to = this.path[0]
+      const to = this.path[0], last = this.path.length === 1
       const dx = to.x - this.pos.x, dz = to.y - this.pos.z, d = Math.hypot(dx, dz)
-      if (d < 0.07) {
+      // corners are cut a little, the last spot is reached
+      if (d < (last ? 0.06 : 0.35)) {
         this.path.shift()
         if (!this.path.length) this.stop()
       } else {
         aim = Math.atan2(dx, dz)
-        want = Math.min(this.pace * hurry, Math.max(0.35, this.path.length > 1 ? 9 : d * 2.4))
+        want = last ? Math.min(this.pace, Math.max(0.3, Math.sqrt(2 * 1.5 * d))) : this.pace
       }
     }
-    // turn, then go: he slows down while turning sharply
-    let turn = ((aim - this.heading + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI
-    const rate = Math.min(1, dt * 7.5 * hurry)
-    this.heading += turn * rate
-    turn = Math.abs(turn)
-    want *= Math.max(0.12, 1 - turn / 1.9)
-    this.speed += (want - this.speed) * Math.min(1, dt * 6)
-    if (this.speed > 0.02) {
-      const go = this.speed * dt
-      const nx = this.pos.x + Math.sin(this.heading) * go, nz = this.pos.z + Math.cos(this.heading) * go
-      const guided = this.path.length > 0 && !this.careful
-      if (guided || this.free(nx, nz)) this.pos.set(nx, 0, nz)
-      else if (this.free(nx, this.pos.z)) this.pos.x = nx
-      else if (this.free(this.pos.x, nz)) this.pos.z = nz
-      else { this.speed = 0; if (this.path.length) this.stop() }
-      this.pos.y = this.ground.height?.(this.pos.x, this.pos.z) ?? 0
-      this.stepped += go
-      if (this.stepped > 0.72) { this.stepped = 0; this.onStep?.() }
+    for (let left = dt * hurry; left > 0; left -= 0.033) {
+      const h = Math.min(left, 0.033)
+      m.steer(h, aim, want)
+      this.go(m.speed * h)
     }
-    const w = THREE.MathUtils.smoothstep(this.speed, 0.05, 0.75)
-    this.actions.walk.setEffectiveWeight(w)
-    this.actions.walk.timeScale = Math.max(0.5, this.speed / 1.012)
-    this.actions.idle.setEffectiveWeight(1 - w)
-    this.mixer.update(dt)
-    // the camera comes round behind him while he walks
-    let t = ((this.heading - this.view + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI
-    if (Math.abs(t) > 2.6 && f < 0) t = 0 // walking towards the camera: let him
-    this.view += t * Math.min(1, dt * 1.7 * hurry) * Math.min(1, this.speed)
-    if (this.moving && !k.size) this.orbit *= Math.exp(-dt * 0.8)
+    const level = this.ground.height?.(this.pos.x, this.pos.z) ?? 0
+    this.pos.y += (level - this.pos.y) * Math.min(1, dt * 14)
+    m.animate(Math.min(0.1, dt * hurry))
+    // standing about: a look round now and then
+    if (m.speed > 0.05) this.bored = 7 + Math.random() * 6
+    else if ((this.bored -= dt) < 0) { m.gesture('look'); this.bored = 14 + Math.random() * 9 }
+    // his weight goes into a bend, and forward as he sets off
+    const push = (m.speed - this.was) / Math.max(dt, 0.001)
+    this.was = m.speed
+    this.bank += (THREE.MathUtils.clamp(-m.spin * m.speed * 0.022, -0.13, 0.13) - this.bank) * Math.min(1, dt * 7)
+    this.pitch += (THREE.MathUtils.clamp(push * 0.016, -0.05, 0.07) - this.pitch) * Math.min(1, dt * 6)
+    this.camera(dt, hurry, !!steered, f)
     this.place()
+    this.body.rotation.set(this.pitch, 0, this.bank)
   }
 
+  /** Move, sliding along whatever is in the way. */
+  private go(by: number) {
+    if (by <= 0) return
+    const p = this.pos, a = this.move.heading
+    let nx = p.x + Math.sin(a) * by, nz = p.z + Math.cos(a) * by
+    const guided = this.path.length > 0 && !this.careful
+    if (!guided) for (const o of this.others) {
+      const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz)
+      if (d < 0.5 && d > 0.001) { nx = o.x + (dx / d) * 0.5; nz = o.z + (dz / d) * 0.5 }
+    }
+    if (guided || this.free(nx, nz)) { p.x = nx; p.z = nz }
+    else if (this.free(nx, p.z)) p.x = nx
+    else if (this.free(p.x, nz)) p.z = nz
+    else { this.move.speed *= 0.8; if (this.path.length) this.stop() }
+  }
+
+  /** The camera is on a loose string: it trails him, and comes round behind him only once left alone. */
+  private camera(dt: number, hurry: number, steered: boolean, f: number) {
+    this.settled += dt
+    let t = turnTo(this.view + this.orbit, this.heading)
+    if (Math.abs(t) > 2.3 && steered && f <= 0) t = 0 // walking towards the camera: let him
+    const follow = THREE.MathUtils.smoothstep(this.settled, 0.8, 2.2) * Math.min(1, this.speed) * (steered ? 1.25 : 1.7)
+    const by = t * Math.min(1, dt * follow * hurry)
+    // the dragged part is folded into the view, so nothing jumps
+    this.view += this.orbit + by
+    this.orbit = 0
+    if (this.settled > 1.5 && this.speed > 0.3) this.tilt *= Math.exp(-dt * 0.7)
+    this.eye.lerp(this.pos, 1 - Math.exp(-dt * 9 * hurry))
+    if (this.eye.distanceTo(this.pos) > 1.2) this.eye.copy(this.pos)
+    this.wide += (THREE.MathUtils.smoothstep(this.speed, 1.8, 3.2) - this.wide) * Math.min(1, dt * 3)
+    this.film(1 - Math.exp(-dt * 13 * hurry))
+  }
+
+  private cam = new THREE.Vector3()
+  private mark = new THREE.Vector3()
   /** Over his shoulder. */
   shot(): Pose {
-    const a = this.view + this.orbit
-    const [x0, x1, z0, z1] = this.ground.camera
-    const b = this.ground.back
-    const side = this.ground.side ?? 0.36
+    return { p: this.cam.toArray(), t: this.mark.toArray(), fov: 50 + 7 * this.wide }
+  }
+  private film(k: number) {
+    const a = this.view + this.orbit, g = this.ground
+    const [x0, x1, z0, z1] = g.camera
+    const b = g.back
+    const side = g.side ?? 0.36
     const rx = -Math.cos(a), rz = Math.sin(a)
-    const p = this.pos
-    const cx = THREE.MathUtils.clamp(p.x - Math.sin(a) * b + rx * side, x0, x1)
-    const cz = THREE.MathUtils.clamp(p.z - Math.cos(a) * b + rz * side, z0, z1)
-    const y = Math.min(this.ground.roof, Math.max(0.35, p.y + 1.62 + this.tilt * b * 0.8))
-    return { p: [cx, y, cz], t: [p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6], fov: 50 }
+    const p = this.eye
+    let cx = THREE.MathUtils.clamp(p.x - Math.sin(a) * b + rx * side, x0, x1)
+    let cz = THREE.MathUtils.clamp(p.z - Math.cos(a) * b + rz * side, z0, z1)
+    let roof = g.roof
+    if (g.lens) [cx, cz, roof] = g.lens(cx, cz, p.x, p.z)
+    const y = Math.min(roof, Math.max(0.35, p.y + 1.62 + this.tilt * b * 0.8))
+    this.cam.x += (cx - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k; this.cam.z += (cz - this.cam.z) * k
+    this.mark.set(p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6)
   }
 }
+
+/** What someone does when they get to a spot, and for how long. */
+type Do = 'text' | 'look' | 'stand' | 'call' | 'on'
+/** x, z, what to do there, for how many seconds, facing which way */
+export type Stop = [number, number, Do?, number?, number?]
+
+/** Who the eight are: two sit with a phone, one dozes, one will not keep still. */
+const CAST: { file: string; woman: boolean; at: [number, number, number]; rest: string; arms?: string; does: string[] }[] = [
+  { file: 'p0', woman: true, at: [1.95, -2.62, 0], rest: 'fsit', arms: 'ftext', does: [] },
+  { file: 'p1', woman: false, at: [-1.72, -2.62, 0], rest: 'sit', does: ['yawn', 'scratch', 'sit2'] },
+  { file: 'p2', woman: true, at: [2.42, -0.62, Math.PI], rest: 'fsit', does: ['fhair', 'flook', 'fthink'] },
+  { file: 'p3', woman: false, at: [-2.36, -0.62, Math.PI], rest: 'sit', arms: 'text', does: [] },
+  { file: 'p4', woman: true, at: [7.7, -2.62, 0], rest: 'fsit', does: ['flook', 'fhair'] },
+  { file: 'p5', woman: false, at: [-4.0, -2.62, 0], rest: 'fidget', does: ['think', 'scratch'] },
+  { file: 'p6', woman: true, at: [4.55, -1.32, -1.2], rest: 'ftext', does: [] },
+  { file: 'p7', woman: false, at: [-5.6, -1.5, 1.3], rest: 'idle', does: ['look'] },
+]
 
 /** Eight people on their way somewhere. */
 export class Crowd {
   people: Person[] = []
+  private next = CAST.map((_, i) => 3 + i * 1.7)
+  /** how hard the train is pulling, which everyone aboard leans against */
+  pull = 0
+  private lean = 0
   async load(e: Engine) {
-    const spots: [string, number, number, number][] = [
-      ['p0', 1.95, -2.62, 0], ['p1', -1.72, -2.62, 0], ['p2', 2.42, -0.62, Math.PI], ['p3', -2.36, -0.62, Math.PI],
-      ['p4', 7.7, -2.62, 0], ['p5', -4.0, -2.62, 0], ['p6', 4.55, -1.32, -1.2], ['p7', -5.6, -1.5, 1.3],
-    ]
-    await Promise.all(spots.map(async ([id, x, z, ry], i) => {
-      const p = await new Person().load(id, 0.95)
-      p.root.position.set(x, 0, z)
-      p.root.rotation.y = ry
+    await Promise.all(CAST.map(async (c, i) => {
+      const p = await new Person().load(c.file, 0.95, c.woman)
+      p.move.pos.set(c.at[0], 0, c.at[1])
+      p.move.heading = c.at[2]
+      p.place()
+      p.move.rest(c.rest, c.arms)
+      if (c.rest.includes('sit') || c.rest === 'fidget') p.body.position.y = 0
+      if (c.arms || c.rest === 'ftext') p.phone()
       p.root.add(shade(0.9, 0.9))
-      const a = Object.values(p.actions)[0]
-      a.setLoop(THREE.LoopPingPong, Infinity).play()
-      a.time = i * 0.6
-      a.timeScale = 0.85
-      p.mixer.update(0)
+      p.move.animate(0.5)
       e.train.add(p.root)
       this.people[i] = p
     }))
     return this
   }
-  step(dt: number) { for (const p of this.people) p.mixer.update(dt) }
+  step(dt: number, him?: Walker) {
+    this.lean += (this.pull - this.lean) * Math.min(1, dt * 3)
+    this.people.forEach((p, i) => {
+      const c = CAST[i]
+      if (c.does.length && (this.next[i] -= dt) < 0) {
+        p.move.gesture(c.does[Math.floor(Math.random() * c.does.length)])
+        this.next[i] = 9 + Math.random() * 14
+      }
+      // people look up when he walks by, and then back at what they were doing
+      const near = him && him.moving && Math.hypot(him.pos.x - c.at[0], him.pos.z - c.at[1]) < 2.1
+      p.move.gaze = near ? him.head : null
+      p.move.animate(dt)
+      const s = Math.sin(c.at[2]), k = this.lean * 0.05
+      p.body.rotation.set(k * s, 0, -k * Math.cos(c.at[2]))
+    })
+  }
 }
 
-/** The passengers' twins, up and about: strolling the promenade, standing at the rail, crossing the hall.
- * They share one skeleton with him, so they can borrow his walk; only the turning of the joints is
- * taken, so each keeps their own height. */
+interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number }
+
+/** The passengers' twins, up and about in the other rooms: each has a round of places to be, walks between
+ * them the way he does, and stops to look at something or answer a message. */
 export class Passers {
   root = new THREE.Group()
   mats: THREE.MeshStandardMaterial[] = []
-  private all: { who: THREE.Object3D; mixer: THREE.AnimationMixer; a: THREE.Vector2; b: THREE.Vector2; at: number; way: number; pace: number; turn: number; aside: number }[] = []
+  all: Passer[] = []
 
-  /** who, from, to, and how fast in metres a second; nought is standing still, facing from → to */
-  constructor(crowd: Crowd, man: Walker, spots: [number, [number, number], [number, number], number][]) {
-    spots.forEach(([i, a, b, pace], n) => {
-      const body = clone(crowd.people[i].root.children[0])
-      const who = new THREE.Group().add(body, shade(0.95, 0.95))
-      const own = new Map<THREE.Material, THREE.MeshStandardMaterial>()
-      body.traverse((o) => {
-        if (!(o instanceof THREE.Mesh)) return
-        o.frustumCulled = false
-        if (!own.has(o.material)) { const m = o.material.clone() as THREE.MeshStandardMaterial; own.set(o.material, m); this.mats.push(m) }
-        o.material = own.get(o.material)
-      })
-      const mixer = new THREE.AnimationMixer(body)
-      const borrow = (name: string) => {
-        const clip = man.actions[name].getClip().clone()
-        clip.tracks = clip.tracks.filter((q) => (q.name.startsWith('Bip01') && q.name.endsWith('.quaternion')) || /Bip01(_Pelvis)?\.position$/.test(q.name))
-        return mixer.clipAction(clip)
-      }
-      this.root.add(who)
-      // their legs are not as long as his, so find the soles and stand them on the ground
-      const stand = borrow('idle').play()
-      mixer.update(0.01)
-      who.updateMatrixWorld(true)
-      let sole = Infinity
-      body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); sole = Math.min(sole, o.boundingBox!.clone().applyMatrix4(o.matrixWorld).min.y) } })
-      if (Math.abs(sole) < 0.8) body.position.y -= sole
-      if (pace) stand.stop()
-      const act = pace ? borrow('walk').play() : stand
-      act.time = n * 0.37
-      act.timeScale = pace ? pace / 1.012 : 0.9
-      this.all.push({ who, mixer, a: new THREE.Vector2(...a), b: new THREE.Vector2(...b), at: pace ? (n * 0.29) % 1 : 0, way: 1, pace, turn: Math.atan2(b[0] - a[0], b[1] - a[1]), aside: 0 })
+  constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean }[]) {
+    plans.forEach((q, n) => {
+      const who = crowd.people[q.who].twin()
+      who.root.add(shade(0.95, 0.95))
+      this.root.add(who.root)
+      this.mats.push(...who.mats)
+      const [x, z, , , face] = q.stops[0]
+      const still = q.stops.length === 1
+      const p: Passer = { who, stops: q.stops, i: 1 % q.stops.length, left: 0, pace: q.pace ?? 1.3, still, does: q.does ?? [], next: 2 + n * 2.3 }
+      if (!still) { // part of the way round already
+        const [a, b] = q.stops[1]
+        const k = (n * 0.37) % 0.8
+        who.move.pos.set(x + (a - x) * k, 0, z + (b - z) * k)
+        who.move.heading = Math.atan2(a - x, b - z)
+        who.move.speed = p.pace
+      } else { who.move.pos.set(x, 0, z); who.move.heading = face ?? 0 }
+      if (q.rest) who.move.rest(q.rest)
+      if (q.phone) who.phone()
+      who.place()
+      this.all.push(p)
     })
-    this.step(0, man)
   }
+
   step(dt: number, man: Walker) {
-    for (const p of this.all) {
-      const dx = p.b.x - p.a.x, dz = p.b.y - p.a.y, d = Math.hypot(dx, dz)
-      if (p.pace) {
-        p.at += (p.way * p.pace * dt) / d
-        if (p.at > 1) p.way = -1
-        if (p.at < 0) p.way = 1
-        const aim = Math.atan2(dx * p.way, dz * p.way)
-        p.turn += (((aim - p.turn + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3.2)
+    const all = this.all
+    for (const p of all) {
+      const m = p.who.move, away = Math.hypot(man.pos.x - m.pos.x, man.pos.z - m.pos.z)
+      let want = 0, aim = m.heading
+      if (!p.still) {
+        const [x, z, act, secs, face] = p.stops[p.i]
+        if (p.left > 0) {
+          p.left -= dt
+          if (face !== undefined) aim = face
+          if (p.left <= 0) { m.rest(p.who.woman ? 'fidle' : 'idle'); p.i = (p.i + 1) % p.stops.length }
+        } else {
+          const dx = x - m.pos.x, dz = z - m.pos.z, d = Math.hypot(dx, dz)
+          const halt = !!act && act !== 'on'
+          if (d < (halt ? 0.12 : 0.6)) {
+            if (halt) {
+              p.left = secs ?? 6
+              if (act === 'text') m.rest(p.who.woman ? 'ftext' : 'text')
+              if (act === 'call' && !p.who.woman) m.rest('call')
+              if (act === 'look') m.gesture(p.who.woman ? 'fidle' : 'look')
+            } else p.i = (p.i + 1) % p.stops.length
+          } else {
+            aim = Math.atan2(dx, dz)
+            want = halt ? Math.min(p.pace, Math.max(0.35, Math.sqrt(2.6 * d))) : p.pace
+            // step aside for him and for each other, always to the same hand so nobody dances
+            for (const o of [man.pos, ...all.map((q) => q.who.move.pos)]) {
+              if (o === m.pos) continue
+              const ox = o.x - m.pos.x, oz = o.z - m.pos.z, od = Math.hypot(ox, oz)
+              if (od > 1.9 || od < 0.01) continue
+              const to = turnTo(aim, Math.atan2(ox, oz))
+              if (Math.abs(to) < 0.8) { aim -= (0.95 - Math.abs(to)) * (1.9 - od) * 0.75; if (od < 0.75) want *= 0.25 }
+            }
+          }
+        }
+      } else if (p.does.length && (p.next -= dt) < 0) {
+        m.gesture(p.does[Math.floor(Math.random() * p.does.length)])
+        p.next = 8 + Math.random() * 10
       }
-      const x = p.a.x + dx * p.at, z = p.a.y + dz * p.at
-      // step round him
-      const gx = x - man.pos.x, gz = z - man.pos.z, along = Math.abs((gx * dx + gz * dz) / d), off = (gx * dz - gz * dx) / d
-      const want = p.pace && along < 1.7 && Math.abs(off) < 0.75 ? (off < 0 ? -0.75 : 0.75) - off : 0
-      p.aside += (want - p.aside) * Math.min(1, dt * 3)
-      p.who.position.set(x + (dz / d) * p.aside, 0, z - (dx / d) * p.aside)
-      p.who.rotation.y = p.turn
-      if (dt) p.mixer.update(dt)
-      else p.mixer.update(0.01)
+      m.steer(dt, aim, want, 0.8)
+      m.pos.x += Math.sin(m.heading) * m.speed * dt
+      m.pos.z += Math.cos(m.heading) * m.speed * dt
+      m.gaze = away < 2.6 ? man.head : null
+      m.animate(dt || 0.01)
+      p.who.place()
     }
+    man.others = all.map((p) => p.who.move.pos)
   }
 }

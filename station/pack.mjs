@@ -18,7 +18,7 @@ for (const f of files) {
   const was = statSync(f).size
   const doc = await io.read(f)
   await doc.transform(
-    dedup(), prune({ keepAttributes: true, keepLeaves: true }), resample({ tolerance: 1e-4 }),
+    dedup(), prune({ keepAttributes: true, keepLeaves: true }), resample({ tolerance: f.includes('moves') ? 1.2e-3 : 1e-4 }),
     reorder({ encoder: MeshoptEncoder }),
     quantize({ pattern: /^(NORMAL|TANGENT|TEXCOORD_\d|JOINTS_\d|WEIGHTS_\d)$/, quantizeTexcoord: 16, quantizeNormal: 12 }),
   )
