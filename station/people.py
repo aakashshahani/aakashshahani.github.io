@@ -1,6 +1,6 @@
 """The man in black and the passengers, from Microsoft's Rocketbox avatars (MIT licence).
 
-  python station/people.py <folder of downloaded avatars and animations> [man|0-7|moves]
+  python station/people.py <folder of downloaded avatars and animations> [man|0-7|f0|f1|moves]
 
 Each person takes a movement recorded on another skeleton, keeps only the bones that move,
 and is saved with small textures. The man's tracksuit is repainted as leather, denim and boots.
@@ -71,7 +71,153 @@ def leather(prefix):
     return Image.fromarray((np.clip(col, 0, 1) * 255).astype(np.uint8)), Image.fromarray((orm * 255).astype(np.uint8))
 
 
-def material(name, prefix, part, size, man):
+# Two regulars with curly hair. The faces are the stock ones: only hair, beard, skin tone and clothes are theirs.
+FRIENDS = {
+    "f0": dict(avatar="Male_Adult_02", prefix="m003", skin=(0.60, 0.42, 0.32), beard=0.42, cloth=(0.12, 0.138, 0.205), crew=True, curls=(620, 0.036, 0.35)),
+    "f1": dict(avatar="Male_Adult_20", prefix="m027", skin=(0.76, 0.57, 0.46), beard=0.86, cloth=(0.075, 0.077, 0.088), crew=False, curls=(640, 0.056, 0.7)),
+}
+
+
+def blur(a, r):
+    return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(np.float32) / 255
+
+
+def scalp(prefix):
+    """Where the head texture is hair, 0 to 1."""
+    a = np.asarray(picture(f"{prefix}_head_color").convert("RGB")).astype(np.float32) / 255
+    n = a.shape[0]
+    y, x = np.mgrid[0:n, 0:n] / n
+    dark = blur((a.mean(2) < 0.36).astype(np.float32), n / 170)
+    brow = ((np.abs(x - 0.5) < 0.152) & (y > 0.2)) | (np.abs(x - 0.5) < 0.09) & (y > 0.13)
+    return np.where((y < 0.5) & ~brow, np.clip(dark * 2 - 0.5, 0, 1), 0)
+
+
+def restyle(prefix, part, look):
+    """Repaint one of the regulars: skin tone, dark hair, beard, plain dark top."""
+    a = np.asarray(picture(f"{prefix}_{part}_color").convert("RGB")).astype(np.float32) / 255
+    n = a.shape[0]
+    y, x = np.mgrid[0:n, 0:n] / n
+    dx, lum = np.abs(x - 0.5), a.mean(2)
+    rng = np.random.default_rng(5)
+    tone = np.array(look["skin"])
+    cloth = np.array(look["cloth"])
+    if part == "body":
+        there = (lum > 0.09).astype(np.float32)
+        fold = np.clip((blur(lum, n / 400) + 0.03) / (blur(lum * there, n / 40) / np.maximum(blur(there, n / 40), 0.05) + 0.03), 0.6, 1.3)
+        low = 0.835 if look["crew"] else 0.695
+        top = ((dx < 0.176) & (y < 0.98)) | ((dx > 0.185) & (y > 0.43) & (y < low) & ~((dx < 0.262) & (y > 0.70)))
+        skin = (a[..., 0] > a[..., 2] * 1.2) & (a[..., 0] > 0.42) & (dx > 0.24) & (y >= low - 0.01)
+        knit = 1 + 0.05 * (rng.random((n, n)) - 0.5)
+        out = a.copy()
+        out[top] = (cloth * (fold ** 1.3 * knit)[..., None])[top]
+        mid = np.median(a[skin], 0)
+        out[skin] = (a / mid * tone)[skin]
+        return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
+    hair = scalp(prefix)[..., None]
+    face = (y < 0.75) & ((y < 0.58) | (dx < 0.45)) & (lum > 0.12)
+    mid = np.median(a[(dx < 0.12) & (y > 0.13) & (y < 0.2)], 0)
+    out = np.where(face[..., None], np.clip(a / mid, 0, 1.5) ** np.array([1.0, 0.96, 0.94]) * tone, a)
+    # brows, darker than the stock ones
+    brow = np.clip((blur(lum, n / 50) - lum) * 7, 0, 1) * ((dx > 0.025) & (dx < 0.15) & (y > 0.225) & (y < 0.268))
+    out *= (1 - 0.3 * brow)[..., None]
+    # beard: short strokes, thick on lip and chin, thinning up the cheeks
+    top = np.interp(dx, [0, 0.03, 0.07, 0.11, 0.16, 0.2, 0.23], [0.437, 0.432, 0.415, 0.408, 0.385, 0.34, 0.30])
+    under = np.interp(dx, [0, 0.1, 0.17, 0.23], [0.545, 0.53, 0.47, 0.40])
+    soft = lambda d, w: np.clip(d / w + 0.5, 0, 1)
+    area = soft(y - top, 0.03) * soft(under - y, 0.05) * soft(0.225 - dx, 0.02)
+    lip = soft(0.017 - np.abs(y - (0.374 + dx * 0.22)), 0.012) * soft(0.088 - dx, 0.02)
+    mouth = ((dx / 0.068) ** 2 + ((y - 0.402) / 0.02) ** 2) < 1
+    strokes = rng.random((n, n)).astype(np.float32)
+    strokes = blur(np.asarray(Image.fromarray((strokes * 255).astype(np.uint8)).resize((n, n // 5)).resize((n, n))).astype(np.float32) / 255, 0.8)
+    strokes = np.clip((strokes - strokes.mean()) / strokes.std() * 0.16 + 0.86, 0.5, 1)
+    b = blur(np.maximum(area, lip) * ~mouth, n / 260) * look["beard"] * strokes
+    out = out * (1 - b[..., None]) + np.array([0.085, 0.07, 0.065]) * b[..., None]
+    out = out * (1 - hair) + (np.array([0.62, 0.58, 0.58]) * lum[..., None] * 0.62 + 0.018) * hair
+    if look["crew"]: # his sweatshirt closes at the neck
+        v = soft(y - 0.585 - dx * 0.02, 0.004)[..., None] * ((dx < 0.27) & (y < 0.8))[..., None]
+        rib = 1 + 0.12 * np.sin(x * n * 0.35)
+        out = out * (1 - v) + cloth * (rib * 0.92)[..., None] * v
+    iris = (np.hypot(x - 0.263, y - 0.932) < 0.021)
+    out[iris] = (lum[..., None] * np.array([0.62, 0.42, 0.3]))[iris]
+    return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
+
+
+def curls(mesh, arm, prefix, count, length, wild):
+    """Real curls over the painted hair: tapered coils that grow out of the scalp and follow the head."""
+    from mathutils import Vector
+
+    data = mesh.data
+    mask = scalp(prefix)
+    n = mask.shape[0]
+    head = next(i for i, m in enumerate(data.materials) if "head" in m.name)
+    uv = data.uv_layers.active.data
+    world, back = mesh.matrix_world, mesh.matrix_world.inverted()
+    spots, area = [], []
+    for p in data.polygons:
+        if p.material_index != head:
+            continue
+        u = sum((uv[i].uv for i in p.loop_indices), Vector((0, 0))) / len(p.loop_indices)
+        if not (0 <= u.x < 1 and 0 <= u.y < 1) or mask[int((1 - u.y) * n), int(u.x * n)] < 0.6:
+            continue
+        spots.append([world @ data.vertices[i].co for i in p.vertices])
+        a, b, c = spots[-1][:3]
+        area.append((b - a).cross(c - a).length)
+    crown = max((q for s in spots for q in s), key=lambda q: q.z)
+    low = min(q.z for s in spots for q in s)
+    centre = sum((sum(s, Vector()) / len(s) for s in spots), Vector()) / len(spots)
+    rng = np.random.default_rng(11)
+    verts, faces, uvs = [], [], []
+    SEG, SIDE = 9, 3
+    for k in rng.choice(len(spots), count, p=np.array(area) / sum(area)):
+        a, b, c = spots[k][:3]
+        r1, r2 = sorted(rng.random(2))
+        p = a * r1 + b * (r2 - r1) + c * (1 - r2)
+        out = (b - a).cross(c - a).normalized()
+        if out.dot(p - centre) < 0:
+            out = -out
+        high = (p.z - low) / (crown.z - low)
+        flow = (p - crown); flow = flow - out * flow.dot(out)
+        flow = flow.normalized() if flow.length > 1e-4 else Vector((0, 0, 0))
+        way = (out * (0.35 + 0.75 * wild * high) + flow * 0.8 + Vector(rng.normal(0, 0.45, 3))).normalized()
+        long = length * (0.35 + 0.65 * high) * rng.uniform(0.7, 1.35)
+        s1 = way.orthogonal().normalized(); s2 = way.cross(s1)
+        coil, fat = length * rng.uniform(0.16, 0.28), 0.0042 * rng.uniform(0.75, 1.3)
+        turn0, turns = rng.random() * 6.28, rng.uniform(0.9, 1.7) * 6.28
+        start = len(verts)
+        u0, v0 = rng.uniform(0.05, 0.13), rng.uniform(0.72, 0.86) # a patch of painted hair
+        for i in range(SEG):
+            t = i / (SEG - 1)
+            w = turn0 + turns * t
+            mid = p - out * 0.004 + way * long * t + (s1 * np.cos(w) + s2 * np.sin(w)) * coil * t + Vector((0, 0, -1)) * long * 0.35 * t * t
+            r = fat * (1 - t ** 2.2 * 0.92)
+            for j in range(SIDE):
+                f = j / SIDE * 6.283 + w
+                verts.append(back @ (mid + (s1 * np.cos(f) + s2 * np.sin(f)) * r))
+                uvs.append((u0 + 0.05 * j / SIDE, v0 + 0.08 * t))
+        for i in range(SEG - 1):
+            for j in range(SIDE):
+                q = start + i * SIDE
+                faces.append((q + j, q + (j + 1) % SIDE, q + SIDE + (j + 1) % SIDE, q + SIDE + j))
+    me = bpy.data.meshes.new("curls")
+    me.from_pydata(verts, [], faces)
+    layer = me.uv_layers.new(name=data.uv_layers.active.name)
+    for l in me.loops:
+        layer.data[l.index].uv = uvs[l.vertex_index]
+    me.shade_smooth()
+    me.materials.append(data.materials[head])
+    o = bpy.data.objects.new("curls", me)
+    bpy.context.collection.objects.link(o)
+    o.matrix_world = world
+    bone = next(b.name for b in arm.data.bones if b.name.endswith("Head"))
+    o.vertex_groups.new(name=bone).add(range(len(verts)), 1.0, "REPLACE")
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.join()
+    print("curls", count, "points", len(verts))
+
+
+def material(name, prefix, part, size, man, look=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -101,7 +247,7 @@ def material(name, prefix, part, size, man):
         nt.links.new(s.outputs["Green"], b.inputs["Roughness"])
         nt.links.new(s.outputs["Blue"], b.inputs["Metallic"])
     else:
-        nt.links.new(tex(picture(f"{prefix}_{part}_color").convert("RGB"), "c").outputs["Color"], b.inputs["Base Color"])
+        nt.links.new(tex(restyle(prefix, part, look) if look else picture(f"{prefix}_{part}_color").convert("RGB"), "c").outputs["Color"], b.inputs["Base Color"])
     if part != "opacity":
         nm = nt.nodes.new("ShaderNodeNormalMap")
         nt.links.new(tex(picture(f"{prefix}_{part}_normal").convert("RGB"), "n", True).outputs["Color"], nm.inputs["Color"])
@@ -220,15 +366,17 @@ def shadow(arm, mesh, woman):
         b.matrix_basis.identity()
 
 
-def person(avatar, prefix, moves, size, man=False):
+def person(avatar, prefix, moves, size, man=False, look=None):
     stuff, arm = bring(SRC / f"{avatar}.fbx")
     mesh = next(o for o in stuff if o.type == "MESH")
     for i, slot in enumerate(mesh.data.materials):
         part = slot.name.split("_")[1].split(".")[0]
-        mesh.data.materials[i] = material(f"{avatar}_{part}", prefix, part, size // 2 if part == "opacity" else size, man)
+        mesh.data.materials[i] = material(f"{avatar}_{part}", prefix, part, size // 2 if part == "opacity" else size, man, look)
     for o in stuff:
         if o.type == "EMPTY":
             bpy.data.objects.remove(o, do_unlink=True)
+    if look:
+        curls(mesh, arm, prefix, *look["curls"])
     shadow(arm, mesh, avatar.split("_")[0] == "Female" or "Female" in avatar)
     acts = []
     for name, file, first, count in moves:
@@ -317,6 +465,10 @@ if what == "moves":
 elif what == "man":
     person("Male_Adult_10", "m024", [("walk", "m_walk_neutral_01", 1, 999), ("stroll", "m_walk_stroll_01", 1, 999), ("idle", "m_idle_neutral_01", 1, 120)], 2048, man=True)
     save("man")
+elif what in FRIENDS:
+    f = FRIENDS[what]
+    person(f["avatar"], f["prefix"], [("stand", "m_idle_neutral_02", 1, 150)], 1024, look=f)
+    save(what)
 else:
     i = int(what)
     av, pre, mv, first, count = CROWD[i]

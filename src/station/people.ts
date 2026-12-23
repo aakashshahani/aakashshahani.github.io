@@ -383,7 +383,7 @@ type Do = 'text' | 'look' | 'stand' | 'call' | 'on'
 /** x, z, what to do there, for how many seconds, facing which way */
 export type Stop = [number, number, Do?, number?, number?]
 
-/** Who the eight are: two sit with a phone, one dozes, one will not keep still. */
+/** Who they are: two sit with a phone, one dozes, one will not keep still. */
 const CAST: { file: string; woman: boolean; at: [number, number, number]; rest: string; arms?: string; does: string[] }[] = [
   { file: 'p0', woman: true, at: [1.95, -2.62, 0], rest: 'fsit', arms: 'ftext', does: [] },
   { file: 'p1', woman: false, at: [-1.72, -2.62, 0], rest: 'sit', does: ['yawn', 'scratch', 'sit2'] },
@@ -393,9 +393,12 @@ const CAST: { file: string; woman: boolean; at: [number, number, number]; rest: 
   { file: 'p5', woman: false, at: [-4.0, -2.62, 0], rest: 'fidget', does: ['think', 'scratch'] },
   { file: 'p6', woman: true, at: [4.55, -1.32, -1.2], rest: 'ftext', does: [] },
   { file: 'p7', woman: false, at: [-5.6, -1.5, 1.3], rest: 'idle', does: ['look'] },
+  // two friends, who turn up wherever he goes
+  { file: 'f0', woman: false, at: [-2.86, -2.62, 0], rest: 'sit', arms: 'text', does: [] },
+  { file: 'f1', woman: false, at: [-2.3, -2.62, 0], rest: 'sit2', does: ['yawn', 'think', 'scratch'] },
 ]
 
-/** Eight people on their way somewhere. */
+/** People on their way somewhere. */
 export class Crowd {
   people: Person[] = []
   private next = CAST.map((_, i) => 3 + i * 1.7)
@@ -437,7 +440,7 @@ export class Crowd {
   }
 }
 
-interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number }
+interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean }
 
 /** The passengers' twins, up and about in the other rooms: each has a round of places to be, walks between
  * them the way he does, and stops to look at something or answer a message. */
@@ -446,7 +449,7 @@ export class Passers {
   mats: THREE.MeshStandardMaterial[] = []
   all: Passer[] = []
 
-  constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean }[]) {
+  constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean; friend?: boolean }[]) {
     plans.forEach((q, n) => {
       const who = crowd.people[q.who].twin()
       who.root.add(shade(0.95, 0.95))
@@ -454,7 +457,7 @@ export class Passers {
       this.mats.push(...who.mats)
       const [x, z, , , face] = q.stops[0]
       const still = q.stops.length === 1
-      const p: Passer = { who, stops: q.stops, i: 1 % q.stops.length, left: 0, pace: q.pace ?? 1.3, still, does: q.does ?? [], next: 2 + n * 2.3 }
+      const p: Passer = { who, stops: q.stops, i: 1 % q.stops.length, left: 0, pace: q.pace ?? 1.3, still, does: q.does ?? [], next: 2 + n * 2.3, friend: !!q.friend, met: false }
       if (!still) { // part of the way round already
         const [a, b] = q.stops[1]
         const k = (n * 0.37) % 0.8
@@ -506,6 +509,15 @@ export class Passers {
       } else if (p.does.length && (p.next -= dt) < 0) {
         m.gesture(p.does[Math.floor(Math.random() * p.does.length)])
         p.next = 8 + Math.random() * 10
+      }
+      if (p.friend) { // they know him: a wave as he comes up, and they turn to him while he is there
+        if (away < 3.4) {
+          aim = Math.atan2(man.pos.x - m.pos.x, man.pos.z - m.pos.z)
+          if (!p.met) { p.met = true; m.gesture('wave'); p.next = 7 }
+        } else {
+          if (p.still) aim = p.stops[0][4] ?? aim
+          if (away > 9) p.met = false
+        }
       }
       m.steer(dt, aim, want, 0.8)
       m.pos.x += Math.sin(m.heading) * m.speed * dt

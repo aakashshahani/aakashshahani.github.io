@@ -489,6 +489,8 @@ export default function StationHome() {
             { who: 7, stops: [[6.45, -1.75, 'stand', 0, Math.PI + 0.75]], rest: 'talk', does: ['excited'] },
             { who: 2, stops: [[-5.2, -2.05, 'stand', 0, Math.PI - 0.2]], rest: 'ftext', phone: true },
             { who: 3, stops: [[8.95, 7.82, 'stand', 0, Math.PI + 0.1]], rest: 'idle', does: ['look', 'talk'] }, // sells the ice cream
+            { who: 8, stops: [[-3.1, 3.0, 'stand', 0, -Math.PI / 2 - 0.5]], rest: 'talk', does: ['excited'], friend: true },
+            { who: 9, stops: [[-4.0, 2.55, 'stand', 0, Math.PI / 2 - 0.5]], rest: 'listen', does: ['talk', 'look'], friend: true },
             { who: 0, pace: 1.32, stops: [[16, 4.9], [9.0, 5.75, 'look', 9, 0.05], [-12.5, 4.6], [-13.6, 3.6], [-12, 2.7], [15, 3.0], [17, 4]] },
             { who: 5, pace: 1.4, stops: [[-12, 5.4], [18, 5.5], [20, 4.2], [18, 2.2], [9.5, -1.7, 'look', 9, Math.PI], [-9, 1.9], [-12.8, 3.6]] },
             { who: 1, pace: 1.35, stops: [[24, 1.2], [2.6, 1.1], [2.2, -1.9, 'text', 11, Math.PI + 0.3], [4, 0.8], [25, 2.2]] },
@@ -502,6 +504,8 @@ export default function StationHome() {
             { who: 4, pace: 1.34, stops: [...ROUND.slice(8), ...ROUND.slice(0, 8)] },
             { who: 7, stops: [[-5.35, 8.4, 'stand', 0, -Math.PI / 2]], does: ['look'] },
             { who: 6, stops: [[2.5, -7.2, 'stand', 0, Math.PI + 0.1]], rest: 'ftext', phone: true },
+            { who: 8, stops: [[-2.5, -6.3, 'stand', 0, 0.5]], rest: 'listen', does: ['talk', 'look'], friend: true },
+            { who: 9, stops: [[-2.05, -5.4, 'stand', 0, Math.PI + 0.4]], rest: 'talk', does: ['excited'], friend: true },
             { who: 2, stops: [[3.9, 11.6, 'stand', 0, -0.7]], rest: 'ftalk', does: ['flaugh'] },
             { who: 3, stops: [[4.5, 12.5, 'stand', 0, Math.PI - 0.55]], rest: 'listen', does: ['talk'] },
           ])
