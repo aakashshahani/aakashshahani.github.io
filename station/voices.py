@@ -1,0 +1,125 @@
+"""The station's voices: announcements in Cantonese, Putonghua and English, and what people say to each other.
+
+  python station/voices.py <folder with the Kokoro models> <ffmpeg> yue|cmn|en [clips to redo]
+
+Cantonese is canto-tts (Apache 2.0), the other two are Kokoro (Apache 2.0). All of it runs offline. Each
+Cantonese line is said several times and the take a speech recogniser understands best is kept.
+"""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+TOOLS, FFMPEG, WHAT = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+HERE = Path(__file__).parent
+RAW = HERE / "out" / "voice"
+OUT = HERE.parent / "public" / "station" / "voice"
+RAW.mkdir(parents=True, exist_ok=True)
+OUT.mkdir(parents=True, exist_ok=True)
+
+STOPS = {  # id: traditional, simplified, English
+    "tickforge": ("中環", "中环", "Central"), "pokersim": ("佐敦", "佐敦", "Jordan"), "urbanflow": ("旺角", "旺角", "Mong Kok"),
+    "splatforge": ("深水埗", "深水埗", "Sham Shui Po"), "scholarlens": ("香港大學", "香港大学", "H K U"), "highwater": ("杏花邨", "杏花邨", "Heng Fa Chuen"),
+}
+LINES = {
+    "doors": ("請勿靠近車門。", "请不要靠近车门。", "Please stand back from the train doors."),
+    "gap": ("請小心列車與月台間之空隙。", "请小心列车与站台之间的空隙。", "Please mind the gap between the train and the platform."),
+    "to-central": ("往中環列車即將到達，請先讓車上乘客落車。", "开往中环的列车即将到达，请先让车上的乘客下车。", "The train to Central is arriving. Please let passengers exit first."),
+    "to-tsuenwan": ("往荃灣列車即將到達，請先讓車上乘客落車。", "开往荃湾的列车即将到达，请先让车上的乘客下车。", "The train to Tsuen Wan is arriving. Please let passengers exit first."),
+    **{f"next-{k}": (f"下一站，{a}。", f"下一站，{b}。", f"Next station, {c}.") for k, (a, b, c) in STOPS.items()},
+}
+# what passers-by say, and what to do to the one Cantonese voice (a man's, about 120 Hz): pitch, size of the mouth
+WOMAN, WOMAN2, MAN, MAN2 = (1.72, 1.16), (1.85, 1.19), (0.94, 0.97), (1.14, 1.03)
+TALK = {
+    "excuse": ("唔該借借！", WOMAN), "eaten": ("食咗飯未呀？", MAN), "dragon": ("嘩，條龍好靚呀！", WOMAN2), "supper": ("收工未呀？去食宵夜囉。", MAN2),
+    "photo": ("快啲影相啦！", WOMAN), "octopus": ("你張八達通增咗值未呀？", WOMAN), "dog": ("嗰隻狗仔好得意呀！", WOMAN2), "rush": ("趕時間呀，行快啲啦！", MAN2),
+    "cold": ("嘩，冷氣好凍呀。", WOMAN), "fares": ("吓，又加價？", MAN), "tired": ("好攰呀，想返屋企瞓覺。", MAN), "late": ("慘啦，又遲到。", WOMAN2),
+    "yumcha": ("聽日去飲茶囉！", MAN2), "goon": ("加油呀！", WOMAN2), "tea": ("我要凍檸茶，少甜。", WOMAN), "typhoon": ("掛八號波，唔使返工啦！", MAN),
+}
+
+
+def another(wav, pitch, size):
+    """The same words from another throat: pitch moves the voice, size stretches its resonances."""
+    import pyworld as pw
+
+    a, rate = sf.read(wav)
+    a = (a if a.ndim == 1 else a.mean(1)).astype(np.float64)
+    f0, t = pw.harvest(a, rate, f0_floor=65, f0_ceil=400)
+    env, air = pw.cheaptrick(a, f0, t, rate), pw.d4c(a, f0, t, rate)
+    bins = np.arange(env.shape[1])
+    warped = np.exp(np.array([np.interp(bins / size, bins, row) for row in np.log(env + 1e-16)]))
+    out = wav.with_name(wav.stem + ".other.wav")
+    b = pw.synthesize(f0 * pitch, warped, air, rate)
+    sf.write(out, b / max(1e-6, np.abs(b).max()) * 0.8, rate)
+    return out
+
+
+def save(name, wav, voice=None):
+    """Trim the silence, level it, change the voice if asked and shrink it."""
+    if voice:
+        wav = another(wav, *voice)
+    chain = "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
+    chain += "loudnorm=I=-18:TP=-2,aresample=44100,apad=pad_dur=0.12"
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(wav), "-ac", "1", "-af", "aresample=44100," + chain, "-b:a", "56k", str(OUT / f"{name}.mp3")], check=True)
+
+
+def far(a, b):
+    """How many sounds apart two lines are."""
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        p, d[0] = d[0], i
+        for j, y in enumerate(b, 1):
+            p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (x != y))
+    return d[-1]
+
+
+if WHAT == "yue":
+    # say each line until a recogniser hears the right sounds in the finished clip, or the best of twelve
+    from canto_hk_g2p import Pipeline
+    from canto_tts import CantoTTS
+    from canto_tts import quality as q
+    from faster_whisper import WhisperModel
+
+    ear, sounds = WhisperModel(q._resolve_cantonese_small(), device="cpu", compute_type="int8", cpu_threads=5), Pipeline()
+    only, tts = sys.argv[4].split(",") if len(sys.argv) > 4 else None, CantoTTS()
+
+    def spoken(s):
+        return re.findall(r"[a-z]+[1-6]", sounds.convert(re.sub(r"[^\w]", "", s)))
+
+    for key, text, voice in [(f"{k}.yue", v[0], WOMAN) for k, v in LINES.items()] + [(f"say-{k}", t, s) for k, (t, s) in TALK.items()]:
+        if only and key not in only:
+            continue
+        best = None
+        for take in range(12):
+            wav = RAW / f"{key}.{take}.wav"
+            tts.synthesize(text, str(wav), quality="duration_filter", max_attempts=2)
+            save(key, wav, voice)
+            got = "".join(s.text for s in ear.transcribe(str(OUT / f"{key}.mp3"), language="zh", beam_size=5)[0])
+            miss = far(spoken(text), spoken(got))
+            if best is None or miss < best[0]:
+                best = (miss, wav, got)
+            if not miss:
+                break
+        save(key, best[1], voice)
+        print(f"{key}: {best[0]} of {len(spoken(text))} sounds missed after {take + 1} takes, heard {best[2]}", flush=True)
+else:
+    from kokoro_onnx import Kokoro
+
+    if WHAT == "cmn":
+        from misaki import zh
+
+        k, g2p = Kokoro(str(TOOLS / "kokoro.onnx"), str(TOOLS / "voices.bin"), vocab_config=str(TOOLS / "config.json")), zh.ZHG2P(version="1.1")
+        for key, v in LINES.items():
+            ph, _ = g2p(v[1])
+            a, rate = k.create(ph, voice="zf_001", speed=0.95, is_phonemes=True)
+            sf.write(RAW / f"{key}.cmn.wav", a, rate)
+            save(f"{key}.cmn", RAW / f"{key}.cmn.wav")
+    else:
+        k = Kokoro(str(TOOLS / "en.onnx"), str(TOOLS / "en.bin"))
+        for key, v in LINES.items():
+            a, rate = k.create(v[2], voice="bf_emma", speed=0.94, lang="en-gb")
+            sf.write(RAW / f"{key}.en.wav", a, rate)
+            save(f"{key}.en", RAW / f"{key}.en.wav")

@@ -51,7 +51,7 @@ export function setSound(v: boolean) {
   if (!ctx) return
   void ctx.resume()
   out.gain.setTargetAtTime(v ? 0.8 : 0, ctx.currentTime, 0.08)
-  if (!v) speechSynthesis?.cancel()
+  if (!v) hush()
 }
 
 function tone(freq: number, at: number, dur: number, vol = 0.2, type: OscillatorType = 'sine') {
@@ -140,25 +140,65 @@ export function woof() {
   }
 }
 
-/** Announcements in Cantonese, Mandarin and English, with whichever voices this computer has. */
-export function announce(lines: { yue?: string; cmn?: string; en: string }) {
-  if (!on || !('speechSynthesis' in window)) return
-  speechSynthesis.cancel()
-  const voices = speechSynthesis.getVoices()
-  const say = (text: string | undefined, tags: string[]) => {
-    if (!text) return
-    const v = voices.find((x) => tags.some((t) => x.lang.replace('_', '-').toLowerCase().startsWith(t)))
-    if (!v) return // a wrong-language voice would only spell it out
-    const u = new SpeechSynthesisUtterance(text)
-    u.voice = v
-    u.lang = v.lang
-    u.rate = 0.98
-    u.volume = 0.9
-    speechSynthesis.speak(u)
+const clips = new Map<string, Promise<AudioBuffer | null>>()
+const clip = (name: string) => {
+  let c = clips.get(name)
+  if (!c) clips.set(name, (c = fetch(`/station/voice/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).catch(() => null)))
+  return c
+}
+let calling: AudioBufferSourceNode[] = [], call = 0
+const hush = () => { call++; for (const s of calling) try { s.stop() } catch { /* not begun */ } calling = [] }
+
+/** An announcement over the station's speakers, in Cantonese, then Putonghua, then English. */
+export async function announce(name: string, after = 0) {
+  if (!on || !ctx) return
+  hush()
+  const mine = call
+  const parts = await Promise.all(['yue', 'cmn', 'en'].map((l) => clip(`${name}.${l}`)))
+  if (mine !== call || !on) return
+  // a ceiling speaker: no depth, no sparkle
+  const hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain()
+  hp.type = 'highpass'; hp.frequency.value = 280
+  lp.type = 'lowpass'; lp.frequency.value = 5200
+  g.gain.value = 1.15
+  hp.connect(lp).connect(g).connect(room)
+  let t = ctx.currentTime + 0.05 + after
+  for (const b of parts) {
+    if (!b) continue
+    const s = ctx.createBufferSource()
+    s.buffer = b
+    s.connect(hp)
+    s.start(t)
+    calling.push(s)
+    t += b.duration + 0.3
   }
-  say(lines.yue, ['zh-hk', 'yue'])
-  say(lines.cmn, ['zh-cn', 'cmn'])
-  say(lines.en, ['en-gb', 'en'])
+}
+
+/** Someone nearby says something. Side is -1 for his left, 1 for his right. */
+export async function talk(name: string, side = 0) {
+  if (!on || !ctx) return
+  const b = await clip(`say-${name}`)
+  if (!b) return
+  const s = ctx.createBufferSource(), p = ctx.createStereoPanner(), g = ctx.createGain()
+  s.buffer = b
+  p.pan.value = side * 0.6
+  g.gain.value = 0.95
+  s.connect(g).connect(p).connect(room)
+  s.start()
+}
+
+/** A shell bursting over the harbour, the sound arriving after the light. */
+export function bang() {
+  if (!on || !ctx) return
+  const t = ctx.currentTime + 0.5 + Math.random() * 0.35, n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain()
+  f.type = 'lowpass'
+  f.frequency.setValueAtTime(1100, t)
+  f.frequency.exponentialRampToValueAtTime(90, t + 0.7)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(0.42, t + 0.012)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1)
+  n.connect(f).connect(g).connect(room)
+  n.start(t); n.stop(t + 1.2)
 }
 
 /** One shoe on stone. */
@@ -202,9 +242,55 @@ export function horn() {
   if (!on || !ctx) return
   for (const [f, v] of [[138, 0.05], [174, 0.035]]) tone(f, 0, 2.2, v, 'sawtooth')
 }
-/** Under the harbour: a long low chord. Under Nathan Road: a mains hum with a flicker. */
-export function deep(what: 'sea' | 'neon', secs: number) {
+/** A rubber stamp coming down on a ticket. */
+export function thunk() {
   if (!on || !ctx) return
+  const t = ctx.currentTime
+  const o = ctx.createOscillator(), g = ctx.createGain()
+  o.frequency.setValueAtTime(190, t)
+  o.frequency.exponentialRampToValueAtTime(62, t + 0.09)
+  g.gain.setValueAtTime(0.5, t)
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.2)
+  o.connect(g).connect(room)
+  o.start(t)
+  o.stop(t + 0.22)
+  step('in')
+}
+/** Wind and rain against the side of a train. */
+function gale(secs: number) {
+  const t = ctx!.currentTime
+  for (const [f, q, v, wob] of [[420, 0.5, 0.34, 0.31], [2600, 0.4, 0.1, 0.9], [760, 5, 0.12, 0.23]]) {
+    const n = noise(true), b = ctx!.createBiquadFilter(), g = ctx!.createGain(), l = ctx!.createOscillator(), k = ctx!.createGain()
+    b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q
+    l.frequency.value = wob; k.gain.value = f * 0.35
+    l.connect(k).connect(b.frequency)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(v, t + 1.2)
+    g.gain.setValueAtTime(v, t + secs - 1.2)
+    g.gain.linearRampToValueAtTime(0.0001, t + secs)
+    n.connect(b).connect(g).connect(room)
+    n.start(); l.start(); n.stop(t + secs); l.stop(t + secs)
+  }
+}
+/** A roll of thunder, a moment after the flash. */
+export function thunder() {
+  if (!on || !ctx) return
+  const t = ctx.currentTime + 0.25 + Math.random() * 0.5
+  const n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain()
+  f.type = 'lowpass'
+  f.frequency.setValueAtTime(900, t)
+  f.frequency.exponentialRampToValueAtTime(70, t + 1.8)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(0.55, t + 0.05)
+  g.gain.exponentialRampToValueAtTime(0.12, t + 0.5)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4)
+  n.connect(f).connect(g).connect(room)
+  n.start(t); n.stop(t + 2.5)
+}
+/** Under the harbour: a long low chord. Under Nathan Road: a mains hum with a flicker. */
+export function deep(what: 'sea' | 'neon' | 'storm', secs: number) {
+  if (!on || !ctx) return
+  if (what === 'storm') { gale(secs); return }
   const t = ctx.currentTime
   const notes = what === 'sea' ? [65.4, 98, 146.8, 220, 329.6] : [50, 100, 150, 200]
   notes.forEach((f, i) => {

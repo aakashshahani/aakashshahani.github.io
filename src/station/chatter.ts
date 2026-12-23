@@ -1,0 +1,54 @@
+/** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
+
+type Where = 'harbour' | 'hall' | 'stop' | 'car'
+export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string }
+
+export const CHATTER: Line[] = [
+  { id: 'dragon', yue: '嘩，條龍好靚呀！', en: 'Wow, look at that dragon!', woman: true, where: ['harbour'] },
+  { id: 'photo', yue: '快啲影相啦！', en: 'Quick, take a photo!', woman: true, where: ['harbour'] },
+  { id: 'eaten', yue: '食咗飯未呀？', en: 'Have you eaten yet?', woman: false, where: ['harbour', 'hall', 'stop'] },
+  { id: 'supper', yue: '收工未呀？去食宵夜囉。', en: 'Off work yet? Let\u2019s get a late-night bite.', woman: false, where: ['harbour', 'stop'] },
+  { id: 'yumcha', yue: '聽日去飲茶囉！', en: 'Dim sum tomorrow!', woman: false, where: ['harbour', 'hall'] },
+  { id: 'goon', yue: '加油呀！', en: 'Go, go, go!', woman: true, where: ['harbour', 'hall', 'stop'], running: true },
+  { id: 'rush', yue: '趕時間呀，行快啲啦！', en: 'I\u2019m in a hurry, walk faster!', woman: false, where: ['hall', 'stop'] },
+  { id: 'octopus', yue: '你張八達通增咗值未呀？', en: 'Did you top up your Octopus card?', woman: true, where: ['hall'] },
+  { id: 'dog', yue: '嗰隻狗仔好得意呀！', en: 'That little dog is so cute!', woman: true, where: ['hall'] },
+  { id: 'excuse', yue: '唔該借借！', en: 'Excuse me, coming through!', woman: true, where: ['hall', 'stop', 'car'] },
+  { id: 'tea', yue: '我要凍檸茶，少甜。', en: 'Iced lemon tea, less sweet.', woman: true, where: ['stop', 'harbour'] },
+  { id: 'late', yue: '慘啦，又遲到。', en: 'Oh no, late again.', woman: true, where: ['stop', 'car'] },
+  { id: 'cold', yue: '嘩，冷氣好凍呀。', en: 'Wow, this air con is freezing.', woman: true, where: ['car'] },
+  { id: 'tired', yue: '好攰呀，想返屋企瞓覺。', en: 'So tired. I want to go home and sleep.', woman: false, where: ['car'] },
+  { id: 'typhoon', yue: '掛八號波，唔使返工啦！', en: 'Typhoon signal 8. No work today!', woman: false, where: ['car', 'stop'], at: 'highwater' },
+  { id: 'fares', yue: '吓，又加價？', en: 'What, the fares went up again?', woman: false, where: ['car', 'hall'] },
+]
+
+interface Body { x: number; z: number }
+/** Decides who speaks, and when: one person at a time, nobody twice in a row, no line again until the rest are used. */
+export class Chatter {
+  private quiet = 3
+  private said: string[] = []
+  private spoke = new Map<object, number>()
+  private now = 0
+
+  step(dt: number, him: Body & { running: boolean }, people: { who: object; pos: Body; woman: boolean }[], where: Where, stop: string) {
+    this.now += dt
+    if ((this.quiet -= dt) > 0) return null
+    let best: (typeof people)[number] | null = null, near = 2.3
+    for (const p of people) {
+      const d = Math.hypot(p.pos.x - him.x, p.pos.z - him.z)
+      if (d < near && this.now - (this.spoke.get(p.who) ?? -99) > 24) { near = d; best = p }
+    }
+    if (!best) return null
+    const fits = CHATTER.filter((l) => l.woman === best.woman && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop))
+    if (!fits.length) return null
+    const fresh = fits.filter((l) => !this.said.includes(l.id))
+    const pool = fresh.length ? fresh : fits.filter((l) => l.id !== this.said.at(-1))
+    const line = pool.find((l) => l.running || l.at) ?? pool[Math.floor(Math.random() * pool.length)]
+    if (!line) return null
+    if (!fresh.length) this.said = this.said.filter((id) => !fits.some((l) => l.id === id))
+    this.said.push(line.id)
+    this.spoke.set(best.who, this.now)
+    this.quiet = 7 + Math.random() * 5
+    return { line, by: best }
+  }
+}
