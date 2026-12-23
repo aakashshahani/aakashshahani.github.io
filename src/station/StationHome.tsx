@@ -11,13 +11,16 @@ import { Engine, POSES } from './engine'
 import { Harbour } from './harbour'
 import { mapSvg } from './map'
 import { Caption, Directory, Screen } from './Panels'
-import { Crowd, Passers, Walker, type Ground } from './people'
+import { Crowd, Passers, Walker, type Ground, type Stop } from './people'
+import { BENCHES, Extras, LIFT, STAMP } from './extras'
+import type { Room } from './materials'
 import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
+import { Chatter, type Line } from './chatter'
 import './station.css'
 
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
-interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers }
+interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras }
 
 /** A click while something is moving hurries it along. */
 let hurry = 1
@@ -36,8 +39,10 @@ const QUAY: Ground = {
 }
 const LANES = [0, 1, 2, 3, 4].map((i) => [(i - 2) * 0.88 - 0.31, (i - 2) * 0.88 + 0.31, 2.52, 2.74] as [number, number, number, number])
 const HALL: Ground = {
-  edges: [-6.1, 6.1, -8.4, 13.9], camera: [-6.2, 6.2, -8.6, 14.6], back: 2.75, roof: 3.0,
+  edges: [-6.1, 6.1, -11.4, 14.5], camera: [-6.2, 6.2, -8.6, 14.6], back: 2.75, roof: 3.0,
+  solid: [[-4.95, -4.15, 4.95, 5.75], [4.15, 4.95, 4.95, 5.75]],
   blocks: [
+    [-3.1, 3.1, -20, -8.65], [-7, -5.45, -20, -8.65], [5.45, 7, -20, -8.65],
     [-4.95, -4.15, 4.95, 5.75], [4.15, 4.95, 4.95, 5.75], [-3.2, -1.15, 9.5, 10.35], [1.15, 3.2, 9.5, 10.35], [-2.42, -1.9, 10.35, 10.68], [-1.0, -0.64, 9.6, 9.9],
     [-6.5, -2.33, 2.6, 2.7], [2.33, 6.5, 2.6, 2.7], ...[0, 1, 2, 3, 4, 5].map((i) => [(i - 2.5) * 0.88 - 0.02, (i - 2.5) * 0.88 + 0.02, 1.9, 3.4] as [number, number, number, number]), ...LANES,
   ],
@@ -50,6 +55,19 @@ const PLATFORM: Ground = {
 const CAR: Ground = {
   edges: [-26, 26, -2.2, -0.62], camera: [-27, 27, -2.55, -0.45], back: 1.5, roof: 1.98,
   blocks: Array.from({ length: 9 }, (_, i) => (i - 4) * 6).flatMap((x) => [[x + 1.2, x + 4.8, -0.95, -0.2], [x + 1.6, x + 4.4, -3, -2.12]] as [number, number, number, number][]),
+}
+
+/** A train standing at a platform with its doors open: one place, in two halves. */
+const WALLS = Array.from({ length: 10 }, (_, i) => [(i - 5) * 6 + 0.56, (i - 4) * 6 - 0.56, -0.42, 0.2] as [number, number, number, number])
+const STOP: Ground = {
+  edges: [-26, 26, -2.2, 4.75], camera: [-27, 27, -2.55, 4.95], back: 2.3, roof: 2.35,
+  blocks: [...CAR.blocks, ...WALLS, ...PLATFORM.blocks.slice(2, -1), ...LIFT.blocks, ...BENCHES, STAMP.block],
+  solid: [...PLATFORM.blocks.slice(2, -1), ...LIFT.blocks],
+  lens: (cx, cz, x, z) => {
+    const door = Math.round(x / 6) * 6, through = Math.abs(cx - door) < 0.44
+    if (z < -0.35) { if (cz > -0.45 && !through) cz = -0.45 } else if (cz < 0.4 && !through) cz = 0.4
+    return [cx, cz, cz < 0.3 ? 1.98 : 2.35]
+  },
 }
 
 /** Where a flat rectangle in the world lands on the page. */
@@ -114,7 +132,11 @@ export default function StationHome() {
   const [narrow, setNarrow] = useState(false)
   const [roam, setRoam] = useState(false) // walking about in the train
   const [walked, setWalked] = useState(false)
-  const [roamed, setRoamed] = useState(false)
+  const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('station-stamps') ?? '[]') as string[] } catch { return [] } })
+  const [fresh, setFresh] = useState('') // the stamp just pressed
+  const [live, setLive] = useState('') // the project whose own site is running in the screen
+  const [talk, setTalk] = useState<Line | null>(null)
+  const bubble = useRef<HTMLParagraphElement>(null)
   const stageNow = useRef(stage)
   const roamNow = useRef(false)
   const eta = useRef('1 min')
@@ -133,6 +155,8 @@ export default function StationHome() {
     }
     roamNow.current = false
     setRoam(false)
+    setSays('')
+    setLive('')
     setStage(s)
   }, [])
   const place = useCallback(() => {
@@ -202,6 +226,82 @@ export default function StationHome() {
     place()
   }, [cut, place, to])
 
+  /** Out on the platform under the entrance hall, where a train is standing. */
+  const toPlatform = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'hall') return
+    to('moving')
+    await cut(async () => {
+      const { e, man, plat, between, extras } = w
+      between.show(null)
+      plat.set(START)
+      extras.set(null)
+      e.train.position.x = 0
+      e.setDoors(1)
+      e.carLight(1)
+      e.captureAll('platform')
+      e.show('platform')
+      e.train.add(man.root)
+      e.wear(man.mats, e.room)
+      aboard.current = false
+      man.put(6.8, 3.9, Math.PI + 0.62, STOP)
+      e.pose(() => man.shot())
+    })
+    setAt(null)
+    history.replaceState(null, '', location.pathname)
+    to('train')
+    roamNow.current = true
+    setRoam(true)
+    w.man.on = true
+  }, [cut, to])
+
+  /** Up in the lift, back to the entrance hall. */
+  const toHall = useCallback(async () => {
+    const w = world.current
+    if (!w || !roamNow.current) return
+    to('moving')
+    sound.chime()
+    await wait(0.35)
+    await cut(() => {
+      const { e, man } = w
+      e.setDoors(0)
+      e.show('hall')
+      e.hall.add(man.root)
+      e.wear(man.mats, e.hallRoom)
+      man.put(-4.3, -9.6, 0, HALL)
+      e.pose(() => man.shot())
+    })
+    setAt(null)
+    history.replaceState(null, '', location.pathname)
+    to('hall')
+    void w.man.walk([[-4.2, -6.6], [-3.4, -4.6]], 1.4)
+  }, [cut, to])
+
+  /** Out through the doors, up the steps to the water. */
+  const toStreet = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'hall') return
+    to('moving')
+    await cut(() => {
+      const { e, man, harbour } = w
+      e.show('harbour')
+      harbour.root.add(man.root)
+      if (air.current) e.wear(man.mats, air.current)
+      man.put(-16.4, 1.4, Math.PI / 2, QUAY)
+      e.pose(() => man.shot())
+    })
+    sound.harbour(true)
+    to('harbour')
+    if (full.current) { // all six stamps: over to the railing to watch
+      void w.man.walk([[-12.6, 1.2], [-9.6, 0.7], [-9.2, -2.2]], 1.6)
+      w.harbour.fireworks()
+    } else void w.man.walk([[-12.6, 1.2], [-9.5, 0.4]], 1.45)
+  }, [cut, to])
+  const aboard = useRef(true)
+  const air = useRef<Room | null>(null)
+  const full = useRef(false)
+  useEffect(() => { full.current = stamps.length >= STATIONS.length }, [stamps])
+
   /** Touch the card to the nearest gate and go through. */
   const gate = useRef(-1)
   const open = useCallback(async (lane: number) => {
@@ -252,24 +352,50 @@ export default function StationHome() {
       if (document.hidden) return
       // standing still in the train or at the map, leave the graphics card to the project
       const s = stageNow.current
-      const still = !e.settling && !roamNow.current && (s === 'train' || s === 'map')
-      if (still && ++frames % (s === 'train' ? 12 : 3)) return
-      const step = still ? dt * (s === 'train' ? 12 : 3) : dt
+      const still = !e.settling && !roamNow.current && s === 'map'
+      // the people in the train go on moving, at half the usual rate
+      const quiet = s === 'train' && !e.settling && !roamNow.current
+      if ((still || quiet) && ++frames % (still ? 3 : 2)) return
+      const step = still ? dt * 3 : quiet ? dt * 2 : dt
       w.man.step(Math.min(0.1, step), hurry)
       watch(w)
       e.step(step, hurry)
+      chat(w, step)
       if (e.room_ === 'harbour') { w.harbour.step(step, e.camera.position); w.out?.step(step, w.man) }
       if (e.room_ === 'hall') { w.hall?.step(step); w.hall?.face(e.camera.position); w.in_?.step(step, w.man) }
-      if (e.room_ === 'platform') { w.crowd?.step(step); w.between?.step(step) }
+      if (e.room_ === 'platform') { w.crowd?.step(step, w.man); w.between?.step(step); w.extras?.step(step, w.man) }
+      if (e.room_ === 'hall' && w.in_) w.extras?.gates(step, w.in_, gate.current)
       e.render()
       if (tv.current) pin(tv.current, e, rest.current)
-      if (!still) {
+      if (!still && !quiet) {
         slow = real > 21 ? slow + 1 : Math.max(0, slow - 1)
         if (slow > 24 && e.scale > 0.55) { e.scale = Math.max(0.55, e.scale - 0.15); slow = 0; size() }
       }
     }
     /** Things that happen because of where he is. */
     let greeted = false
+    const chatter = new Chatter()
+    let speaker: { x: number; z: number } | null = null, until = 0
+    const chat = (w: World, dt: number) => {
+      const { man } = w, r = w.e.room_, car = r === 'platform' && man.pos.z < -0.3
+      if (speaker && (until -= dt) < 0) { speaker = null; setTalk(null) }
+      if (speaker && bubble.current) {
+        const v = new THREE.Vector3(speaker.x, car ? 1.6 : 1.9, speaker.z).project(e.camera), el = bubble.current
+        el.style.visibility = v.z > 1 || Math.abs(v.x) > 1.1 ? 'hidden' : ''
+        const half = el.offsetWidth / 2 + 14
+        el.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, ((v.x + 1) / 2) * innerWidth)).toFixed(1)}px, ${Math.max(90, ((1 - v.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`
+      }
+      if (!man.on) return
+      const all = r === 'harbour' ? w.out?.all : r === 'hall' ? w.in_?.all : car ? w.crowd?.people.map((who) => ({ who })) : w.extras?.people.all
+      if (!all) return
+      const got = chatter.step(dt, { x: man.pos.x, z: man.pos.z, running: man.speed > 2.2 }, all.map(({ who }) => ({ who, pos: who.move.pos, woman: who.woman })), r === 'harbour' || r === 'hall' ? r : car ? 'car' : 'stop', w.plat?.station.id ?? '')
+      if (!got) return
+      speaker = got.by.pos
+      until = 3.8
+      setTalk(got.line)
+      const side = new THREE.Vector3(speaker.x, 1.6, speaker.z).applyMatrix4(e.camera.matrixWorldInverse).x
+      void sound.talk(got.line.id, Math.max(-1, Math.min(1, side / 2)))
+    }
     const watch = (w: World) => {
       const { man } = w, s = stageNow.current, p = man.pos
       if (s === 'harbour' && p.x < STAIR - 1.6) void enter()
@@ -277,9 +403,15 @@ export default function StationHome() {
         const lane = Math.round(p.x / 0.88) + 2
         if (lane > 0 && lane < 5 && gate.current < 0 && ((p.z < 4.3 && p.z > 3.3 && Math.cos(man.heading) < -0.4) || (p.z > 1.2 && p.z < 1.95 && Math.cos(man.heading) > 0.4))) void open(lane)
         if (p.z < -5.6 && Math.abs(p.x) < 3 && Math.cos(man.heading) < -0.5) void toMap()
+        if (p.z < -9.6 && Math.abs(p.x) > 3 && Math.cos(man.heading) < 0) void toPlatform()
+        if (p.z > 14.1 && Math.cos(man.heading) > 0.3) void toStreet()
         const near = Math.hypot(p.x + 1.5, p.z - 10.9) < 1.25
         if (near && !greeted) { greeted = true; w.hall.pat(); sound.woof(); setSays(TIA); setTimeout(() => setSays(''), 5200) }
         if (Math.hypot(p.x + 1.5, p.z - 10.9) > 3) greeted = false
+      }
+      if (s === 'train' && roamNow.current && aboard.current !== p.z < -0.15) {
+        aboard.current = p.z < -0.15
+        e.wear(man.mats, aboard.current ? e.carRoom : e.room)
       }
     }
     void (async () => {
@@ -295,12 +427,13 @@ export default function StationHome() {
         harbour.root.add(man.root)
         man.put(0, -1.55, Math.PI - 0.62, QUAY)
         e.show('harbour')
-        const air = { probe: new THREE.Vector3(0, 1.5, 0), min: new THREE.Vector3(), max: new THREE.Vector3() }
+        const outdoors: Room = { probe: new THREE.Vector3(0, 1.5, 0), min: new THREE.Vector3(), max: new THREE.Vector3() }
+        air.current = outdoors
         man.root.visible = false
         const lit = new Set<THREE.MeshStandardMaterial>(man.mats)
         harbour.root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) lit.add(o.material) })
         size()
-        e.capture(air, [...lit])
+        e.capture(outdoors, [...lit])
         man.root.visible = true
         // the station is put up while you look at the water
         inside.current = (async () => {
@@ -310,9 +443,27 @@ export default function StationHome() {
           w.plat = new Platform(e)
           w.between = new Between(e)
           w.crowd = await new Crowd().load(e)
-          w.out = new Passers(w.crowd, man, [[6, [5.6, -2.0], [5.4, -9], 0], [7, [6.35, -2.05], [6.8, -9], 0], [2, [-5.2, -2.1], [-4.6, -9], 0], [0, [22, 5.2], [-24, 4.7], 1.15], [5, [-22, 5.7], [20, 3.9], 1.3], [1, [16, 0.6], [30, 0.9], 1.0]])
-          w.in_ = new Passers(w.crowd, man, [[5, [3.55, 13.6], [3.6, 4.4], 1.2], [0, [-5.6, 7.1], [5.6, 7.5], 1.1], [7, [-5.35, 8.4], [-9, 8.4], 0], [6, [2.5, -7.3], [2.2, -12], 0]])
-          e.wear(w.out.mats, air)
+          w.out = new Passers(w.crowd, [
+            { who: 6, stops: [[5.6, -2.05, 'stand', 0, Math.PI - 0.1]], rest: 'flisten', does: ['flaugh', 'ftalk'] },
+            { who: 7, stops: [[6.45, -1.75, 'stand', 0, Math.PI + 0.75]], rest: 'talk', does: ['excited'] },
+            { who: 2, stops: [[-5.2, -2.05, 'stand', 0, Math.PI - 0.2]], rest: 'ftext', phone: true },
+            { who: 0, pace: 1.32, stops: [[16, 4.9], [-12.5, 4.6], [-13.6, 3.6], [-12, 2.7], [15, 3.0], [17, 4]] },
+            { who: 5, pace: 1.4, stops: [[-12, 5.4], [18, 5.5], [20, 4.2], [18, 2.2], [9.5, -1.7, 'look', 9, Math.PI], [-9, 1.9], [-12.8, 3.6]] },
+            { who: 1, pace: 1.35, stops: [[24, 1.2], [2.6, 1.1], [2.2, -1.9, 'text', 11, Math.PI + 0.3], [4, 0.8], [25, 2.2]] },
+            { who: 4, pace: 1.3, stops: [[13, -1.9, 'look', 12, Math.PI], [11.5, 0.8], [-8, 0.3], [-9.5, -1.9, 'text', 10, Math.PI], [-7, 0.9], [11, 1.8]] },
+          ])
+          // one way round: in at the doors, through a gate, down one passage, back up the other
+          w.in_ = new Passers(w.crowd, [
+            { who: 5, pace: 1.38, stops: ROUND },
+            { who: 0, pace: 1.3, stops: [...ROUND.slice(5), ...ROUND.slice(0, 5)] },
+            { who: 4, pace: 1.34, stops: [...ROUND.slice(8), ...ROUND.slice(0, 8)] },
+            { who: 7, stops: [[-5.35, 8.4, 'stand', 0, -Math.PI / 2]], does: ['look'] },
+            { who: 6, stops: [[2.5, -7.2, 'stand', 0, Math.PI + 0.1]], rest: 'ftext', phone: true },
+            { who: 2, stops: [[3.9, 11.6, 'stand', 0, -0.7]], rest: 'ftalk', does: ['flaugh'] },
+            { who: 3, stops: [[4.5, 12.5, 'stand', 0, Math.PI - 0.55]], rest: 'listen', does: ['talk'] },
+          ])
+          w.extras = new Extras(e, w.crowd)
+          e.wear(w.out.mats, outdoors)
           harbour.root.add(w.out.root)
           e.hall.add(w.in_.root)
           await e.warm('harbour')
@@ -320,13 +471,26 @@ export default function StationHome() {
           await e.warm('platform')
           if (!alive) return
           const room = e.room_
-          e.shy = [man.root, w.in_.root]
+          e.shy = [man.root, w.in_.root, w.extras.people.root]
+          e.show('harbour')
+          w.extras.outside(e.picture({ p: [-14, 1.7, 1.2], t: [60, 26, -110], fov: 52 }, 1280, 520, [man.root]))
           e.captureAll('hall')
           w.plat.set(START)
           e.captureAll('platform')
           e.show(room)
           for (const p of w.crowd.people) e.wear(p.mats, e.carRoom)
           e.wear(w.in_.mats, e.hallRoom)
+          w.extras.wear()
+          harbour.shells.onBang = () => sound.bang()
+          w.between.storm.onBolt = () => sound.thunder()
+          w.extras.onLift = () => void toHall()
+          w.extras.onStamp = () => {
+            const id = w.plat.station.id
+            if (!byId(id)) return
+            sound.thunk()
+            setStamps((v) => { const n = v.includes(id) ? v : [...v, id]; localStorage.setItem('station-stamps', JSON.stringify(n)); return n })
+            setFresh(id)
+          }
         })()
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)
@@ -386,7 +550,7 @@ export default function StationHome() {
     if (!w || !roamNow.current) return
     w.man.on = false
     w.man.keys.clear()
-    await cut(() => { w.man.put(-1.0, -1.62, Math.PI, CAR); w.e.pose(POSES.inside) })
+    await cut(() => { w.e.wear(w.man.mats, w.e.carRoom); w.man.put(-1.0, -1.62, Math.PI, CAR); w.e.pose(POSES.inside) })
     w.man.orbit = w.man.tilt = 0
     roamNow.current = false
     setRoam(false)
@@ -396,13 +560,21 @@ export default function StationHome() {
     if (!w || stageNow.current !== 'train' || roamNow.current) return
     roamNow.current = true
     setRoam(true)
-    setRoamed(true)
-    w.man.ground = CAR
+    w.man.ground = STOP
     w.man.view = w.man.heading
+    aboard.current = true
     w.man.on = true
     w.e.look.set(0, 0)
     void w.e.go(() => w.man.shot(), 0.9)
   }, [])
+
+  /** Step off the train to see what is on the platform. */
+  const getOff = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'train') return
+    wander()
+    await w.man.walk([[-0.1, -1.2], [0, 0.4], [0, 1.75]], 1.4)
+  }, [wander])
 
   // walk with the keys, turn by dragging, or click where to go
   useEffect(() => {
@@ -422,14 +594,14 @@ export default function StationHome() {
     addEventListener('blur', clear)
     return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear) }
   }, [wander])
-  const grab = useRef<{ x: number; y: number; a: number; b: number; far: number } | null>(null)
+  const grab = useRef<{ x: number; y: number; a: number; b: number; far: number; last: number } | null>(null)
   const drag = {
     onPointerDown: (ev: React.PointerEvent) => {
       const w = world.current
       if (stageNow.current === 'moving') { hurry = 5; return }
       if (!w || (stageNow.current === 'train' ? false : !w.man.on)) return
       const pov = stageNow.current === 'train' && !roamNow.current
-      grab.current = { x: ev.clientX, y: ev.clientY, a: pov ? w.e.look.x : w.man.orbit, b: pov ? w.e.look.y : w.man.tilt, far: 0 }
+      grab.current = { x: ev.clientX, y: ev.clientY, a: w.e.look.x, b: pov ? w.e.look.y : w.man.tilt, far: 0, last: ev.clientX }
       ev.currentTarget.setPointerCapture(ev.pointerId)
     },
     onPointerMove: (ev: React.PointerEvent) => {
@@ -442,9 +614,9 @@ export default function StationHome() {
       setTag(null)
       const dx = (ev.clientX - g.x) / innerWidth, dy = (ev.clientY - g.y) / innerHeight
       g.far = Math.max(g.far, Math.abs(dx) + Math.abs(dy))
-      if (g.far < 0.006) return
+      if (g.far < 0.006) { g.last = ev.clientX; return }
       if (stageNow.current === 'train' && !roamNow.current) w.e.look.set(g.a + dx * 2.6, Math.max(-0.45, Math.min(0.45, g.b + dy * 1.1)))
-      else { w.man.orbit = g.a + dx * 3.6; w.man.tilt = Math.max(-0.5, Math.min(0.75, g.b + dy * 1.2)) }
+      else { w.man.orbit += ((ev.clientX - g.last) / innerWidth) * 3.8; w.man.settled = 0; w.man.tilt = Math.max(-0.5, Math.min(0.75, g.b + dy * 1.2)); g.last = ev.clientX }
     },
     onPointerUp: (ev: React.PointerEvent) => {
       const g = grab.current, w = world.current
@@ -489,9 +661,11 @@ export default function StationHome() {
     const w = world.current
     const s = byId(id)
     if (!w || !s || stageNow.current === 'moving') return
-    const { e, man, plat, between } = w
-    const aboard = stageNow.current === 'train'
-    const from = aboard ? plat.station : START
+    const { e, man, plat, between, extras } = w
+    const boarded = stageNow.current === 'train'
+    const from = boarded ? plat.station : START
+    const out = roamNow.current && man.pos.z > -0.6
+    const walking = roamNow.current
     to('moving')
     setList(false)
     history.replaceState(null, '', `#${id}`)
@@ -500,15 +674,16 @@ export default function StationHome() {
       await cut(async () => {
         await inside.current
         e.show('platform'); e.train.add(man.root); e.wear(man.mats, e.carRoom)
-        e.train.position.x = 0; e.setDoors(0); plat.set(s); e.captureAll('platform'); inCar()
+        e.train.position.x = 0; plat.set(s); w.extras.set(s); e.setDoors(1); e.captureAll('platform'); inCar()
       })
     } else {
       setNext(s)
-      if (!aboard) {
+      if (!boarded) {
         // the platform at Tsim Sha Tsui: the train comes in and he gets on
         await cut(async () => {
           await inside.current
           plat.set({ ...START, toward: southOf(s) ? START.toward : s.toward })
+          extras.set(null)
           e.setDoors(0)
           e.captureAll('platform')
           e.show('platform')
@@ -521,7 +696,7 @@ export default function StationHome() {
         const way = plat.station.toward
         eta.current = '1 min'
         sound.chime()
-        sound.announce({ yue: `往${way.zh}列車即將到達，請先讓車上乘客落車。`, cmn: `往${way.zh}列车即将到达，请先让车上乘客下车。`, en: `The train to ${way.en} is arriving. Please let passengers exit first.` })
+        void sound.announce(way.en === 'Central' ? 'to-central' : 'to-tsuenwan', 0.7)
         void man.walk([[-0.25, 1.65]], 0.9)
         eta.current = 'Arriving'
         sound.train(3)
@@ -531,6 +706,7 @@ export default function StationHome() {
         await wait(0.55)
         const board = man.walk([[0, 1.0], [0, -1.25]], 1.5)
         await board
+        void sound.announce('doors', 0.4)
         // the doors close behind him and the train takes him away
         e.train.add(man.root)
         e.wear(man.mats, e.carRoom)
@@ -545,36 +721,43 @@ export default function StationHome() {
         man.ground = CAR
         e.pose(POSES.window)
       } else {
-        man.ground = CAR
+        if (out) { // back on the train first, by the nearest doors
+          const door = Math.round(man.pos.x / 6) * 6
+          await man.walk([[door, Math.max(man.pos.z > 3.2 ? 2.4 : 1.1, 1.1)], [door, 0.5], [door, -1.2]], 1.9)
+          e.wear(man.mats, e.carRoom)
+        }
         sound.doorChime()
-        man.put(-0.28, -0.9, 0, CAR) // out of sight, behind the eye
-        await e.go(POSES.window, 1.1)
+        void sound.announce('doors', 0.4)
+        void slideDoors(e, 1, 0, 1.1)
+        if (walking) await cut(() => { man.put(-0.28, -0.9, 0, CAR); e.pose(POSES.window) })
+        else { man.put(-0.28, -0.9, 0, CAR); await e.go(POSES.window, 1.1) } // out of sight, behind the eye
       }
       // under the harbour, or under Nathan Road
-      const what = southOf(s) || southOf(from) ? 'sea' : 'neon'
+      const what = id === 'highwater' ? 'storm' : southOf(s) || southOf(from) ? 'sea' : 'neon'
       void man.walk([[-0.28, -0.86], [-0.27, -0.8]], 0.5)
-      sound.announce({ yue: `下一站，${s.zh}。`, cmn: `下一站，${s.zh}。`, en: `Next station, ${s.en}.` })
-      if (aboard) sound.train(1.6, true)
+      void sound.announce(`next-${id}`, boarded ? 2.2 : 0.9)
+      if (boarded) sound.train(1.6, true)
       e.shake = 1
-      if (aboard) await wait(0.7)
+      if (boarded) await wait(0.7)
       const lights = (a: number, b: number, s: number) => during(s, (k) => e.carLight(a + (b - a) * k))
       await flash(async () => between.show(what, id))
-      const low = what === 'sea' ? 0.035 : 0.12
+      const low = what === 'sea' ? 0.035 : what === 'storm' ? 0.1 : 0.12
       void wait(0.9).then(() => lights(1, low, 1.1))
-      sound.deep(what, 7)
+      sound.deep(what, what === 'storm' ? 10 : 7)
       // the ride starts to turn into where it is going
-      const tide = (a: number, b: number, s: number) => during(s, (k) => between.omens.fill(a + (b - a) * k * k * (3 - 2 * k)))
+      const tide = (a: number, b: number, s: number) => during(s, (k) => between.storm.rise(a + (b - a) * k * k * (3 - 2 * k)))
       const blur = (a: number, b: number, s: number) => during(s, (k) => e.splat(a + (b - a) * k))
-      if (id === 'highwater') void wait(0.8).then(() => tide(0, 0.78, 3.6))
+      if (id === 'highwater') void wait(1.2).then(() => tide(0, 1, 6.2))
       if (id === 'splatforge') void wait(0.9).then(() => blur(0, 4.6, 1.5)).then(() => wait(0.7)).then(() => blur(4.6, 1, 4.6)).then(() => blur(1, 0, 1.6))
-      await wait(6.4)
-      if (id === 'highwater') await tide(0.78, 0, 1.1)
+      await wait(id === 'highwater' ? 9.2 : 6.4)
       await lights(low, 1, 0.35)
       sound.train(1.8)
-      await flash(async () => { between.show(null); plat.set(s); e.captureAll('platform'); e.wear(man.mats, e.carRoom) })
+      await flash(async () => { between.show(null); plat.set(s); extras.set(s); e.captureAll('platform'); e.wear(man.mats, e.carRoom) })
       e.shake = 0
       await wait(0.5)
       sound.doorChime()
+      void sound.announce('gap', 0.7)
+      void slideDoors(e, 0, 1, 1.2)
       await e.go(POSES.inside, 1.3)
       man.put(-1.0, -1.62, Math.PI, CAR)
     }
@@ -602,7 +785,7 @@ export default function StationHome() {
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape' || list) return
-      if (roamNow.current) void watchScreen()
+      if (roamNow.current && at) void watchScreen()
       else if (stageNow.current === 'train') void toMap()
       else if (stageNow.current === 'map') {
         const w = world.current!
@@ -614,7 +797,7 @@ export default function StationHome() {
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [list, to, toMap, watchScreen])
+  }, [at, list, to, toMap, watchScreen])
 
   const svg = useMemo(() => ({ __html: mapSvg({ live: true, visited: seen }) }), [seen])
   const pick = (el: EventTarget) => { const id = (el as Element).closest?.('.stop')?.getAttribute('data-id'); if (id) void ride(id) }
@@ -636,12 +819,19 @@ export default function StationHome() {
       {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void ride(id)} />}
       {at && stage === 'train' && (
         <div ref={narrow ? undefined : tv} hidden={roam} className={`st-tv ${narrow ? 'full' : ''}`} style={narrow ? undefined : box}>
-          <Screen key={at.id} s={at} />
+          <Screen key={at.id} s={at} live={live === at.id} onLive={() => setLive(at.id)} />
         </div>
       )}
-      {at && stage === 'train' && !roam && <Caption key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} />}
-      {at && stage === 'train' && !roam && !narrow && !roamed && <p className="st-keys look">Drag to look round. W A S D to walk through the train.</p>}
-      {roam && <button className="st-go" onClick={() => void watchScreen()}>Back to the screen</button>}
+      {at && stage === 'train' && !roam && <Caption key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} onOff={() => { setLive(''); void getOff() }} onStop={live === at.id ? () => setLive('') : undefined} />}
+      {roam && (
+        <div className="st-acts">
+          {at && <button onClick={() => void watchScreen()}>Back to the screen</button>}
+          <button onClick={() => void toMap()}>Map</button>
+          {at && <button className="main" onClick={() => void ride(after!.id)}>Next stop: {after!.project}</button>}
+        </div>
+      )}
+      {roam && !walked && <p className="st-keys up">W A S D to walk, Shift to run. Drag to look around.</p>}
+      {roam && (stamps.length > 0 || fresh) && <Ticket stamps={stamps} fresh={fresh} />}
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站 {next.zh}</span> Next station: {next.en}</p>}
 
       <div className={`st-dark ${dark ? 'on' : ''}`} aria-hidden>
@@ -657,6 +847,7 @@ export default function StationHome() {
       )}
       {stage === 'hall' && <button className="st-go" onClick={() => void tapIn()}>Tap in</button>}
       {tag && stage === 'harbour' && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
+      {talk && <p ref={bubble} key={talk.id} className="st-talk"><b lang="zh-Hant">{talk.yue}</b>{talk.en}</p>}
       {says && <p className="st-says" role="status">{says}</p>}
 
       {stage !== 'loading' && (
@@ -676,6 +867,25 @@ export default function StationHome() {
       )}
       {list && <Directory onClose={() => setList(false)} onRide={(id) => { if (stageNow.current === 'moving') return; void ride(id) }} />}
     </main>
+  )
+}
+/** The way people go through the hall. The last few places are behind the map wall, out of sight. */
+const ROUND: Stop[] = [[3.4, 13.2], [3.5, 8.4], [1.76, 4.9], [1.76, 0.9], [3.6, -3.5], [4.3, -9.4], [4.3, -11.5], [-4.3, -11.5], [-4.3, -8.2], [-3.4, -2.5], [-1.76, 0.8], [-1.76, 4.6], [-3.9, 8.0], [-3.6, 12.6], [0, 13.7]]
+
+/** The ticket the stations stamp. All six bring fireworks to the harbour. */
+function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
+  const all = stamps.length >= STATIONS.length
+  return (
+    <aside className="st-ticket" aria-label={`${stamps.length} of ${STATIONS.length} stamps`}>
+      <ul>
+        {STATIONS.map((s, i) => (
+          <li key={s.id} className={stamps.includes(s.id) ? (fresh === s.id ? 'got new' : 'got') : ''} style={{ '--c': LINES[s.line].color, '--r': `${[-9, 6, -4, 11, -7, 5][i]}deg` } as React.CSSProperties}>
+            <span lang="zh-Hant">{s.zh}</span>
+          </li>
+        ))}
+      </ul>
+      <p role="status">{all ? 'All six. Take the lift up to the harbour for the fireworks.' : `${stamps.length} of ${STATIONS.length} stations stamped`}</p>
+    </aside>
   )
 }
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'

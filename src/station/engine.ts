@@ -25,7 +25,7 @@ export const POSES = {
   window: { p: [0.62, 1.42, -2.5], t: [-0.12, 1.5, 0.4], fov: 60 },
   causeway: { p: [0.4, 2.2, -2.5], t: [-250, 62, -600], fov: 34 },
   city: { p: [0.4, 2.2, -2.5], t: [390, 84, -520], fov: 40 },
-  inside: { p: [0, 1.36, -0.98], t: [0, 1.3, -2.95], fov: 55 },
+  inside: { p: [0, 1.31, -1.14], t: [0, 1.27, -2.95], fov: 55 },
 } satisfies Record<string, Pose>
 
 /** A fixed place to look from, or one that moves, like over someone's shoulder. */
@@ -293,6 +293,23 @@ export class Engine {
     this.train.position.x = at
     for (const o of seen) o.visible = true
     this.show(was)
+  }
+
+  /** A still picture from somewhere in the scene, to hang behind a window elsewhere. */
+  picture(q: Pose, w: number, h: number, hide: THREE.Object3D[] = []) {
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 })
+    const cam = new THREE.PerspectiveCamera(q.fov, w / h, this.camera.near, this.camera.far)
+    cam.position.set(...q.p)
+    cam.lookAt(...q.t)
+    const seen = hide.filter((o) => o.visible), tm = this.renderer.toneMapping
+    for (const o of seen) o.visible = false
+    this.renderer.toneMapping = THREE.NoToneMapping
+    this.renderer.setRenderTarget(rt)
+    this.renderer.render(this.scene, cam)
+    this.renderer.setRenderTarget(null)
+    this.renderer.toneMapping = tm
+    for (const o of seen) o.visible = true
+    return rt.texture
   }
 
   resize(w: number, h: number, dpr: number) {

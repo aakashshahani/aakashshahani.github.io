@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { experience, profile, projects, resumes } from '../data/content'
-import LiveTile from '../live/LiveTile'
 import { LINES, STATIONS, type Station } from './data'
+import { Show } from './Show'
 
 const paint = (color: string) => ({ '--line-c': color }) as CSSProperties
 
@@ -18,16 +18,16 @@ const Reach = () => (
 )
 
 /** The big screen in the train: the project itself and nothing else. */
-export function Screen({ s }: { s: Station }) {
+export function Screen({ s, live, onLive }: { s: Station; live: boolean; onLive: () => void }) {
   return (
     <div className="st-screen">
-      <LiveTile id={s.id} className="st-live" />
+      <Show id={s.id} live={live} onLive={onLive} />
     </div>
   )
 }
 
 /** Under the screen, like a film's caption: what this is, and where to go from here. */
-export function Caption({ s, next, onNext, onMap }: { s: Station; next: Station; onNext: () => void; onMap: () => void }) {
+export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station; next: Station; onNext: () => void; onMap: () => void; onOff: () => void; onStop?: () => void }) {
   const p = projects.find((x) => x.id === s.id)!
   return (
     <section className="st-cap" style={paint(LINES[s.line].color)} aria-labelledby="st-title">
@@ -39,7 +39,9 @@ export function Caption({ s, next, onNext, onMap }: { s: Station; next: Station;
           {p.repo && <Out href={p.repo}>Code</Out>}
         </p>
       </div>
+      {onStop && <button onClick={onStop}>Close the site</button>}
       <button onClick={onMap}>Map</button>
+      <button onClick={onOff}>Get off here</button>
       <button className="nx" onClick={onNext}>Next stop: {next.project}</button>
     </section>
   )

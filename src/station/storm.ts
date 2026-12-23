@@ -90,7 +90,7 @@ export class Storm {
               float e = 0.03 + d * 0.006; vec2 k = p.xz; float h0 = sea( k, 7 ), hx = sea( k + vec2( e, 0.0 ), 7 ), hz = sea( k + vec2( 0.0, e ), 7 );
               vec3 m = normalize( vec3( h0 - hx, e, h0 - hz ) ); float fr = pow( 1.0 - clamp( dot( m, -rd ), 0.0, 1.0 ), 4.0 ); vec3 rf = reflect( rd, m ); rf.y = abs( rf.y );
               vec4 rb = blocks( p, normalize( vec3( rf.x, rf.y, abs( rf.z ) + 0.05 ) ) );
-              c = vec3( 0.0022, 0.0045, 0.0042 ) + vec3( 0.0045, 0.0125, 0.0105 ) * smoothstep( -0.2, 0.5, h0 + 1.25 - rise * 2.25 );
+              c = vec3( 0.0030, 0.0043, 0.0042 ) + vec3( 0.0065, 0.0105, 0.0095 ) * smoothstep( -0.2, 0.5, h0 + 1.25 - rise * 2.25 );
               c = mix( c, mix( sky( rf ), rb.rgb, rb.a * 0.8 ), 0.06 + 0.8 * fr );
               float foam = smoothstep( 0.10, 0.50, h0 + 1.25 - rise * 2.25 + 0.30 * n( k * 1.3 ) ) * smoothstep( 0.52, 0.85, n( k * vec2( 2.0, 5.0 ) + t * 0.6 ) * 0.42 + n( k * vec2( 9.0, 19.0 ) - t ) * 0.33 + n( k * 47.0 ) * 0.28 ) * exp( -d * 0.05 );
               c += vec3( 0.115, 0.13, 0.13 ) * foam * ( 0.7 + 3.2 * bolt ) + vec3( 1.0, 0.6, 0.25 ) * lamp * 0.35 * pow( max( rf.y, 0.0 ), 0.5 ) * fr * exp( -( mod( p.x, 13.0 ) - 6.5 ) * ( mod( p.x, 13.0 ) - 6.5 ) * 0.4 );

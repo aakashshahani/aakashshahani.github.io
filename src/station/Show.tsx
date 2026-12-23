@@ -23,10 +23,9 @@ const here = (id: string) => {
 }
 
 /** The train's screen: a film of the project at work, what it measured, and the project itself one click away. */
-export function Show({ id }: { id: string }) {
+export function Show({ id, live, onLive }: { id: string; live: boolean; onLive: () => void }) {
   const p = projects.find((x) => x.id === id)!
   const run = RUN[id]
-  const [live, setLive] = useState(false)
   const [n, setN] = useState(0)
   useEffect(() => {
     if (live) return
@@ -36,7 +35,6 @@ export function Show({ id }: { id: string }) {
   if (live) return (
     <div className="st-show">
       {run.src ? <iframe src={here(id)} title={`${p.name}, running live`} allow="fullscreen; autoplay; gpu; xr-spatial-tracking" /> : <LiveTile id={id} className="st-live" />}
-      <button className="back" onClick={() => setLive(false)}>Close</button>
     </div>
   )
   const m = p.metrics[n]
@@ -44,7 +42,7 @@ export function Show({ id }: { id: string }) {
     <div className="st-show">
       <video src={`/station/live/${id}.mp4`} poster={`/station/live/${id}.webp`} autoPlay muted loop playsInline aria-label={`A recording of ${p.name} running`} />
       <div className="fact" key={n}><b>{m.value}</b><span>{m.label}</span></div>
-      <button className="run" onClick={() => setLive(true)}>{run.label}{run.note && <small>{run.note}</small>}</button>
+      <button className="run" onClick={onLive}>{run.label}{run.note && <small>{run.note}</small>}</button>
     </div>
   )
 }

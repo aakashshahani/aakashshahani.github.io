@@ -141,6 +141,8 @@ export interface Ground {
   roof: number
   /** keeps the camera out of walls that change with where he is: takes and gives x, z and the highest it may go */
   lens?: (cx: number, cz: number, x: number, z: number) => [number, number, number]
+  /** pillars and the like, which would hide him from the camera */
+  solid?: [number, number, number, number][]
   /** how far to his right the camera stands; less than nothing is his left */
   side?: number
 }
@@ -204,6 +206,14 @@ export class Walker extends Person {
   free(x: number, z: number) {
     const [x0, x1, z0, z1] = this.ground.edges
     return x > x0 && x < x1 && z > z0 && z < z1 && !this.ground.blocks.some((b) => inBox(x, z, b, 0.24))
+  }
+
+  /** How far inside the furniture, or outside the room, a spot is. */
+  private depth(x: number, z: number) {
+    const [x0, x1, z0, z1] = this.ground.edges
+    let d = Math.max(0, x0 - x, x - x1, z0 - z, z - z1)
+    for (const b of this.ground.blocks) if (inBox(x, z, b, 0.24)) d = Math.max(d, Math.min(x - b[0], b[1] - x, z - b[2], b[3] - z) + 0.24)
+    return d
   }
 
   /** Walk through these spots, one after another. Resolves on arrival; any key takes over. */
@@ -281,9 +291,11 @@ export class Walker extends Person {
       const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz)
       if (d < 0.5 && d > 0.001) { nx = o.x + (dx / d) * 0.5; nz = o.z + (dz / d) * 0.5 }
     }
-    if (guided || this.free(nx, nz)) { p.x = nx; p.z = nz }
-    else if (this.free(nx, p.z)) p.x = nx
-    else if (this.free(p.x, nz)) p.z = nz
+    // a scripted walk can leave him a touch inside something: then any step that leads out of it is fine
+    const deep = this.depth(p.x, p.z), ok = (x: number, z: number) => this.free(x, z) || (deep > 0 && this.depth(x, z) < deep)
+    if (guided || ok(nx, nz)) { p.x = nx; p.z = nz }
+    else if (ok(nx, p.z)) p.x = nx
+    else if (ok(p.x, nz)) p.z = nz
     else { this.move.speed *= 0.8; if (this.path.length) this.stop() }
   }
 
@@ -323,11 +335,17 @@ export class Walker extends Person {
     let cz = THREE.MathUtils.clamp(p.z - Math.cos(a) * b + rz * side, z0, z1)
     let roof = g.roof
     if (g.lens) [cx, cz, roof] = g.lens(cx, cz, p.x, p.z)
+    if (g.solid) for (let i = 1; i <= 12; i++) { // come in front of whatever stands between
+      const x = p.x + ((cx - p.x) * i) / 12, z = p.z + ((cz - p.z) * i) / 12
+      if (!g.solid.some((s) => inBox(x, z, s, 0.16))) continue
+      cx = p.x + ((cx - p.x) * (i - 1)) / 12; cz = p.z + ((cz - p.z) * (i - 1)) / 12
+      break
+    }
     // with no room to swing round him, it goes over his head instead
     const tight = 1 - THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.5, b * 0.72)
-    const y = Math.min(roof, Math.max(0.35, p.y + 1.62 + this.tilt * b * 0.8 + tight * 0.95))
+    const y = Math.min(roof, Math.max(0.35, p.y + 1.62 + this.tilt * b * 0.8 + tight * 0.34))
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k; this.cam.z += (cz - this.cam.z) * k
-    this.mark.set(p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6)
+    this.mark.set(p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 + tight * 0.22 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6)
   }
 }
 
