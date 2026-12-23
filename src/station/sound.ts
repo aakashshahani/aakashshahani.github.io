@@ -212,6 +212,12 @@ export function crowd(vol: number) {
   murmur.bus.gain.setTargetAtTime(vol, ctx.currentTime, 0.5)
 }
 /** The soft tock that tells people who cannot see it that an escalator is running. */
+/** A camera. */
+export function shutter() {
+  if (!on || !ctx) return
+  tone(2350, 0, 0.03, 0.09, 'square')
+  tone(1480, 0.075, 0.045, 0.07, 'square')
+}
 export function tock() {
   if (!on || !ctx) return
   tone(880, 0, 0.05, 0.018, 'triangle')

@@ -161,6 +161,10 @@ export default function StationHome() {
   const [van, setVan] = useState(false)
   const [treated, setTreated] = useState(false)
   const treat = useRef(() => {})
+  /** beside the friends, and the photo taken with them */
+  const [pals, setPals] = useState(false)
+  const [photo, setPhoto] = useState('')
+  const snap = useRef(async () => {})
   /** which button was pressed before there was anything to walk into */
   const [asked, setAsked] = useState<'in' | 'map' | null>(null)
   /** the first view, as a picture, until the real one is there. A link to one project skips the harbour */
@@ -428,7 +432,7 @@ export default function StationHome() {
       }
     }
     /** Things that happen because of where he is. */
-    let greeted = false, atVan = false
+    let greeted = false, atVan = false, byPals = false
     const chatter = new Chatter()
     let speaker: { x: number; z: number } | null = null, until = 0
     const say = (line: Line, from: { x: number; z: number }) => {
@@ -457,6 +461,50 @@ export default function StationHome() {
         q.treat = () => { const line = TREAT[i ? 'pal-best' : 'pal-finally'], turn = thanked++; setTimeout(() => { if (stageNow.current === 'harbour') say(line, q.who.move.pos) }, Math.max(0, speaker ? until : 0) * 1000 + turn * 4100 + 250) }
       })
     }
+    /** The three of them at the railing with the city behind; he looks at the view, as ever. */
+    snap.current = async () => {
+      const w = world.current, pals = w?.out?.all.filter((q) => q.friend)
+      if (!w || !pals?.length || stageNow.current !== 'harbour') return
+      sound.tap()
+      to('moving')
+      const face = Math.PI - 0.62, dx = Math.sin(face), dz = Math.cos(face), x = 0, z = -1.45
+      const lens = new THREE.Vector3(x - dx * 3.3, 1.55, z - dz * 3.3)
+      await cut(() => {
+        speaker = null
+        setTalk(null)
+        w.man.put(x, z, face, QUAY)
+        pals.forEach((q, i) => {
+          const s = i ? -0.82 : 0.82, m = q.who.move
+          m.pos.set(x - dz * s, 0, z + dx * s)
+          m.speed = 0
+          m.heading = Math.atan2(lens.x - m.pos.x, lens.z - m.pos.z)
+          Object.assign(q, { still: true, treat: undefined, met: true, next: 9, left: 0, i: 0, stops: [[m.pos.x, m.pos.z, 'stand', 0, m.heading]], lens })
+        })
+        e.pose({ p: [lens.x, 1.55, lens.z], t: [x + dx * 6, 2.05, z + dz * 6], fov: 47 })
+      })
+      pals.forEach((q) => q.who.move.gesture('wave'))
+      await wait(1.5)
+      sound.shutter()
+      const lit = [...new Set(pals.flatMap((q) => q.who.mats))], was = lit.map((m) => m.envMapIntensity)
+      for (const m of lit) m.envMapIntensity *= 1.9 // the flash
+      e.render() // the picture has to be read before the browser clears it
+      lit.forEach((m, i) => { m.envMapIntensity = was[i] })
+      const from = e.canvas, h = from.height, wide = Math.min(from.width, h * 1.5)
+      const c = document.createElement('canvas'), W = 1500, H = 1000, M = 40
+      c.width = W + M * 2; c.height = H + M * 2 + 90
+      const g = c.getContext('2d')!
+      g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, c.width, c.height)
+      g.drawImage(from, (from.width - wide) / 2, (h - wide / 1.5) / 2, wide, wide / 1.5, M, M, W, H)
+      g.fillStyle = '#1b1e24'; g.textBaseline = 'middle'
+      g.font = '700 46px "StationSong", serif'; g.fillText('香港', M + 4, H + M * 2 + 26)
+      g.font = '500 34px "StationSans", sans-serif'; g.fillText('Hong Kong', M + 112, H + M * 2 + 28)
+      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28)
+      setPhoto(c.toDataURL('image/jpeg', 0.92))
+      await wait(0.5)
+      pals.forEach((q) => { q.lens = undefined })
+      e.pose(() => w.man.shot())
+      to('harbour')
+    }
     const chat = (w: World, dt: number) => {
       const { man } = w, r = w.e.room_, car = r === 'platform' && man.pos.z < -0.3
       if (speaker && (until -= dt) < 0) { speaker = null; setTalk(null) }
@@ -478,6 +526,8 @@ export default function StationHome() {
       if (s === 'harbour' && p.x < STAIR - 1.6) void enter()
       const hatch = s === 'harbour' && !!w.out && Math.hypot(p.x - 9.1, p.z - 5.4) < 2.9
       if (hatch !== atVan) { atVan = hatch; setVan(hatch) }
+      const near = s === 'harbour' && !!w.out?.all.some((q) => q.friend && q.still && Math.hypot(p.x - q.who.move.pos.x, p.z - q.who.move.pos.z) < 2.6)
+      if (near !== byPals) { byPals = near; setPals(near) }
       if (s === 'hall') {
         const lane = Math.round(p.x / 0.88) + 2
         if (lane > 0 && lane < 5 && gate.current < 0 && ((p.z < 4.3 && p.z > 3.3 && Math.cos(man.heading) < -0.4) || (p.z > 1.2 && p.z < 1.95 && Math.cos(man.heading) > 0.4))) void open(lane)
@@ -969,6 +1019,13 @@ export default function StationHome() {
         <div className="st-go">
           <button className="map" onClick={() => want('map')}>{asked === 'map' && stage === 'loading' ? 'One moment' : 'Straight to the map'}</button>
           <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Tap in' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
+        </div>
+      )}
+      {pals && !(van && !treated) && !photo && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current()}>Take a photo together</button>}
+      {photo && (
+        <div className="st-photo" role="dialog" aria-label="Your photo" onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setPhoto('') } }}>
+          <img src={photo} alt="He looks out at the harbour at night; his two friends either side of him wave at the camera" />
+          <div><a href={photo} download="hong-kong.jpg">Save the photo</a><button autoFocus onClick={() => setPhoto('')}>Close</button></div>
         </div>
       )}
       {van && !treated && stage === 'harbour' && <button className="st-treat" onClick={() => { setTreated(true); treat.current() }}>Buy your friends an ice cream</button>}

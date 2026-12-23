@@ -483,7 +483,7 @@ export class Crowd {
   }
 }
 
-interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean; treat?: () => void }
+interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean; treat?: () => void; lens?: THREE.Vector3 }
 
 /** The passengers' twins, up and about in the other rooms: each has a round of places to be, walks between
  * them the way he does, and stops to look at something or answer a message. */
@@ -558,7 +558,8 @@ export class Passers {
         m.gesture(p.does[Math.floor(Math.random() * p.does.length)])
         p.next = 8 + Math.random() * 10
       }
-      if (p.friend && p.still) { // they know him: a wave as he comes up, and they turn to him while he is there
+      if (p.lens) aim = Math.atan2(p.lens.x - m.pos.x, p.lens.z - m.pos.z) // posing for a photo
+      else if (p.friend && p.still) { // they know him: a wave as he comes up, and they turn to him while he is there
         if (away < 3.4) {
           aim = Math.atan2(man.pos.x - m.pos.x, man.pos.z - m.pos.z)
           if (!p.met) { p.met = true; m.gesture('wave'); p.next = 7 }
@@ -570,7 +571,7 @@ export class Passers {
       m.steer(dt, aim, want, 0.8)
       m.pos.x += Math.sin(m.heading) * m.speed * dt
       m.pos.z += Math.cos(m.heading) * m.speed * dt
-      m.gaze = away < 2.6 ? man.head : null
+      m.gaze = p.lens ?? (away < 2.6 ? man.head : null)
       m.animate(dt || 0.01)
       p.who.place()
       p.who.yield(dt, man, true)

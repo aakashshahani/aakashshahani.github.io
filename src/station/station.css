@@ -30,6 +30,15 @@
 .st-go .map { padding: 0 20px; background: #2b3850; color: #fff !important; font-size: 18px !important; font-weight: 600 !important; }
 .st-go .map:hover { background: #3a4a68; }
 .st-treat { position: absolute; left: 50%; bottom: 128px; z-index: 20; transform: translateX(-50%); height: 50px; padding: 0 22px; border: 0; border-radius: 4px; background: #fff !important; color: #b3161c !important; font-size: 19px !important; font-weight: 700 !important; white-space: nowrap; box-shadow: 0 8px 26px rgb(0 0 0 / .4); }
+.st-photo { position: absolute; left: 50%; top: 50%; z-index: 40; width: min(760px, 88vw, calc((100dvh - 150px) * 1.35)); transform: translate(-50%, -50%) rotate(-1.4deg); animation: st-photo .5s ease-out; }
+.st-photo::before { content: ''; position: fixed; inset: -100vmax; z-index: -1; background: #fff; opacity: 0; animation: st-flash .5s ease-out; pointer-events: none; }
+.st-photo img { display: block; width: 100%; box-shadow: 0 24px 70px rgb(0 0 0 / .55); }
+.st-photo div { display: flex; gap: 10px; justify-content: center; margin-top: 18px; transform: rotate(1.4deg); }
+.st-photo a, .st-photo button { display: grid; place-items: center; height: 48px; padding: 0 22px; border: 0; border-radius: 4px; background: #ffc152 !important; color: #14171d !important; font-size: 18px !important; font-weight: 700 !important; }
+.st-photo button { background: #2c3950 !important; color: #fff !important; }
+@keyframes st-photo { from { opacity: 0; transform: translate(-50%, -44%) rotate(2deg); } }
+@keyframes st-flash { from { opacity: .95; } }
+@media (prefers-reduced-motion: reduce) { .st-photo, .st-photo::before { animation: none; } }
 .st-treat:hover { background: #ffe9ea !important; }
 .st-who { position: absolute; left: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 11; color: #fff; text-shadow: 0 1px 14px rgb(0 0 0 / .75); pointer-events: none; }
 .st-who p { margin: 0; font-size: 21px; line-height: 1.35; }
