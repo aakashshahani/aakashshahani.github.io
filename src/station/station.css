@@ -82,6 +82,9 @@
 .st-links a.main { background: var(--navy); color: #fff; }
 .st-links a.main:hover { background: #2a3854; }
 .st-next { position: absolute; left: 50%; bottom: 40px; z-index: 12; margin: 0; padding: 9px 20px 10px; transform: translateX(-50%); background: rgb(6 8 12 / .78); color: var(--lamp); font-size: 22px; font-weight: 600; white-space: nowrap; animation: st-in .4s; }
+.st .st-skip { position: absolute; right: clamp(16px, 4vw, 44px); bottom: 40px; z-index: 21; padding: 11px 18px; border: 0; border-radius: 4px; background: #2a3550; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.st .st-skip:hover { background: #384668; }
+@media (max-width: 819px) { .st .st-skip { right: 50%; bottom: 104px; transform: translateX(50%) } }
 .st-next span { margin-right: 10px; color: #fff; }
 .st-cap .stop { margin-left: 10px; font-size: 21px; font-weight: 500; color: #cfd6e2; }
 .st-cap .stop span { margin: 0; }

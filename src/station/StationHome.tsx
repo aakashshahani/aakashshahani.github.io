@@ -794,6 +794,7 @@ export default function StationHome() {
 
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
+      if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if (ev.key !== 'Escape' || list) return
       if (roamNow.current && at) void watchScreen()
       else if (stageNow.current === 'train') void toMap()
@@ -843,6 +844,7 @@ export default function StationHome() {
       {roam && !walked && <p className="st-keys up">W A S D to walk, Shift to run. Drag to look around.</p>}
       {roam && (stamps.length > 0 || fresh) && <Ticket stamps={stamps} fresh={fresh} />}
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站 {next.zh}</span> Next station: {next.en}</p>}
+      {next && stage === 'moving' && <button className="st-skip" onClick={() => { hurry = 12 }}>Skip the ride</button>}
 
       <div className={`st-dark ${dark ? 'on' : ''}`} aria-hidden>
         {(stage === 'loading' || late) && <div className="st-load"><i /><span>{late ? 'Opening the station' : 'Hong Kong'}</span></div>}
