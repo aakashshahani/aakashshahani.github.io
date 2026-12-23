@@ -119,6 +119,11 @@
   .st-keys { display: none; }
   .st-dir .top { flex-direction: column-reverse; }
 }
+/* on a phone the project fills the top, so the way out moves below it */
+@media (max-width: 819px) and (min-height: 520px) {
+  .st[data-stage='train'] .st-exit { top: auto; bottom: 10px; display: flex; flex-direction: column-reverse; align-items: flex-end; }
+  .st[data-stage='train'] .st-cap { padding-bottom: 60px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .st *, .st *::after { animation: none !important; transition: none !important; }
 }
