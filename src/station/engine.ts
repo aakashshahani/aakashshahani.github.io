@@ -34,7 +34,7 @@ export class Engine {
   canvas: HTMLCanvasElement
   renderer: THREE.WebGLRenderer
   scene = new THREE.Scene()
-  camera = new THREE.PerspectiveCamera(58, 1, 0.05, 120)
+  camera = new THREE.PerspectiveCamera(58, 1, 0.05, 12000)
   train = new THREE.Group()
   platform = new THREE.Group()
   /** the train's coloured band, kept apart from other materials so each line can paint it */
@@ -44,11 +44,11 @@ export class Engine {
   mats!: MaterialSet
   room: Room = { probe: new THREE.Vector3(0, 1.6, 2.4), min: new THREE.Vector3(-200, 0, 0), max: new THREE.Vector3(200, 3.06, 5.16) }
   carRoom: Room = { probe: new THREE.Vector3(0, 1.4, -1.6), min: new THREE.Vector3(-200, 0, -2.95), max: new THREE.Vector3(200, 2.29, -0.3) }
-  private mirrorTex = { value: null as THREE.Texture | null }
-  private mirrorSize = { value: new THREE.Vector2(1, 1) }
+  mirrorTex = { value: null as THREE.Texture | null }
+  mirrorSize = { value: new THREE.Vector2(1, 1) }
   private mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   private mirrorCam = new THREE.PerspectiveCamera()
-  private floor: THREE.Object3D[] = []
+  floor: THREE.Object3D[] = []
   scale = 1
 
   constructor(canvas: HTMLCanvasElement) {
