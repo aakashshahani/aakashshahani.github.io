@@ -5,7 +5,8 @@
 .st { position: fixed; inset: 0; overflow: hidden; background: #050506; }
 .st > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .st [lang='zh-Hant'], .st-flat [lang='zh-Hant'] { font-family: StationSong, 'PMingLiU', serif; font-weight: 700; }
-.st button, .st-flat button { font: inherit; color: inherit; cursor: pointer; }
+.st button:not(:where(.st-live button)), .st-flat button { font: inherit; color: inherit; cursor: pointer; }
+.st-live button { cursor: pointer; }
 .st :focus-visible, .st-flat :focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
 .st h2:focus-visible { outline: none; }
 
