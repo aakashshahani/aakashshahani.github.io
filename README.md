@@ -60,7 +60,8 @@ also checks that ScholarLens' database answers and that every project link works
 
 ## Assets
 
-- `npm run gen:og` — regenerates the social share image (`public/og.png`).
+- `public/og.jpg` is the social share image, a picture taken from the site itself.
+- `npm run gen:og` draws the earlier text-only card (`public/og.png`).
 - `node scripts/gen-icons.mjs` — re-renders app icons from `public/favicon.svg`.
 
 ## Accessibility & performance
