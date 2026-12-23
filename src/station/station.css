@@ -18,8 +18,10 @@
 .st-exit ul { min-width: 224px; margin: 0; padding: 6px 0; list-style: none; background: var(--navy); color: #fff; box-shadow: 0 10px 26px rgb(0 0 0 / .45); animation: st-in .15s; }
 .st-exit li > * { display: block; width: 100%; box-sizing: border-box; padding: 9px 18px; border: 0; background: none; text-align: left; font-size: 18px; font-weight: 500; text-decoration: none; color: #fff !important; }
 .st-exit li > *:hover { background: #26324a; }
-.st:not([data-stage='harbour'], [data-stage='hall']) .st-exit .sign span { display: none; }
-.st:not([data-stage='harbour'], [data-stage='hall']) .st-exit .sign { padding: 0; }
+.st-exit .sign i { font-style: normal; }
+.st[data-stage='train'] .st-exit .sign i { display: none; }
+.st-quick { position: absolute; top: 18px; left: clamp(18px, 4vw, 64px); z-index: 30; height: 42px; padding: 0 16px; border: 0; background: rgb(6 8 12 / .72); color: #fff !important; font-size: 17px !important; font-weight: 600 !important; }
+.st-quick:hover { background: #26324a; }
 
 /* the one thing to press */
 .st-go { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 20; height: 54px; padding: 0 26px; border: 0; border-radius: 4px; background: var(--lamp); color: var(--ink) !important; font-size: 21px !important; font-weight: 700 !important; box-shadow: 0 8px 26px rgb(0 0 0 / .4); animation: st-in .6s; }
@@ -70,7 +72,7 @@
 .st-cap > * { pointer-events: auto; }
 .st-cap .what { margin-right: auto; padding-left: 16px; border-left: 7px solid var(--line-c); }
 .st-cap h2 { margin: 0; font-size: 34px; font-weight: 600; line-height: 1.15; }
-.st-cap h2 span { margin-right: 6px; }
+.st-cap .stop { margin-left: 8px; font-size: 21px; font-weight: 500; color: #cfd6e2; }
 .st-cap p { margin: 2px 0 0; font-size: 19px; line-height: 1.35; }
 .st-cap p a { white-space: nowrap; margin-left: 12px; color: var(--lamp); font-weight: 600; text-underline-offset: 3px; }
 .st-cap button { flex: none; height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #2b3850; color: #fff; font-size: 19px; font-weight: 600; }
@@ -87,8 +89,6 @@
 .st .st-skip:hover { background: #384668; }
 @media (max-width: 819px) { .st .st-skip { right: 50%; bottom: 104px; transform: translateX(50%) } }
 .st-next span { margin-right: 10px; color: #fff; }
-.st-cap .stop { margin-left: 10px; font-size: 21px; font-weight: 500; color: #cfd6e2; }
-.st-cap .stop span { margin: 0; }
 
 .st-dark { position: absolute; inset: 0; z-index: 25; background: #050506; opacity: 0; pointer-events: none; transition: opacity .36s; display: grid; place-content: center; }
 .st-dark.on { opacity: 1; }
@@ -105,14 +105,20 @@
 .st-dir .top { display: flex; justify-content: space-between; align-items: start; gap: 24px; margin-bottom: 16px; }
 .st-dir .name { font-size: 40px; font-weight: 700; line-height: 1.15; }
 .st-dir .top button { flex: none; padding: 10px 16px; border: 0; border-radius: 4px; background: var(--navy); color: #fff; font-weight: 600; }
-.st-dir .line:first-of-type { margin-top: 34px; }
+.st-dir .inner > h2, .st-dir .cv h2 { margin: 34px 0 8px; font-size: 22px; font-weight: 700; }
 .st-dir .line ul { list-style: none; margin: 0 0 0 9px; padding: 0; border-left: 9px solid var(--line-c); }
 .st-dir .line li { position: relative; padding: 14px 0 20px 34px; }
 .st-dir .line li::before { content: ''; position: absolute; left: -17px; top: 17px; width: 25px; height: 25px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 6px solid var(--line-c); }
-.st-dir li h2 { margin: 0; font-size: 24px; font-weight: 700; }
-.st-dir li h2 span { margin-left: 6px; color: #545b64; }
+.st-dir li h3 { margin: 0; font-size: 24px; font-weight: 700; }
+.st-dir li h3 span { margin-left: 8px; font-size: 18px; font-weight: 500; color: #545b64; }
 .st-dir li .st-links { margin-top: 9px; }
-.st-dir .cv { display: grid; gap: 6px; margin-top: 30px; }
+.st-dir .more { list-style: none; margin: 0; padding: 0; }
+.st-dir .more li { margin-bottom: 14px; }
+.st-dir .more h3 { font-size: 20px; }
+.st-dir .more a { margin-left: 8px; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.st-dir .cv p { margin-bottom: 12px; }
+.st-dir .cv b { display: block; font-size: 20px; }
+.st-dir .cv span { display: block; color: #545b64; }
 
 /* the map as a list, for phones */
 .st-strip { position: absolute; inset: 0; z-index: 10; overflow-y: auto; background: var(--paper); padding: 18px 18px 30px; }
@@ -121,8 +127,12 @@
 .st-strip li { position: relative; border-left: 9px solid var(--c); margin-left: 12px; --c: #d23a2e; }
 .st-strip li::before { content: ''; position: absolute; left: -17px; top: 14px; width: 25px; height: 25px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 6px solid var(--c); }
 .st-strip button { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 12px 8px 12px 26px; border: 0; background: none; text-align: left; font-size: 19px; }
-.st-strip button b { font-size: 21px; min-width: 4.2em; }
-.st-strip button small { display: block; color: #545b64; font-size: 15px; }
+.st-strip button b { display: block; font-size: 22px; font-weight: 600; }
+.st-strip button span { font-size: 16px; color: #3c434b; }
+.st-strip .jobs { margin: 26px 0 8px; }
+.st-strip p { margin: 0 0 14px 12px; font-size: 16px; line-height: 1.35; }
+.st-strip p b { display: block; font-size: 18px; font-weight: 600; }
+.st-strip p span { display: block; color: #545b64; }
 .st-strip button i { margin-left: auto; font-style: normal; font-size: 15px; color: #545b64; }
 
 @media (max-width: 819px), (max-height: 519px) {
@@ -131,6 +141,9 @@
   .st-cap { flex-wrap: wrap; padding: 14px 16px 18px; background: #0a0d13; height: 34%; align-content: center; box-sizing: border-box; }
   .st-cap .what { width: 100%; }
   .st-cap h2 { font-size: 26px; }
+  .st-cap .stop { display: block; margin: 0; font-size: 18px; }
+  .st-dir li h3 span { display: block; margin: 0; }
+  .st-quick { top: 68px; left: auto; right: 18px; }
   .st-cap p { font-size: 17px; }
   .st-go { right: 18px; bottom: 26px; }
   .st-who { bottom: 96px; }
@@ -154,14 +167,13 @@
 .st-acts button.main:hover { background: #ffd07e; }
 .st-keys.up { bottom: 104px; }
 .st-ticket { position: absolute; left: clamp(16px, 4vw, 44px); bottom: 30px; z-index: 19; padding: 12px 14px 10px; background: #fbf6e8; color: #26231d; box-shadow: 0 10px 26px rgb(0 0 0 / .45); -webkit-mask: radial-gradient(circle 5px at 0 50%, #0000 98%, #000) 0 0 / 100% 16px; mask: radial-gradient(circle 5px at 0 50%, #0000 98%, #000) 0 0 / 100% 16px; }
-.st-ticket ul { display: flex; gap: 8px; margin: 0; padding: 0 0 0 6px; list-style: none; }
-.st-ticket li { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; border: 1.5px dashed #cbbfa3; color: #cbbfa3; }
-.st-ticket li span { font-family: "StationSong", serif; font-weight: 700; font-size: 15px; line-height: 1.05; text-align: center; width: 2.1em; word-break: break-all; }
+.st-ticket ul { display: grid; grid-template-columns: repeat(3, auto); gap: 8px; margin: 0; padding: 0 0 0 6px; list-style: none; }
+.st-ticket li { display: grid; place-items: center; padding: 4px 9px 5px; border-radius: 5px; border: 1.5px dashed #cbbfa3; color: #a3977b; font-size: 15px; font-weight: 700; line-height: 1.2; }
 .st-ticket li.got { border: 3px double var(--c); color: var(--c); transform: rotate(var(--r)); }
 .st-ticket li.new { animation: st-stamp .34s cubic-bezier(.2, .9, .3, 1) both; }
 .st-ticket p { margin: 8px 0 0 6px; font-size: 14px; }
 @keyframes st-stamp { from { transform: rotate(var(--r)) scale(2.3); opacity: 0 } 60% { transform: rotate(var(--r)) scale(.92); opacity: 1 } to { transform: rotate(var(--r)) scale(1) } }
-@media (max-width: 820px) { .st-ticket li { width: 38px; height: 38px } .st-ticket li span { font-size: 12px } .st-ticket { bottom: 96px } .st-acts button { padding: 12px 14px; font-size: 15px } }
+@media (max-width: 820px) { .st-ticket li { font-size: 13px; padding: 3px 7px 4px } .st-ticket { bottom: 96px } .st-acts button { padding: 12px 14px; font-size: 15px } }
 @media (prefers-reduced-motion: reduce) { .st-ticket li.new { animation: none } }
 
 .st-talk { position: absolute; left: 0; top: 0; z-index: 9; margin: 0; padding: 9px 15px 10px; border-radius: 14px 14px 14px 3px; background: rgb(250 249 245 / .95); color: #15181d; font-size: 15px; line-height: 1.3; white-space: nowrap; pointer-events: none; animation: st-hear .22s ease-out; }

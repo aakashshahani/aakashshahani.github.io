@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import * as THREE from 'three'
-import { profile, resumes } from '../data/content'
+import { experience, profile, resumes } from '../data/content'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 import { useSeo } from '../lib/useSeo'
 import { Between } from './between'
-import { byId, LINES, START, STATIONS, type Station } from './data'
+import { after, bound, byId, LINES, START, STATIONS, type Station } from './data'
 import { Hall, Platform } from './dress'
 import { Engine, POSES } from './engine'
 import { Harbour } from './harbour'
@@ -655,7 +655,7 @@ export default function StationHome() {
     const t = setInterval(() => {
       const w = world.current
       if (!w?.plat || w.e.room_ === 'harbour') return
-      const now = w.e.room_ === 'hall' ? clock() : `${w.plat.station.id}|${w.plat.station.toward.en}|${eta.current}`
+      const now = w.e.room_ === 'hall' ? clock() : `${w.plat.station.id}|${bound(w.plat.station)}|${eta.current}`
       const sign = w.e.room_ === 'hall' ? w.hall.gate : w.plat.board
       if (sign.userData.now === now) return
       sign.userData.now = now
@@ -694,7 +694,7 @@ export default function StationHome() {
         // the platform at Tsim Sha Tsui: the train comes in and he gets on
         await cut(async () => {
           await inside.current
-          plat.set({ ...START, toward: southOf(s) ? START.toward : s.toward })
+          plat.set({ ...START, toward: southOf(s) ? START.toward : s.toward, bound: s.project })
           extras.set(null)
           e.setDoors(0)
           e.captureAll('platform')
@@ -814,7 +814,7 @@ export default function StationHome() {
 
   const svg = useMemo(() => ({ __html: mapSvg({ live: true, visited: seen }) }), [seen])
   const pick = (el: EventTarget) => { const id = (el as Element).closest?.('.stop')?.getAttribute('data-id'); if (id) void ride(id) }
-  const after = at ? STATIONS[(STATIONS.indexOf(at) + 1) % STATIONS.length] : null
+  const then = at ? after(at) : null
 
   if (stage === 'flat') return <main className="st-flat"><h1 className="sr-only">{profile.name}, {profile.role}</h1><Directory /></main>
   return (
@@ -835,22 +835,24 @@ export default function StationHome() {
           <Screen key={at.id} s={at} live={live === at.id} onLive={() => setLive(at.id)} />
         </div>
       )}
-      {at && stage === 'train' && !roam && <Caption key={at.id} s={at} next={after!} onNext={() => void ride(after!.id)} onMap={() => void toMap()} onOff={() => { setLive(''); void getOff() }} onStop={live === at.id ? () => setLive('') : undefined} />}
+      {at && stage === 'train' && !roam && <Caption key={at.id} s={at} next={then!} onNext={() => void ride(then!.id)} onMap={() => void toMap()} onOff={() => { setLive(''); void getOff() }} onStop={live === at.id ? () => setLive('') : undefined} />}
       {roam && (
         <div className="st-acts">
           {at && <button onClick={() => void watchScreen()}>Back to the screen</button>}
           <button onClick={() => void toMap()}>Map</button>
-          {at && <button className="main" onClick={() => void ride(after!.id)}>Next stop: {after!.project}</button>}
+          {at && <button className="main" onClick={() => void ride(then!.id)}>Next stop: {then!.project}</button>}
         </div>
       )}
       {roam && !walked && <p className="st-keys up">W A S D to walk, Shift to run. Drag to look around.</p>}
       {roam && (stamps.length > 0 || fresh) && <Ticket stamps={stamps} fresh={fresh} />}
-      {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站 {next.zh}</span> Next station: {next.en}</p>}
+      {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站</span> Next stop: {next.project}</p>}
       {next && stage === 'moving' && <button className="st-skip" onClick={() => { hurry = 12 }}>Skip the ride</button>}
 
       <div className={`st-dark ${dark ? 'on' : ''}`} aria-hidden>
         {(stage === 'loading' || late) && <div className="st-load"><i /><span>{late ? 'Opening the station' : 'Hong Kong'}</span></div>}
       </div>
+
+      {(stage === 'loading' || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
 
       {stage === 'harbour' && (
         <>
@@ -866,14 +868,14 @@ export default function StationHome() {
 
       {stage !== 'loading' && (
         <nav className="st-exit" aria-label="Resume and contact" onKeyDown={(ev) => { if (ev.key === 'Escape' && info) { ev.stopPropagation(); setInfo(false) } }}>
-          <button className="sign" aria-expanded={info} onClick={() => setInfo(!info)}><b lang="zh-Hant">出</b><span>Resume and contact</span></button>
+          <button className="sign" aria-expanded={info} onClick={() => setInfo(!info)}><b lang="zh-Hant">出</b><span>Resume<i> and contact</i></span></button>
           {info && (
             <ul>
               <li><a href={resumes[0].file} target="_blank" rel="noreferrer">Resume</a></li>
               <li><a href={`mailto:${profile.email}`}>Email</a></li>
               <li><a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
               <li><a href={profile.github} target="_blank" rel="noreferrer">GitHub</a></li>
-              <li><button onClick={() => { setInfo(false); setList(true) }}>Projects as a list</button></li>
+              <li><button onClick={() => { setInfo(false); setList(true) }}>Everything on one page</button></li>
               <li><button aria-pressed={noise} onClick={() => { sound.setSound(!noise); localStorage.setItem('station-sound', noise ? 'off' : 'on'); setNoise(!noise) }}>{noise ? 'Turn sound off' : 'Turn sound on'}</button></li>
             </ul>
           )}
@@ -893,8 +895,8 @@ function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
     <aside className="st-ticket" aria-label={`${stamps.length} of ${STATIONS.length} stamps`}>
       <ul>
         {STATIONS.map((s, i) => (
-          <li key={s.id} className={stamps.includes(s.id) ? (fresh === s.id ? 'got new' : 'got') : ''} style={{ '--c': LINES[s.line].color, '--r': `${[-9, 6, -4, 11, -7, 5][i]}deg` } as React.CSSProperties}>
-            <span lang="zh-Hant">{s.zh}</span>
+          <li key={s.id} className={stamps.includes(s.id) ? (fresh === s.id ? 'got new' : 'got') : ''} style={{ '--c': LINES[s.line].color, '--r': `${[-4, 3, -2, 4, -3, 2][i]}deg` } as React.CSSProperties}>
+            {s.project}
           </li>
         ))}
       </ul>
@@ -911,10 +913,12 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
       <ul>
         {STATIONS.map((s) => (
           <li key={s.id} style={{ '--c': LINES[s.line].color } as React.CSSProperties}>
-            <button onClick={() => onPick(s.id)}><b lang="zh-Hant">{s.zh}</b><span>{s.project}<small>{s.en}</small></span>{seen.has(s.id) && <i>visited</i>}</button>
+            <button onClick={() => onPick(s.id)}><span><b>{s.project}</b>{s.what}</span>{seen.has(s.id) && <i>visited</i>}</button>
           </li>
         ))}
       </ul>
+      <h2 className="jobs">Experience</h2>
+      {experience.map((x) => <p key={x.role}><b>{x.role}</b>{x.org}<span>{x.period}</span></p>)}
     </div>
   )
 }
