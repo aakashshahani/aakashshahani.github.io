@@ -89,7 +89,7 @@ export default function GuardTile({ className = '' }: { className?: string }) {
       what="The claim guard, checking a rewording"
       status="idle"
       statusText="running in your browser"
-      metric={{ value: '212', label: 'tests in CI' }}
+      metric={{ value: '215', label: 'tests in CI' }}
       className={className}
     >
       <div className="flex flex-col gap-3 p-4 text-[14px]">

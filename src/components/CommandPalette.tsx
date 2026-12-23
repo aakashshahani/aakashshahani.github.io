@@ -88,6 +88,8 @@ export default function CommandPalette() {
     )
   }, [query, commands])
 
+  const isOpen = useRef(open)
+  useEffect(() => { isOpen.current = open }, [open])
   const [active, setActive] = useState(0)
   useEffect(() => setActive(0), [query, open])
 
@@ -102,7 +104,8 @@ export default function CommandPalette() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setOpen((o) => !o)
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' && isOpen.current) {
+        e.stopPropagation() // one press closes one thing
         setOpen(false)
       }
     }
