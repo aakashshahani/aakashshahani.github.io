@@ -54,14 +54,28 @@
         #front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
         #front div { position: absolute; left: clamp(18px, 4vw, 64px); bottom: 34px; text-shadow: 0 1px 14px rgb(0 0 0 / .75); }
         #front p { margin: 0; font-size: 21px; line-height: 1.35; }
+        #front a { margin-right: 18px; color: #ffc15a; font-size: 19px; }
         #front p:first-child { font-size: clamp(34px, 3.6vw, 54px); font-weight: 600; line-height: 1.1; }
         @media (max-width: 819px), (max-height: 519px) { #front div { bottom: 96px; } }
       </style>
       <img src="/station/first.webp" alt="" />
-      <div><p>Aakash Shahani</p><p>Software &amp; ML Engineer</p></div>
+      <div><p>Aakash Shahani</p><p>Software &amp; ML Engineer</p><nav hidden><a href="/resumes/Aakash_Shahani_Resume.pdf">Resume</a> <a href="https://github.com/aakashshahani">GitHub</a> <a href="/">Load the page again</a></nav></div>
     </div>
     <script>
       if (location.pathname !== '/' || location.hash) document.getElementById('front').remove()
+    </script>
+    <script>
+      // if the code cannot be fetched the picture must not be a dead end. After a new release an old page can
+      // ask for files that are gone: one fresh start puts that right
+      (function () {
+        var links = function () { var n = document.querySelector('#front nav'); if (n) n.hidden = false }
+        addEventListener('vite:preloadError', function () {
+          try { if (!sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); location.reload(); return } } catch (e) {}
+          links()
+        })
+        addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') links() }, true)
+        setTimeout(links, 15000)
+      })()
     </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

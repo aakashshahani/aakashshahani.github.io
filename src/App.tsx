@@ -5,6 +5,7 @@ const WorldHome = lazy(() => import('./views/WorldHome'))
 const StationHome = lazy(() => import('./station/StationHome'))
 const CaseStudy = lazy(() => import('./views/CaseStudy'))
 import CommandPalette from './components/CommandPalette'
+import Fallback from './components/Fallback'
 import NotFound from './components/NotFound'
 import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
 
@@ -45,6 +46,7 @@ export default function App() {
   return (
     <>
       <CommandPalette />
+      <Fallback>
       <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<StationHome />} />
@@ -58,6 +60,7 @@ export default function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
+      </Fallback>
     </>
   )
 }
