@@ -55,6 +55,13 @@ const towerMaterial = (name: { value: THREE.Texture }, reveal: { value: number }
         // some are washed with light from the roof down, or from the street up
         float wash = fract( vLook.x * 17.9 );
         if ( wash > 0.8 ) c += mix( vec3( 1.0, 0.72, 0.42 ), vec3( 0.6, 0.78, 1.0 ), step( 0.9, wash ) ) * 0.16 * exp( -( vH - vP.y ) / 34.0 );
+        // and along the water many are floodlit whole: bright walls, ribbed by their floors, brighter from the foot or the crown
+        float flood = fract( vLook.x * 53.3 );
+        if ( flood > 0.80 && far < 1750.0 ) {
+          vec3 tone = flood > 0.95 ? vec3( 0.50, 0.72, 1.0 ) : flood > 0.88 ? vec3( 0.92, 0.96, 1.0 ) : vec3( 1.0, 0.80, 0.54 );
+          float rib = mix( 0.45 + 0.55 * step( 0.38, f.y ), 0.79, clamp( px.y * 1.4 - 0.2, 0.0, 1.0 ) ), up = vP.y / vH;
+          c += tone * rib * ( 0.06 + 0.26 * ( fract( flood * 91.0 ) > 0.5 ? up * up : exp( -up * 2.4 ) ) ) * ( abs( vN.z ) > 0.5 ? 1.0 : 0.45 ) * ( 0.75 + 0.25 * r );
+        }
         // the name, in windows left on
         vec2 q = vec2( vW.x / -vW.z, ( vW.y - 1.6 ) / -vW.z );
         vec2 u = vec2( ( atan( q.x ) - 0.13 ) / 0.58, ( vW.y - 1.6 ) / length( vW.xz ) );
@@ -374,10 +381,12 @@ export class Harbour {
           vec3 c = vec3( 0.0 ); float sum = 0.0;
           for ( int i = 0; i < 9; i ++ ) { // light smears towards you far more than sideways
             float k = float( i ) / 8.0, g = 1.0 - k * 0.72;
-            vec2 o = vec2( dx * 0.030 * calm + dx * 0.0035, abs( dz ) * 0.055 * calm + k * ( 0.05 + 0.10 * calm ) + dz * 0.012 );
+            vec2 o = vec2( dx * 0.030 * calm + dx * 0.0035, abs( dz ) * 0.055 * calm + k * ( 0.07 + 0.15 * calm ) + dz * 0.012 );
             c += textureLod( uMirror, uv + o, 1.0 + k * 1.6 ).rgb * g; sum += g;
           }
           c /= sum;
+          // rough water throws the dull sky away and keeps the lights
+          float lum = max( c.r, max( c.g, c.b ) ); c *= mix( 0.30, 1.42, smoothstep( 0.05, 0.34, lum ) );
           float facing = 0.03 + 0.97 * pow( 1.0 - clamp( v.y + dz * 0.10 * calm, 0.0, 1.0 ), 5.0 );
           c = c * ( 0.22 + 0.95 * facing ) * ( 0.62 + 0.75 * smoothstep( 0.55, 1.35, a ) );
           c += vec3( 0.004, 0.007, 0.010 );
