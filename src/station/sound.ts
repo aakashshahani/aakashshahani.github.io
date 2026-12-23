@@ -62,6 +62,10 @@ export function setSound(v: boolean) {
   else crowd(around)
 }
 
+/** Nothing plays in a tab nobody is looking at, or on a page that has no way to turn it off. */
+export function sleep(v: boolean) { if (ctx) void (v ? ctx.suspend() : ctx.resume()) }
+export const awake = () => ctx?.state === 'running'
+
 function tone(freq: number, at: number, dur: number, vol = 0.2, type: OscillatorType = 'sine') {
   const t = ctx!.currentTime + at
   const o = ctx!.createOscillator()

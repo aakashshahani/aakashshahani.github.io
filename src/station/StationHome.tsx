@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import * as THREE from 'three'
 import { experience, profile, resumes } from '../data/content'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
+import { read, write } from '../lib/store'
 import { useSeo } from '../lib/useSeo'
 import { Between } from './between'
 import { after, bound, byId, LINES, START, STATIONS, type Station } from './data'
@@ -139,6 +140,14 @@ export default function StationHome() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
   const inside = useRef<Promise<void> | null>(null)
+  const up = useRef(false)
+  const byKey = useRef(false)
+  useEffect(() => {
+    const key = () => { byKey.current = true }, touch = () => { byKey.current = false }
+    addEventListener('keydown', key, true)
+    addEventListener('pointerdown', touch, true)
+    return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', touch, true) }
+  }, [])
   const reduced = usePrefersReducedMotion()
   const calm = useRef(reduced)
   const [stage, setStage] = useState<Stage>('loading')
@@ -148,7 +157,7 @@ export default function StationHome() {
   const [late, setLate] = useState(false)
   const [list, setList] = useState(false)
   const [info, setInfo] = useState(false)
-  const [noise, setNoise] = useState(() => localStorage.getItem('station-sound') !== 'off')
+  const [noise, setNoise] = useState(() => read('station-sound') !== 'off')
   const [seen, setSeen] = useState<Set<string>>(new Set())
   const [says, setSays] = useState('')
   const [tag, setTag] = useState<{ name: string; x: number; y: number } | null>(null)
@@ -172,7 +181,7 @@ export default function StationHome() {
   useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own first picture
   const [linked] = useState(() => byId(location.hash.slice(1)))
   const keen = useRef('') // what was asked for meanwhile: 'in', 'map' or a project
-  const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('station-stamps') ?? '[]') as string[] } catch { return [] } })
+  const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(read('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
   const [live, setLive] = useState('') // the project whose own site is running in the screen
   const [talk, setTalk] = useState<Line | null>(null)
@@ -185,6 +194,7 @@ export default function StationHome() {
   useEffect(() => { calm.current = reduced }, [reduced])
 
   const to = useCallback((s: Stage) => {
+    if (stageNow.current === 'flat') return // the list has taken over; whatever was going on is off
     stageNow.current = s
     hurry = 1
     const w = world.current
@@ -198,6 +208,9 @@ export default function StationHome() {
     setSays('')
     setLive('')
     setStage(s)
+    if (s === 'flat') sound.sleep(true) // that page has no button for it
+    // something else was asked for on the way here
+    if (keen.current && s !== 'moving' && s !== 'loading' && s !== 'flat') { const k = keen.current; keen.current = ''; setTimeout(() => act.current(k), 0) }
   }, [])
   const place = useCallback(() => {
     const w = world.current
@@ -217,13 +230,14 @@ export default function StationHome() {
   const cut = useCallback(async (change: () => void | Promise<void>) => {
     setDark(true)
     await wait(0.38)
-    await change()
+    try { await change() } catch (err) { console.error(err); to('flat') } // a file that never came: everything is on the list
     await drawn()
     setDark(false)
-  }, [])
+  }, [to])
 
   /** The station may still be going up. */
   const built = useCallback(async () => {
+    if (up.current) return
     const e = world.current!.e
     e.haste = true
     setLate(true)
@@ -275,6 +289,8 @@ export default function StationHome() {
     }
     to('map')
     place()
+    // someone on a keyboard goes on from the first stop
+    if (byKey.current) requestAnimationFrame(() => document.querySelector<HTMLElement>('.st-map .stop, .st-strip button')?.focus({ preventScroll: true }))
   }, [built, cut, place, to])
 
   /** Out on the platform under the entrance hall, where a train is standing. */
@@ -391,7 +407,7 @@ export default function StationHome() {
     const fonts = loadFonts()
     const e = engine(canvas.current!)
     if (!e) { to('flat'); return }
-    if (localStorage.getItem('station-sound') !== 'off') sound.ready()
+    if (read('station-sound') !== 'off') sound.ready()
     let alive = true, raf = 0, last = 0, frames = 0, humming = 0, tock = 0
     const sharp = new Sharpness()
     const dpr = Math.min(devicePixelRatio, 2)
@@ -400,6 +416,7 @@ export default function StationHome() {
       if (world.current) { e.step(0); place() }
     }
     const loop = (t: number) => {
+      if (stageNow.current === 'flat') return
       raf = requestAnimationFrame(loop)
       const w = world.current!
       const dt = Math.min(0.05, (t - last) / 1000 || 0.016)
@@ -634,14 +651,17 @@ export default function StationHome() {
             const id = w.plat.station.id
             if (!byId(id)) return
             sound.thunk()
-            setStamps((v) => { const n = v.includes(id) ? v : [...v, id]; localStorage.setItem('station-stamps', JSON.stringify(n)); return n })
+            setStamps((v) => { const n = v.includes(id) ? v : [...v, id]; write('station-stamps', JSON.stringify(n)); return n })
             setFresh(id)
           }
-        })()
+          w.extras.still = calm.current
+          up.current = true
+        })().catch((err) => { console.error(err); if (alive) to('flat') })
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)
         const id = byId(keen.current) ? keen.current : location.hash.slice(1)
-        if (byId(id)) { // a link to a project opens on the project, as fast as it can
+        if (byId(id)) {
+          keen.current = '' // a link to a project opens on the project, as fast as it can
           e.haste = true
           await inside.current
           e.haste = false
@@ -664,7 +684,6 @@ export default function StationHome() {
         } else harbour.drones.draw(45)
         if (!alive) return
         to('harbour')
-        if (keen.current) act.current(keen.current)
       } catch (err) {
         console.error(err)
         to('flat')
@@ -672,6 +691,8 @@ export default function StationHome() {
     })()
     const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse' && (stageNow.current === 'hall' || stageNow.current === 'harbour')) e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
     const lost = (ev: Event) => { ev.preventDefault(); to('flat') }
+    const away = () => sound.sleep(document.hidden || !sound.on)
+    document.addEventListener('visibilitychange', away)
     const el = canvas.current!
     el.addEventListener('webglcontextlost', lost)
     addEventListener('resize', size)
@@ -682,8 +703,11 @@ export default function StationHome() {
       el.removeEventListener('webglcontextlost', lost)
       removeEventListener('resize', size)
       removeEventListener('pointermove', lean)
+      document.removeEventListener('visibilitychange', away)
       sound.harbour(false)
       sound.crowd(0)
+      sound.sleep(true)
+      up.current = false
       e.renderer.dispose()
       // give the graphics memory back at once, unless React is only remounting onto the same canvas
       setTimeout(() => { if (!el.isConnected) e.renderer.forceContextLoss() }, 0)
@@ -696,10 +720,18 @@ export default function StationHome() {
   // sound is on unless it was turned off, but a browser only allows it after a click or a key
   useEffect(() => {
     if (!noise) return
-    const begin = () => { sound.setSound(true); if (world.current?.e.room_ === 'harbour') { sound.harbour(true); sound.horn() } off() }
-    const off = () => { removeEventListener('pointerdown', begin); removeEventListener('keydown', begin) }
-    addEventListener('pointerdown', begin)
-    addEventListener('keydown', begin)
+    // a finger going down does not count for every browser, but the same finger coming up does
+    const kinds = ['pointerdown', 'pointerup', 'keydown']
+    let begun = false
+    const begin = () => {
+      if (stageNow.current === 'flat') { off(); return }
+      sound.setSound(true)
+      if (!begun && world.current?.e.room_ === 'harbour') { sound.harbour(true); sound.horn() }
+      begun = true
+      setTimeout(() => { if (sound.awake()) off() }, 60)
+    }
+    const off = () => { for (const k of kinds) removeEventListener(k, begin) }
+    for (const k of kinds) addEventListener(k, begin)
     return off
   }, [noise])
 
@@ -827,14 +859,15 @@ export default function StationHome() {
     const walking = roamNow.current
     to('moving')
     setList(false)
+    sound.harbour(false)
     history.replaceState(null, '', `#${id}`)
-    if (!w.extras) { setDark(true); await built() } // asked for from the list before the station is up
+    if (!up.current) { setDark(true); await built() } // asked for from the list before the station is up
     if (!w.extras) return
     const { plat, between, extras } = w
     const inCar = () => { man.put(-1.0, -1.62, Math.PI, CAR); e.pose(POSES.inside) }
     if (calm.current || straight) {
       await cut(async () => {
-        await inside.current
+        await built()
         e.show('platform'); e.train.add(man.root); e.wear(man.mats, e.carRoom)
         e.train.position.x = 0; plat.set(s); w.extras.set(s); e.setDoors(1); e.captureAll('platform'); inCar()
       })
@@ -843,7 +876,7 @@ export default function StationHome() {
       if (!boarded) {
         // the platform at Tsim Sha Tsui: the train comes in and he gets on
         await cut(async () => {
-          await inside.current
+          await built()
           plat.set({ ...START, toward: southOf(s) ? START.toward : s.toward, bound: s.project })
           extras.set(null)
           e.setDoors(0)
@@ -901,20 +934,24 @@ export default function StationHome() {
       if (boarded) sound.train(1.6, true)
       e.shake = 1
       if (boarded) await wait(0.7)
-      const lights = (a: number, b: number, s: number) => during(s, (k) => e.carLight(a + (b - a) * k))
+      // a tab left in the tunnel and found again later must not go on dimming the next station
+      let under = true
+      const lights = (a: number, b: number, s: number) => during(s, (k) => { if (under) e.carLight(a + (b - a) * k) })
       await flash(async () => between.show(what, id))
       const low = what === 'sea' ? 0.035 : what === 'storm' ? 0.1 : 0.12
       void wait(0.9).then(() => lights(1, low, 1.1))
       sound.deep(what, what === 'storm' ? 10 : 7)
       // the ride starts to turn into where it is going
       const tide = (a: number, b: number, s: number) => during(s, (k) => between.storm.rise(a + (b - a) * k * k * (3 - 2 * k)))
-      const blur = (a: number, b: number, s: number) => during(s, (k) => e.splat(a + (b - a) * k))
+      const blur = (a: number, b: number, s: number) => during(s, (k) => { if (under) e.splat(a + (b - a) * k) })
       if (id === 'highwater') void wait(1.2).then(() => tide(0, 1, 6.2))
       if (id === 'splatforge') void wait(0.9).then(() => blur(0, 4.6, 1.5)).then(() => wait(0.7)).then(() => blur(4.6, 1, 4.6)).then(() => blur(1, 0, 1.6))
       await wait(id === 'highwater' ? 9.2 : 6.4)
       await lights(low, 1, 0.35)
       sound.train(1.8)
-      await flash(async () => { between.show(null); plat.set(s); extras.set(s); e.captureAll('platform'); e.wear(man.mats, e.carRoom) })
+      under = false
+      e.carLight(1)
+      await flash(async () => { e.splat(0); between.show(null); plat.set(s); extras.set(s); e.captureAll('platform'); e.wear(man.mats, e.carRoom) })
       e.shake = 0
       await wait(0.5)
       sound.doorChime()
@@ -932,6 +969,13 @@ export default function StationHome() {
     requestAnimationFrame(() => document.getElementById('st-title')?.focus({ preventScroll: true }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [built, cut, place, to])
+  /** The list has an address, so that Back from a project's page returns to it. */
+  useEffect(() => {
+    if (!list) return
+    const was = location.hash === '#work' ? '' : location.hash
+    history.replaceState(history.state, '', '#work')
+    return () => { if (location.hash === '#work') history.replaceState(history.state, '', location.pathname + was) }
+  }, [list])
   /** The dark of a tunnel mouth, for a moment. */
   const flash = async (change: () => Promise<void>) => { setDark(true); await wait(0.3); await change(); await drawn(); setDark(false) }
 
@@ -957,6 +1001,9 @@ export default function StationHome() {
 
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
+      // the space bar presses the button it is on
+      if (ev.key === ' ' && (ev.target as HTMLElement).closest?.('button,a,input')) return
+      if (ev.key === 'Escape' && list) { setList(false); return }
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if (ev.key !== 'Escape' || list) return
       if (roamNow.current && at) void watchScreen()
@@ -973,7 +1020,7 @@ export default function StationHome() {
     return () => removeEventListener('keydown', key)
   }, [at, list, to, toMap, watchScreen])
 
-  const svg = useMemo(() => ({ __html: mapSvg({ live: true, visited: seen }) }), [seen])
+  const svg = useMemo(() => ({ __html: mapSvg({ live: true, still: reduced, visited: seen }) }), [seen, reduced])
   const pick = (el: EventTarget) => { const id = (el as Element).closest?.('.stop')?.getAttribute('data-id'); if (id) void ride(id) }
   const then = at ? after(at) : null
 
@@ -982,6 +1029,8 @@ export default function StationHome() {
     <main className="st" data-stage={stage} data-roam={roam || undefined}>
       <h1 className="sr-only">{profile.name}, {profile.role}</h1>
       <canvas ref={canvas} {...drag} aria-label="A man in black walks from Victoria Harbour at night into a Hong Kong subway station." role="img" />
+
+      <p className="sr-only" role="status">{WHERE[stage] ?? ''}</p>
 
       {stage === 'map' && !narrow && (
         <div
@@ -1000,7 +1049,7 @@ export default function StationHome() {
       {roam && (
         <div className="st-acts">
           {at && <button onClick={() => void watchScreen()}>Back to the screen</button>}
-          <button onClick={() => void toMap()}>Map</button>
+          <button onClick={() => void toMap()}>{at ? 'Map' : 'Choose a stop to ride to'}</button>
           {at && <button className="main" onClick={() => void ride(then!.id)}>Next stop: {then!.project}</button>}
         </div>
       )}
@@ -1025,8 +1074,8 @@ export default function StationHome() {
       )}
       {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
         <div className="st-go">
-          <button className="map" onClick={() => want('map')}>{asked === 'map' && stage === 'loading' ? 'One moment' : 'Straight to the map'}</button>
-          <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Tap in' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
+          {stage === 'hall' ? <button className="map" onClick={() => void toStreet()}>Go outside</button> : <button className="map" onClick={() => want('map')}>{asked === 'map' && stage === 'loading' ? 'One moment' : 'Straight to the map'}</button>}
+          <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Go to the map' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
         </div>
       )}
       {pals && !(van && !treated) && !photo && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current()}>Take a photo together</button>}
@@ -1051,12 +1100,12 @@ export default function StationHome() {
               <li><a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
               <li><a href={profile.github} target="_blank" rel="noreferrer">GitHub</a></li>
               <li><button onClick={() => { setInfo(false); setList(true) }}>Everything on one page</button></li>
-              <li><button aria-pressed={noise} onClick={() => { sound.setSound(!noise); localStorage.setItem('station-sound', noise ? 'off' : 'on'); setNoise(!noise) }}>{noise ? 'Turn sound off' : 'Turn sound on'}</button></li>
+              <li><button onClick={() => { sound.setSound(!noise); write('station-sound', noise ? 'off' : 'on'); setNoise(!noise) }}>{noise ? 'Turn sound off' : 'Turn sound on'}</button></li>
             </ul>
           )}
         </nav>
       )}
-      {list && <Directory onClose={() => setList(false)} onRide={(id) => { if (stageNow.current === 'moving' && !opening) return; setList(false); want(id) }} />}
+      {list && <Directory onClose={() => setList(false)} onRide={(id) => { setList(false); want(id) }} />}
     </main>
   )
 }
@@ -1075,10 +1124,12 @@ function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
           </li>
         ))}
       </ul>
-      <p role="status">{all ? 'All six. Take the lift up to the harbour for the fireworks.' : `${stamps.length} of ${STATIONS.length} stations stamped`}</p>
+      <p role="status">{all ? 'All six. Take the lift up and walk out to the harbour for the fireworks.' : `${stamps.length} of ${STATIONS.length} stations stamped`}</p>
     </aside>
   )
 }
+/** Said by a screen reader on arriving somewhere. */
+const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.' }
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
 function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) => void }) {
