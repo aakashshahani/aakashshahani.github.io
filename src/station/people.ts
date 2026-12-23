@@ -210,7 +210,7 @@ export class Crowd {
       a.timeScale = 0.85
       p.mixer.update(0)
       e.train.add(p.root)
-      this.people.push(p)
+      this.people[i] = p
     }))
     return this
   }
@@ -237,13 +237,24 @@ export class Passers {
         if (!own.has(o.material)) { const m = o.material.clone() as THREE.MeshStandardMaterial; own.set(o.material, m); this.mats.push(m) }
         o.material = own.get(o.material)
       })
-      const clip = man.actions[pace ? 'walk' : 'idle'].getClip().clone()
-      clip.tracks = clip.tracks.filter((q) => (q.name.startsWith('Bip01') && q.name.endsWith('.quaternion')) || /Bip01(_Pelvis)?\.position$/.test(q.name))
       const mixer = new THREE.AnimationMixer(body)
-      const act = mixer.clipAction(clip).play()
+      const borrow = (name: string) => {
+        const clip = man.actions[name].getClip().clone()
+        clip.tracks = clip.tracks.filter((q) => (q.name.startsWith('Bip01') && q.name.endsWith('.quaternion')) || /Bip01(_Pelvis)?\.position$/.test(q.name))
+        return mixer.clipAction(clip)
+      }
+      this.root.add(who)
+      // their legs are not as long as his, so find the soles and stand them on the ground
+      const stand = borrow('idle').play()
+      mixer.update(0.01)
+      who.updateMatrixWorld(true)
+      let sole = Infinity
+      body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); sole = Math.min(sole, o.boundingBox!.clone().applyMatrix4(o.matrixWorld).min.y) } })
+      if (Math.abs(sole) < 0.8) body.position.y -= sole
+      if (pace) stand.stop()
+      const act = pace ? borrow('walk').play() : stand
       act.time = n * 0.37
       act.timeScale = pace ? pace / 1.012 : 0.9
-      this.root.add(who)
       this.all.push({ who, mixer, a: new THREE.Vector2(...a), b: new THREE.Vector2(...b), at: pace ? (n * 0.29) % 1 : 0, way: 1, pace, turn: Math.atan2(b[0] - a[0], b[1] - a[1]), aside: 0 })
     })
     this.step(0, man)
