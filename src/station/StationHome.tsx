@@ -27,7 +27,9 @@ let hurry = 1
 /** On the Island side of the harbour. */
 const southOf = (q: Station) => q.line === 'island' || q.id === 'tickforge'
 const wait = (s: number) => during(s, () => {})
-const has3d = () => { try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false } }
+/** Let the page draw between two heavy pieces of loading, whether or not anybody is looking. */
+const breath = () => new Promise((ok) => setTimeout(ok, 90))
+const engine = (c: HTMLCanvasElement) => { try { return new Engine(c) } catch { return null } }
 const clock = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit' })
 
 // where he can walk, room by room
@@ -335,9 +337,10 @@ export default function StationHome() {
 
   // the world
   useEffect(() => {
-    if (!has3d()) { to('flat'); return }
+    const e = engine(canvas.current!)
+    if (!e) { to('flat'); return }
+    if (localStorage.getItem('station-sound') !== 'off') sound.ready()
     let alive = true, raf = 0, last = 0, slow = 0, frames = 0
-    const e = new Engine(canvas.current!)
     const dpr = Math.min(devicePixelRatio, 2)
     const size = () => {
       e.resize(innerWidth, innerHeight, dpr)
@@ -433,6 +436,8 @@ export default function StationHome() {
         const lit = new Set<THREE.MeshStandardMaterial>(man.mats)
         harbour.root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) lit.add(o.material) })
         size()
+        await e.warm('harbour')
+        if (!alive) return
         e.capture(outdoors, [...lit])
         man.root.visible = true
         // the station is put up while you look at the water
@@ -464,20 +469,25 @@ export default function StationHome() {
           ])
           w.extras = new Extras(e, w.crowd)
           e.wear(w.out.mats, outdoors)
+          w.out.root.visible = false // until their shaders are built
           harbour.root.add(w.out.root)
           e.hall.add(w.in_.root)
           await e.warm('harbour')
-          await e.warm('hall')
-          await e.warm('platform')
+          w.out.root.visible = true
+          await e.warm('hall', man.root)
+          await e.warm('platform', man.root)
           if (!alive) return
           const room = e.room_
           e.shy = [man.root, w.in_.root, w.extras.people.root]
           e.show('harbour')
           w.extras.outside(e.picture({ p: [-14, 1.7, 1.2], t: [60, 26, -110], fov: 52 }, 1280, 520, [man.root]))
-          e.captureAll('hall')
-          w.plat.set(START)
-          e.captureAll('platform')
           e.show(room)
+          await breath()
+          e.captureAll('hall')
+          await breath()
+          w.plat.set(START)
+          await breath()
+          e.captureAll('platform')
           for (const p of w.crowd.people) e.wear(p.mats, e.carRoom)
           e.wear(w.in_.mats, e.hallRoom)
           w.extras.wear()

@@ -247,7 +247,7 @@ export class Engine {
   /** Build a room's shaders ahead of time, off the main thread where the browser can, so that walking
    * in does not stall. A stand-in reflection keeps them from being built twice. */
   private stand: THREE.Texture | null = null
-  async warm(which: Place) {
+  async warm(which: Place, guest?: THREE.Object3D) {
     const root = which === 'harbour' ? this.harbour : which === 'hall' ? this.hall : this.platform
     if (!root) return
     if (!this.stand) {
@@ -261,10 +261,54 @@ export class Engine {
     const was = this.room_
     this.show(which)
     this.renderer.setRenderTarget(this.film)
-    const built = this.renderer.compileAsync(root, this.camera)
+    // with the whole scene's lights: a shader built for other lights would be built again, on the spot.
+    // Out of the scene for a moment, or its own lights would be counted twice
+    const home = guest?.parent
+    if (guest) root.add(guest) // someone who will walk in later
+    this.scene.remove(root)
+    const built = this.renderer.compileAsync(root, this.camera, this.scene)
+    this.scene.add(root)
+    if (guest) home?.add(guest)
     this.renderer.setRenderTarget(null)
     this.show(was)
     await built
+    await this.prime(which, root, guest)
+  }
+  private tiny = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType })
+  /** Draw every material once where nobody sees it, a few milliseconds in each frame: the graphics card
+   * does the last of its work on a shader or a texture only when it is first drawn. */
+  private async prime(which: Place, root: THREE.Object3D, guest?: THREE.Object3D) {
+    const one = new Map<string, THREE.Mesh>()
+    const add = (o: THREE.Object3D) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined
+      if (m) one.set(m.uuid + (o as THREE.InstancedMesh).isInstancedMesh + (o as THREE.SkinnedMesh).isSkinnedMesh, o as THREE.Mesh)
+    }
+    root.traverse(add)
+    guest?.traverse(add)
+    const LAYER = 9, cam = this.camera.clone()
+    cam.layers.set(LAYER)
+    this.scene.traverse((o) => { if (o instanceof THREE.Light) o.layers.enable(LAYER) })
+    let since = performance.now()
+    for (const o of one.values()) {
+      if (performance.now() - since > 9) { await new Promise((ok) => { requestAnimationFrame(ok); setTimeout(ok, 60) }); since = performance.now() }
+      const was = this.room_, home = guest?.parent, culled = o.frustumCulled, hidden: THREE.Object3D[] = []
+      if (guest) root.add(guest)
+      for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) { q.visible = true; hidden.push(q) }
+      o.layers.enable(LAYER)
+      o.frustumCulled = false
+      this.show(which)
+      const tm = this.renderer.toneMapping
+      this.renderer.toneMapping = THREE.NoToneMapping
+      this.renderer.setRenderTarget(this.tiny)
+      this.renderer.render(this.scene, cam)
+      this.renderer.setRenderTarget(null)
+      this.renderer.toneMapping = tm
+      this.show(was)
+      o.frustumCulled = culled
+      o.layers.disable(LAYER)
+      for (const q of hidden) if (q !== root) q.visible = false
+      if (guest) home?.add(guest)
+    }
   }
 
   /** left out of the reflections: whoever might be standing where they are taken from */
@@ -461,6 +505,8 @@ export class Engine {
   private lensCam = new THREE.Camera()
 
   private below = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.002)
+  private cut = new THREE.Plane()
+  private q = new THREE.Vector4()
   render() {
     // the floor's mirror: the scene seen from under the floor, flipped back in the shader
     const c = this.camera, m = this.mirrorCam
@@ -471,16 +517,21 @@ export class Engine {
     m.lookAt(m.position.x + dir.x, m.position.y - dir.y, m.position.z + dir.z)
     m.projectionMatrix.copy(c.projectionMatrix)
     m.projectionMatrixInverse.copy(c.projectionMatrixInverse)
+    // cut off what is under the floor by tilting the near plane onto it. A clipping plane would do the
+    // same, but every shader in the scene would have to be built twice
+    m.updateMatrixWorld()
+    const cut = this.cut.copy(this.below).applyMatrix4(m.matrixWorldInverse), e = m.projectionMatrix.elements
+    const q = this.q.set((Math.sign(cut.normal.x) + e[8]) / e[0], (Math.sign(cut.normal.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14])
+    const k = 2 / (cut.normal.x * q.x + cut.normal.y * q.y + cut.normal.z * q.z + cut.constant * q.w)
+    e[2] = cut.normal.x * k; e[6] = cut.normal.y * k; e[10] = cut.normal.z * k + 1; e[14] = cut.constant * k
     const seen = this.floor.filter((f) => f.visible)
     for (const f of seen) f.visible = false
-    this.renderer.clippingPlanes = [this.below]
     const tm = this.renderer.toneMapping
     this.renderer.toneMapping = THREE.NoToneMapping
     this.renderer.setRenderTarget(this.mirror)
     this.renderer.render(this.scene, m)
     this.renderer.setRenderTarget(null)
     this.renderer.toneMapping = tm
-    this.renderer.clippingPlanes = []
     for (const f of seen) f.visible = true
     this.mirrorTex.value = this.mirror.texture
     this.renderer.setRenderTarget(this.film)

@@ -44,9 +44,9 @@ export class Fireworks {
             bright = fade * ( 0.65 + 0.5 * step( 0.5, fract( way.w * 17.0 + a * 9.0 ) ) * smoothstep( 0.9, 1.5, a ) + 1.6 * exp( -a * 7.0 ) );
             c = mix( hue.rgb, vec3( 1.0, 0.78, 0.42 ), willow * smoothstep( 0.3, 1.0, a ) );
           }
-          c *= bright;
+          c *= bright * 1.5;
           vec4 v = viewMatrix * vec4( p, 1.0 );
-          gl_PointSize = bright > 0.004 ? clamp( px * projectionMatrix[1][1] * 1.5 / max( 1.0, -v.z ), 2.0, 14.0 ) : 0.0;
+          gl_PointSize = bright > 0.004 ? clamp( px * projectionMatrix[1][1] * 2.7 / max( 1.0, -v.z ), 2.6, 18.0 ) : 0.0;
           gl_Position = projectionMatrix * v;
         }`,
       fragmentShader: 'varying vec3 c; void main() { float d = length( gl_PointCoord - 0.5 ) * 2.0; if ( d > 1.0 ) discard; gl_FragColor = vec4( c * ( 1.6 * smoothstep( 0.5, 0.0, d ) + 0.3 * pow( 1.0 - d, 2.0 ) ), 1.0 ); }',

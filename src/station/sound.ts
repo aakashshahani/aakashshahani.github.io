@@ -45,6 +45,8 @@ function noise(loop = false) {
   return s
 }
 
+/** Get everything ready, silently, so that the first click does not have to wait for it. */
+export function ready() { if (!ctx) try { start() } catch { ctx = null } }
 export function setSound(v: boolean) {
   on = v
   if (v && !ctx) start()
