@@ -2,6 +2,7 @@
 import sys
 import time
 from pathlib import Path
+import math
 
 sys.path.insert(0, str(Path(__file__).parent))
 from kit import *  # noqa: F403
@@ -15,7 +16,7 @@ reset()
 for args in [
     ("floor", (0.42, 0.41, 0.39), 0.35), ("tile", (0.5, 0.045, 0.035), 0.3), ("steel", (0.56, 0.57, 0.58), 0.35, 1.0),
     ("ceiling", (0.74, 0.74, 0.72), 0.5), ("void", (0.02, 0.02, 0.02), 0.9), ("white", (0.78, 0.78, 0.77), 0.4),
-    ("dark", (0.03, 0.03, 0.035), 0.5), ("rubber", (0.03, 0.03, 0.03), 0.7), ("tactile", (0.62, 0.42, 0.04), 0.7), ("seat", (0.7, 0.7, 0.69), 0.35), ("case", (0.62, 0.36, 0.03), 0.4), ("cabinet", (0.62, 0.64, 0.66), 0.35), ("flap", (0.6, 0.05, 0.04), 0.4),
+    ("dark", (0.03, 0.03, 0.035), 0.5), ("rubber", (0.03, 0.03, 0.03), 0.7), ("tactile", (0.62, 0.42, 0.04), 0.7), ("seat", (0.7, 0.7, 0.69), 0.35), ("case", (0.62, 0.36, 0.03), 0.4), ("tia", (0.62, 0.55, 0.46), 0.9), ("cabinet", (0.62, 0.64, 0.66), 0.35), ("flap", (0.6, 0.05, 0.04), 0.4),
 ]:
     material(*args)
 material("lamp", (0, 0, 0), emit=(1.0, 0.93, 0.83), strength=7)
@@ -93,29 +94,91 @@ for sx in (-1, 1):
     s.tube(P, "tile", (c[0], 0.2, c[1]), (c[0], 5.2, c[1]), 0.36, 48, False)
     s.tube(P, "steel", (c[0], 0, c[1]), (c[0], 0.2, c[1]), 0.375, 48)
     s.tube(P, "white", (c[0], 2.86, c[1]), (c[0], 2.94, c[1]), 0.37, 48)
-# two rows of moulded steel seats on a black rail, facing you; a suitcase on the left one
+# two rows of moulded steel seats on a black rail, facing you
+SZ = 1.2
+SEAT = [(9.09, 0.42), (9.05, 0.44), (8.8, 0.44), (8.55, 0.44), (8.49, 0.455), (8.42, 0.62), (8.36, 0.83), (8.35, 0.86), (8.33, 0.85), (8.35, 0.8), (8.47, 0.41), (8.6, 0.42), (9.07, 0.405)]
 for sx in (-1, 1):
-    a, b = sorted((sx * 1.25, sx * 3.2))
+    a, b = sorted((sx * 1.2, sx * 3.15))
     n = 4
     w = (b - a) / n
     for i in range(n):
-        x0, x1 = a + i * w + 0.008, a + (i + 1) * w - 0.008
-        s.prism(P, "seat", [(9.0, 0.425), (8.97, 0.445), (8.8, 0.43), (8.62, 0.415), (8.5, 0.44), (8.42, 0.62), (8.36, 0.83), (8.35, 0.86), (8.33, 0.85), (8.35, 0.8), (8.47, 0.41), (8.6, 0.395), (8.98, 0.405)], (x0, x1), True)
-    s.box(P, "dark", (a + 0.05, b - 0.05), (0.3, 0.38), (8.62, 8.74), 0.01)
+        s.prism(P, "seat", [(z + SZ, y) for z, y in SEAT], (a + i * w + 0.008, a + (i + 1) * w - 0.008), True)
+    s.box(P, "dark", (a + 0.05, b - 0.05), (0.3, 0.38), (8.62 + SZ, 8.74 + SZ), 0.01)
     for x in (a + 0.35, b - 0.35):
-        s.box(P, "dark", (x - 0.05, x + 0.05), (0.08, 0.32), (8.62, 8.74), 0.01)
-        s.box(P, "dark", (x - 0.06, x + 0.06), (0, 0.09), (8.4, 9.0), 0.015)
-# a cabin suitcase standing in front of the left end
-s.box(P, "case", (-3.2, -2.74), (0.07, 0.8), (9.06, 9.3), 0.05, 5)
-for i in range(7):
-    s.box(P, "case", (-3.14 + i * 0.056, -3.115 + i * 0.056), (0.13, 0.74), (9.295, 9.31), 0.005)
-for x in (-3.14, -2.8):
-    for z in (9.1, 9.26):
+        s.box(P, "dark", (x - 0.05, x + 0.05), (0.08, 0.32), (8.62 + SZ, 8.74 + SZ), 0.01)
+        s.box(P, "dark", (x - 0.06, x + 0.06), (0, 0.09), (8.4 + SZ, 9.0 + SZ), 0.015)
+# a cabin suitcase standing beside the bag
+cx, cz = -2.16, 10.52
+s.box(P, "case", (cx - 0.22, cx + 0.22), (0.07, 0.78), (cz - 0.12, cz + 0.12), 0.05, 5)
+s.box(P, "dark", (cx - 0.222, cx + 0.222), (0.12, 0.73), (cz - 0.006, cz + 0.006), 0.004)
+for y in (0.25, 0.6):
+    s.box(P, "steel", (cx - 0.05, cx + 0.05), (y - 0.012, y + 0.012), (cz + 0.118, cz + 0.126), 0.004)
+for x in (cx - 0.17, cx + 0.17):
+    for z in (cz - 0.08, cz + 0.08):
         s.ring(P, "rubber", (x, 0.036, z), 0.022, 0.013, "x", 16)
         s.box(P, "dark", (x - 0.014, x + 0.014), (0.03, 0.08), (z - 0.012, z + 0.012))
-for x in (-3.07, -2.87):
-    s.tube(P, "steel", (x, 0.8, 9.1), (x, 1.06, 9.1), 0.008, 10)
-s.box(P, "dark", (-3.09, -2.85), (1.05, 1.085), (9.083, 9.117), 0.012)
+for x in (cx - 0.1, cx + 0.1):
+    s.tube(P, "steel", (x, 0.78, cz - 0.08), (x, 1.04, cz - 0.08), 0.008, 10)
+s.box(P, "dark", (cx - 0.12, cx + 0.12), (1.03, 1.065), (cz - 0.097, cz - 0.063), 0.012)
+
+# Tia, from a photo, in relief (station/tia.py). Every point of the photo is pushed along the line
+# of sight from where the visitor stands, so from there she looks exactly as photographed, and her
+# front paws and back feet are placed where those lines meet the seat.
+import numpy as np  # noqa: E402
+
+rel = np.load(OUT / "tia_relief.npz")
+depth, alpha = rel["depth"].astype(float), rel["alpha"].astype(float)
+ROWS, COLS = depth.shape
+EYE = np.array([0.0, 1.6, 13.4])
+PAW, FOOT = (622, 541), (300, 407)  # photo pixels that touch the seat
+SEAT_Y, M = 0.441, 0.00113  # height of the seat, metres per pixel at her paws
+paw = np.array([-1.32, SEAT_Y, 10.2])
+look = paw - EYE
+dist = np.linalg.norm(look)
+right = np.cross(look, (0, 1, 0))
+right /= np.linalg.norm(right)
+over = np.cross(right, look / dist)
+
+
+def ray(c, r):
+    return look + right * (c - PAW[0]) * M - over * (r - PAW[1]) * M
+
+
+foot = ray(*FOOT)
+t_foot = (SEAT_Y - EYE[1]) / foot[1]
+d_paw, d_foot = depth[PAW[1] - 6, PAW[0]], depth[FOOT[1] - 6, FOOT[0]]
+
+
+def point(c, r):
+    way = ray(c, r)
+    t = 1 + (t_foot - 1) * (d_paw - depth[r, c]) / (d_paw - d_foot)
+    q = EYE + way * t
+    lowest = (SEAT_Y + 0.002 - EYE[1]) / way[1]  # never through the seat, or through its back
+    t = min(t, lowest, (9.735 - EYE[2]) / way[2])
+    return tuple(EYE + way * t)
+
+
+print("back foot at", np.round(EYE + foot * t_foot, 3), "nose at", np.round(point(580, 266), 3), "tail at", np.round(point(150, 300), 3), flush=True)
+STEP = 7
+rs, cs = list(range(0, ROWS, STEP)), list(range(0, COLS, STEP))
+near = np.zeros((len(rs), len(cs)), bool)
+for i, r in enumerate(rs):
+    for j, c in enumerate(cs):
+        m = 40 if c < 290 and r < 360 else 9  # room for the tail to wag
+        near[i, j] = alpha[max(0, r - m) : r + m, max(0, c - m) : c + m].max() > 0.03
+s.sheet("tia", "tia", [[point(c, r) for c in cs] for r in rs], [[(c / COLS, 1 - r / ROWS) for c in cs] for r in rs], lambda i, j: near[i : i + 2, j : j + 2].any())
+solid = np.zeros_like(near)
+for i, r in enumerate(rs):
+    for j, c in enumerate(cs):
+        solid[i, j] = alpha[r, c] > 0.5
+# the part that really is dog casts the shadow; the margin around it is left out of the light
+s.sheet("tiaShade", "tia", [[point(c, r) for c in cs] for r in rs], [[(0, 0) for c in cs] for r in rs], lambda i, j: solid[i : i + 2, j : j + 2].all())
+# the photo only shows her front, so her shadow gets the rest of her: belly, chest and head
+for a, b, r in (((-1.86, 0.535, 9.8), (-1.45, 0.545, 9.99), 0.082), ((-1.45, 0.545, 9.99), (-1.4, 0.56, 10.05), 0.075), ((-1.42, 0.7, 10.05), (-1.38, 0.76, 10.1), 0.06)):
+    s.tube("tiaShadeBody", "tia", a, b, r, 20)
+# a patch of seat under her, only used to compute her shadow
+s.sheet("patch", "tia", [[(x, SEAT_Y + 0.001, z) for x in (-2.35, -1.05)] for z in (9.7, 10.24)], [[(u, w) for u in (0, 1)] for w in (1, 0)])
+
 # ticket gates: six cabinets, five lanes
 for i in range(6):
     x = (i - 2.5) * 0.88
@@ -124,6 +187,7 @@ for i in range(6):
     s.box(P, "dark", (x - 0.13, x + 0.13), (0, 0.05), (1.87, 3.43), 0.004)
     s.box(P, "dark", (x - 0.128, x + 0.128), (0.5, 0.62), (1.95, 3.35), 0.002)
     s.box(P, "rubber", (x - 0.1, x + 0.1), (0.99, 1.006), (2.35, 2.95), 0.004)
+    s.prism(P, "dark", [(3.3, 0.96), (3.28, 1.03), (3.02, 1.05), (3.0, 0.99)], (x - 0.09, x + 0.09))
 for i in range(5):
     x = (i - 2) * 0.88
     s.box(f"flapL{i}", "flap", (x - 0.31, x - 0.012), (0.34, 0.94), (2.62, 2.65), 0.012, 3)
@@ -142,13 +206,35 @@ for x in (-2.8, 0, 2.8):
 
 objs = s.build()
 print("meshes", len(objs), "faces", sum(len(o.data.polygons) for o in objs), flush=True)
-baked = [o for o in objs if not o.name.endswith(("lamp", "lampCove", "adGlow", "mapGlow"))]
+baked = [o for o in objs if not o.name.endswith(("lamp", "lampCove", "adGlow", "mapGlow", "tia"))]
 lightmap_uv(baked, 0.002)
 for o in objs:
     if o not in baked:
         o.data.uv_layers.new(name="Lightmap")
-export(objs, str(OUT / "hall.glb"))
+export([o for o in objs if not o.name.startswith(("tiaShade", "patch"))], str(OUT / "hall.glb"))
+tia = next(o for o in objs if o.name.startswith("tia__"))
+next(o for o in objs if o.name.startswith("patch")).hide_render = True
+shade = [o for o in objs if o.name.startswith("tiaShade")]
+for o in [tia, *shade]:
+    o.hide_render = True  # her shadow is computed on its own, below, in finer detail
 t = time.time()
-size, samples = (1024, 24) if draft else (3072, 64)
+size, samples = (1024, 24) if draft else (3072, 90)
 bake(baked, "hall", size, samples, OUT / "hall_light.npy")
 print(f"baked {size}px at {samples} samples in {time.time() - t:.0f} s", flush=True)
+
+# Tia's own light, laid out like her photo, so station/light_tia.py can shade the photo with it
+for o in shade:
+    o.hide_render = False
+patch = next(o for o in objs if o.name.startswith("patch"))
+patch.hide_render = False
+patch.data.uv_layers[1].data.foreach_set("uv", [n for d in patch.data.uv_layers[0].data for n in d.uv])
+bake([patch], "with", 512, 24 if draft else 200, OUT / "shadow_with.npy")
+for o in shade:
+    o.hide_render = True
+bake([patch], "without", 512, 24 if draft else 200, OUT / "shadow_without.npy")
+patch.hide_render = True
+tia.hide_render = False
+flat = tia.data.uv_layers[1].data
+for i, d in enumerate(tia.data.uv_layers[0].data):
+    flat[i].uv = d.uv
+bake([tia], "tia", 512, 24 if draft else 256, OUT / "tia_light.npy")

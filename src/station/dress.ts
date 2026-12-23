@@ -1,13 +1,16 @@
 import * as THREE from 'three'
-import type { Engine } from './engine'
+import { EXPOSURE, type Engine } from './engine'
 import { LINES, STATIONS, type Station } from './data'
 import * as S from './signs'
 import { tex } from './materials'
+import { MAP_H, MAP_W, PATHS } from './map'
 
 /** Hangs the signs, adverts and names in the two rooms and changes them from station to station. */
 
+/** Signs are drawn at the brightness the camera's exposure turns back into their own colours. */
+const SIGN = 1.3 / EXPOSURE
 const lit = (map: THREE.Texture, k = 1, o: THREE.MeshBasicMaterialParameters = {}) =>
-  new THREE.MeshBasicMaterial({ map, color: new THREE.Color(k, k, k), toneMapped: false, ...o })
+  new THREE.MeshBasicMaterial({ map, color: new THREE.Color(k, k, k).multiplyScalar(SIGN), ...o })
 
 function plane(parent: THREE.Object3D, w: number, h: number, mat: THREE.Material, at: [number, number, number], ry = 0, rx = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
@@ -43,6 +46,7 @@ export class Platform {
   private front: THREE.MeshBasicMaterial
   private back: THREE.MeshBasicMaterial
   private ends: THREE.MeshBasicMaterial
+  private strip: THREE.MeshBasicMaterial
   private ads: THREE.MeshBasicMaterial[] = []
   private adArt = new Map<string, THREE.Texture>()
   board = S.board()
@@ -81,6 +85,8 @@ export class Platform {
     for (const x of [7.2, 19.2, -10.8]) hung(g, 1.9, 0.42, this.front, this.back, [x, 2.56, 2.2], 3.0, -Math.PI / 2)
     const screen = lit(this.board)
     for (const x of [3.6, -8.4]) hung(g, 1.35, 0.45, screen, screen, [x, 2.55, 1.98], 3.0, -Math.PI / 2)
+    this.strip = lit(blank, 0.96)
+    plane(e.train, 2.56, 0.11, this.strip, [0, 2.235, -2.914])
     this.ends = new THREE.MeshBasicMaterial({ map: tex('tile_c', 0.6, true) })
     for (const s of [-1, 1]) {
       const m = plane(g, 5.2, 3.1, this.ends, [s * 32.9, 1.5, 2.6], (-s * Math.PI) / 2)
@@ -98,7 +104,8 @@ export class Platform {
     swap(this.walls, S.wall(s))
     swap(this.front, S.hanging(s))
     swap(this.back, S.hanging(s, true))
-    this.e.mats.tile.color.set(s.tile)
+    swap(this.strip, S.strip(s))
+    this.e.mats.tile.color.set(s.tile).lerp(new THREE.Color('#8a8782'), 0.14).multiplyScalar(0.92)
     this.ends.color.set(s.tile).multiplyScalar(0.55)
     this.e.accent(LINES[s.line].color)
     // adverts for the other projects, nearest first the ones on this line
@@ -124,6 +131,7 @@ export class Hall {
     const spots: [number, number][] = [[-1, 7.8], [1, 7.8], [-1, 5.4], [1, 5.4], [-1, -1.8], [1, -1.8], [-1, -4.2], [1, -4.2], [-1, -6.6], [1, -6.6]]
     spots.forEach(([side, z], i) => plane(g, 1.755, 1.695, lit(S.advert(projects[i]), 0.95), [side * 6.42, 1.52, z], (-side * Math.PI) / 2))
     S.mapPicture().then((t) => plane(g, 4.236, 2.38, lit(t, 0.98), [0, 1.81, -8.93]))
+    this.addRunners(g)
     const tag = (zh: string, en: string) => S.sign(900, 200, (c, w, h) => {
       c.fillStyle = '#141c29'; c.fillRect(0, 0, w, h)
       c.fillStyle = '#fff'
@@ -144,64 +152,120 @@ export class Hall {
       m.position.set(x, y, z)
       g.add(m)
     }
-    box(0.44, 0.58, 0.02, -0.78, 1.0, 8.96)
-    box(0.03, 0.72, 0.03, -0.78, 0.36, 8.94)
-    box(0.34, 0.02, 0.26, -0.78, 0.01, 8.94)
-    plane(g, 0.42, 0.56, lit(S.noDogs(), 0.9), [-0.78, 1.0, 8.972])
-    this.tia = this.addTia(g)
+    box(0.44, 0.58, 0.02, -0.82, 1.0, 9.76)
+    box(0.03, 0.72, 0.03, -0.82, 0.36, 9.74)
+    box(0.34, 0.02, 0.26, -0.82, 0.01, 9.74)
+    plane(g, 0.42, 0.56, lit(S.noDogs(), 0.9), [-0.82, 1.0, 9.772])
+    this.addGateLights(g)
+    this.tia = this.wake(g.children.find((o) => o.name.startsWith('tia')) as THREE.Mesh)
   }
 
-  /** Tia, from a photo, lying along the seats with one paw over the edge. The shader breathes. */
+  /** Arrows on the ends of the gates and the lit pads you touch a card to. */
+  private addGateLights(g: THREE.Object3D) {
+    const go = S.sign(128, 128, (c) => {
+      c.fillStyle = '#04140b'; c.fillRect(0, 0, 128, 128)
+      c.strokeStyle = '#35f08a'; c.lineWidth = 15
+      c.beginPath(); c.moveTo(64, 106); c.lineTo(64, 28); c.moveTo(30, 60); c.lineTo(64, 25); c.lineTo(98, 60); c.stroke()
+    })
+    const stop = S.sign(128, 128, (c) => {
+      c.fillStyle = '#170405'; c.fillRect(0, 0, 128, 128)
+      c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(64, 64, 44, 0, 7); c.fill()
+      c.fillStyle = '#fff'; c.fillRect(34, 55, 60, 18)
+    })
+    const pad = S.sign(256, 256, (c) => {
+      c.fillStyle = '#ffc62b'; c.fillRect(0, 0, 256, 256)
+      c.strokeStyle = '#1d2023'; c.lineWidth = 11
+      c.beginPath(); c.roundRect(46, 96, 118, 78, 12); c.stroke()
+      for (const r of [40, 66, 92]) { c.beginPath(); c.arc(150, 135, r, -0.75, 0.75); c.stroke() }
+    })
+    for (let i = 0; i < 6; i++) {
+      const x = (i - 2.5) * 0.88
+      plane(g, 0.15, 0.15, lit(i === 0 ? stop : go, 1.7), [x, 0.73, 3.4215])
+      plane(g, 0.15, 0.2, lit(pad, 1.15), [x, 1.0425, 3.15], 0, -Math.PI / 2 + 0.077)
+    }
+  }
+
+  /** Small trains that run along the lines of the wall map. */
+  private runners: { m: THREE.Mesh; path: SVGPathElement; len: number; at: number; dir: number }[] = []
+  private addRunners(g: THREE.Object3D) {
+    for (const [i, l] of Object.values(LINES).entries()) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      path.setAttribute('d', PATHS[l.id])
+      const m = plane(g, 0.07, 0.022, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.6, 1.6) }), [0, 0, -8.926])
+      this.runners.push({ m, path, len: path.getTotalLength(), at: i * 90, dir: 1 })
+    }
+  }
+  private run(dt: number) {
+    for (const r of this.runners) {
+      r.at += r.dir * dt * 62
+      if (r.at > r.len || r.at < 0) { r.dir *= -1; r.at = Math.min(r.len, Math.max(0, r.at)) }
+      const a = r.path.getPointAtLength(r.at), b = r.path.getPointAtLength(Math.min(r.len, r.at + 2)), c = r.path.getPointAtLength(Math.max(0, r.at - 2))
+      r.m.position.x = (a.x / MAP_W - 0.5) * 4.236
+      r.m.position.y = 1.81 + (0.5 - a.y / MAP_H) * 2.38
+      r.m.rotation.z = -Math.atan2(b.y - c.y, b.x - c.x)
+    }
+  }
+
+  /** Tia, from a photo, modelled in relief and shaded by the hall's light. The shader makes her breathe,
+   * blink, tilt her head and wag. */
   private uTime = { value: 0 }
   private uFlick = { value: 0 }
+  private uBlink = { value: 0 }
   private flick = 0
-  private addTia(g: THREE.Object3D) {
-    const w = 0.66, h = (w * 1252) / 945
+  private blink = 3
+  private wake(m: THREE.Mesh) {
     const map = new THREE.TextureLoader().load('/station/tia.webp')
     map.colorSpace = THREE.SRGBColorSpace
     map.anisotropy = 8
-    const mat = new THREE.MeshBasicMaterial({ map, transparent: true, color: '#d9d2c8', toneMapped: false })
+    map.flipY = false
+    const mat = new THREE.MeshBasicMaterial({ map, transparent: true, color: new THREE.Color('#fff6ea').multiplyScalar(SIGN * 1.02) })
     mat.onBeforeCompile = (s) => {
-      s.uniforms.uTime = this.uTime
-      s.uniforms.uFlick = this.uFlick
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime, uFlick;').replace(
+      Object.assign(s.uniforms, { uTime: this.uTime, uFlick: this.uFlick, uBlink: this.uBlink })
+      const head = `uniform float uTime, uFlick, uBlink;
+        float near_( vec2 q, vec2 c, vec2 r ) { vec2 d = ( q - c ) / r; return exp( -dot( d, d ) ); }`
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${head}`).replace(
         '#include <map_fragment>',
-        `vec2 q_ = vMapUv;
-         float breath_ = sin( uTime * 2.1 ) * 0.5 + 0.5;
-         float chest_ = exp( -dot( ( q_ - vec2( 0.12, 0.55 ) ) * vec2( 3.0, 4.0 ), ( q_ - vec2( 0.12, 0.55 ) ) * vec2( 3.0, 4.0 ) ) );
-         q_.y -= ( q_.y - 0.42 ) * chest_ * breath_ * 0.045;
-         float head_ = smoothstep( 0.32, 0.5, q_.x );
-         q_ += head_ * vec2( 0.0016, 0.0035 ) * sin( uTime * 2.1 - 0.7 );
-         vec2 jaw_ = ( q_ - vec2( 0.585, 0.43 ) ) * vec2( 9.0, 11.0 );
-         q_ -= vec2( 0.004, -0.007 ) * exp( -dot( jaw_, jaw_ ) ) * ( sin( uTime * 9.0 ) * 0.5 + 0.5 ) * smoothstep( -0.2, 0.5, sin( uTime * 0.45 ) );
-         float ear_ = smoothstep( 0.79, 0.98, q_.x );
-         q_.y += ear_ * ( uFlick * sin( uTime * 26.0 ) * 0.035 + sin( uTime * 1.3 ) * 0.005 );
+        `vec2 q_ = vMapUv; // 0 to 1 across her photo, from its top left
+         float in_ = sin( uTime * 2.2 );
+         q_ -= ( q_ - vec2( 0.45, 0.6 ) ) * vec2( 0.006, 0.02 ) * in_ * near_( q_, vec2( 0.42, 0.42 ), vec2( 0.17, 0.17 ) );
+         // head: a slow tilt about the neck
+         float head_ = near_( q_, vec2( 0.7, 0.37 ), vec2( 0.15, 0.2 ) );
+         float a_ = head_ * ( sin( uTime * 0.53 ) * 0.022 + sin( uTime * 0.29 + 1.0 ) * 0.028 + uFlick * 0.045 );
+         vec2 n_ = ( q_ - vec2( 0.7, 0.6 ) ) * vec2( 1.23, 1.0 );
+         q_ = vec2( 0.7, 0.6 ) + ( mat2( cos( a_ ), sin( a_ ), -sin( a_ ), cos( a_ ) ) * n_ ) / vec2( 1.23, 1.0 );
+         float ear_ = near_( q_, vec2( 0.575, 0.52 ), vec2( 0.035, 0.12 ) ) + near_( q_, vec2( 0.835, 0.47 ), vec2( 0.035, 0.12 ) );
+         q_.x += ear_ * ( sin( uTime * 1.4 ) * 0.0025 + uFlick * sin( uTime * 24.0 ) * 0.012 );
+         // tail: a wag that grows towards the tip
+         float tail_ = smoothstep( 0.315, 0.16, q_.x ) * step( q_.y, 0.53 );
+         float w_ = tail_ * sin( uTime * 7.5 ) * ( 0.05 + 0.13 * uFlick ) * smoothstep( 0.1, 0.7, sin( uTime * 0.5 ) + uFlick * 2.0 );
+         vec2 r_ = ( q_ - vec2( 0.315, 0.42 ) ) * vec2( 1.23, 1.0 );
+         q_ = vec2( 0.315, 0.42 ) + ( mat2( cos( w_ ), sin( w_ ), -sin( w_ ), cos( w_ ) ) * r_ ) / vec2( 1.23, 1.0 );
+         // eyelids: the fur above each eye slides down over it
+         float lid_ = uBlink * ( near_( q_, vec2( 0.6625, 0.374 ), vec2( 0.024, 0.026 ) ) + near_( q_, vec2( 0.749, 0.376 ), vec2( 0.024, 0.026 ) ) );
          vec4 sampledDiffuseColor = texture2D( map, q_ );
-         diffuseColor *= sampledDiffuseColor;
-         diffuseColor.rgb *= mix( 0.62, 1.0, smoothstep( 0.05, 0.5, q_.y ) );`,
+         vec4 fur_ = texture2D( map, q_ - vec2( 0.0, 0.055 ) );
+         sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, fur_.rgb * 0.8, smoothstep( 0.35, 0.6, lid_ ) );
+         diffuseColor *= sampledDiffuseColor;`,
       )
     }
-    // soft shadow under Tia
-    const shade = S.sign(128, 32, (c, sw, sh) => {
-      const grd = c.createRadialGradient(sw / 2, sw / 2, 4, sw / 2, sw / 2, sw / 2)
-      grd.addColorStop(0, 'rgba(0,0,0,.75)')
-      grd.addColorStop(1, 'rgba(0,0,0,0)')
-      c.scale(1, sh / sw)
-      c.fillStyle = grd
-      c.fillRect(0, 0, sw, sw)
-    })
-    const sm = new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false })
-    plane(g, 0.8, 0.3, sm, [-2.5, 0.452, 8.86], 0, -Math.PI / 2)
-    const m = plane(g, w, h, mat, [-2.83 + w / 2, 0.435 - h * (0.5 - 802 / 1252) , 9.015])
-    m.renderOrder = 6
+    m.material = mat
+    const dark = new THREE.TextureLoader().load('/station/tia_shadow.webp')
+    const shade = plane(m.parent!, 1.3, 0.54, new THREE.MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [-1.7, 0.4425, 9.97], 0, -Math.PI / 2)
+    shade.renderOrder = 1
+    m.renderOrder = 2
+    m.frustumCulled = false
     return m
   }
   /** Tia flicks an ear now and then, and when you say hello. */
   pat() { this.flick = 1 }
   step(dt: number) {
     this.uTime.value += dt
-    if (Math.random() < dt / 9) this.flick = 1
-    this.flick = Math.max(0, this.flick - dt * 1.6)
+    this.run(dt)
+    if (Math.random() < dt / 11) this.flick = 1
+    this.flick = Math.max(0, this.flick - dt * 0.9)
     this.uFlick.value = this.flick * this.flick
+    this.blink -= dt
+    if (this.blink < 0) this.blink = 1.5 + Math.random() * 4
+    this.uBlink.value = this.blink < 0.16 ? Math.sin((this.blink / 0.16) * Math.PI) : 0
   }
 }

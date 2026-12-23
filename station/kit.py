@@ -40,6 +40,7 @@ class Scene:
 
     def __init__(self):
         self.parts = {}
+        self.raws = []
 
     def bm(self, group, mat):
         return self.parts.setdefault((group, mat), bmesh.new())
@@ -130,8 +131,35 @@ class Scene:
             e.smooth = all(f.smooth for f in e.link_faces) and len(e.link_faces) == 2
         self._merge(group, mat, b)
 
+    def sheet(self, group, mat, grid, uv, keep=None):
+        """A grid of points with its own texture coordinates: cloth, or a relief."""
+        self.raws.append((group, mat, grid, uv, keep))
+
+    def _sheets(self):
+        for group, mat, grid, uv, keep in self.raws:
+            b = bmesh.new()
+            lay = b.loops.layers.uv.new("UVMap")
+            vs = [[b.verts.new(v(*p)) for p in row] for row in grid]
+            for i in range(len(grid) - 1):
+                for j in range(len(grid[0]) - 1):
+                    if keep and not keep(i, j):
+                        continue
+                    q = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
+                    f = b.faces.new([vs[a][c] for a, c in q])
+                    f.smooth = True
+                    for loop, (a, c) in zip(f.loops, q):
+                        loop[lay].uv = uv[a][c]
+            bmesh.ops.delete(b, geom=[x for x in b.verts if not x.link_faces], context="VERTS")
+            me = bpy.data.meshes.new(f"{group}__{mat}")
+            b.to_mesh(me)
+            b.free()
+            me.materials.append(bpy.data.materials[mat])
+            ob = bpy.data.objects.new(f"{group}__{mat}", me)
+            bpy.context.scene.collection.objects.link(ob)
+            yield ob
+
     def build(self):
-        out = []
+        out = list(self._sheets())
         for (group, mat), b in self.parts.items():
             me = bpy.data.meshes.new(f"{group}__{mat}")
             b.to_mesh(me)
