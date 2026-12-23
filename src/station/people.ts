@@ -475,7 +475,8 @@ export class Walker extends Person {
     this.film(1 - Math.exp(-dt * 13 * hurry))
   }
 
-  private cam = new THREE.Vector3()
+  /** where the camera is, which other people walk round as well */
+  cam = new THREE.Vector3()
   get lens() { return this.cam }
   private mark = new THREE.Vector3()
   /** Over his shoulder. */
@@ -639,7 +640,7 @@ export class Passers {
             aim = Math.atan2(dx, dz)
             want = halt ? Math.min(p.pace, Math.max(0.35, Math.sqrt(2.6 * d))) : p.pace
             // step aside for him and for each other, always to the same hand so nobody dances
-            for (const o of [man.pos, ...all.map((q) => q.who.move.pos)]) {
+            for (const o of [man.pos, man.cam, ...all.map((q) => q.who.move.pos)]) {
               if (o === m.pos) continue
               const ox = o.x - m.pos.x, oz = o.z - m.pos.z, od = Math.hypot(ox, oz)
               if (od > 1.9 || od < 0.01) continue

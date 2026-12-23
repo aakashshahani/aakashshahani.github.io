@@ -281,7 +281,8 @@ export class Abroad {
     }
     return false
   }
-  aboard() { return this.seat ? Math.abs(this.seat.object.position.x) : 99 }
+  /** How far along the street the ride has got: from the near end, below nought, to the far one. */
+  aboard() { const o = this.seat?.object; return o ? o.position.x * Math.sign(Math.cos(o.rotation.y)) : 99 }
   alight() { this.seat = null }
   view(look: { x: number; y: number }) {
     const s = this.seat!
