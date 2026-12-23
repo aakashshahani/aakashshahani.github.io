@@ -386,6 +386,27 @@ export function bazaar(v: boolean, wok = 0) {
   fair.bus.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.5)
   fair.pan.gain.setTargetAtTime(v ? 0.05 * wok : 0, ctx.currentTime, 0.25)
 }
+/** The lion dance: the skin of a big drum, its rim, or a pair of cymbals. */
+export function drum(what: number, near: number) {
+  if (!on || !ctx || near < 0.03) return
+  const t = ctx.currentTime, g = ctx.createGain()
+  g.connect(room)
+  if (what < 2) {
+    const o = ctx.createOscillator(), n = noise(), f = ctx.createBiquadFilter(), k = ctx.createGain(), low = what === 0
+    o.frequency.setValueAtTime(low ? 168 : 520, t); o.frequency.exponentialRampToValueAtTime(low ? 72 : 380, t + 0.09)
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((low ? 0.5 : 0.16) * near, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + (low ? 0.34 : 0.07))
+    f.type = 'bandpass'; f.frequency.value = low ? 900 : 2600; k.gain.value = 0.35
+    o.connect(g); n.connect(f).connect(k).connect(g)
+    o.start(t); n.start(t); o.stop(t + 0.36); n.stop(t + 0.05)
+  } else {
+    const n = noise(), f = ctx.createBiquadFilter()
+    f.type = 'highpass'; f.frequency.value = 5200
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2 * near, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42)
+    n.connect(f).connect(g)
+    for (const hz of [2130, 3170, 4410]) { const o = ctx.createOscillator(), k = ctx.createGain(); o.type = 'square'; o.frequency.value = hz; k.gain.value = 0.05; o.connect(k).connect(g); o.start(t); o.stop(t + 0.42) }
+    n.start(t); n.stop(t + 0.45)
+  }
+}
 /** Sticks shaken in a bamboo cup, then one on the floor. */
 export function rattle() {
   if (!on || !ctx) return

@@ -22,6 +22,9 @@ export interface Spot { ground: Ground; start: { x: number; z: number; heading: 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
 const HOME = new THREE.Vector3()
 
+/** The middle of the lion's drum. */
+const SKIN = new THREE.Vector3(10.5, 0.93, -2.75)
+
 export class Abroad {
   night!: Night
   traffic!: Traffic
@@ -115,10 +118,13 @@ export class Abroad {
 
   /** Which stall he is standing at, if any. */
   stall = ''
+  private far_ = 30
+  private strokes: ((dt: number) => void) | null = null
   private async lane() {
     const { Market } = await import('./market')
     const m = this.market = new Market(this.e)
     await m.build()
+    m.lion.onBeat = (what) => { drummer.who.strike(); if (this.e.room_ === 'market') sound.drum(what, 1 / (1 + (this.far_ / 5) ** 2)) }
     const sit = (who: number, i: number, rest: string, does: string[], friend = false) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does, friend } }
     const people = new Passers(this.crowd, [
       { who: 0, stops: [[-13.3, 4.15, 'stand', 0, Math.PI - 0.1]], rest: 'idle', does: ['look', 'talk'] },
@@ -126,8 +132,11 @@ export class Abroad {
       { who: 3, stops: [[5.6, -5.32, 'stand', 0, 0]], rest: 'text', does: [] },
       sit(1, 12, 'sit', ['think']), sit(5, 13, 'fidget', ['think']), sit(7, 14, 'sit', ['scratch', 'think']), sit(2, 15, 'fsit', ['flook', 'fthink']),
       sit(8, 5, 'sit', ['think', 'yawn'], true), sit(9, 7, 'sit2', ['think'], true),
-      { who: 4, pace: 1.2, stops: [[-17, 0.9], [-3.4, 1.7, 'look', 9, 0], [9.5, 0.7], [11.0, 1.5, 'look', 8, Math.PI / 2], [-5, -1.0], [-13.6, -1.6, 'look', 7, Math.PI]] },
+      { who: 4, stops: [[10.5, -3.42, 'stand', 0, 0]], rest: 'fidle' }, // on the drum
+      { who: 3, pace: 1.2, stops: [[-17, 0.9], [-3.4, 1.7, 'look', 9, 0], [8.0, 1.5], [11.0, 1.5, 'look', 8, Math.PI / 2], [-5, -1.0], [-13.6, -1.6, 'look', 7, Math.PI]] },
     ])
+    const drummer = people.all[people.all.length - 2]
+    this.strokes = (dt) => drummer.who.drumming(SKIN, dt)
     return this.open('market', m.root, { ground: m.ground, start: m.start, room: room(-2, 2.2, 0), people })
   }
 
@@ -265,6 +274,8 @@ export class Abroad {
     } else if (r === 'peak') this.peak.step(dt, cam)
     else if (r === 'market') {
       this.market.step(dt, cam)
+      this.strokes?.(dt)
+      this.far_ = Math.hypot(man.pos.x - 10.5, man.pos.z + 3)
       let near = 1.75, at = ''
       for (const s of STOPS) { const d = Math.hypot((s.x - man.pos.x) * 0.9, (s.z - man.pos.z) * 0.62); if (d < near) { near = d; at = s.id } }
       this.stall = at

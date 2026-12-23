@@ -5,5 +5,6 @@ export const STOPS: { id: string; x: number; z: number; zh: string; en: string; 
   { id: 'fish', x: -2.4, z: 1.9, zh: '金魚', en: 'Goldfish', note: 'Sold in bags of water, hung up on the wall. People keep them for luck.' },
   { id: 'wok', x: 3.6, z: -1.9, zh: '大牌檔', en: 'Dai pai dong', note: 'A kitchen in the open air: folding tables, plastic stools and a very hot wok.' },
   { id: 'mahjong', x: 7.6, z: 1.9, zh: '麻雀', en: 'Mahjong', note: 'Four players and 144 tiles. Hong Kong lists the carving of the tiles among its traditions.' },
+  { id: 'lion', x: 7.9, z: -1.5, zh: '舞獅', en: 'Lion dance', note: 'Two dancers under one lion. The drum tells them what to do, and the lion brings luck.' },
   { id: 'temple', x: 12.4, z: 0, zh: '求籤', en: 'Fortune sticks', note: 'Shake the cup until one stick falls out. The number on it is your answer.', act: 'Shake the cup' },
 ]

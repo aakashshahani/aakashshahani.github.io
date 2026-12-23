@@ -3,6 +3,7 @@ import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
 import { STOPS } from './stands'
+import { Lion } from './lion'
 import { AWNING, BAMBOO, Bag, CARTON, CLOTH, COOLER, FLAT_V, GOLDEN, GOODS, Glow, LAMP, LIGHT, METAL, NOISE, PLASTER, SANS, SEEN, SHUTTER, SIGN_V, SOLID_F, SOLID_V, TILES, WET, WHITE_TILE, breath, dice, frame, hue, put, ring, tube, words, type C, type Cell, type Three } from './night'
 
 /** A market lane at night, off the neon street: things to eat, a wall of goldfish, a game going on, and a
@@ -55,7 +56,7 @@ export class Market {
   root = new THREE.Group()
   ground: Ground = {
     edges: [-20, 13.0, -2.35, 2.35], camera: [-22.4, 13.4, -2.55, 2.55], back: 2.8, roof: 2.75, side: -0.4,
-    blocks: [[11.2, 12.2, -0.55, 0.55]],
+    blocks: [[11.2, 12.2, -0.55, 0.55], [8.5, 10.6, -0.5, 0.75]],
     lens: (cx, cz) => [cx, cz, 2.6],
     height: () => 0,
   }
@@ -65,6 +66,7 @@ export class Market {
   seats: { x: number; z: number; face: number }[] = []
   private t = { value: 0 }
   box: { uGlow: { value: THREE.Data3DTexture | null }; uWay: { value: THREE.Data3DTexture | null }; t: { value: number } } = { uGlow: { value: null }, uWay: { value: null }, t: this.t }
+  lion!: Lion
   private e: Engine
   private glow = new Glow()
   private solid = new Bag()
@@ -101,7 +103,7 @@ export class Market {
           else if ( k.x < 1.5 ) a *= lit( w + n * 0.35 ) * k.y + NIGHT;
           else { float m = max( a.r, max( a.g, a.b ) ), on = 0.96 + 0.04 * sin( t * 11.0 + k.z ); a = ( a * ( 0.5 + 2.6 * m * m ) + textureLod( uArt, u, 4.0 ).rgb * 0.16 ) * on * k.y + vec3( 0.004 ); }
           gl_FragColor = vec4( air( a, w ), 1.0 ); }`, { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { uArt: { value: art } }),
-      () => this.floor(), () => this.sky(), () => this.cards(), () => this.bags(),
+      () => this.floor(), () => this.sky(), () => this.cards(), () => this.bags(), () => this.dance(),
     ])
   }
 
@@ -379,6 +381,7 @@ export class Market {
     for (const s of [-1, 1]) { B.box(12.9, 0.4, s * 1.9, 0.6, 0.8, 1.3, hue('#8a1712', 0.8)); B.box(12.9, 0.81, s * 1.9, 0.68, 0.03, 1.4, hue('#c8321e', 0.7), METAL) }
     for (let j = 0; j < 4; j++) { const z = 1.5 + j * 0.27; this.turn(12.8, 0.825, z, [[0.055, 0], [0.06, 0.2]], hue('#a8743a', 0.8), 12, BAMBOO); for (let i = 0; i < 16; i++) { const q = i * 2.4, d = 0.011 * Math.sqrt(i); B.rod([12.8 + Math.cos(q) * d, 0.85, z + Math.sin(q) * d], [12.8 + Math.cos(q) * d * 2.4, 1.13 + this.r() * 0.05, z + Math.sin(q) * d * 2.4], 0.0045, hue('#d8b070', 0.9), 4); this.ball(12.8 + Math.cos(q) * d * 2.4, 1.15, z + Math.sin(q) * d * 2.4, 0.006, hue('#d8241c'), 4) } }
     for (let j = 0; j < 7; j++) { this.ball(12.85 + (j % 2) * 0.09, 0.88 + (j > 4 ? 0.08 : 0), -1.75 - (j % 5) * 0.085, 0.05, hue('#ff8a1a', 0.85), 9) } // oranges
+    this.shine(9.4, 3.0, 0, '#ffe0b0', 1.5, 6); this.shine(8.0, 1.8, -0.6, '#ffd8a0', 0.8, 5)
     this.shine(12.4, 1.9, 1.7, '#ffc88a', 0.9, 4); this.shine(12.4, 1.9, -1.7, '#ffc88a', 0.7, 4)
   }
   /** Coils of incense: each hangs as a wide cone and burns for days. The red card carries the name of whoever paid for it. */
@@ -397,7 +400,7 @@ export class Market {
   /** What fills the gaps between stalls. */
   private odds() {
     const B = this.solid, r = this.r
-    for (const [x, z] of [[-10.4, 3.9], [-9.9, 4.3], [-16.0, -3.6], [-10.6, -3.9], [-4.6, -3.7], [-4.2, -4.2], [0.9, 3.8], [10.6, 3.7], [10.4, -3.5]]) for (let k = 0; k < 2 + Math.floor(r() * 3); k++) B.box(x + r() * 0.08, 0.19 + k * 0.37, z, 0.52, 0.36, 0.42, hue(['#a3835a', '#8a6a42', '#c8bfa8', '#4a6a8a'][Math.floor(r() * 4)], 0.75), CARTON, r() * 5)
+    for (const [x, z] of [[-10.4, 3.9], [-9.9, 4.3], [-16.0, -3.6], [-10.6, -3.9], [-4.6, -3.7], [-4.2, -4.2], [0.9, 3.8], [10.6, 3.7]]) for (let k = 0; k < 2 + Math.floor(r() * 3); k++) B.box(x + r() * 0.08, 0.19 + k * 0.37, z, 0.52, 0.36, 0.42, hue(['#a3835a', '#8a6a42', '#c8bfa8', '#4a6a8a'][Math.floor(r() * 4)], 0.75), CARTON, r() * 5)
     // a rail of shirts, and a table of small things for sale
     B.rod([-15.6, 1.75, -3.3], [-12.4, 1.75, -3.3], 0.016, hue('#9a9ea0', 0.7), 5, METAL); for (const x of [-15.6, -12.4]) B.rod([x, 0, -3.3], [x, 1.75, -3.3], 0.016, hue('#9a9ea0', 0.7), 5, METAL)
     for (let i = 0; i < 17; i++) { const x = -15.4 + i * 0.175, c = hue(['#c8281e', '#e8e2d2', '#2a5aa8', '#e0a030', '#2a8a5a', '#d85a8a', '#222428'][Math.floor(r() * 7)], 0.8); B.quad([x, 0.95, -3.55], [x + 0.03, 0.95, -3.05], [x + 0.03, 1.72, -3.05], [x, 1.72, -3.55], [0.95, 0, 0.2], c, CLOTH, r()) }
@@ -474,9 +477,18 @@ export class Market {
       }`, THREE.NormalBlending, 5)
   }
 
+  private dance() {
+    const l = this.lion = new Lion(this.box)
+    l.shadow()
+    l.root.position.set(9.55, 0, 0.12)
+    l.step(0.01)
+    this.root.add(l.root, l.drum(10.5, -2.75))
+  }
+
   /** A wok in full flame: quiet, then he tosses it. */
   step(dt: number, cam: THREE.Vector3) {
     this.t.value += dt
+    this.lion.step(dt)
     const t = this.t.value, k = (t % 5.6) / 5.6, up = Math.max(0, 1 - Math.abs(k - 0.12) / 0.10) + 0.8 * Math.max(0, 1 - Math.abs(k - 0.34) / 0.08)
     this.fire.value = 0.22 + 0.78 * up + 0.06 * Math.sin(t * 17)
     this.flare.intensity = 5 + 34 * up + Math.sin(t * 23) * 1.5
