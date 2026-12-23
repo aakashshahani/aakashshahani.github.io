@@ -3,6 +3,7 @@ import type { Engine } from './engine'
 import { sign } from './signs'
 import { Drones } from './drones'
 import { Fireworks } from './fireworks'
+import { Neon } from './neon'
 import { Street } from './street'
 import { landmarks, type Hero } from './landmarks'
 
@@ -103,7 +104,7 @@ const rooms = (w: number, h: number, shop: boolean) => new THREE.ShaderMaterial(
         else { float bed = step( p.y, 1.1 ) * step( abs( p.x - cell.x * 0.45 ), 1.1 ); q = mix( paint, vec3( 0.85, 0.82, 0.78 ), bed ); float art = step( abs( p.x - cell.x * 0.45 ), 0.6 ) * step( abs( p.y - 1.9 ), 0.32 ); q = mix( q, vec3( 0.25, 0.3, 0.36 ), art ); }
       } else { float spot = 0.5 + 0.5 * cos( p.z * 4.2 ); q *= 0.30 + 0.75 * spot * smoothstep( 0.2, 1.0, p.y / cell.y ); q *= 1.0 - 0.45 * step( 0.5, shop ) * step( p.y, 2.4 ) * step( 0.25, fract( p.z / 1.1 ) ); }
       float on = shop > 0.5 ? mix( 0.10, 1.0, step( 0.22, a ) ) : step( 0.72, a );
-      vec3 lit = q * warm * lamp * ( shop > 0.5 ? 0.46 : 0.42 ) * ( 0.45 + 0.75 * k ) * on;
+      vec3 lit = q * warm * lamp * ( shop > 0.5 ? 0.54 : 0.42 ) * ( 0.45 + 0.75 * k ) * on;
       // curtains part drawn, glowing
       if ( shop < 0.5 ) { float drawn = b * 0.62; float cu = step( f.x, drawn ) + step( 1.0 - drawn, f.x ) * step( 0.4, k ); lit = mix( lit, warm * vec3( 0.19, 0.155, 0.12 ) * ( 0.75 + 0.25 * sin( f.x * 120.0 ) ) * on, clamp( cu, 0.0, 1.0 ) ); }
       // glass: a little of the sky, and the lamps outside
@@ -527,9 +528,12 @@ export class Harbour {
     add(new THREE.BoxGeometry(190, 0.75, 1.1), env('#0f1a10', 0.95), 50, 0.37, 9.9)
     // the buildings of Tsim Sha Tsui behind you: rooms with depth, not painted windows
     const hotel = rooms(4.2, 3.5, false), arcade = rooms(7.5, 6.2, true)
-    const back = dice(11)
+    const back = dice(11), towers: { x: number; z: number }[] = []
     for (let i = 0; i < 13; i++) {
-      const w = 20 + back() * 16, h = 34 + back() * 72, d = 24, x = -150 + i * 25, z = 48 + back() * 22
+      let w = 20 + back() * 16, z = 0
+      const h = 34 + back() * 72, d = 24, x = -150 + i * 25
+      z = 48 + back() * 22
+      if (i > 4 && i < 9) { w = 23; z = 48; towers.push({ x, z: z - d / 2 - 0.25 }) } // the ones that wear lights stand in one row
       add(new THREE.BoxGeometry(w, h, d), hotel, x, 6 + h / 2, z).renderOrder = -1
       const crown = new THREE.Color(back() > 0.5 ? '#ffd9a0' : '#bcd4ff').multiplyScalar(0.7)
       add(new THREE.BoxGeometry(w + 0.3, 0.4, d + 0.3), new THREE.MeshBasicMaterial({ color: crown }), x, 6 + h, z)
@@ -537,6 +541,8 @@ export class Harbour {
     add(new THREE.BoxGeometry(330, 6.2, 14), arcade, 0, 3.1, 37)
     add(new THREE.BoxGeometry(330, 0.5, 15.6), new THREE.MeshBasicMaterial({ color: '#15120f' }), 0, 6.4, 37)
     add(new THREE.BoxGeometry(330, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc98a').multiplyScalar(2.2) }), 0, 6.12, 29.4)
+    this.neon = new Neon(towers)
+    this.root.add(this.neon.root)
   }
 
   /** The landmark under a point of the picture (-1 to 1), and where its top is in that picture. */
@@ -555,6 +561,7 @@ export class Harbour {
 
   shells = new Fireworks()
   street = new Street()
+  private neon!: Neon
   /** For whoever has stamped all six stations. */
   fireworks() { if (!this.shells.points.parent) this.root.add(this.shells.points, this.shells.lamp); this.shells.start() }
 
@@ -562,6 +569,7 @@ export class Harbour {
     this.time.value += dt
     this.street.step(dt, eye.x, eye.z)
     this.shells.step(dt)
+    this.neon.step(dt)
     this.drones.step(dt)
     const t = this.time.value
     this.ferry.position.x = -210 + ((t * 5.2 + 130) % 460)
