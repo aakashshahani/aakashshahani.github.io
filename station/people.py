@@ -58,7 +58,9 @@ def leather(prefix):
     col[:] = np.array([0.115, 0.112, 0.118]) * (fold ** 1.6 * (1 + 0.05 * grain))[..., None]
     col[legs] = (np.array([0.105, 0.108, 0.12]) * (fold ** 1.2 * (1 + 0.10 * weave + 0.05 * grain))[..., None])[legs]
     col[shoes] = (np.array([0.075, 0.072, 0.07]) * np.clip(0.8 + 0.3 * (lum - soft), 0.6, 1.3)[..., None])[shoes]
-    col[skin] = a[skin]
+    # the photo's hands are too orange under warm lamps
+    grey = a.mean(2, keepdims=True)
+    col[skin] = ((grey + (a - grey) * 0.62) * np.array([0.80, 0.76, 0.76]))[skin]
     col[zips] = 0.62
     rough = 0.36 + 0.05 * grain - 0.10 * (fold - 1)
     rough = np.where(legs, 0.88, rough)

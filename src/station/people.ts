@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { Engine, Pose } from './engine'
 
 /** The man in black, who walks through all of this, and the passengers in the train. */
 
-const loader = new GLTFLoader()
+export const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
 /** A soft dark patch, so feet meet the floor. */
 function shade(w: number, d: number) {
@@ -56,6 +58,8 @@ export interface Ground {
   back: number // how far behind him the camera follows
   height?: (x: number, z: number) => number
   roof: number
+  /** how far to his right the camera stands; less than nothing is his left */
+  side?: number
 }
 
 const inBox = (x: number, z: number, [x0, x1, z0, z1]: number[], m: number) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m
@@ -80,7 +84,7 @@ export class Walker extends Person {
   onStep: (() => void) | null = null
 
   async ready() {
-    await this.load('man', 1.15)
+    await this.load('man', 1.45)
     this.root.add(shade(1.05, 1.05))
     for (const a of Object.values(this.actions)) { a.play(); a.setEffectiveWeight(0) }
     this.actions.idle.setEffectiveWeight(1)
@@ -177,7 +181,7 @@ export class Walker extends Person {
     const a = this.view + this.orbit
     const [x0, x1, z0, z1] = this.ground.camera
     const b = this.ground.back
-    const side = 0.36
+    const side = this.ground.side ?? 0.36
     const rx = -Math.cos(a), rz = Math.sin(a)
     const p = this.pos
     const cx = THREE.MathUtils.clamp(p.x - Math.sin(a) * b + rx * side, x0, x1)
@@ -211,4 +215,58 @@ export class Crowd {
     return this
   }
   step(dt: number) { for (const p of this.people) p.mixer.update(dt) }
+}
+
+/** The passengers' twins, up and about: strolling the promenade, standing at the rail, crossing the hall.
+ * They share one skeleton with him, so they can borrow his walk; only the turning of the joints is
+ * taken, so each keeps their own height. */
+export class Passers {
+  root = new THREE.Group()
+  mats: THREE.MeshStandardMaterial[] = []
+  private all: { who: THREE.Object3D; mixer: THREE.AnimationMixer; a: THREE.Vector2; b: THREE.Vector2; at: number; way: number; pace: number; turn: number; aside: number }[] = []
+
+  /** who, from, to, and how fast in metres a second; nought is standing still, facing from → to */
+  constructor(crowd: Crowd, man: Walker, spots: [number, [number, number], [number, number], number][]) {
+    spots.forEach(([i, a, b, pace], n) => {
+      const body = clone(crowd.people[i].root.children[0])
+      const who = new THREE.Group().add(body, shade(0.95, 0.95))
+      const own = new Map<THREE.Material, THREE.MeshStandardMaterial>()
+      body.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return
+        o.frustumCulled = false
+        if (!own.has(o.material)) { const m = o.material.clone() as THREE.MeshStandardMaterial; own.set(o.material, m); this.mats.push(m) }
+        o.material = own.get(o.material)
+      })
+      const clip = man.actions[pace ? 'walk' : 'idle'].getClip().clone()
+      clip.tracks = clip.tracks.filter((q) => (q.name.startsWith('Bip01') && q.name.endsWith('.quaternion')) || /Bip01(_Pelvis)?\.position$/.test(q.name))
+      const mixer = new THREE.AnimationMixer(body)
+      const act = mixer.clipAction(clip).play()
+      act.time = n * 0.37
+      act.timeScale = pace ? pace / 1.012 : 0.9
+      this.root.add(who)
+      this.all.push({ who, mixer, a: new THREE.Vector2(...a), b: new THREE.Vector2(...b), at: pace ? (n * 0.29) % 1 : 0, way: 1, pace, turn: Math.atan2(b[0] - a[0], b[1] - a[1]), aside: 0 })
+    })
+    this.step(0, man)
+  }
+  step(dt: number, man: Walker) {
+    for (const p of this.all) {
+      const dx = p.b.x - p.a.x, dz = p.b.y - p.a.y, d = Math.hypot(dx, dz)
+      if (p.pace) {
+        p.at += (p.way * p.pace * dt) / d
+        if (p.at > 1) p.way = -1
+        if (p.at < 0) p.way = 1
+        const aim = Math.atan2(dx * p.way, dz * p.way)
+        p.turn += (((aim - p.turn + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 3.2)
+      }
+      const x = p.a.x + dx * p.at, z = p.a.y + dz * p.at
+      // step round him
+      const gx = x - man.pos.x, gz = z - man.pos.z, along = Math.abs((gx * dx + gz * dz) / d), off = (gx * dz - gz * dx) / d
+      const want = p.pace && along < 1.7 && Math.abs(off) < 0.75 ? (off < 0 ? -0.75 : 0.75) - off : 0
+      p.aside += (want - p.aside) * Math.min(1, dt * 3)
+      p.who.position.set(x + (dz / d) * p.aside, 0, z - (dx / d) * p.aside)
+      p.who.rotation.y = p.turn
+      if (dt) p.mixer.update(dt)
+      else p.mixer.update(0.01)
+    }
+  }
 }
