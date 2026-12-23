@@ -1,5 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { projects, profile } from '../data/content'
+import { PLAIN } from '../data/plain'
+import { byId } from '../station/data'
 import { useSeo } from '../lib/useSeo'
 import ResumeButton from '../components/ResumeButton'
 import SocialLinks from '../components/SocialLinks'
@@ -38,11 +40,11 @@ export default function CaseStudy() {
         <dl className="mt-10 grid grid-cols-3 gap-4 border-t border-line pt-6">
           {p.metrics.map((m) => (
             <div key={m.label}>
-              <dt className="sr-only">{m.label}</dt>
+              <dt className="sr-only">{PLAIN[m.label] ?? m.label}</dt>
               <dd className="tnum font-display text-[clamp(26px,4vw,44px)] font-extrabold leading-none tracking-tight">
                 {m.value}
               </dd>
-              <dd className="mt-1.5 text-[13.5px] leading-snug text-dim">{m.label}</dd>
+              <dd className="mt-1.5 text-[13.5px] leading-snug text-dim">{PLAIN[m.label] ?? m.label}</dd>
             </div>
           ))}
         </dl>
@@ -81,6 +83,11 @@ export default function CaseStudy() {
                 >
                   Open the live site ↗
                 </a>
+              )}
+              {byId(p.id) && (
+                <Link to={`/#${p.id}`} className="rounded-full border border-line px-5 py-2.5 text-[14px] font-semibold hover:border-line-strong">
+                  See it in the station
+                </Link>
               )}
               {p.feature && (
                 <a

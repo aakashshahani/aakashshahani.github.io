@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { projects } from '../data/content'
+import { PLAIN } from '../data/plain'
 import LiveTile from '../live/LiveTile'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 
@@ -12,19 +13,6 @@ const RUN: Record<string, { src?: string; label: string; note?: string; port?: n
   splatforge: { src: 'https://splatforge3d.vercel.app/viewer.html#truck', label: 'Fly through the scene', note: '35 MB, needs WebGPU', port: 5192 },
   scholarlens: { src: 'https://scholarlens-research.vercel.app/', label: 'Explore the claims', port: 5193 },
   highwater: { src: 'https://highwater-brown.vercel.app/?story', label: 'Run the storm', note: 'Runs on your graphics card, needs WebGPU', port: 5191 },
-}
-
-/** The measurements that only an engineer in that field would follow, said for everybody else. */
-const PLAIN: Record<string, string> = {
-  'game environments': 'games on one engine: poker and sealed-bid auctions',
-  'tests in CI': 'tests, run on every change',
-  'data scanned by a one-day query': 'data read by a one-day query, once partitioned by day',
-  'splats rendered in the browser': 'points of light drawn in the browser',
-  'ITCH messages replayed': 'real Nasdaq messages replayed',
-  'peak error in Idalia (no surge: 1.21 m)': 'off the measured peak in Hurricane Idalia',
-  'scenes above the paper on PSNR and SSIM': 'scenes beat the original paper on two image-quality scores',
-  'nDCG@5 on a 25-query test': 'out of 1 for search quality, on a small 25-query test',
-  'tests, on a real pgvector database': 'tests, run on a real database',
 }
 
 /** Some of the sites only allow the published portfolio to frame them. While this is being built on
