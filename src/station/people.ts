@@ -237,6 +237,8 @@ export class Walker extends Person {
   private pitch = 0
   private was = 0
   private bored = 6
+  private glance = 0
+  private aside = new THREE.Vector3()
   private wide = 0
   private held = ''
   private course = 0
@@ -341,9 +343,15 @@ export class Walker extends Person {
     const level = this.ground.height?.(this.pos.x, this.pos.z) ?? 0
     this.pos.y += (level - this.pos.y) * Math.min(1, dt * 14)
     m.animate(Math.min(0.1, dt * hurry))
-    // standing about: a look round now and then
-    if (m.speed > 0.05) this.bored = 7 + Math.random() * 6
-    else if ((this.bored -= dt) < 0) { m.gesture('look'); this.bored = 14 + Math.random() * 9 }
+    // standing about: a glance to one side now and then, never so far that his face shows
+    if ((this.glance -= dt) < 0 || m.speed > 0.05) m.gaze = null
+    if (m.speed > 0.05) this.bored = 6 + Math.random() * 6
+    else if ((this.bored -= dt) < 0) {
+      const a = this.view + this.orbit + (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.24)
+      m.gaze = this.aside.set(this.pos.x + Math.sin(a) * 8, this.pos.y + 1.7 + Math.random() * 1.2, this.pos.z + Math.cos(a) * 8)
+      this.glance = 1.8 + Math.random() * 1.6
+      this.bored = 8 + Math.random() * 8
+    }
     // his weight goes into a bend, and forward as he sets off
     const push = (m.speed - this.was) / Math.max(dt, 0.001)
     this.was = m.speed
