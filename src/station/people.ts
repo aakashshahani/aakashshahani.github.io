@@ -64,13 +64,29 @@ export class Person {
     })
     return who.dress(body)
   }
-  /** 1 is there, 0 is not: whoever is in the camera's way melts out of it, dot by dot. */
+  /** Skin, hair and cloth each take the light their own way, and folds that see little of the room (baked into
+   * the body's colour, see station/people.py) keep out its reflections too.
+   * 1 is there, 0 is not: whoever is in the camera's way melts out of it, dot by dot. */
   clear = { value: 1 }
   private melt() {
     for (const m of this.mats) {
       m.onBeforeCompile = (s) => {
         s.uniforms.clear = this.clear
-        s.fragmentShader = 'uniform float clear;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        s.uniforms.head = { value: m.name.endsWith('body') ? 0 : 1 }
+        s.uniforms.cloth = { value: m.metalnessMap ? 0 : 1 } // his leather has its own finish painted on
+        s.fragmentShader = 'uniform float clear, head, cloth;\n' + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+          float seen = clamp( vColor.r, 0.05, 1.0 ); // between points it can run past either end
+          vec3 bare = max( diffuseColor.rgb / seen, vec3( 0.0 ) );
+          float tone = dot( bare, vec3( 0.3, 0.59, 0.11 ) );
+          float skin = head * smoothstep( 0.1, 0.3, ( bare.r - bare.b ) / max( bare.r, 0.01 ) ) * smoothstep( 0.05, 0.16, tone );
+          float hair = head * ( 1.0 - smoothstep( 0.03, 0.1, tone ) );
+          diffuseColor.rgb = bare * mix( vec3( seen ), pow( vec3( seen ), vec3( 0.55, 0.9, 1.0 ) ), skin ); // light goes a little way through skin and comes back red
+          roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52, skin );`)
+          .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+          float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
+          reflectedLight.indirectSpecular *= seen * seen * mix( 1.0, 0.25, hair );
+          reflectedLight.indirectDiffuse *= 1.0 + edge * ( 0.5 * cloth * ( 1.0 - head ) + 0.25 * skin );`)
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           if ( clear < 0.99 && fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) >= clear ) discard;`)
       }
       m.customProgramCacheKey = () => 'melt'
@@ -189,7 +205,7 @@ export class Walker extends Person {
   get head() { return this.eyes.set(this.pos.x, this.pos.y + 1.66, this.pos.z) }
 
   async ready() {
-    await this.load('man', 1.45)
+    await this.load('man', 1.75)
     this.root.add(shade(1.05, 1.05))
     this.move.onStep = () => this.onStep?.()
     return this
@@ -388,7 +404,7 @@ export class Crowd {
   private lean = 0
   async load(e: Engine) {
     await Promise.all(CAST.map(async (c, i) => {
-      const p = await new Person().load(c.file, 0.95, c.woman)
+      const p = await new Person().load(c.file, 1.6, c.woman)
       p.move.pos.set(c.at[0], 0, c.at[1])
       p.move.heading = c.at[2]
       p.place()

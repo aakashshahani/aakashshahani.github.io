@@ -102,7 +102,7 @@ def material(name, prefix, part, size, man):
         nt.links.new(s.outputs["Blue"], b.inputs["Metallic"])
     else:
         nt.links.new(tex(picture(f"{prefix}_{part}_color").convert("RGB"), "c").outputs["Color"], b.inputs["Base Color"])
-    if man or part == "body":
+    if part != "opacity":
         nm = nt.nodes.new("ShaderNodeNormalMap")
         nt.links.new(tex(picture(f"{prefix}_{part}_normal").convert("RGB"), "n", True).outputs["Color"], nm.inputs["Color"])
         nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
@@ -158,15 +158,78 @@ def copy_move(arm, file, first, count, name, step=2):
     return a
 
 
+def shadow(arm, mesh, woman):
+    """How much of the room each point of the body can see, kept in its colour: under the chin, inside the
+    collar, between arm and side. Measured on the body standing with its arms down, not as it was modelled."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    act = copy_move(arm, "f_idle_neutral_01" if woman else "m_idle_neutral_01", 1, 40, "stand_for_shadow")
+    arm.animation_data_create()
+    arm.animation_data.action = act
+    data = mesh.data
+    solid = [i for i, m in enumerate(data.materials) if "opacity" not in m.name]
+    rng = np.random.default_rng(1)
+    k = np.arange(96) + 0.5
+    up, turn = np.sqrt(1 - k / 96), np.pi * (1 + 5 ** 0.5) * k  # a cosine-weighted dome
+    r = np.sqrt(1 - up ** 2)
+    dome = np.stack([r * np.cos(turn), r * np.sin(turn), up], 1)
+    total = np.zeros(len(data.vertices))
+    frames = [1, 21, 39]
+    for f in frames:
+        bpy.context.scene.frame_set(f)
+        ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        me = ev.to_mesh()
+        world = ev.matrix_world
+        pts = [world @ v.co for v in me.vertices]
+        turnw = world.to_3x3().inverted().transposed()
+        tree = BVHTree.FromPolygons(pts, [tuple(p.vertices) for p in me.polygons if p.material_index in solid])
+        for i, v in enumerate(me.vertices):
+            n = (turnw @ v.normal).normalized()
+            a = n.orthogonal().normalized()
+            b = n.cross(a)
+            s = rng.random() * 6.283
+            ca, sb = np.cos(s), np.sin(s)
+            o = pts[i] + n * 0.004
+            open_ = 0.0
+            for x, y, z in dome:
+                d = a * (x * ca - y * sb) + b * (x * sb + y * ca) + n * z
+                hit = tree.ray_cast(o, Vector(d), 0.6)[3]
+                open_ += 1.0 if hit is None else min(1.0, hit / 0.6) ** 1.5
+            total[i] += open_ / len(dome)
+        ev.to_mesh_clear()
+    seen = np.clip(total / len(frames), 0, 1)
+    # shared corners: smooth once over the edges, so single points do not speckle
+    e = np.array([tuple(x.vertices) for x in data.edges])
+    add, n = seen.copy(), np.ones(len(seen))
+    np.add.at(add, e[:, 0], seen[e[:, 1]]); np.add.at(add, e[:, 1], seen[e[:, 0]])
+    np.add.at(n, e[:, 0], 1); np.add.at(n, e[:, 1], 1)
+    seen = add / n
+    print(mesh.name, "sees", round(float(seen.min()), 2), round(float(seen.mean()), 2))
+    while data.color_attributes:
+        data.color_attributes.remove(data.color_attributes[0])
+    c = data.color_attributes.new("shadow", "FLOAT_COLOR", "POINT")
+    v = np.clip(0.16 + 0.84 * seen ** 1.15, 0, 1)
+    c.data.foreach_set("color", np.stack([v, v, v, np.ones_like(v)], 1).astype(np.float32).ravel())
+    data.color_attributes.active_color = c
+    data.color_attributes.render_color_index = 0
+    arm.animation_data_clear()
+    bpy.data.actions.remove(act)
+    bpy.context.scene.frame_set(1)
+    for b in arm.pose.bones:
+        b.matrix_basis.identity()
+
+
 def person(avatar, prefix, moves, size, man=False):
     stuff, arm = bring(SRC / f"{avatar}.fbx")
     mesh = next(o for o in stuff if o.type == "MESH")
     for i, slot in enumerate(mesh.data.materials):
         part = slot.name.split("_")[1].split(".")[0]
-        mesh.data.materials[i] = material(f"{avatar}_{part}", prefix, part, size // 2 if part == "opacity" or (part == "head" and not man) else size, man)
+        mesh.data.materials[i] = material(f"{avatar}_{part}", prefix, part, size // 2 if part == "opacity" else size, man)
     for o in stuff:
         if o.type == "EMPTY":
             bpy.data.objects.remove(o, do_unlink=True)
+    shadow(arm, mesh, avatar.split("_")[0] == "Female" or "Female" in avatar)
     acts = []
     for name, file, first, count in moves:
         acts.append(copy_move(arm, file, first, count, name))
@@ -187,7 +250,7 @@ def save(name):
     bpy.ops.export_scene.gltf(
         filepath=str(OUT / f"{name}.glb"), export_format="GLB", export_image_format="WEBP", export_image_quality=82,
         export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=2,
-        export_optimize_animation_size=True, export_yup=True, export_skins=True, export_morph=False, export_tangents=False,
+        export_optimize_animation_size=True, export_yup=True, export_skins=True, export_morph=False, export_tangents=False, export_vertex_color="ACTIVE",
     )
     print(name, (OUT / f"{name}.glb").stat().st_size // 1024, "KB")
 

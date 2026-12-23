@@ -334,7 +334,8 @@ export function advert(s: Station) {
     c.fillRect(0, top, W, H - top)
     c.fillStyle = LINES[s.line].color
     c.fillRect(0, top, W, 14)
-    text(c, p.name, 48, top + 140, 116, SANS, INK, 700)
+    text(c, p.name, 48, top + 104, 96, SANS, INK, 700)
+    text(c, s.what, 50, top + 162, 46, SANS, '#545b64', 600)
   }
   const t = sign(W, H, paint())
   if (ART[s.id]) img(ART[s.id]).then((pic) => (t.userData.redraw as (d: Draw) => void)(paint(pic))).catch(() => {})
