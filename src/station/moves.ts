@@ -47,6 +47,61 @@ export async function loadMoves() {
 const turnTo = (a: number, b: number) => ((((b - a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI
 export { turnTo }
 
+/** What a face can do, as how far each point of it moves, in millimetres: out from the middle, up, forward. */
+const SMILE: [string, number, number, number][] = [['MouthCorner', 4.5, 7, -3.5], ['Cheek', 2, 4.5, 2], ['EyeBlinkBottom', 0, 0.9, 0]]
+const SHUT: [string, number, number, number][] = [['EyeBlinkTop', 0, -9.5, 1], ['EyeBlinkBottom', 0, 1.6, 0]]
+const OPEN: [string, number, number, number][] = [['Jaw', 0, -11, -2], ['UpperLip', 0, 1, 0], ['Upperlip', 0, 1, 0]]
+/** Eyelids that blink, eyes that wander, a smile, and a mouth that moves while they speak. */
+class Face {
+  smile = Math.random() * 0.35
+  /** seconds of laughing or waving left */
+  joy = 0
+  /** seconds of talking left */
+  words = 0
+  private parts: { o: THREE.Object3D; at: THREE.Vector3; smile: THREE.Vector3; shut: THREE.Vector3; open: THREE.Vector3 }[] = []
+  private eyes: { o: THREE.Object3D; q: THREE.Quaternion; up: THREE.Vector3 }[] = []
+  private s = 0
+  private blink = Math.random() * 4
+  private dart = Math.random() * 3
+  private look = 0
+  private t = Math.random() * 9
+
+  constructor(body: THREE.Object3D) {
+    let sk: THREE.Skeleton | undefined
+    body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) sk ??= o.skeleton })
+    if (!sk) return
+    const { bones, boneInverses } = sk
+    // a movement as the head would name it, in the terms of the bone the part hangs from
+    const local = (o: THREE.Object3D, list: [string, number, number, number][]) => {
+      const name = o.name.slice(6), row = list.find(([n]) => name.slice(1) === n), v = new THREE.Vector3()
+      if (!row) return v
+      const inv = boneInverses[bones.indexOf(o.parent as THREE.Bone)]
+      const side = name[0] === 'L' ? 1 : name[0] === 'R' ? -1 : 0
+      return v.set(row[1] * side, row[2], row[3]).multiplyScalar(0.001).applyMatrix4(inv).sub(new THREE.Vector3().applyMatrix4(inv))
+    }
+    for (const o of bones) {
+      if (!bones.includes(o.parent as THREE.Bone)) continue
+      const p = { o, at: o.position.clone(), smile: local(o, SMILE), shut: local(o, SHUT), open: local(o, OPEN) }
+      if (p.smile.lengthSq() + p.shut.lengthSq() + p.open.lengthSq() > 0) this.parts.push(p)
+      if (/^Bip01_[LR]Eye$/.test(o.name)) this.eyes.push({ o, q: o.quaternion.clone(), up: new THREE.Vector3(0, 1, 0).transformDirection(boneInverses[bones.indexOf(o.parent as THREE.Bone)]) })
+    }
+  }
+
+  private static q = new THREE.Quaternion()
+  step(dt: number) {
+    this.t += dt
+    this.joy -= dt
+    this.s += ((this.joy > 0 ? 1.1 : this.smile) - this.s) * (1 - Math.exp(-dt * 5))
+    if ((this.blink -= dt) < -0.17) this.blink = Math.random() < 0.15 ? 0.12 : 1.8 + Math.random() * 4.2 // now and then twice
+    if ((this.dart -= dt) < 0) { this.dart = 0.7 + Math.random() * 2.6; this.look = (Math.random() - 0.5) * 0.26 }
+    const shut = this.blink < 0 ? Math.sin((-this.blink / 0.17) * Math.PI) : 0
+    let open = 0
+    if (this.words > 0) { this.words -= dt; open = Math.max(0, Math.sin(this.t * 17) * 0.5 + Math.sin(this.t * 11.3) * 0.45 + 0.25) * Math.min(1, this.words * 4) }
+    for (const p of this.parts) p.o.position.copy(p.at).addScaledVector(p.smile, this.s).addScaledVector(p.shut, shut).addScaledVector(p.open, open)
+    for (const e of this.eyes) e.o.quaternion.copy(e.q).premultiply(Face.q.setFromAxisAngle(e.up, this.look))
+  }
+}
+
 /** One moving person: legs that match their speed, a resting pose, gestures, and a head that can look at things. */
 export class Mover {
   mixer: THREE.AnimationMixer
@@ -56,6 +111,7 @@ export class Mover {
   /** how fast they are turning, radians a second */
   spin = 0
   private body: THREE.Object3D
+  face: Face
   private legs: { a: THREE.AnimationAction; n: string; pace: number }[]
   private base!: THREE.AnimationAction
   private once: THREE.AnimationAction | null = null
@@ -76,6 +132,7 @@ export class Mover {
 
   constructor(body: THREE.Object3D, woman = false) {
     this.body = body
+    this.face = new Face(body)
     this.mixer = new THREE.AnimationMixer(body)
     this.neck = body.getObjectByName('Bip01_Neck')
     this.head = body.getObjectByName('Bip01_Head')
@@ -131,6 +188,7 @@ export class Mover {
     this.base.fadeOut(0.45)
     this.once = a
     this.onceLeft = a.getClip().duration
+    if (/laugh|excited|wave/.test(name)) this.face.joy = this.onceLeft
   }
 
   /** Legs and arms for this much time at the present speed. */
@@ -166,6 +224,7 @@ export class Mover {
     this.turned = false
     this.mixer.update(dt)
     this.turnHead(dt)
+    this.face.step(dt)
   }
 
   private static q = new THREE.Quaternion()

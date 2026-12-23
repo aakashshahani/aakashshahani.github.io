@@ -92,15 +92,18 @@ export class Person {
       m.onBeforeCompile = (s) => {
         s.uniforms.clear = this.clear
         s.uniforms.head = { value: m.name.endsWith('body') ? 0 : 1 }
+        s.uniforms.strip = { value: m.name.endsWith('opacity') ? 1 : 0 } // locks of hair, thin as paper: modelled inside out here and there: lit by the side you see
         s.uniforms.cloth = { value: m.metalnessMap ? 0 : 1 } // his leather has its own finish painted on
-        s.fragmentShader = 'uniform float clear, head, cloth;\n' + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        s.fragmentShader = 'uniform float clear, head, cloth, strip;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
+          .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
           float seen = clamp( vColor.r, 0.05, 1.0 ); // between points it can run past either end
-          vec3 bare = max( diffuseColor.rgb / seen, vec3( 0.0 ) );
           float tone = dot( bare, vec3( 0.3, 0.59, 0.11 ) );
           float skin = head * smoothstep( 0.1, 0.3, ( bare.r - bare.b ) / max( bare.r, 0.01 ) ) * smoothstep( 0.05, 0.16, tone );
           float hair = head * ( 1.0 - smoothstep( 0.03, 0.1, tone ) );
           diffuseColor.rgb = bare * mix( vec3( seen ), pow( vec3( seen ), vec3( 0.55, 0.9, 1.0 ) ), skin ); // light goes a little way through skin and comes back red
           roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52, skin );`)
+          .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+          if ( strip > 0.5 && dot( normal, vViewPosition ) < 0.0 ) normal = - normal;`)
           .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
           reflectedLight.indirectSpecular *= seen * seen * mix( 1.0, 0.25, hair );
@@ -571,6 +574,7 @@ export class Passers {
       m.steer(dt, aim, want, 0.8)
       m.pos.x += Math.sin(m.heading) * m.speed * dt
       m.pos.z += Math.cos(m.heading) * m.speed * dt
+      if (p.friend) m.face.smile = p.lens || away < 4.5 ? 1 : 0.3
       m.gaze = p.lens ?? (away < 2.6 ? man.head : null)
       m.animate(dt || 0.01)
       p.who.place()

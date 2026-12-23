@@ -441,6 +441,8 @@ export default function StationHome() {
       setTalk(line)
       const side = new THREE.Vector3(from.x, 1.6, from.z).applyMatrix4(e.camera.matrixWorldInverse).x
       void sound.talk(line.id, Math.max(-1, Math.min(1, side / 2)))
+      const w = world.current, who = [w?.out?.all, w?.in_?.all, w?.extras?.people.all].flatMap((l) => l?.map((q) => q.who) ?? []).concat(w?.crowd?.people ?? []).find((q) => q.move.pos === from)
+      if (who) who.move.face.words = 0.7 + (line.en.length * 0.045) // about as long as it takes to say
     }
     /** Three ice creams: the friends hear the word and come running. */
     treat.current = () => {
