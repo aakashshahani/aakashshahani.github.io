@@ -53,4 +53,7 @@ export const after = (s: Station) => STATIONS[(STATIONS.indexOf(s) + 1) % STATIO
 /** What a sign calls the place the next train goes. */
 export const bound = (s: Station) => s.bound ?? after(s).project
 
+/** Projects without a stop: each has a shop window on the neon street. */
+export const SHOPS = ['tradepulse', 'fraudguard', 'newsrec', 'jobhunt']
+
 export const byId = (id: string) => STATIONS.find((s) => s.id === id)

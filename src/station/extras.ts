@@ -20,7 +20,7 @@ const lit = (map: THREE.Texture | null, k = 1) => new THREE.MeshBasicMaterial({ 
 const flat = (color: string, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k * SIGN) })
 
 /** Does a frame of this film reach the graphics card as anything but black? */
-function shows(r: THREE.WebGLRenderer, v: HTMLVideoElement) {
+export function shows(r: THREE.WebGLRenderer, v: HTMLVideoElement) {
   const gl = r.getContext() as WebGL2RenderingContext, id = gl.createTexture(), fb = gl.createFramebuffer(), px = new Uint8Array(4)
   let light = 0
   r.state.bindTexture(gl.TEXTURE_2D, id)

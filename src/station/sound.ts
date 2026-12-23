@@ -302,6 +302,69 @@ export function step(place: 'out' | 'in' = 'in') {
   n.stop(t + 0.15)
 }
 
+/** Where the places further off plug in their own sounds. */
+export const graph = () => (on && ctx ? { ctx, room } : null)
+
+/** A road at night: a low roar that never stops, and whatever is passing, louder and brighter as it comes by. */
+let road: { bus: GainNode; pass: GainNode; tone: BiquadFilterNode; motor: GainNode; note: OscillatorNode; pan: StereoPannerNode } | null = null
+export function street(v: boolean) {
+  if (!ctx) return
+  if (!road) {
+    if (!v) return
+    const bus = ctx.createGain(), pass = ctx.createGain(), tone = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), far = ctx.createGain(), motor = ctx.createGain(), note = ctx.createOscillator(), dull = ctx.createBiquadFilter(), pan = ctx.createStereoPanner(), n = noise(true)
+    bus.gain.value = pass.gain.value = motor.gain.value = 0
+    low.type = 'lowpass'; low.frequency.value = 170; far.gain.value = 0.2
+    tone.type = 'bandpass'; tone.frequency.value = 500; tone.Q.value = 0.5
+    note.type = 'sawtooth'; note.frequency.value = 52; dull.type = 'lowpass'; dull.frequency.value = 210
+    n.connect(low).connect(far).connect(bus)
+    n.connect(tone).connect(pass).connect(pan)
+    note.connect(dull).connect(motor).connect(pan)
+    pan.connect(bus)
+    bus.connect(out)
+    n.start(); note.start()
+    road = { bus, pass, tone, motor, note, pan }
+  }
+  road.bus.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.5)
+}
+export function passing(q: { x: number; speed: number; distance: number } | undefined, x: number) {
+  if (!ctx || !road) return
+  const t = ctx.currentTime, near = q ? 1 / (1 + (q.distance / 4.5) ** 2) : 0, fast = q ? Math.min(1, q.speed / 9) : 0
+  road.pass.gain.setTargetAtTime(near * fast * 0.3, t, 0.12)
+  road.tone.frequency.setTargetAtTime(380 + 900 * near * fast, t, 0.12)
+  road.motor.gain.setTargetAtTime(near * (0.05 + 0.07 * fast), t, 0.15)
+  road.note.frequency.setTargetAtTime(44 + 34 * fast, t, 0.2)
+  if (q) road.pan.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, (q.x - x) / 9)), t, 0.15)
+}
+/** The crossing's signal for people who cannot see it: slow while the light is red for them, quick on green. */
+export function tick(vol: number) { if (on && ctx && vol > 0.004) tone(1750, 0, 0.028, vol * 0.1, 'square') }
+
+/** Up on the hill: wind in the trees, and crickets. */
+let breeze: GainNode | null = null
+export function hill(v: boolean) {
+  if (!ctx) return
+  if (!breeze) {
+    if (!v) return
+    breeze = ctx.createGain()
+    breeze.gain.value = 0
+    const n = noise(true), f = ctx.createBiquadFilter(), gust = ctx.createOscillator(), k = ctx.createGain(), a = ctx.createGain()
+    f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.4
+    a.gain.value = 0.13; gust.frequency.value = 0.09; k.gain.value = 0.07
+    gust.connect(k).connect(a.gain)
+    n.connect(f).connect(a).connect(breeze)
+    n.start(); gust.start()
+    for (const [hz, beat, vol] of [[4150, 17, 0.007], [4620, 13.4, 0.005]]) { // a cricket is a high note, chopped quickly, in bursts
+      const c = ctx.createOscillator(), chop = ctx.createOscillator(), burst = ctx.createOscillator(), g = ctx.createGain(), h = ctx.createGain(), dc = ctx.createGain(), dh = ctx.createGain()
+      c.frequency.value = hz; chop.frequency.value = beat; burst.frequency.value = 0.31 + beat * 0.01
+      g.gain.value = vol; h.gain.value = 0.5; dc.gain.value = vol; dh.gain.value = 0.5
+      chop.connect(dc).connect(g.gain); burst.connect(dh).connect(h.gain)
+      c.connect(g).connect(h).connect(breeze)
+      c.start(); chop.start(); burst.start()
+    }
+    breeze.connect(out)
+  }
+  breeze.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.7)
+}
+
 /** Water against the sea wall, rising and falling, and a ferry's horn now and then. */
 let sea: GainNode | null = null
 export function harbour(v: boolean) {

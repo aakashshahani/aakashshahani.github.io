@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { education, experience, profile, projects, resumes } from '../data/content'
-import { LINES, STATIONS, type Station } from './data'
+import { LINES, SHOPS, STATIONS, type Station } from './data'
 import { PLAIN } from '../data/plain'
 import { Show } from './Show'
 
@@ -57,6 +57,29 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station;
   )
 }
 
+/** Beside a shop window on the neon street: what the project in it is. */
+export function Shop({ id }: { id: string }) {
+  const p = projects.find((x) => x.id === id)!, m = p.metrics[0]
+  return (
+    <section className="st-shop" aria-label={p.name}>
+      <h2>{p.name}</h2>
+      <p>{p.tagline}</p>
+      <p className="fig"><b>{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
+      <p className="go">
+        {p.demo && <Out href={p.demo}>Open it</Out>}
+        {p.repo && <Out href={p.repo}>Code</Out>}
+        <a href={`/work/${p.id}`}>How it works</a>
+      </p>
+    </section>
+  )
+}
+
+/** On the ferry there is time for where he has worked, one place at a time. */
+export function Passage({ n }: { n: number }) {
+  const [what, where, when] = n < experience.length ? [experience[n].role, experience[n].org, experience[n].period] : [education.degree, education.school, education.period]
+  return <p className="st-tale" key={n}><b>{what}</b>{where}<span>{when}</span></p>
+}
+
 /** Everything on one page, for people in a hurry and for browsers without 3D. */
 export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; onClose?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -108,7 +131,7 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
         <h2>More projects</h2>
         <ul className="more">
           {projects.filter((p) => !STATIONS.some((s) => s.id === p.id)).map((p) => (
-            <li key={p.id}><h3>{p.name}</h3><p>{p.tagline} {p.demo && <Out href={p.demo}>Open it</Out>} <a href={`/work/${p.id}`}>How it works</a></p></li>
+            <li key={p.id}><h3>{p.name}</h3><p>{p.tagline}{onRide && SHOPS.includes(p.id) && <> <button onClick={() => onRide(p.id)}>See it on the street</button></>} {p.demo && <Out href={p.demo}>Open it</Out>} <a href={`/work/${p.id}`}>How it works</a></p></li>
           ))}
         </ul>
       </div>

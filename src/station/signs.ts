@@ -307,7 +307,7 @@ const ART: Record<string, string> = {
 }
 /** A project's picture, for the train's screen when nobody is using it. */
 export async function poster(id: string) {
-  const pic = await img(ART[id])
+  const pic = await img(ART[id] ?? `/station/live/${id}.webp`)
   return sign(1240, 700, (c, w, h) => { const k = Math.max(w / pic.width, h / pic.height); dim(c, id); c.drawImage(pic, (w - pic.width * k) / 2, (h - pic.height * k) / 2, pic.width * k, pic.height * k) })
 }
 /** UrbanFlow's screenshot is a white page; a lit sign needs it dark. */

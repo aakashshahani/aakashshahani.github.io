@@ -1,0 +1,235 @@
+import * as THREE from 'three'
+import type { Engine } from './engine'
+import { shows } from './extras'
+import type { Harbour } from './harbour'
+import type { Room } from './materials'
+import { Passers, type Crowd, type Ground, type Stop, type Walker } from './people'
+import type { Peak } from './peak'
+import type { Night } from './night'
+import type { Traffic } from './traffic'
+import type { Ferry } from './ferry'
+import { poster } from './signs'
+import * as sound from './sound'
+
+/** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
+ * when somebody sets out for it, or a little before, so that the first page does not carry them. */
+export type Far = 'night' | 'ferry' | 'peak'
+export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
+
+const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
+const HOME = new THREE.Vector3()
+
+export class Abroad {
+  night!: Night
+  traffic!: Traffic
+  ferry!: Ferry
+  peak!: Peak
+  spots: Partial<Record<Far, Spot>> = {}
+  private coming: Partial<Record<Far, Promise<Spot>>> = {}
+  private e: Engine
+  private crowd: Crowd
+  private man: Walker
+  private harbour: Harbour
+  constructor(e: Engine, crowd: Crowd, man: Walker, harbour: Harbour) {
+    this.e = e; this.crowd = crowd; this.man = man; this.harbour = harbour
+  }
+
+  /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
+  raise(which: Far) {
+    return this.coming[which] ??= this[which === 'night' ? 'street' : which === 'ferry' ? 'boat' : 'hill']().catch((err) => { this.coming[which] = undefined; throw err })
+  }
+
+  private async open(which: Far, root: THREE.Object3D, spot: Spot) {
+    const { e } = this
+    root.visible = false
+    root.add(spot.people.root)
+    e.places[which] = root
+    e.scene.add(root)
+    await e.warm(which, this.man.root)
+    const was = e.room_, mats = new Set<THREE.Material>()
+    root.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial) mats.add(m) })
+    e.show(which)
+    spot.people.root.visible = false
+    e.capture(spot.room, [...mats])
+    spot.people.root.visible = true
+    e.wear(spot.people.mats, spot.room)
+    e.show(was)
+    await e.rest()
+    this.spots[which] = spot
+    return spot
+  }
+
+  private async street() {
+    const { e } = this
+    const [{ Night }, { Traffic, bell, CROSSING }] = await Promise.all([import('./night'), import('./traffic')])
+    const night = this.night = new Night(e)
+    await night.build()
+    // the metal boxes on the pavement stand as high as the camera: it comes in front of them
+    night.ground.solid = night.ground.blocks.filter(([a, b, c, d]) => Math.abs(b - a - 0.9) < 0.01 && Math.abs(d - c - 0.6) < 0.01)
+    await e.rest()
+    const traffic = this.traffic = new Traffic()
+    night.root.add(traffic.root)
+    traffic.onBell = () => {
+      const g = sound.graph(), far = traffic.near.find((q) => q.kind === 'tram')?.distance ?? 30
+      if (g && e.room_ === 'night') bell(g.ctx, g.room, this.seat ? 0.8 : 0.9 / (1 + (far / 7) ** 2))
+    }
+    this.crossing = CROSSING
+    await Promise.all(night.shops.map(async (s) => { const m = s.screen.material as THREE.MeshBasicMaterial; m.map = await poster(s.id); m.color.setScalar(1); m.needsUpdate = true }))
+    const lane = (z: number, from: number, to: number): Stop[] => [[from, z], [to, z]]
+    const people = new Passers(this.crowd, [
+      { who: 0, pace: 1.32, stops: [...lane(7.5, -19, 24), [24.6, 9.0], [18.3, 9.1, 'look', 8, 0], [-5.7, 9.1, 'look', 7, 0], [-19, 8.7]] },
+      { who: 5, pace: 1.38, stops: [[25, 8.6], [6.4, 9.1, 'look', 9, 0], [-19.4, 8.3], [-19, 7.6], [24, 7.9]] },
+      { who: 1, pace: 1.3, stops: [[-14, 7.8], [12, 7.4], [11.2, 7.15, 'text', 12, Math.PI], [25, 8.0], [-17.6, 9.1, 'look', 8, 0]] },
+      { who: 4, pace: 1.34, stops: [[10, 8.3], [-20, 7.7], [-19.5, 8.6], [-8.6, 9.0, 'text', 10, 0.3], [23, 8.8]] },
+      { who: 6, stops: [[13.4, 7.2, 'stand', 0, Math.PI + 0.2]], rest: 'ftext', phone: true },
+      { who: 7, stops: [[14.3, 7.25, 'stand', 0, Math.PI - 0.6]], rest: 'talk', does: ['excited'] },
+      { who: 2, stops: [[-11.6, 9.3, 'stand', 0, Math.PI + 0.5]], rest: 'ftalk', does: ['flaugh'] },
+      { who: 3, stops: [[-12.3, 8.7, 'stand', 0, 0.9]], rest: 'listen', does: ['talk'] },
+      { who: 8, stops: [[0.6, 9.2, 'stand', 0, -Math.PI / 2 - 0.4]], rest: 'listen', does: ['talk', 'look'], friend: true },
+      { who: 9, stops: [[-0.4, 8.95, 'stand', 0, Math.PI / 2 - 0.2]], rest: 'talk', does: ['excited'], friend: true },
+    ])
+    return this.open('night', night.root, { ground: night.ground, start: night.start, room: room(2, 2.3, 7.4), people })
+  }
+
+  private async boat() {
+    const { Ferry, DECK, engineHum } = await import('./ferry')
+    const f = this.ferry = new Ferry(this.e)
+    this.deck = DECK
+    this.motor = engineHum
+    const seat = (i: number) => f.seats[Math.min(i, f.seats.length - 1)]
+    const sit = (who: number, i: number, rest: string, does: string[]) => { const [x, z] = seat(i); return { who, stops: [[x, z, 'stand', 0, Math.PI]] as Stop[], rest, does } }
+    const people = new Passers(this.crowd, [
+      sit(4, 6, 'fsit', ['flook', 'fhair']), sit(5, 73, 'fidget', ['think']), sit(8, 62, 'sit', ['look']), sit(9, 63, 'sit2', ['yawn', 'think']),
+      { who: 6, stops: [[3.2, -8.0, 'stand', 0, Math.PI / 2 + 0.5]], rest: 'ftext', phone: true },
+      { who: 7, stops: [[-3.1, -8.3, 'stand', 0, Math.PI + 0.7]], rest: 'idle', does: ['look'] },
+    ])
+    return this.open('ferry', f.root, { ground: f.ground, start: f.start, room: room(-1.5, 1.8, -11.5), people })
+  }
+
+  private async hill() {
+    const { Peak } = await import('./peak')
+    const p = this.peak = new Peak(this.e)
+    await (p as { build?: () => Promise<void> }).build?.()
+    const people = new Passers(this.crowd, [
+      { who: 2, stops: [[-5.6, -2.45, 'stand', 0, Math.PI - 0.2]], rest: 'flisten', does: ['flaugh'] },
+      { who: 3, stops: [[-6.5, -2.4, 'stand', 0, Math.PI + 0.5]], rest: 'talk', does: ['look'] },
+      { who: 6, stops: [[6.6, -2.45, 'stand', 0, Math.PI]], rest: 'ftext', phone: true },
+      { who: 8, stops: [[2.6, -2.35, 'stand', 0, Math.PI - 0.5]], rest: 'idle', does: ['look', 'talk'], friend: true },
+      { who: 9, stops: [[3.5, -2.3, 'stand', 0, Math.PI + 0.5]], rest: 'listen', does: ['yawn', 'look'], friend: true },
+    ])
+    return this.open('peak', p.root, { ground: p.ground, start: p.start, room: room(0, 1.8, 0), people })
+  }
+
+  // ---- the crossing: the deck stays where it is and the harbour goes by
+  private deck = 0
+  private motor: ((ctx: AudioContext, out: AudioNode) => { stop(): void }) | null = null
+  private hum: { stop(): void } | null = null
+  sailing = false
+  across = 0
+  sail(k = 0) {
+    this.sailing = true
+    this.across = k
+    this.ferry.board(this.harbour.root)
+    this.show(false) // the drones' pictures are drawn for the promenade and hang askew from out here
+    this.e.level = -this.deck
+    this.shift()
+  }
+  land() {
+    if (!this.sailing) return
+    this.sailing = false
+    this.hum?.stop()
+    this.hum = null
+    this.ferry.leave()
+    this.show(true)
+    this.harbour.root.position.copy(HOME)
+    this.harbour.root.rotation.y = 0
+    this.e.level = 0
+  }
+  private show(v: boolean) { const d = this.harbour.drones; d.points.visible = d.lamp.visible = v }
+  private shift() {
+    this.ferry.offset(this.across, this.harbour.root.position)
+    this.harbour.root.rotation.y = this.ferry.turn(this.across)
+  }
+
+  // ---- the shop windows
+  private films = new Map<string, HTMLVideoElement>()
+  calm = false
+  /** The film in a window runs while he is at it. */
+  private windows(at: string) {
+    for (const [id, v] of this.films) if (id !== at && !v.paused) v.pause()
+    if (!at || this.calm) return
+    const old = this.films.get(at)
+    if (old) { if (old.paused) void old.play().catch(() => {}); return }
+    const v = document.createElement('video'), m = this.night.shops.find((s) => s.id === at)!.screen.material as THREE.MeshBasicMaterial
+    Object.assign(v, { src: `/station/live/${at}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
+    this.films.set(at, v)
+    let tries = 0
+    const show = () => {
+      if (!shows(this.e.renderer, v)) { if (tries++ < 6) setTimeout(show, 700); return }
+      const t = new THREE.VideoTexture(v)
+      t.colorSpace = THREE.SRGBColorSpace
+      m.map = t
+      m.needsUpdate = true
+    }
+    v.addEventListener('playing', show, { once: true })
+    void v.play().catch(() => {})
+  }
+  private beat = 0
+  private crossing = -12
+  /** Which shop he is looking in at, if any. */
+  shop = ''
+
+  // ---- a seat on the tram, upstairs at the front
+  private seat: { object: THREE.Object3D; seat: THREE.Vector3 } | null = null
+  private eye = new THREE.Vector3()
+  private ahead = new THREE.Vector3()
+  /** Sit down in a tram that still has most of the street before it. */
+  catch() {
+    for (let i = 0; i < 900; i++) {
+      const t = this.traffic.tram(), x = t ? t.object.position.x : 99
+      if (t && Math.abs(x) > 30 && Math.abs(x) < 58 && x * Math.cos(t.object.rotation.y) < 0) { this.seat = { object: t.object, seat: t.seat.clone() }; return true }
+      this.traffic.step(0.1, i % 2 ? AWAY : BACK)
+    }
+    return false
+  }
+  aboard() { return this.seat ? Math.abs(this.seat.object.position.x) : 99 }
+  alight() { this.seat = null }
+  view(look: { x: number; y: number }) {
+    const s = this.seat!
+    s.object.updateMatrixWorld()
+    this.eye.copy(s.seat)
+    this.ahead.set(s.seat.x + Math.cos(look.x) * 6, s.seat.y - 0.35 + look.y * 5, s.seat.z + Math.sin(look.x) * 6)
+    s.object.localToWorld(this.eye)
+    s.object.localToWorld(this.ahead)
+    return { p: this.eye.toArray(), t: this.ahead.toArray(), fov: 62 }
+  }
+
+  step(dt: number, hurry = 1) {
+    const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
+    this.spots[r]?.people.step(dt, man)
+    if (r === 'night') {
+      this.night.signal = this.traffic.signal
+      this.night.step(dt, cam)
+      this.traffic.step(dt, this.seat ? cam : man.pos)
+      sound.passing(this.traffic.near[0], this.seat ? cam.x : man.pos.x)
+      if ((this.beat -= dt) < 0) {
+        this.beat = this.traffic.signal === 'red' ? 0.12 : 0.92 // red for cars is green for people
+        sound.tick(1 / (1 + (Math.hypot(man.pos.x - this.crossing, man.pos.z - 6.6) / 3.5) ** 2))
+      }
+      let near = 2.4, at = ''
+      if (!this.seat) for (const s of this.night.shops) { const d = Math.abs(s.x - man.pos.x); if (d < near && man.pos.z > 7.7) { near = d; at = s.id } }
+      this.shop = at
+      this.windows(at)
+    } else if (r === 'ferry') {
+      if (!this.hum && this.motor) { const g = sound.graph(); if (g) this.hum = this.motor(g.ctx, g.room) }
+      if (!this.calm) this.across = Math.min(1, this.across + (dt * hurry) / 75)
+      this.shift()
+      this.harbour.step(dt, cam)
+      this.ferry.traffic(this.harbour.ferry, this.harbour.junk, this.across)
+      this.ferry.step(dt, this.across, cam)
+    } else if (r === 'peak') this.peak.step(dt, cam)
+  }
+  /** Somewhere else now: nothing here goes on running. */
+  hush() { this.shop = ''; if (this.night) this.windows('') }
+}
+const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)

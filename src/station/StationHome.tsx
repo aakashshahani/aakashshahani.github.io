@@ -6,12 +6,13 @@ import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 import { read, write } from '../lib/store'
 import { useSeo } from '../lib/useSeo'
 import { Between } from './between'
-import { after, bound, byId, LINES, START, STATIONS, type Station } from './data'
+import type { Abroad, Far } from './abroad'
+import { after, bound, byId, LINES, SHOPS, START, STATIONS, type Station } from './data'
 import { Hall, Platform } from './dress'
-import { Engine, POSES } from './engine'
+import { Engine, open as outdoors, POSES } from './engine'
 import { Harbour } from './harbour'
 import { mapSvg } from './map'
-import { Caption, Directory, Screen } from './Panels'
+import { Caption, Directory, Passage, Screen, Shop } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
@@ -20,8 +21,13 @@ import * as sound from './sound'
 import { Chatter, TREAT, type Line } from './chatter'
 import './station.css'
 
-type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat'
-interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras }
+type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat' | Far
+interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
+/** Places where he is on his own two feet. */
+const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak']
+const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' } }
+/** A place's address: #street, #ferry, #peak, or a shop on the street. */
+const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
 /** How sharp to draw. When frames come slowly the picture is made a little coarser, and if that did not
  * make them any quicker (the processor is what is slow, not the graphics card) it goes back. */
@@ -154,7 +160,15 @@ export default function StationHome() {
   const [at, setAt] = useState<Station | null>(null)
   const [next, setNext] = useState<Station | null>(null)
   const [dark, setDark] = useState(true)
-  const [late, setLate] = useState(false)
+  const [late, setLate] = useState('')
+  /** what the places further off show on the page */
+  const [shop, setShop] = useState('')
+  const [tale, setTale] = useState(-1)
+  const [scoped, setScoped] = useState(false) // beside the binoculars
+  const [scope, setScope] = useState(false) // looking through them
+  const scopeNow = useRef(false)
+  const names = useRef<HTMLDivElement>(null)
+  const [riding, setRiding] = useState(false) // upstairs on the tram
   const [list, setList] = useState(false)
   const [info, setInfo] = useState(false)
   const [noise, setNoise] = useState(() => read('station-sound') !== 'off')
@@ -180,7 +194,7 @@ export default function StationHome() {
   const [still] = useState(() => !byId(location.hash.slice(1)))
   useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own first picture
   const [linked] = useState(() => byId(location.hash.slice(1)))
-  const keen = useRef('') // what was asked for meanwhile: 'in', 'map' or a project
+  const keen = useRef(faraway(location.hash.slice(1)) ? location.hash.slice(1) : '') // what was asked for meanwhile: 'in', 'map' or a project
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(read('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
   const [live, setLive] = useState('') // the project whose own site is running in the screen
@@ -199,8 +213,8 @@ export default function StationHome() {
     hurry = 1
     const w = world.current
     if (w) {
-      if (s !== 'hall' && s !== 'harbour') { w.e.lean.set(0, 0); w.e.look.set(0, 0) }
-      w.man.on = s === 'harbour' || s === 'hall'
+      if (!AFOOT.includes(s)) { w.e.lean.set(0, 0); w.e.look.set(0, 0) }
+      w.man.on = AFOOT.includes(s)
       w.man.keys.clear()
     }
     roamNow.current = false
@@ -230,6 +244,9 @@ export default function StationHome() {
   const cut = useCallback(async (change: () => void | Promise<void>) => {
     setDark(true)
     await wait(0.38)
+    const far = world.current?.far
+    far?.land() // the harbour goes back where it belongs
+    far?.hush()
     try { await change() } catch (err) { console.error(err); to('flat') } // a file that never came: everything is on the list
     await drawn()
     setDark(false)
@@ -240,9 +257,9 @@ export default function StationHome() {
     if (up.current) return
     const e = world.current!.e
     e.haste = true
-    setLate(true)
+    setLate('Opening the station')
     await inside.current
-    setLate(false)
+    setLate('')
     e.haste = false
   }, [])
 
@@ -323,9 +340,12 @@ export default function StationHome() {
   }, [cut, to])
 
   /** Up in the lift, back to the entrance hall. */
+  const below = useRef(async () => {})
   const toHall = useCallback(async () => {
     const w = world.current
-    if (!w || !roamNow.current) return
+    if (!w || (!roamNow.current && !['night', 'peak'].includes(stageNow.current))) return
+    sound.street(false)
+    sound.hill(false)
     to('moving')
     sound.chime()
     await wait(0.35)
@@ -343,6 +363,107 @@ export default function StationHome() {
     to('hall')
     void w.man.walk([[-4.2, -6.6], [-3.4, -4.6]], 1.4)
   }, [cut, to])
+  useEffect(() => { below.current = toHall }, [toHall])
+
+  /** To the street, the ferry or the Peak, which are put up the first time somebody goes. */
+  const travel = useCallback(async (where: Far, what = '') => {
+    const w = world.current, from = stageNow.current
+    if (!w || from === 'flat' || from === 'loading' || (from === 'moving' && what !== 'tram')) return
+    const door = () => {
+      const x = w.far.night.shops.find((s) => s.id === what)?.x
+      return x === undefined ? null : { x: x - 2.2, z: 8.2, heading: 0.5 }
+    }
+    if (from === where) { const to = door(); if (to) void w.man.walk([[to.x, 8.2], [to.x + 0.75, 8.9]], 2.4); return }
+    to('moving')
+    setList(false)
+    sound.harbour(false)
+    sound.street(false)
+    sound.hill(false)
+    let there = false
+    await cut(async () => {
+      await built()
+      const { e, man, far } = w
+      try {
+        if (!far.spots[where]) setLate(FAR[where].loading)
+        e.haste = true
+        const spot = await far.raise(where)
+        e.haste = false
+        setLate('')
+        w.between.show(null)
+        e.show(where)
+        e.places[where]!.add(man.root)
+        man.root.visible = true
+        e.wear(man.mats, spot.room)
+        far.alight()
+        const at = (where === 'night' && door()) || spot.start
+        man.put(at.x, at.z, at.heading, spot.ground)
+        if (where === 'ferry') far.sail(calm.current ? 0.8 : 0)
+        e.look.set(0, 0)
+        e.pose(() => man.shot())
+        there = true
+      } catch (err) { // no network, perhaps: he stays where he was
+        console.error(err)
+        e.haste = false
+        setLate('')
+        setSays('That did not load. Check your connection and try again.')
+      }
+    })
+    setRiding(false)
+    if (!there) { to(from === 'moving' ? 'night' : from); return }
+    setAt(null)
+    history.replaceState(null, '', `#${SHOPS.includes(what) ? what : FAR[where].hash}`)
+    to(where)
+    if (where === 'ferry') { sound.harbour(true); sound.horn(); void w.man.walk([[0, -8.4], [-1.55, -10.6]], 1.25) }
+    if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
+    if (where === 'peak') { sound.hill(true); void w.man.walk([[w.far.spots.peak!.start.x * 0.4, -2.0]], 1.35) }
+    // the next place along goes up while he looks round, where there is memory to spare
+    const next: Far | null = where === 'ferry' ? 'night' : where === 'night' ? 'peak' : null
+    if (next && !small()) setTimeout(() => { if (world.current === w) void w.far.raise(next).catch(() => {}) }, 5000)
+  }, [built, cut, to])
+
+  /** Upstairs at the front of a tram, along the street and off towards the Peak. */
+  const tram = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'night') return
+    if (calm.current) { void travel('peak'); return }
+    to('moving')
+    const { e, man, far } = w
+    let on = false
+    await cut(() => {
+      on = far.catch()
+      if (!on) return
+      man.root.visible = false
+      e.look.set(0, 0)
+      e.pose(() => far.view(e.look))
+    })
+    if (on) {
+      setRiding(true)
+      const g = sound.graph()
+      if (g) far.traffic.onBell?.()
+      let spent = 0
+      await during(40, () => {}, () => { spent += 1; return far.aboard() > 54 && spent > 30 })
+    }
+    await travel('peak', 'tram')
+  }, [cut, to, travel])
+
+  /** An eye to the binoculars on the Peak. */
+  const peer = useCallback((v: boolean) => {
+    const w = world.current
+    if (!w || stageNow.current !== 'peak') return
+    const { e, man } = w
+    scopeNow.current = v
+    setScope(v)
+    man.stop()
+    man.keys.clear()
+    man.on = !v
+    e.look.set(0, 0)
+    e.lean.set(0, 0)
+    man.root.visible = !v
+    if (!v) { e.pose(() => man.shot()); return }
+    sound.tap()
+    const p: [number, number, number] = [man.pos.x, 1.6, -3.4], [vx, vy, vz] = w.far.peak.view.t, a = Math.atan2(vx - p[0], -(vz - p[2])), b = Math.atan2(vy - p[1], Math.hypot(vx - p[0], vz - p[2]))
+    e.pose(() => { const x = a + e.look.x, y = Math.max(-0.6, Math.min(0.12, b + e.look.y)); return { p, t: [p[0] + Math.sin(x) * Math.cos(y) * 100, p[1] + Math.sin(y) * 100, p[2] - Math.cos(x) * Math.cos(y) * 100], fov: 15 } })
+  }, [])
 
   /** Out through the doors, up the steps to the water. */
   const toStreet = useCallback(async () => {
@@ -435,9 +556,10 @@ export default function StationHome() {
       e.step(step, hurry)
       chat(w, step)
       // how much of other people's talk there is to hear
-      const hum = stageNow.current === 'train' ? 0.07 : { harbour: 0.13, hall: 0.3, platform: 0.2 }[e.room_ as string] ?? 0
+      const hum = stageNow.current === 'train' ? 0.07 : { harbour: 0.13, hall: 0.3, platform: 0.2, night: 0.26, ferry: 0.05, peak: 0.05 }[e.room_ as string] ?? 0
       if (hum !== humming) { humming = hum; sound.crowd(hum) }
       if (e.room_ === 'hall' && (tock -= dt) < 0) { tock = 0.52; sound.tock() }
+      if (w.far && w.far.spots[e.room_ as Far]) { w.far.step(step, hurry); abroad(w) }
       if (e.room_ === 'harbour') { w.harbour.step(step, e.camera.position); w.out?.step(step, w.man) }
       if (e.room_ === 'hall') { w.hall?.step(step); w.hall?.face(e.camera.position); w.in_?.step(step, w.man) }
       if (e.room_ === 'platform') { w.crowd?.step(step, w.man); w.between?.step(step); w.extras?.step(step, w.man) }
@@ -447,6 +569,32 @@ export default function StationHome() {
       if (!still && !quiet) {
         const k = sharp.next(real, e.scale)
         if (k !== e.scale) { e.scale = k; size() }
+      }
+    }
+    /** The same, in the places further off. */
+    let atShop = '', told = -1, byScope = false
+    const mark = new THREE.Vector3()
+    const abroad = (w: World) => {
+      const { far, man } = w, s = stageNow.current
+      if (far.shop !== atShop) { atShop = far.shop; setShop(atShop) }
+      const part = s === 'ferry' ? Math.floor((far.across - 0.1) / 0.24) : -1, now = part >= 0 && part < 3 && (far.across - 0.1) % 0.24 < 0.2 ? part : -1
+      if (now !== told) { told = now; setTale(now) }
+      if (s === 'ferry' && far.across >= 1) void travel('night')
+      if (s === 'night') { const x = far.night.exit; if (Math.hypot(man.pos.x - x.x, man.pos.z - x.z) < 0.7) void below.current() }
+      const near = s === 'peak' && !!far.peak.scopes.some((q) => Math.hypot(man.pos.x - q.x, man.pos.z - q.z) < 1.5)
+      if (near !== byScope) { byScope = near; setScoped(near) }
+      if (scopeNow.current && names.current) {
+        const k = man.keys, by = 0.006
+        e.look.x += (Number(k.has('d')) - Number(k.has('a'))) * by
+        e.look.y += (Number(k.has('w')) - Number(k.has('s'))) * by
+        far.peak.names.forEach((q, i) => {
+          const el = names.current!.children[i] as HTMLElement | undefined
+          if (!el) return
+          mark.copy(q.at).project(e.camera)
+          const seen = mark.z < 1 && Math.hypot(mark.x * e.camera.aspect, mark.y) < 0.86
+          el.style.opacity = seen ? '1' : '0'
+          if (seen) el.style.transform = `translate(${(((mark.x + 1) / 2) * innerWidth).toFixed(1)}px, ${(((1 - mark.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -140%)`
+        })
       }
     }
     /** Things that happen because of where he is. */
@@ -459,7 +607,7 @@ export default function StationHome() {
       setTalk(line)
       const side = new THREE.Vector3(from.x, 1.6, from.z).applyMatrix4(e.camera.matrixWorldInverse).x
       void sound.talk(line.id, Math.max(-1, Math.min(1, side / 2)))
-      const w = world.current, who = [w?.out?.all, w?.in_?.all, w?.extras?.people.all].flatMap((l) => l?.map((q) => q.who) ?? []).concat(w?.crowd?.people ?? []).find((q) => q.move.pos === from)
+      const w = world.current, who = [w?.far?.spots[e.room_ as Far]?.people.all, w?.out?.all, w?.in_?.all, w?.extras?.people.all].flatMap((l) => l?.map((q) => q.who) ?? []).concat(w?.crowd?.people ?? []).find((q) => q.move.pos === from)
       if (who) who.move.face.words = 0.7 + (line.en.length * 0.045) // about as long as it takes to say
     }
     /** Three ice creams: the friends hear the word and come running. */
@@ -535,9 +683,10 @@ export default function StationHome() {
         el.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, ((v.x + 1) / 2) * innerWidth)).toFixed(1)}px, ${Math.max(90, ((1 - v.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`
       }
       if (!man.on) return
-      const all = r === 'harbour' ? w.out?.all : r === 'hall' ? w.in_?.all : car ? w.crowd?.people.map((who) => ({ who })) : w.extras?.people.all
+      const abroad = w.far?.spots[r as Far]
+      const all = abroad ? abroad.people.all : r === 'harbour' ? w.out?.all : r === 'hall' ? w.in_?.all : car ? w.crowd?.people.map((who) => ({ who })) : w.extras?.people.all
       if (!all) return
-      const got = chatter.step(dt, { x: man.pos.x, z: man.pos.z, running: man.speed > 2.2 }, all.map(({ who }) => ({ who, pos: who.move.pos, woman: who.woman })), r === 'harbour' || r === 'hall' ? r : car ? 'car' : 'stop', w.plat?.station?.id ?? '')
+      const got = chatter.step(dt, { x: man.pos.x, z: man.pos.z, running: man.speed > 2.2 }, all.map(({ who }) => ({ who, pos: who.move.pos, woman: who.woman })), r !== 'platform' ? r : car ? 'car' : 'stop', w.plat?.station?.id ?? '')
       if (!got) return
       say(got.line, got.by.pos)
     }
@@ -570,22 +719,22 @@ export default function StationHome() {
         if (!alive) return
         later()
         man.root.name = 'man'
-        man.onStep = () => sound.step(e.room_ === 'harbour' ? 'out' : 'in')
+        man.onStep = () => sound.step(outdoors(e.room_) ? 'out' : 'in')
         const harbour = new Harbour(e)
         e.harbour = harbour.root
         const w = (world.current = { e, man, harbour } as World)
         harbour.root.add(man.root)
         man.put(0, -1.55, Math.PI - 0.62, QUAY)
         e.show('harbour')
-        const outdoors: Room = { probe: new THREE.Vector3(0, 1.5, 0), min: new THREE.Vector3(), max: new THREE.Vector3() }
-        air.current = outdoors
+        const water: Room = { probe: new THREE.Vector3(0, 1.5, 0), min: new THREE.Vector3(), max: new THREE.Vector3() }
+        air.current = water
         man.root.visible = false
         const lit = new Set<THREE.MeshStandardMaterial>(man.mats)
         harbour.root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) lit.add(o.material) })
         size()
         await e.warm('harbour', undefined, true)
         if (!alive) return
-        e.capture(outdoors, [...lit])
+        e.capture(water, [...lit])
         man.root.visible = true
         // the station is put up while you look at the water
         inside.current = (async () => {
@@ -621,7 +770,7 @@ export default function StationHome() {
             { who: 3, stops: [[4.5, 12.5, 'stand', 0, Math.PI - 0.55]], rest: 'listen', does: ['talk'] },
           ])
           w.extras = new Extras(e, w.crowd)
-          e.wear(w.out.mats, outdoors)
+          e.wear(w.out.mats, water)
           for (const m of w.out.mats) m.envMapIntensity = 2.3 // shop windows and lamps on their faces
           w.out.root.visible = false // until their shaders are built
           harbour.root.add(w.out.root)
@@ -655,6 +804,9 @@ export default function StationHome() {
             setFresh(id)
           }
           w.extras.still = calm.current
+          const { Abroad } = await import('./abroad')
+          w.far = new Abroad(e, w.crowd, man, harbour)
+          w.far.calm = calm.current
           up.current = true
         })().catch((err) => { console.error(err); if (alive) to('flat') })
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
@@ -689,7 +841,7 @@ export default function StationHome() {
         to('flat')
       }
     })()
-    const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse' && (stageNow.current === 'hall' || stageNow.current === 'harbour')) e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
+    const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse' && AFOOT.includes(stageNow.current) && !scopeNow.current) e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
     const lost = (ev: Event) => { ev.preventDefault(); to('flat') }
     const away = () => sound.sleep(document.hidden || !sound.on)
     document.addEventListener('visibilitychange', away)
@@ -771,6 +923,7 @@ export default function StationHome() {
     const down = (ev: KeyboardEvent) => {
       const w = world.current, k = KEYS[ev.key.toLowerCase()]
       if (!w || !k || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement).closest?.('input,textarea,.st-tv,.st-dir')) return
+      if (scopeNow.current) { ev.preventDefault(); w.man.keys.add(k); return }
       if (stageNow.current === 'train' && !roamNow.current && k !== 'shift') wander()
       if (!w.man.on) return
       ev.preventDefault()
@@ -788,15 +941,15 @@ export default function StationHome() {
   const drag = {
     onPointerDown: (ev: React.PointerEvent) => {
       const w = world.current
-      if (stageNow.current === 'moving') { hurry = 5; return }
-      if (!w || (stageNow.current === 'train' ? false : !w.man.on)) return
-      const pov = stageNow.current === 'train' && !roamNow.current
+      if (stageNow.current === 'moving' && !riding) { hurry = 5; return }
+      if (!w || (stageNow.current === 'train' || scopeNow.current ? false : !w.man.on)) return
+      const pov = scopeNow.current || (stageNow.current === 'train' && !roamNow.current)
       grab.current = { x: ev.clientX, y: ev.clientY, a: w.e.look.x, b: pov ? w.e.look.y : w.man.tilt, far: 0, last: ev.clientX }
       ev.currentTarget.setPointerCapture(ev.pointerId)
     },
     onPointerMove: (ev: React.PointerEvent) => {
       const g = grab.current, w = world.current
-      if (w && !g && stageNow.current === 'harbour') {
+      if (w && !g && (stageNow.current === 'harbour' || stageNow.current === 'ferry')) {
         const hit = w.harbour.what((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2, w.e.camera)
         setTag((was) => (was?.name === hit?.name ? was : hit))
       }
@@ -806,7 +959,8 @@ export default function StationHome() {
       // a finger is never quite still
       g.far = Math.max(g.far, Math.hypot(ev.clientX - g.x, ev.clientY - g.y) / (ev.pointerType === 'mouse' ? 5 : 14))
       if (g.far < 1) { g.last = ev.clientX; return }
-      if (stageNow.current === 'train' && !roamNow.current) w.e.look.set(g.a + dx * 2.6, Math.max(-0.45, Math.min(0.45, g.b + dy * 1.1)))
+      if (scopeNow.current) w.e.look.set(Math.max(-1.1, Math.min(1.1, g.a - dx * 0.5)), Math.max(-0.4, Math.min(0.4, g.b + dy * 0.3)))
+      else if (stageNow.current === 'train' && !roamNow.current) w.e.look.set(g.a + dx * 2.6, Math.max(-0.45, Math.min(0.45, g.b + dy * 1.1)))
       else { w.man.orbit += ((ev.clientX - g.last) / innerWidth) * 3.8; w.man.settled = 0; w.man.tilt = Math.max(-0.5, Math.min(0.75, g.b + dy * 1.2)); g.last = ev.clientX }
     },
     onPointerUp: (ev: React.PointerEvent) => {
@@ -833,7 +987,7 @@ export default function StationHome() {
   useEffect(() => {
     const t = setInterval(() => {
       const w = world.current
-      if (!w?.plat || w.e.room_ === 'harbour') return
+      if (!w?.plat || outdoors(w.e.room_)) return
       const now = w.e.room_ === 'hall' ? clock() : `${w.plat.station.id}|${bound(w.plat.station)}|${eta.current}`
       const sign = w.e.room_ === 'hall' ? w.hall.gate : w.plat.board
       if (sign.userData.now === now) return
@@ -988,7 +1142,7 @@ export default function StationHome() {
     await w.man.walk([[Math.min(w.man.pos.x, 0) - 1.2, 0.4], [-13.4, 1.4], [-18.6, 1.4]], 2.7)
   }, [enter])
   const act = useRef<(what: string) => void>(() => {})
-  useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : ride(what, true)) }, [goIn, toMap, ride])
+  useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : faraway(what) ? travel(faraway(what)!, what) : ride(what, true)) }, [goIn, toMap, ride, travel])
   /** Asked for before the opening is over: finish it quickly, then go. */
   const want = (what: string) => {
     const e = world.current?.e, up = inside.current
@@ -1007,7 +1161,8 @@ export default function StationHome() {
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if (ev.key !== 'Escape' || list) return
       if (roamNow.current && at) void watchScreen()
-      else if (stageNow.current === 'train') void toMap()
+      else if (scopeNow.current) peer(false)
+      else if (['train', 'night', 'ferry', 'peak'].includes(stageNow.current)) void toMap()
       else if (stageNow.current === 'map') {
         const w = world.current!
         to('hall')
@@ -1018,7 +1173,7 @@ export default function StationHome() {
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [at, list, to, toMap, watchScreen])
+  }, [at, list, to, toMap, watchScreen, peer])
 
   const svg = useMemo(() => ({ __html: mapSvg({ live: true, still: reduced, visited: seen }) }), [seen, reduced])
   const pick = (el: EventTarget) => { const id = (el as Element).closest?.('.stop')?.getAttribute('data-id'); if (id) void ride(id) }
@@ -1039,7 +1194,25 @@ export default function StationHome() {
           onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(ev.target) } }}
         />
       )}
-      {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void ride(id)} />}
+      {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void (faraway(id) ? travel('night') : ride(id))} />}
+      {stage === 'map' && !narrow && <div className="st-acts"><button className="main" onClick={() => void travel('night')}>Neon street: four more projects</button></div>}
+      {stage === 'ferry' && tale >= 0 && <Passage n={tale} />}
+      {stage === 'ferry' && <button className="st-skip" onClick={() => void travel('night')}>Go ashore</button>}
+      {stage === 'night' && shop && <Shop key={shop} id={shop} />}
+      {stage === 'night' && (
+        <div className="st-acts">
+          <button onClick={() => void toHall()}>Down to the station</button>
+          <button className="main" onClick={() => void tram()}>Take the tram to the Peak</button>
+        </div>
+      )}
+      {stage === 'moving' && riding && <button className="st-skip" onClick={() => { hurry = 40 }}>Skip the tram</button>}
+      {stage === 'peak' && (
+        <div className="st-acts">
+          {!scope && <button onClick={() => void travel('night')}>Back down to the street</button>}
+          {(scoped || scope) && <button className="main" onClick={() => peer(!scope)}>{scope ? 'Step back' : 'Look through the binoculars'}</button>}
+        </div>
+      )}
+      {stage === 'peak' && scope && <><div className="st-scope" aria-hidden /><div className="st-names" ref={names}>{world.current?.far.peak.names.map((q) => <span key={q.name}>{q.name}</span>)}</div></>}
       {at && stage === 'train' && (
         <div ref={narrow ? undefined : tv} hidden={roam} className={`st-tv ${narrow ? 'full' : ''}`} style={narrow ? undefined : box}>
           <Screen key={at.id} s={at} live={live === at.id} onLive={() => setLive(at.id)} />
@@ -1049,6 +1222,7 @@ export default function StationHome() {
       {roam && (
         <div className="st-acts">
           {at && <button onClick={() => void watchScreen()}>Back to the screen</button>}
+          {at && <button onClick={() => void travel('night')}>Up to the street</button>}
           <button onClick={() => void toMap()}>{at ? 'Map' : 'Choose a stop to ride to'}</button>
           {at && <button className="main" onClick={() => void ride(then!.id)}>Next stop: {then!.project}</button>}
         </div>
@@ -1061,7 +1235,7 @@ export default function StationHome() {
       <div className={`st-dark ${dark ? 'on' : ''} ${still && (stage === 'loading' || opening) ? 'still' : ''}`} aria-hidden>
         {still && (stage === 'loading' || opening) && <img src="/station/first.webp" alt="" />}
         {linked && stage === 'loading' && <img className="shot" src={`/station/live/${linked.id}.webp`} alt="" />}
-        {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? 'Opening the station' : <><b>{linked.project}</b> {linked.what}</>}</span>}</div>}
+        {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? late || 'Opening the station' : <><b>{linked.project}</b> {linked.what}</>}</span>}</div>}
       </div>
 
       {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
@@ -1074,6 +1248,7 @@ export default function StationHome() {
       )}
       {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
         <div className="st-go">
+          {stage === 'harbour' && <button className="map" onClick={() => void travel('ferry')}>Take the ferry</button>}
           {stage === 'hall' ? <button className="map" onClick={() => void toStreet()}>Go outside</button> : <button className="map" onClick={() => want('map')}>{asked === 'map' && stage === 'loading' ? 'One moment' : 'Straight to the map'}</button>}
           <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Go to the map' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
         </div>
@@ -1086,7 +1261,7 @@ export default function StationHome() {
         </div>
       )}
       {van && !treated && stage === 'harbour' && <button className="st-treat" onClick={() => { setTreated(true); treat.current() }}>Buy your friends an ice cream</button>}
-      {tag && stage === 'harbour' && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
+      {tag && (stage === 'harbour' || stage === 'ferry') && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
       {talk && <p ref={bubble} key={talk.id} className="st-talk">{talk.yue && <b lang="zh-Hant">{talk.yue}</b>}{talk.en}</p>}
       {says && <p className="st-says" role="status">{says}</p>}
 
@@ -1129,7 +1304,7 @@ function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
   )
 }
 /** Said by a screen reader on arriving somewhere. */
-const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.' }
+const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.' }
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
 function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) => void }) {
@@ -1143,14 +1318,18 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
           </li>
         ))}
       </ul>
+      <button className="more" onClick={() => onPick('street')}><span><b>Neon street</b>Four more projects, in shop windows</span></button>
       <h2 className="jobs">Experience</h2>
       {experience.map((x) => <p key={x.role}><b>{x.role}</b>{x.org}<span>{x.period}</span></p>)}
     </div>
   )
 }
 
+/** Phones have less memory than they let on: nothing is put up there before it is asked for. */
+const small = () => innerWidth < 820 || innerHeight < 520
+
 /** Run something every frame for a while. */
-function during(secs: number, f: (k: number) => void) {
+function during(secs: number, f: (k: number) => void, over?: () => boolean) {
   return new Promise<void>((ok) => {
     let last = performance.now(), k = 0
     const go = () => {
@@ -1158,7 +1337,7 @@ function during(secs: number, f: (k: number) => void) {
       k = Math.min(1, k + ((now - last) / 1000 / secs) * hurry)
       last = now
       f(k)
-      if (k < 1) requestAnimationFrame(go)
+      if (k < 1 && !over?.()) requestAnimationFrame(go)
       else ok()
     }
     go()
