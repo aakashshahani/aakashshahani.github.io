@@ -12,10 +12,13 @@ ferry, the races, the Peak, the basketball court and the Big Buddha are all ther
 
 ![The harbour at night, with the skyline of Hong Kong Island](public/og.jpg)
 
+- **The projects** are along the top of the first screen, and lit up on the skyline across the water. Tap one for
+  what it is, its site and its code, or to be taken to its wall.
 - **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) goes through all of it in under two
   minutes, and "Resume and contact" is on every screen.
 - **Keys:** W A S D or the arrows to walk, drive or fly (Space climbs, Shift comes down), drag to look around (all the way round him, if you like), Esc for the map.
 - **Weather:** in the city, "Wait for night" and then "Let it rain".
+- **Lights:** at night the fronts by the water carry pictures in bulbs, for Christmas in December and of the city otherwise.
 - **Postcards:** "Take a photo" on the ferry, at the Peak and at the Buddha makes one to keep.
 
 Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier version, a globe, is still at
