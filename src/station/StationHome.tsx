@@ -1215,7 +1215,10 @@ export default function StationHome() {
           w.far = new Abroad(e, w.crowd, man, harbour)
           w.far.calm = calm.current
           up.current = true
-          if (!small()) void wait(1.5).then(() => { if (alive) return w.far.promenade() }).catch(() => {})
+          if (!small()) void wait(1.5).then(() => { if (alive) return w.far.promenade() }).then(() => {
+            // most people go into the city next: it is put up, without hurry, while they look at the water
+            if (alive && stageNow.current === 'harbour' && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return w.far.raise('city').then(() => {})
+          }).catch(() => {})
         })().catch((err) => { console.error(err); if (alive) to('flat') })
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)
