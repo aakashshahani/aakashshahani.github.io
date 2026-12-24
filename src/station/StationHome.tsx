@@ -638,9 +638,9 @@ export default function StationHome() {
     // the places further on go up while the first ones are showing: the city, which is large, beside all the others
     const gone = new Set<string>(), bring = async (l: Far[]) => { for (const r of l) { if (!touring.current) return; await w.far.raise(r).catch(() => { gone.add(r) }) } }
     void inside.current?.then(() => { void bring(['city']); void bring(far.filter((r) => r !== 'city')) })
-    const ready = (r: Shot['room']) => (r in FAR ? !!w.far.spots[r as Far] : r === 'harbour' || !!up.current)
+    const ready = (r: Shot['room']) => (r in FAR ? !!w.far?.spots[r as Far] : r === 'harbour' || !!up.current)
     let was = 'harbour', here = 'harbour'
-    const stop = () => { const c = w.far.city; if (!c) return; if (c.riding) w.far.unboard(); man.keys.clear(); man.carried = null; c.calm(); c.table.playing = false }
+    const stop = () => { const c = w.far?.city; if (!c) return; if (c.riding) w.far.unboard(); man.keys.clear(); man.carried = null; c.calm(); c.table.playing = false }
     let list = [...TOUR]
     /** The next shot: from the first place on the list that is up, the last one kept for the end. Until there is one, the shot before it stays on. */
     const next = async () => {
