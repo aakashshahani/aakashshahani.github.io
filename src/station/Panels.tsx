@@ -4,6 +4,7 @@ import { LINES, LOT, MOST, SHOPS, STATIONS, type Station } from './data'
 import type { Market } from './tickforge/market'
 import type { Moment } from './city/hand'
 import { COUNTER } from './stands'
+import { PAIRS, RUN, VERDICT, type Verdict } from './pairs'
 import { PLAIN } from '../data/plain'
 import { Show } from './Show'
 
@@ -111,6 +112,26 @@ export function Splats({ size, count, onSize, onDone }: { size: number; count: n
       <p className="fig"><b>{Math.round(size * 100)}%</b> of their trained size</p>
       <p className="note">splatforge learned this truck from 219 photos in 121 minutes on a laptop GPU. The photos are from the Tanks and Temples dataset; here the truck is cut out of its scene.</p>
       <p className="go"><button onClick={onDone}>Back to the square</button></p>
+    </section>
+  )
+}
+
+/** Two findings side by side: the visitor judges them first, then sees what a person and ScholarLens said. */
+export function Papers({ onDone }: { onDone: () => void }) {
+  const [n, setN] = useState(0), [mine, setMine] = useState<Verdict | ''>(''), p = PAIRS[n]
+  return (
+    <section className="st-shop st-papers" aria-label="Two findings to compare" key={n}>
+      <h2>Do these two findings disagree?</h2>
+      <blockquote>{p.a}.</blockquote>
+      <blockquote>{p.b}.</blockquote>
+      {!mine ? <p className="pick">{(Object.keys(VERDICT) as Verdict[]).map((v) => <button key={v} onClick={() => setMine(v)}>{VERDICT[v]}</button>)}</p> : (
+        <div role="status">
+          <p className="fig">You: {VERDICT[mine].toLowerCase()}. Labelled by hand: {VERDICT[p.label].toLowerCase()}.</p>
+          <p className="fig">ScholarLens: <b>{VERDICT[p.said].toLowerCase()}</b>{p.said === p.label ? '' : ', which is wrong'}</p>
+        </div>
+      )}
+      <p className="note">Pair {n + 1} of {PAIRS.length} from its test set. In this recorded run it got {RUN.right} of {RUN.of} right, on pairs also used to tune it.</p>
+      <p className="go">{mine && <button autoFocus onClick={() => { setMine(''); setN((n + 1) % PAIRS.length) }}>Next pair</button>}<button onClick={onDone}>Back to the street</button></p>
     </section>
   )
 }

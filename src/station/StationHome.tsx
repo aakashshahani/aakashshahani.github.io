@@ -17,7 +17,7 @@ import { FIR } from './street'
 import { mapSvg } from './map'
 import { newYork } from './city/meter'
 import type { Moment } from './city/hand'
-import { Caption, Desk, Directory, Finish, Hello, Flood, Menu, Pad, Passage, RaceCard, Screen, Shop, Splats, Stall, Table, type Fortune } from './Panels'
+import { Caption, Desk, Directory, Finish, Hello, Flood, Menu, Pad, Papers, Passage, RaceCard, Screen, Shop, Splats, Stall, Table, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
@@ -569,23 +569,25 @@ export default function StationHome() {
     setTide(m); setFlying(false); setDriving(false)
   }, [])
   /** Up close to the card table or the truck, and back. */
-  const [close, setClose] = useState<'' | 'table' | 'truck'>('')
+  const [close, setClose] = useState<'' | 'table' | 'truck' | 'papers'>('')
   const [move, setMove] = useState<Moment | null>(null)
   const [grain, setGrain] = useState(1)
-  const lean = useCallback(async (to: '' | 'table' | 'truck') => {
+  const lean = useCallback(async (to: '' | 'table' | 'truck' | 'papers') => {
     const w = world.current, f = w?.far; if (!w || !f?.city) return
     const { man } = w, { table, truck } = f.city
     sound.tap(); setClose(to); setGrain(1); setFlying(false); setDriving(false)
     if (!to) { f.aloft(null, 1.6); return }
+    if (to === 'papers') return // he stays where he is, in front of the wall
     if (to === 'truck') { f.aloft((t) => truck.shot(t, man.orbit, man.tilt), 2.4); return }
     await table.open().catch(() => {})
     if (!table.hands.length) { setClose(''); return }
     table.onMoment = setMove; if (table.hand < 0) table.deal(1)
     table.playing = true; f.aloft(() => table.shot(man.orbit, man.tilt), 1.8)
   }, [])
+  useEffect(() => { if (shop !== 'scholarlens') setClose((c) => (c === 'papers' ? '' : c)) }, [shop]) // he walked away from it
   const deed: Record<string, [string, () => void]> = {
     highwater: ['Raise the harbour', () => { sound.tap(); raise(0) }], pokersim: ['Watch a hand', () => void lean('table')], splatforge: ['See the splats', () => void lean('truck')],
-    urbanflow: ['Drive a taxi', () => void drive()], tickforge: ['Go to the trading floor', () => void travel('floor')],
+    urbanflow: ['Drive a taxi', () => void drive()], tickforge: ['Go to the trading floor', () => void travel('floor')], scholarlens: ['Compare two findings', () => void lean('papers')],
   }
 
   useEffect(() => { if (stage === 'city' && STATIONS.some((s) => s.id === shop) && tide < 0 && !close) setWalls((l) => (l.includes(shop) ? l : [...l, shop])) }, [stage, shop, tide, close])
@@ -1645,6 +1647,7 @@ export default function StationHome() {
       {stage === 'city' && shop && tide < 0 && !close && <Shop key={shop} id={shop} act={driving ? undefined : deed[shop]?.[0]} onAct={deed[shop]?.[1]} />}
       {stage === 'city' && tide >= 0 && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
       {stage === 'city' && close === 'table' && <Table m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}
+      {stage === 'city' && close === 'papers' && <Papers onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} className={walls.includes(s.id) ? 'seen' : undefined} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}

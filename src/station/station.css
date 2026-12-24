@@ -312,6 +312,11 @@
 .st-shop .go button { padding: 0; border: 0; background: none !important; color: var(--lamp, #ffc15a) !important; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* the sea, raised by hand */
 .st-flood h2 { font-size: 44px; font-variant-numeric: tabular-nums; } .st-flood h2 small { font-size: 18px; font-weight: 500; }
+.st-papers { width: min(520px, calc(100vw - 32px)); }
+.st-papers blockquote { margin: 12px 0 0; padding: 10px 14px; background: rgb(255 255 255 / .08); border-radius: 4px; font-size: 17px; line-height: 1.38; }
+.st-papers .pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.st-papers .pick button { padding: 10px 14px 11px; border: 0; border-radius: 4px; background: var(--lamp, #ffc15a) !important; color: #14161c !important; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.st-papers .pick button:hover { filter: brightness(1.1); }
 .st-shop .note { font-size: 15px; color: #cfd6e2; }
 .st-flood input { appearance: none; width: 100%; height: 34px; margin: 8px 0 2px; background: linear-gradient(90deg, #5fb4ff var(--at), #39465f var(--at)) center / 100% 8px no-repeat; cursor: pointer; }
 .st-flood input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; border: 4px solid #5fb4ff; border-radius: 50%; background: #fff; }
@@ -381,3 +386,25 @@
 /* while he drives or flies by thumb: the card between the two pairs of buttons, and upright there is no room for the meter */
 @media (max-height: 519px) { .st[data-stage='city']:has(.st-pad) .st-shop { left: 184px; bottom: 30px; width: min(400px, calc(100vw - 368px)); } }
 @media (max-width: 819px) and (min-height: 520px) { .st:has(.st-pad) .st-fare { display: none; } }
+
+/* the front page on a phone: projects in two rows, the one-page list under them, then the picture */
+.st-shop.st-peek img { max-width: none; }
+.st-papers .fig b { margin: 0; }
+@media (max-width: 819px) {
+  .st:has(.st-front) .st-quick { top: 166px; left: 16px; right: auto; }
+  .st:has(.st-front) .st-keys { display: none; }
+  .st:has(.st-front) .st-go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .st:has(.st-front) .st-go button { white-space: nowrap; height: 48px; padding: 0 8px; font-size: 16px !important; }
+  .st:has(.st-front) .st-who { bottom: 150px; }
+  .st:has(.st-peek) .st-go, .st:has(.st-peek) .st-quick { visibility: hidden; }
+  .st-shop.st-peek { bottom: 26px; }
+  .st[data-stage='city'] .st-shop.st-papers:not(.st-done) { bottom: 56px; }
+}
+@media (max-height: 519px) {
+  .st:has(.st-front) .st-quick { top: 122px; }
+  .st:has(.st-front) .st-keys { display: none; }
+  .st:has(.st-peek) :is(.st-go, .st-quick) { visibility: hidden; }
+  .st-shop.st-peek { top: 122px; bottom: auto; padding: 12px 18px; }
+  .st-shop.st-peek img { display: none; }
+}
+@media (max-height: 660px) { .st-shop.st-peek img { display: none; } }
