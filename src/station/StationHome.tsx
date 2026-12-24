@@ -198,6 +198,7 @@ export default function StationHome() {
   /** beside the friends, and the photo taken with them */
   const [pals, setPals] = useState(false)
   const [photo, setPhoto] = useState('')
+  const postcard = useRef<() => void>(() => {})
   const snap = useRef(async () => {})
   /** which button was pressed before there was anything to walk into */
   const [asked, setAsked] = useState('')
@@ -819,6 +820,22 @@ export default function StationHome() {
         q.treat = () => { const line = TREAT[i ? 'pal-best' : 'pal-finally'], turn = thanked++; setTimeout(() => { if (stageNow.current === 'harbour') say(line, q.who.move.pos) }, Math.max(0, speaker ? until : 0) * 1000 + turn * 4100 + 250) }
       })
     }
+    /** Whatever is on the screen now, as a print with a white border. */
+    const develop = () => {
+      e.render() // the picture has to be read before the browser clears it
+      const from = e.canvas, h = from.height, wide = Math.min(from.width, h * 1.5)
+      const c = document.createElement('canvas'), W = 1500, H = 1000, M = 40
+      c.width = W + M * 2; c.height = H + M * 2 + 90
+      const g = c.getContext('2d')!
+      g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, c.width, c.height)
+      g.drawImage(from, (from.width - wide) / 2, (h - wide / 1.5) / 2, wide, wide / 1.5, M, M, W, H)
+      g.fillStyle = '#1b1e24'; g.textBaseline = 'middle'
+      g.font = '700 46px "StationSong", serif'; g.fillText('香港', M + 4, H + M * 2 + 26)
+      g.font = '500 34px "StationSans", sans-serif'; g.fillText('Hong Kong', M + 112, H + M * 2 + 28)
+      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28)
+      setPhoto(c.toDataURL('image/jpeg', 0.92))
+    }
+    postcard.current = () => { if (!['ferry', 'peak', 'dawn'].includes(stageNow.current)) return; sound.shutter(); develop() }
     /** The three of them at the railing with the city behind; he looks at the view, as ever. */
     snap.current = async () => {
       const w = world.current, pals = w?.out?.all.filter((q) => q.friend)
@@ -845,19 +862,8 @@ export default function StationHome() {
       sound.shutter()
       const lit = [...new Set(pals.flatMap((q) => q.who.mats))], was = lit.map((m) => m.envMapIntensity)
       for (const m of lit) m.envMapIntensity *= 1.9 // the flash
-      e.render() // the picture has to be read before the browser clears it
+      develop()
       lit.forEach((m, i) => { m.envMapIntensity = was[i] })
-      const from = e.canvas, h = from.height, wide = Math.min(from.width, h * 1.5)
-      const c = document.createElement('canvas'), W = 1500, H = 1000, M = 40
-      c.width = W + M * 2; c.height = H + M * 2 + 90
-      const g = c.getContext('2d')!
-      g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, c.width, c.height)
-      g.drawImage(from, (from.width - wide) / 2, (h - wide / 1.5) / 2, wide, wide / 1.5, M, M, W, H)
-      g.fillStyle = '#1b1e24'; g.textBaseline = 'middle'
-      g.font = '700 46px "StationSong", serif'; g.fillText('香港', M + 4, H + M * 2 + 26)
-      g.font = '500 34px "StationSans", sans-serif'; g.fillText('Hong Kong', M + 112, H + M * 2 + 28)
-      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28)
-      setPhoto(c.toDataURL('image/jpeg', 0.92))
       await wait(0.5)
       pals.forEach((q) => { q.lens = undefined })
       e.pose(() => w.man.shot())
@@ -1395,7 +1401,7 @@ export default function StationHome() {
       {stage === 'ferry' && tale >= 0 && <Passage n={tale} />}
       {stage === 'tour' && line && <p className="st-tale" key={line[0]}><b>{line[0]}</b>{line[1]}</p>}
       {stage === 'tour' && <button className="st-skip" onClick={() => { touring.current = false }}>Stop the tour</button>}
-      {stage === 'ferry' && <button className="st-skip" onClick={() => void travel('night')}>Go ashore</button>}
+      {stage === 'ferry' && !photo && <div className="st-acts"><button onClick={() => postcard.current()}>Take a photo</button><button onClick={() => void travel('night')}>Go ashore</button></div>}
       {stage === 'night' && shop && <Shop key={shop} id={shop} />}
       {stage === 'night' && (
         <div className="st-acts">
@@ -1418,7 +1424,7 @@ export default function StationHome() {
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
       {stage === 'races' && <div className="st-acts"><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'dawn' && onTop && <Hello />}
-      {stage === 'dawn' && <div className="st-acts"><button onClick={() => void toHall()}>Cable car to the station</button></div>}
+      {stage === 'dawn' && !photo && <div className="st-acts"><button onClick={() => postcard.current()}>Take a photo</button><button onClick={() => void toHall()}>Cable car to the station</button></div>}
       {stage === 'court' && aiming && <div className="st-meter" ref={meter} aria-hidden><i /><b /></div>}
       {stage === 'court' && (
         <div className="st-acts">
@@ -1427,8 +1433,9 @@ export default function StationHome() {
         </div>
       )}
       {stage === 'moving' && riding && <button className="st-skip" onClick={() => { hurry = 40 }}>Skip the tram</button>}
-      {stage === 'peak' && (
+      {stage === 'peak' && !photo && (
         <div className="st-acts">
+          {!scope && <button onClick={() => postcard.current()}>Take a photo</button>}
           {!scope && <button onClick={() => void travel('night')}>Back down to the street</button>}
           {(scoped || scope) && <button className="main" onClick={() => peer(!scope)}>{scope ? 'Step back' : 'Look through the binoculars'}</button>}
         </div>
@@ -1478,7 +1485,7 @@ export default function StationHome() {
       {pals && !(van && !treated) && !photo && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current()}>Take a photo together</button>}
       {photo && (
         <div className="st-photo" role="dialog" aria-label="Your photo" onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setPhoto('') } }}>
-          <img src={photo} alt="He looks out at the harbour at night; his two friends either side of him wave at the camera" />
+          <img src={photo} alt={stage === 'dawn' ? 'He stands below the Big Buddha at sunrise' : stage === 'peak' ? 'He looks down on Hong Kong at night from the Peak' : stage === 'ferry' ? 'He looks out at the harbour from the deck of a ferry' : 'He looks out at the harbour at night; his two friends either side of him wave at the camera'} />
           <div><a href={photo} download="hong-kong.jpg">Save the photo</a><button autoFocus onClick={() => setPhoto('')}>Close</button></div>
         </div>
       )}
