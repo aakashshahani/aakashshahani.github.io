@@ -13,6 +13,7 @@ import { hang, type Hook } from './city/neon'
 import { Boats } from './city/boats'
 import { Shows } from './city/shows'
 import { Chart } from './city/chart'
+import type { Strollers } from './city/strollers'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
@@ -155,7 +156,7 @@ export class City {
     for (let a = 0; a < 6.28; a += 0.785) if (this.paved(x + Math.cos(a) * 2.4, z + Math.sin(a) * 2.4)) return true
     return false
   }
-  private paved(x: number, z: number) {
+  paved(x: number, z: number) {
     const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4)
     return i >= 0 && i < MASK.w * 4 && j >= 0 && j < MASK.d * 4 && this.lanes[j * MASK.w * 4 + i] > 110
   }
@@ -339,6 +340,8 @@ export class City {
     return { p: [V.x, V.y + tilt * 30, V.z], t: W.toArray(), fov: 56 }
   }
   still = false
+  /** whoever else is about in the streets */
+  others: Strollers | null = null
   /** whom to light */
   who: THREE.Vector3 | null = null
   /** The mirror lies on whatever ground he is walking on, and the streets are damp by night. */
@@ -346,5 +349,5 @@ export class City {
     this.e.level = shine.uLevel.value = Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
     shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
   }
-  step(dt: number) { this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
+  step(dt: number) { this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position); if (this.others) { this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.who) } }
 }

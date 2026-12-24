@@ -1,0 +1,182 @@
+import * as THREE from 'three'
+import type { Crowd, Person } from '../people'
+
+/** Everybody else in the streets. The passengers from the train again, but walking: each body's steps are written
+ * down once, bone by bone, as a picture, and the graphics card then moves as many of them as there are, each with a
+ * pace, a phase and clothes of its own. Where they go is a net of straight lines laid over whatever can be walked on. */
+
+const FRAMES = 64, FAR = 175
+const DYES: [number, number, number, number][] = [[1, 1, 1, 0], [0.62, 0.8, 1, 2.2], [1, 0.74, 0.56, -1.9], [0.62, 0.86, 0.7, 0.9], [0.9, 0.9, 0.95, 0], [0.8, 0.7, 0.75, 3.0]]
+
+export interface Town { free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
+interface Kind { bones: THREE.DataTexture; meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; clear: THREE.InstancedBufferAttribute; stride: number; size: number }
+interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; dye: number; to: number; from: number; side: number; shy: number; clear: number; tall: number }
+
+/** One pair of steps of this body, as a picture: a row for each moment, three dots for each bone. */
+function steps(p: Person, pace: number) {
+  let rig: THREE.SkinnedMesh | null = null
+  p.root.traverse((o) => { if (!rig && o instanceof THREE.SkinnedMesh) rig = o })
+  const mesh = rig as unknown as THREE.SkinnedMesh, sk = mesh.skeleton, n = sk.bones.length, data = new Float32Array(n * 3 * FRAMES * 4), m = p.move
+  m.pos.set(0, 0, 0); m.heading = 0; m.speed = pace; p.size = 1; p.root.scale.setScalar(1)
+  for (let i = 0; i < 90; i++) m.animate(1 / 60)
+  let was = m.stride
+  for (let i = 0; i < 2000 && m.stride >= was - 0.5; i++) { was = m.stride; m.animate(0.002) } // to the start of a pair
+  let time = 0, k = 0
+  was = m.stride
+  const B = new THREE.Matrix4()
+  while (k < FRAMES && time < 4) {
+    if (m.stride >= k / FRAMES || m.stride < was - 0.5) {
+      p.place(); p.root.updateMatrixWorld(true)
+      sk.bones.forEach((b, j) => { const e = B.multiplyMatrices(b.matrixWorld, sk.boneInverses[j]).elements, o = (k * n + j) * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[o + r * 4 + c] = e[c * 4 + r] })
+      k++
+      if (m.stride >= k / FRAMES) continue
+    }
+    was = m.stride; m.animate(0.002); time += 0.002
+  }
+  const t = new THREE.DataTexture(data, n * 3, FRAMES, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true
+  return { t, stride: (pace * time * FRAMES) / (FRAMES - 1) }
+}
+
+const SKIN = `
+  attribute vec4 skinIndex, skinWeight, aDye; attribute float aStep, aClear; uniform highp sampler2D uBones; uniform mat4 uBind; flat varying vec4 dye; flat varying float clear;
+  mat4 bone_( float i, int f ) { int x = int( i + 0.5 ) * 3; vec4 a = texelFetch( uBones, ivec2( x, f ), 0 ), b = texelFetch( uBones, ivec2( x + 1, f ), 0 ), c = texelFetch( uBones, ivec2( x + 2, f ), 0 ); return transpose( mat4( a, b, c, vec4( 0.0, 0.0, 0.0, 1.0 ) ) ); }
+  mat4 skin_() { int f = int( aStep ); return ( bone_( skinIndex.x, f ) * skinWeight.x + bone_( skinIndex.y, f ) * skinWeight.y + bone_( skinIndex.z, f ) * skinWeight.z + bone_( skinIndex.w, f ) * skinWeight.w ) * uBind; }
+`
+
+export class Strollers {
+  root = new THREE.Group()
+  mats: THREE.MeshStandardMaterial[] = []
+  private kinds: Kind[] = []
+  private all: Stroller[] = []
+  private nodes: [number, number][] = []
+  private ways: number[][] = []
+  private pool: number[] = []
+  private town: Town
+  private shadow: THREE.InstancedMesh
+  private seed = 5
+  /** nobody walks through a flood */
+  away = false
+
+  constructor(crowd: Crowd, town: Town, count: number, box: [number, number, number, number]) {
+    this.town = town
+    for (let i = 0; i < 8; i++) this.kinds.push(this.kind(crowd.people[i].twin(0), Math.ceil(count / 8)))
+    this.net(box)
+    const room = this.ways.map((w, i) => (w.length ? i : -1)).filter((i) => i >= 0)
+    for (let i = 0; i < count && room.length; i++) {
+      const from = room[Math.floor(this.r() * room.length)], to = this.ways[from][Math.floor(this.r() * this.ways[from].length)], k = this.r(), a = this.nodes[from], b = this.nodes[to]
+      this.all.push({ kind: i % 8, x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, y: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), pace: 1.12 + this.r() * 0.36, phase: this.r(), dye: Math.floor(this.r() * DYES.length), to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: 0.95 + this.r() * 0.09 })
+    }
+    for (const s of this.all) s.y = town.level(s.x, s.z)
+    this.shadow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+      vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 p; void main() { gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.62 * exp( -dot( p, p ) / 0.055 ) * smoothstep( 0.55, 0.35, length( p ) ) ); }' }), Math.max(1, count))
+    this.shadow.frustumCulled = false; this.shadow.renderOrder = 2; this.root.add(this.shadow)
+  }
+  private r() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647 }
+
+  private kind(p: Person, most: number): Kind {
+    const pace = 1.3, { t, stride } = steps(p, pace), k: Kind = { bones: t, meshes: [], stride, size: 1, step: new THREE.InstancedBufferAttribute(new Float32Array(most), 1), dye: new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), clear: new THREE.InstancedBufferAttribute(new Float32Array(most), 1) }
+    p.root.traverse((o) => {
+      if (!(o instanceof THREE.SkinnedMesh)) return
+      const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(o.geometry.attributes)) g.setAttribute(n, a as THREE.BufferAttribute)
+      g.setIndex(o.geometry.index); g.setAttribute('aStep', k.step); g.setAttribute('aDye', k.dye); g.setAttribute('aClear', k.clear)
+      const src = o.material as THREE.MeshStandardMaterial, m = src.clone() as THREE.MeshStandardMaterial, before = src.onBeforeCompile, bind = o.bindMatrix.clone()
+      m.userData = src.userData
+      m.onBeforeCompile = (s, r) => {
+        before.call(src, s, r)
+        delete s.uniforms.dye; delete s.uniforms.clear
+        s.uniforms.uBones = { value: t }; s.uniforms.uBind = { value: bind }
+        s.vertexShader = SKIN + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n mat4 sk_ = skin_(); dye = aDye; clear = aClear; objectNormal = mat3( sk_ ) * objectNormal;').replace('#include <project_vertex>', 'transformed = ( sk_ * vec4( transformed, 1.0 ) ).xyz;\n#include <project_vertex>')
+        s.fragmentShader = s.fragmentShader.replace('uniform float clear, head', 'flat varying float clear; uniform float head').replace('uniform vec4 dye;', 'flat varying vec4 dye;')
+      }
+      m.customProgramCacheKey = () => 'stroll'
+      const im = new THREE.InstancedMesh(g, m, most); im.frustumCulled = false; im.count = 0
+      k.meshes.push(im); this.mats.push(m); this.root.add(im)
+    })
+    return k
+  }
+
+  /** Corners a few metres apart on open pavement, joined wherever the way between two is clear. */
+  private net([x0, x1, z0, z1]: [number, number, number, number]) {
+    const { free, level } = this.town, S = 7, at = new Map<string, number>()
+    const room = (x: number, z: number, by = 0.6) => { if (!free(x, z) || level(x, z) < 2.6) return false; for (let a = 0; a < 6.28; a += 0.785) if (!free(x + Math.cos(a) * by, z + Math.sin(a) * by)) return false; return true }
+    for (let i = 0; x0 + i * S < x1; i++) for (let j = 0; z0 + j * S < z1; j++) for (let k = 0; k < 12; k++) {
+      const x = x0 + (i + this.r()) * S, z = z0 + (j + this.r()) * S
+      if (room(x, z)) { at.set(`${i},${j}`, this.nodes.length); this.nodes.push([x, z]); break }
+    }
+    const clear = ([ax, az]: [number, number], [bx, bz]: [number, number]) => {
+      const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 0.5); let was = level(ax, az)
+      for (let q = 1; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, z = az + ((bz - az) * q) / n, y = level(x, z); if (Math.abs(y - was) > 0.3 || !room(x, z, 0.3)) return false; was = y }
+      return true
+    }
+    this.ways = this.nodes.map(() => [])
+    for (const [key, a] of at) { const [i, j] = key.split(',').map(Number); for (const [u, v] of [[1, 0], [0, 1], [1, 1], [1, -1], [2, 0], [0, 2]]) { const b = at.get(`${i + u},${j + v}`); if (b !== undefined && clear(this.nodes[a], this.nodes[b])) { this.ways[a].push(b); this.ways[b].push(a) } } }
+    // small islands of pavement are left empty: whoever stood there would only go to and fro
+    const seen = new Uint8Array(this.nodes.length)
+    for (let i = 0; i < seen.length; i++) { if (seen[i]) continue; const isle = [i]; seen[i] = 1; for (let q = 0; q < isle.length; q++) for (const b of this.ways[isle[q]]) if (!seen[b]) { seen[b] = 1; isle.push(b) } if (isle.length < 7) for (const q of isle) this.ways[q] = [] }
+    // most of them are on the pavements along the streets, by the shops
+    this.nodes.forEach(([x, z], i) => { if (!this.ways[i].length) return; let by = false; for (let a = 0; a < 6.28 && !by; a += 0.785) by = this.town.road(x + Math.cos(a) * 6, z + Math.sin(a) * 6); for (let k = by ? 5 : 1; k--;) this.pool.push(i) })
+  }
+  get size() { return [this.nodes.length, this.ways.filter((w) => w.length).length, this.all.length] }
+
+  private again(w: Stroller, eye: THREE.Vector3, fr: THREE.Frustum, ball: THREE.Sphere) {
+    for (let i = 0; i < 24; i++) {
+      const n = this.pool[Math.floor(this.r() * this.pool.length)]; if (n === undefined) return
+      const [x, z] = this.nodes[n], d = Math.hypot(x - eye.x, z - eye.z); if (d > 76 || d < 7 || (d > 45 && this.r() < 0.55)) continue
+      const y = this.town.level(x, z); if (Math.abs(y - eye.y) > 30) continue
+      ball.center.set(x, y + 0.9, z); const seen = fr.intersectsSphere(ball); if (seen && d < 38 && !this.fresh) continue
+      w.from = n; w.to = this.ways[n][Math.floor(this.r() * this.ways[n].length)]; const [bx, bz] = this.nodes[w.to]
+      w.x = x; w.z = z; w.y = y; w.heading = Math.atan2(bx - x, bz - z); w.clear = this.fresh ? 1 : 0; w.shy = 0; return
+    }
+  }
+  /** he has just been put somewhere else, so the street there is full from the first moment */
+  private fresh = true
+  private last = new THREE.Vector3(1e6, 0, 0)
+
+  private M = new THREE.Matrix4()
+  private q = new THREE.Quaternion()
+  private p = new THREE.Vector3()
+  private s = new THREE.Vector3()
+  private fr = new THREE.Frustum()
+  private ball = new THREE.Sphere(new THREE.Vector3(), 1.3)
+  step(dt: number, cam: THREE.PerspectiveCamera, him: THREE.Vector3 | null) {
+    const { M, q, p, s, fr, ball } = this, up = THREE.Object3D.DEFAULT_UP
+    fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+    this.fresh = this.last.distanceTo(cam.position) > 30; this.last.copy(cam.position)
+    const n = this.kinds.map(() => 0); let shadows = 0
+    for (const w of this.all) {
+      const k = this.kinds[w.kind]
+      { // the crowd stays where it is seen: whoever is far behind turns up again somewhere ahead
+        const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z)
+        if (d > 78) { ball.center.set(w.x, w.y + 0.9, w.z); if (d > 125 || !fr.intersectsSphere(ball)) this.again(w, cam.position, fr, ball) }
+      }
+      const b = this.nodes[w.to], a = this.nodes[w.from]
+      if (dt > 0) {
+        // along the line, a little to its left, and round him if he is in the way
+        const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, on = (w.x - a[0]) * ux + (w.z - a[1]) * uz
+        let shy = 0
+        if (him) { const hx = him.x - w.x, hz = him.z - w.z, near = Math.hypot(hx, hz), ahead = hx * ux + hz * uz; if (near < 2.6 && ahead > -0.4) shy = (hx * uz - hz * ux > 0 ? -1 : 1) * 0.8 * (1 - near / 2.6) }
+        w.shy += (shy - w.shy) * Math.min(1, dt * 4)
+        const off = Math.min(w.side, 0.5) + w.shy, t = Math.min(l, on + 1.6), gx = a[0] + ux * t + uz * off, gz = a[1] + uz * t - ux * off
+        const want = Math.atan2(gx - w.x, gz - w.z), turn = Math.atan2(Math.sin(want - w.heading), Math.cos(want - w.heading)); w.heading += THREE.MathUtils.clamp(turn, -2.4 * dt, 2.4 * dt)
+        const v = w.pace * (0.45 + 0.55 * Math.max(0, Math.cos(turn))) * dt
+        w.x += Math.sin(w.heading) * v; w.z += Math.cos(w.heading) * v; w.phase = (w.phase + v / (k.stride * w.tall)) % 1
+        w.y += (this.town.level(w.x, w.z) - w.y) * Math.min(1, dt * 12)
+        if (on > l - 1.3) { // on to the next corner, sooner straight ahead than back
+          const from = w.to, all = this.ways[from]; let best = w.from, most = -9
+          for (const c of all) { const m = this.nodes[c], cx = m[0] - b[0], cz = m[1] - b[1], score = (cx * ux + cz * uz) / (Math.hypot(cx, cz) || 1) + this.r() * 1.3 - (c === w.from ? 1.5 : 0); if (score > most) { most = score; best = c } }
+          w.from = from; w.to = best
+        }
+      }
+      const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z, (w.y + 1.4 - cam.position.y) * 1.0)
+      const to = this.away || d < 1.6 || d > FAR ? 0 : 1; w.clear += THREE.MathUtils.clamp(to - w.clear, -dt * 4, dt * 4)
+      ball.center.set(w.x, w.y + 0.9, w.z)
+      if (w.clear < 0.03 || !fr.intersectsSphere(ball)) continue
+      const i = n[w.kind]++
+      M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, w.heading), s.setScalar(w.tall)); for (const m of k.meshes) m.setMatrixAt(i, M)
+      k.step.setX(i, Math.floor(w.phase * FRAMES) % FRAMES); k.dye.setXYZW(i, ...DYES[w.dye]); k.clear.setX(i, w.clear)
+      if (w.clear > 0.9 && d < 90) { p.y += 0.02; this.shadow.setMatrixAt(shadows++, M.compose(p, q.identity(), s.setScalar(1))) }
+    }
+    this.kinds.forEach((k, i) => { for (const m of k.meshes) { m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = true } k.step.needsUpdate = k.dye.needsUpdate = k.clear.needsUpdate = true })
+    this.shadow.count = shadows; this.shadow.visible = shadows > 0; this.shadow.instanceMatrix.needsUpdate = true
+  }
+}
