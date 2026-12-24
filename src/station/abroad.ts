@@ -340,6 +340,7 @@ export class Abroad {
     m.root.add(await gallery(this.e.renderer, this.crowd, rail, { ...box, cheer: { value: 0 } }, `${NOISE} ${DAYLIGHT.replace('vec3 air(', 'vec3 mist(')} vec3 air( vec3 c, vec3 p ) { return mist( c * light( p, vec3( 0.0, 0.4, 0.92 ) ) * 1.3, p ); }`, true))
     // and a street full of people going somewhere. They are left out of the wet ground's mirror
     if (!this.calm) {
+      m.shells.onBang = () => sound.bang(true)
       const { Strollers } = await import('./city/strollers'), small = matchMedia('(hover: none) and (pointer: coarse)').matches
       m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190], () => this.e.rest())
       m.root.add(m.others.root); this.e.floor.push(m.others.root); people.mats.push(...m.others.mats)

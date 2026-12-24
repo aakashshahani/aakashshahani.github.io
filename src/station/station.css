@@ -349,3 +349,6 @@
 .st:has(.st-chart) .st-dial { left: calc(clamp(16px, 4vw, 56px) + 192px); }
 @media (max-width: 819px), (max-height: 519px) { .st-chart { display: none; } .st:has(.st-chart) .st-dial { left: clamp(16px, 4vw, 56px); } }
 @media (max-height: 519px) { .st[data-stage='city'] .st-acts { gap: 6px; } .st[data-stage='city'] .st-acts button { padding: 10px 11px; font-size: 14px; } }
+.st-walls button.seen { box-shadow: inset 0 -3px 0 var(--amber, #ffc15a); }
+.st-done { left: auto; right: clamp(16px, 4vw, 44px); top: 92px; bottom: auto; width: min(380px, calc(100vw - 32px)); }
+@media (max-width: 819px), (max-height: 519px) { .st-done { top: 72px; z-index: 22; } }

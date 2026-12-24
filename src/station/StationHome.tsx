@@ -17,7 +17,7 @@ import { FIR } from './street'
 import { mapSvg } from './map'
 import { newYork } from './city/meter'
 import type { Moment } from './city/hand'
-import { Caption, Desk, Directory, Hello, Flood, Menu, Pad, Passage, RaceCard, Screen, Shop, Splats, Stall, Table, type Fortune } from './Panels'
+import { Caption, Desk, Directory, Finish, Hello, Flood, Menu, Pad, Passage, RaceCard, Screen, Shop, Splats, Stall, Table, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
@@ -180,6 +180,9 @@ export default function StationHome() {
   const [hour, setHour] = useState('dusk') // out in the city
   const [driving, setDriving] = useState(false)
   const [flying, setFlying] = useState(false)
+  /** the walls in the city seen so far, and whether all of them just have been */
+  const [walls, setWalls] = useState<string[]>([])
+  const [done, setDone] = useState(false)
   const [tide, setTide] = useState(-1) // how far the sea is raised by hand; below nought, not at all
   const dial = useRef<HTMLElement>(null) // how fast
   const [stall, setStall] = useState('') // where he is standing in the market
@@ -567,7 +570,20 @@ export default function StationHome() {
     urbanflow: ['Drive a taxi', () => void drive()], tickforge: ['Go to the trading floor', () => void travel('floor')],
   }
 
-  useEffect(() => { if (stage !== 'city') { setDriving(false); setFlying(false); setTide(-1); setClose('') } }, [stage])
+  useEffect(() => { if (stage === 'city' && shop && tide < 0 && !close) setWalls((l) => (l.includes(shop) ? l : [...l, shop])) }, [stage, shop, tide, close])
+  useEffect(() => {
+    if (walls.length < STATIONS.length) return
+    const id = setTimeout(() => { const c = world.current?.far.city; if (!c) return; c.hour = 1; setHour('night'); if (!calm.current) c.shells.start(75); setDone(true) }, 2600) // time to look at the last one
+    return () => clearTimeout(id)
+  }, [walls])
+  /** To the railing by the water, facing the island. */
+  const watch = useCallback(async () => {
+    const w = world.current, c = w?.far.city; if (!w || !c) return
+    sound.tap(); setDone(false); setDriving(false); setFlying(false); setTide(-1); setClose('')
+    await cut(() => { w.far.unboard(); w.e.show('city'); w.man.put(-189.4, 169.5, -0.62, c.ground); w.e.pose(() => w.man.shot()) })
+    if (!calm.current) c.shells.start(75)
+  }, [cut])
+  useEffect(() => { if (stage !== 'city') { setDone(false); setDriving(false); setFlying(false); setTide(-1); setClose('') } }, [stage])
   // the meter in the taxi counts New York's pickups instead of money
   const fare = useRef<HTMLElement>(null)
   const [ny, setNy] = useState(newYork)
@@ -1584,8 +1600,9 @@ export default function StationHome() {
       {stage === 'city' && tide >= 0 && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
       {stage === 'city' && close === 'table' && <Table m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
-      {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
+      {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} className={walls.includes(s.id) ? 'seen' : undefined} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
+      {stage === 'city' && done && !close && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}
       {stage === 'city' && !close && <div className="st-chart" ref={chart} aria-hidden><canvas /><p /></div>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
       {flying && <p className="st-dial"><b ref={dial}>0</b> m up<span>W A S D to fly. Space climbs, Shift comes down.</span></p>}

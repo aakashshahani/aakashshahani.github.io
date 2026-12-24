@@ -215,6 +215,19 @@ export function Hello() {
   )
 }
 
+/** Every wall in the city seen: what to do next. */
+export function Finish({ onWatch, onClose }: { onWatch: () => void; onClose: () => void }) {
+  return (
+    <section className="st-shop st-done" aria-label="Get in touch" role="status">
+      <h2>That is all six</h2>
+      <p>{profile.availability}</p>
+      <p className="go"><a href={`mailto:${profile.email}`}>Email</a><Out href={resumes[0].file}>Resume</Out><Out href={profile.linkedin}>LinkedIn</Out><Out href={profile.github}>GitHub</Out></p>
+      <button className="act" onClick={onWatch}>Watch the fireworks</button>
+      <p className="go"><button onClick={onClose}>Close</button></p>
+    </section>
+  )
+}
+
 export function Passage({ n }: { n: number }) {
   const [what, where, when] = n < experience.length ? [experience[n].role, experience[n].org, experience[n].period] : [education.degree, education.school, education.period]
   return <p className="st-tale" key={n}><b>{what}</b>{where}<span>{when}</span></p>
