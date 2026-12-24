@@ -19,7 +19,7 @@ const STONE = 0, MARBLE = 1, GRASS = 2, PLAIN = 3, GLOW = 4
 const LAMPS = 3.8 // metres between the lamps set low in the balustrade
 const AZ = -0.62 // which way the sun comes up, from straight ahead
 
-const COMMON = `
+export const COMMON = `
   uniform float t, up; uniform vec3 S;
   float h1( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
   float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3.0 - 2.0 * f ); return mix( mix( h1( i ), h1( i + vec2( 1, 0 ) ), f.x ), mix( h1( i + vec2( 0, 1 ) ), h1( i + vec2( 1, 1 ) ), f.x ), f.y ); }
@@ -91,7 +91,7 @@ export class Dawn {
   up = 0
   /** he has reached the top */
   top = false
-  private box = { t: { value: 0 }, up: { value: 0 }, S: { value: new THREE.Vector3() } }
+  readonly box = { t: { value: 0 }, up: { value: 0 }, S: { value: new THREE.Vector3() } }
   private sun = new THREE.DirectionalLight('#ffb070', 0)
   private fill = new THREE.HemisphereLight('#b4b0b4', '#8a7468', 0.5)
   private cars: { o: THREE.Object3D; k: number }[] = []
@@ -105,7 +105,7 @@ export class Dawn {
 
   async build() {
     const statue = [model('body'), model('head')] // under way while the mountain goes up
-    const S = new Bag(), jobs = [() => this.stairs(S), () => this.altar(S), () => this.hill(S), () => this.solid(S), () => this.trees(), () => this.clouds(), () => this.peaks(), () => this.sky(), () => this.cable(), () => this.kites(), () => this.incense()]
+    const S = new Bag(), jobs = [() => this.stairs(S), () => this.altar(S), () => this.sticks(S), () => this.hill(S), () => this.solid(S), () => this.trees(), () => this.clouds(), () => this.peaks(), () => this.sky(), () => this.cable(), () => this.kites(), () => this.incense()]
     for (const j of jobs) { j(); await breath() }
     for (const g of await Promise.all(statue)) {
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: 'varying vec3 w; varying vec3 n; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: BRONZE }))
@@ -166,6 +166,18 @@ export class Dawn {
     g.push(new THREE.CylinderGeometry(9.3, 9.3, 1.0, 64).translate(0, SEAT[1] - 0.45, 0), new THREE.CylinderGeometry(8.6, 9.6, 1.4, 64).translate(0, base - 0.6, 0))
     for (const q of g) { const m = new THREE.Mesh(q.translate(0, -SEAT[1], 0), LOTUS(this.box)); m.position.set(...SEAT); this.petals.push(m) }
     this.gather()
+  }
+  /** Sticks of incense standing in the ash of both urns, a few of them as tall as a child. */
+  private sticks(B: Bag) {
+    for (const x of [-5.8, 5.8]) {
+      const top = TOP + 1.78, ash = hue('#8f8a82', 0.6)
+      for (let k = 0; k < 18; k++) { const p = (j: number): Three => [x + Math.sin((j / 18) * 6.2832) * 0.96, top, -20 + Math.cos((j / 18) * 6.2832) * 0.96]; B.quad(p(k), p(k + 1), [x, top + 0.05, -20], [x, top + 0.05, -20], [0, 1, 0], ash, PLAIN, 0, 0.6) }
+      for (let i = 0; i < 46; i++) {
+        const big = i < 5, a = this.r() * 6.2832, d = (big ? 0.35 : 0.8) * Math.sqrt(this.r()), l = big ? 1.0 + this.r() * 0.5 : 0.32 + this.r() * 0.3, w = big ? 0.028 : 0.006, at: Three = [x + Math.sin(a) * d, top, -20 + Math.cos(a) * d], lean = (this.r() - 0.5) * 0.16, end: Three = [at[0] + lean * l, top + l, at[2] + (this.r() - 0.5) * 0.16 * l]
+        const foot: Three = [at[0] + (end[0] - at[0]) * 0.3, top + l * 0.3, at[2] + (end[2] - at[2]) * 0.3]
+        B.rod(at, foot, w * 0.8, hue('#b01c1c', 0.8), 6, PLAIN, 0, w * 0.8, 0.8); B.rod(foot, end, w, hue(big ? '#d8a23a' : '#b98a4c', 0.8), 6, PLAIN, 0, w, 0.8); B.rod(end, [end[0], end[1] + w * 1.6 + 0.008, end[2]], w * 1.02, [5, 1.1, 0.25], 6, GLOW, 0, w * 0.6, 0.8)
+      }
+    }
   }
   private petals: THREE.Mesh[] = []
   private gather() {
@@ -276,7 +288,7 @@ export class Dawn {
   /** Two bronze burners on the terrace, and the smoke going up from them. */
   private incense() {
     const pos: number[] = [], nor: number[] = []
-    for (const x of [-5.8, 5.8]) for (const g of [new THREE.LatheGeometry([[0.05, 0.75], [0.7, 0.8], [1.05, 1.1], [1.12, 1.45], [0.98, 1.72], [1.16, 1.8], [1.16, 1.9], [0.95, 1.9], [0.9, 1.6], [0.05, 1.55]].map(([a, b]) => new THREE.Vector2(a, b)), 36), ...[0.5, 2.6, 4.7].map((a) => new THREE.CylinderGeometry(0.14, 0.2, 1.0, 10).translate(Math.sin(a) * 0.68, 0.5, Math.cos(a) * 0.68)), ...[-1, 1].map((s) => new THREE.TorusGeometry(0.26, 0.06, 8, 18).rotateY(Math.PI / 2).translate(s * 1.12, 2.08, 0)), new THREE.BoxGeometry(2.6, 0.3, 2.6).translate(0, 0.0, 0)]) {
+    for (const x of [-5.8, 5.8]) for (const g of [new THREE.LatheGeometry([...new THREE.SplineCurve([[0.05, 0.75], [0.45, 0.765], [0.82, 0.88], [1.05, 1.12], [1.11, 1.36], [1.04, 1.58], [0.98, 1.71]].map(([a, b]) => new THREE.Vector2(a, b))).getPoints(22), ...[[1.03, 1.77], [1.14, 1.80], [1.17, 1.85], [1.15, 1.90], [0.97, 1.90], [0.93, 1.85], [0.9, 1.6], [0.05, 1.55]].map(([a, b]) => new THREE.Vector2(a, b))], 64), ...[0.5, 2.6, 4.7].map((a) => new THREE.CylinderGeometry(0.14, 0.2, 1.0, 20).translate(Math.sin(a) * 0.68, 0.5, Math.cos(a) * 0.68)), ...[-1, 1].map((s) => new THREE.TorusGeometry(0.26, 0.055, 12, 36).rotateY(Math.PI / 2).translate(s * 1.12, 2.08, 0)), new THREE.BoxGeometry(2.6, 0.3, 2.6).translate(0, 0.0, 0)]) {
       const q = (g.index ? g.toNonIndexed() : g).translate(x, TOP, -20); pos.push(...(q.getAttribute('position').array as Float32Array)); nor.push(...(q.getAttribute('normal').array as Float32Array))
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); this.put(new THREE.Mesh(g, LOTUS(this.box)))
