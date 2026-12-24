@@ -4,6 +4,7 @@ import type { Ground } from './people'
 import { Blocks } from './city/blocks'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { Cars } from './city/cars'
+import { Shows } from './city/shows'
 import { lampPosts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
@@ -62,6 +63,7 @@ export class City {
   floor: Pavement
   plants!: Plants
   cars!: Cars
+  shows = new Shows()
   north: Blocks
   start = { x: -168, z: 146, heading: Math.PI }
   ground: Ground
@@ -139,7 +141,7 @@ export class City {
     sky.uTall.value = tall; sky.uLamp.value = lamp
     await this.floor.build(tiles, height, mask, quay, (x, z) => this.level(x, z))
     this.e.floor.push(...this.floor.meshes)
-    const all: Plant[] = (trees as number[][]).filter(([x, z, , h, r]) => h > 2.4 && this.level(x, z) > 1.7 && !(x > -186 && x < -118 && z > 98 && z < 168 && r < 3)).map(([x, z, , h, r]) => ({ x, z, y: this.level(x, z), h, r, palm: r < 2.1 && h > 5 && h / r > 3.4 }))
+    const all: Plant[] = (trees as number[][]).filter(([x, z, , h, r]) => h > 2.4 && this.level(x, z) > 1.7 && !(x > -186 && x < -118 && z > 98 && z < 168 && r < 3)).map(([x, z, , h, r]) => ({ x, z, y: this.level(x, z), h: x > -190 && x < -85 && z > 78 && z < 168 ? Math.min(h, 5.6) : x > -190 && x < -70 && z > 4 && z < 45 ? Math.min(h, 5) : h, r, palm: r < 2.1 && h > 5 && h / r > 3.4 }))
     // the palm avenue either side of the long pools by the clock tower
     for (const [ax, az, bx, bz] of [[-178.6, 109, -130.3, 151.8], [-173, 104.5, -121.5, 149.5], [-181, 123.5, -141, 164]]) {
       const n = Math.round(Math.hypot(bx - ax, bz - az) / 5)
@@ -160,7 +162,7 @@ export class City {
         const x = a.getX(i), z = a.getZ(i); let h = 0
         for (const [tx, tz, th] of tops) { const d = Math.hypot(x - tx, z - tz); h = Math.max(h, th * Math.exp(-((d / (700 + th * 1.1)) ** 1.5))) }
         const spur = Math.abs(noise(x / 420, z / 420) - 0.5) * 2, fine = Math.abs(noise(x / 150 + 7, z / 150) - 0.5) * 2
-        a.setY(i, h * (1.04 - 0.30 * spur - 0.13 * fine) - 12)
+        a.setY(i, Math.max(h * (1.04 - 0.30 * spur - 0.13 * fine) - 12, z0 > 0 ? (z > 1720 ? 7 + 22 * fine : -20) : z < -4500 ? 8 + 14 * fine : -20))
       }
       p.computeVertexNormals()
       const m = new THREE.Mesh(p, new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: 'varying vec3 w, n; void main() { w = position; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w, n; ${NOISE} ${DAYLIGHT}
@@ -179,14 +181,16 @@ export class City {
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, uMirror: this.e.mirrorTex }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
     sea.position.y = SEA; this.e.floor.push(sea)
     this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root)
+    this.shows.build((x, z) => this.near(x, z))
     this.cars = await Cars.make((x, z) => this.level(x, z))
     this.root.add(this.isle.root, this.north.root, this.cars.root)
     const all = [this.blocks, this.isle, this.north]
     await Promise.all(all.map((b) => b.open()))
     await Promise.all(all.map((b) => b.outline()))
   }
-  /** 0 is just before sunset, 1 is night */
-  dusk(k: number) { sky.uDusk.value = k }
+  /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
+  hour = 0.45
+  dusk(k: number) { this.hour = sky.uDusk.value = k }
   /** is this spot in the sun? The same walk towards it as the shaders make */
   private sunlit(x: number, y: number, z: number) {
     const s = sky.uSun.value; let k = 1
@@ -204,7 +208,15 @@ export class City {
     for (const [x, y, z, tall] of this.posts) { const d = Math.hypot(x - p.x, z - p.z); if (d < best) { best = d; this.lamp.position.set(x, y + (tall ? 4.1 : 9.2), z) } }
     this.lamp.intensity = night * 30; this.lamp.distance = 22
   }
+  /** the project whose show he is standing in front of */
+  get sight() { const p = this.who; return p ? this.shows.sights.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 9) ?? null : null }
+  still = false
   /** whom to light */
   who: THREE.Vector3 | null = null
-  step(dt: number) { if (this.who) this.lit(this.who, dt); sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.cars.step(Math.min(dt, 0.1), this.who); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
+  /** The mirror lies on whatever ground he is walking on, and the streets are damp by night. */
+  private damp(p: THREE.Vector3) {
+    this.e.level = shine.uLevel.value = this.level(p.x, p.z)
+    shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
+  }
+  step(dt: number) { const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(Math.min(dt, 0.1), this.who); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
 }

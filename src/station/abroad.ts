@@ -4,6 +4,7 @@ import type { Engine } from './engine'
 import { shows } from './extras'
 import type { Harbour } from './harbour'
 import type { Room } from './materials'
+import { sky } from './city/light'
 import { Passers, type Crowd, type Ground, type Stop, type Walker } from './people'
 import type { Peak } from './peak'
 import type { Night } from './night'
@@ -510,7 +511,12 @@ export class Abroad {
       this.stall = man.pos.x > 0.4 ? 'bun' : ''
       sound.bazaar(true, 0)
     }
-    else if (r === 'city') this.city.step(dt)
+    else if (r === 'city') {
+      this.city.step(dt)
+      // the nearest car, on whichever side of the camera it is
+      const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
+      sound.passing(a && { x: (a.c.x - cam.position.x) * m[0] + (a.c.z - cam.position.z) * m[2], speed: a.c.v, distance: a.d }, 0)
+      const s = this.city.sight; this.shop = s?.id ?? ''; this.man.watch = s && sky.uDusk.value > 0.12 ? s : null }
     else if (r === 'floor') { this.floor.step(dt); sound.bazaar(true, 0) }
     else if (r === 'market') {
       this.market.step(dt, cam)

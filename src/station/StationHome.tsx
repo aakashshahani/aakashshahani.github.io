@@ -173,6 +173,7 @@ export default function StationHome() {
   const [late, setLate] = useState('')
   /** what the places further off show on the page */
   const [shop, setShop] = useState('')
+  const [hour, setHour] = useState('dusk') // out in the city
   const [stall, setStall] = useState('') // where he is standing in the market
   const [stick, setStick] = useState<Fortune | null>(null)
   const shaking = useRef(false)
@@ -258,8 +259,8 @@ export default function StationHome() {
   /** What is heard of wherever we are now, and nothing of anywhere else. */
   const ambience = () => {
     const r = world.current?.e.room_ ?? ''
-    sound.harbour(r === 'harbour' || r === 'ferry')
-    sound.street(r === 'night')
+    sound.harbour(r === 'harbour' || r === 'ferry' || r === 'city')
+    sound.street(r === 'night' || r === 'city')
     sound.hill(['peak', 'court', 'dawn'].includes(r))
     if (!['market', 'races', 'cafe', 'floor'].includes(r)) sound.field(false) // those see to it themselves, as he moves
   }
@@ -401,7 +402,7 @@ export default function StationHome() {
     const t = setTimeout(async () => {
       // at the map, where the picture hardly moves, the rest of the city as well: whichever is picked is then there at once
       const here = WORLDS[world.current?.plat?.station.id ?? '']?.far
-      const all: Far[] = stage === 'map' ? ['night', 'market', 'races', 'peak', 'dawn', 'cafe', 'court', 'ferry', 'floor'] : here ? [here, 'night'] : ['night']
+      const all: Far[] = stage === 'map' ? ['city', 'night', 'market', 'races', 'peak', 'dawn', 'cafe', 'court', 'ferry', 'floor'] : here ? [here, 'night'] : ['night']
       for (const r of all) { if (off) return; await world.current?.far?.raise(r).catch(() => {}) }
     }, stage === 'map' ? 1200 : 3500)
     return () => { off = true; clearTimeout(t) }
@@ -481,6 +482,7 @@ export default function StationHome() {
     if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'market') { sound.bazaar(true); void w.man.walk(from === 'court' ? [[5.6, 0.9]] : [[-15.6, 0.3]], 1.35) }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [1.5, -0.3]], 1.3) }
+    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.hour === 1 ? 'night' : 'dusk'); void w.man.walk([[-166.5, 151]], 1.35) }
     if (where === 'floor') void w.man.walk([[0, 6.05]], 1.45)
     if (where === 'races') { race(); void w.man.walk([[1.3, -1.7]], 1.5) }
     if (where === 'dawn') { sound.hill(true); void w.man.walk([[0.4, 22.6]], 1.35) }
@@ -1454,6 +1456,9 @@ export default function StationHome() {
       )}
       {stage === 'cafe' && stall === COUNTER.id && <Menu />}
       {stage === 'cafe' && <div className="st-acts"><button onClick={() => void travel('night')}>Neon street</button><button onClick={() => void travel('market')}>Night market</button>{stall === COUNTER.id && <button className="main" onClick={() => ask(COUNTER.id)}>{COUNTER.act}</button>}</div>}
+      {stage === 'city' && shop && <Shop key={shop} id={shop} />}
+      {stage === 'city' && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
+      {stage === 'city' && <div className="st-acts"><button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'floor' && <Desk market={pitMarket} onDeal={(sell) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }} />}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
@@ -1513,6 +1518,7 @@ export default function StationHome() {
       )}
       {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
         <div className="st-go">
+          {stage === 'harbour' && <button className="map" onClick={() => void travel('city')}>Walk into the city</button>}
           {stage === 'harbour' && <button className="map" onClick={() => void travel('ferry')}>Take the ferry</button>}
           {stage === 'hall' ? <button className="map" onClick={() => void toStreet()}>Go outside</button> : <button className="map" onClick={() => want('map')}>{asked === 'map' && stage === 'loading' ? 'One moment' : 'Straight to the map'}</button>}
           <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Go to the map' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
@@ -1553,7 +1559,7 @@ export default function StationHome() {
 const ROUND: Stop[] = [[3.4, 13.2], [3.5, 8.4], [1.76, 4.9], [1.76, 0.9], [3.6, -3.5], [4.3, -9.4], [4.3, -11.5], [-4.3, -11.5], [-4.3, -8.2], [-3.4, -2.5], [-1.76, 0.8], [-1.76, 4.6], [-3.9, 8.0], [-3.6, 12.6], [0, 13.7]]
 
 /** The rest of the city, as picture postcards along the bottom of the map. Every picture is a view from in there. */
-const CARDS: [Far, string, string][] = [['night', 'Neon street', 'Four more projects'], ['market', 'Night market', ''], ['cafe', 'Tea café', 'Skills on the menu'], ['races', 'Horse racing', ''], ['ferry', 'Star Ferry', ''], ['dawn', 'Big Buddha', ''], ['court', 'Basketball', ''], ['peak', 'The Peak', '']]
+const CARDS: [Far, string, string][] = [['city', 'Harbour front', 'The real city, to walk around'], ['night', 'Neon street', 'Four more projects'], ['market', 'Night market', ''], ['cafe', 'Tea café', 'Skills on the menu'], ['races', 'Horse racing', ''], ['ferry', 'Star Ferry', ''], ['dawn', 'Big Buddha', ''], ['court', 'Basketball', ''], ['peak', 'The Peak', '']]
 function Cards({ onPick }: { onPick: (where: Far) => void }) {
   return (
     <nav className="st-cards" aria-label="Places to visit">
@@ -1579,7 +1585,7 @@ function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
   )
 }
 /** Said by a screen reader on arriving somewhere. */
-const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', cafe: 'In a tea café. The menu over the counter lists what he works with.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
+const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', cafe: 'In a tea café. The menu over the counter lists what he works with.', city: 'On the harbour front, by the clock tower. Six projects are shown on the walls of the buildings around it.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
 function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) => void }) {
@@ -1596,7 +1602,7 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
       <h2 className="jobs">Experience</h2>
       {experience.map((x) => <p key={x.role}><b>{x.role}</b>{x.org}<span>{x.period}</span></p>)}
       <h2 className="jobs">Or go outside</h2>
-      {[['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['cafe', 'Tea café', 'A menu of what I work with'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['buddha', 'Big Buddha', 'Climb the steps as the sun comes up'], ['races', 'Horse racing', 'Ten horses, each named after a project'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
+      {[['city', 'Harbour front', 'The real city, to walk around'], ['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['cafe', 'Tea café', 'A menu of what I work with'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['buddha', 'Big Buddha', 'Climb the steps as the sun comes up'], ['races', 'Horse racing', 'Ten horses, each named after a project'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
     </div>
   )
 }
