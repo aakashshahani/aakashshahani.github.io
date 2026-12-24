@@ -68,17 +68,30 @@ const FLOOR_F = `varying vec3 w; ${INDOORS} ${NOISE} ${WET}
     gl_FragColor = vec4( air( a * lit( w + vec3( 0.0, 0.3, 0.0 ) ) * 1.15 + seen( w, N, V, 2.2, 0.02 ) * fr, w ), 1.0 );
   }`
 
-const STREET_F = `varying vec3 w; ${INDOORS} ${NOISE}
-  void main() {
-    // the street outside, out of focus through wet glass
-    vec3 V = normalize( w - cameraPosition ); vec2 p = w.zy + V.zy / max( abs( V.x ), 0.2 ) * 1.6; vec3 c = mix( vec3( 0.075, 0.040, 0.045 ), vec3( 0.014, 0.015, 0.028 ), smoothstep( 0.4, 3.0, p.y ) );
-    for ( int i = 0; i < 40; i++ ) {
-      float s = float( i ) * 1.37; vec2 at = vec2( h0( s ) * 11.0 - 5.5, 0.5 + h0( s + 3.0 ) * 3.4 ); float r = 0.10 + 0.17 * h0( s + 7.0 ), d = length( p - at );
-      vec3 k = h0( s + 5.0 ) < 0.35 ? vec3( 1.0, 0.16, 0.30 ) : h0( s + 5.0 ) < 0.6 ? vec3( 0.12, 0.85, 1.0 ) : h0( s + 5.0 ) < 0.85 ? vec3( 1.0, 0.62, 0.18 ) : vec3( 0.2, 1.0, 0.45 );
-      c += k * smoothstep( r, r * 0.86, d ) * ( 0.30 + 0.34 * smoothstep( r * 0.7, r, d ) ) * ( 0.8 + 0.2 * sin( t * 2.0 + s * 9.0 ) );
+const STREET_F = `varying vec3 w; uniform sampler2D view; ${INDOORS} ${NOISE}
+  // the street outside, out of focus: a photograph of this site's own neon street, taken through a wide lens
+  vec3 far( vec2 p ) { vec3 c = texture2D( view, vec2( 0.5 - p.x / 37.0, ( p.y + 4.0 ) / 15.0 ) ).rgb; return c * c * 0.52; }
+  float lies( float a, float b, float v, float e ) { return smoothstep( a - e, a + e, v ) * smoothstep( b + e, b - e, v ); }
+  vec3 street( vec2 g, vec2 V ) {
+    vec3 c = far( g + V * 14.0 ); vec2 p = g + V * 6.5;
+    for ( int i = 0; i < 3; i++ ) { // what goes by: a bus, a taxi, a minibus
+      float f = float( i ), way = i == 1 ? -1.0 : 1.0, l = i == 0 ? 5.4 : i == 1 ? 2.1 : 3.2, h = i == 0 ? 4.3 : i == 1 ? 1.45 : 2.5, x = ( mod( t * ( 4.6 + f * 1.3 ) + f * 23.0, 74.0 ) - 37.0 ) * way, q = p.x - x;
+      vec3 body = i == 0 ? vec3( 0.085, 0.012, 0.012 ) : i == 1 ? vec3( 0.075, 0.006, 0.008 ) : vec3( 0.075, 0.080, 0.070 ), glow = i == 1 ? vec3( 0.03, 0.035, 0.05 ) : vec3( 0.46, 0.40, 0.29 );
+      float on = lies( -l, l, q, 0.22 ) * lies( 0.2, h, p.y, 0.18 ), pane = lies( -l + 0.3, l - 0.3, q, 0.2 ) * ( i == 0 ? lies( 1.35, 2.05, p.y, 0.16 ) + lies( 3.0, 3.75, p.y, 0.16 ) : i == 1 ? lies( 0.95, 1.3, p.y, 0.14 ) * 0.8 : lies( 1.3, 1.95, p.y, 0.16 ) ) * ( 0.80 + 0.20 * sin( q * 5.2 ) );
+      c = mix( c, mix( body, glow, clamp( pane, 0.0, 1.0 ) ), on * 0.94 );
+      c += vec3( 1.0, 0.90, 0.68 ) * smoothstep( 0.30, 0.20, length( p - vec2( x + way * l, 0.72 ) ) ) * 0.9 + vec3( 1.0, 0.04, 0.03 ) * smoothstep( 0.26, 0.17, length( p - vec2( x - way * l, 0.80 ) ) ) * 0.6;
     }
-    for ( int i = 0; i < 2; i++ ) { float x = mod( t * ( i == 0 ? 2.4 : -1.7 ) + float( i ) * 5.0, 14.0 ) - 7.0; for ( int j = 0; j < 2; j++ ) c += ( i == 0 ? vec3( 1.0, 0.9, 0.7 ) : vec3( 1.0, 0.05, 0.03 ) ) * smoothstep( 0.17, 0.14, length( p - vec2( x + float( j ) * 0.5, 0.75 ) ) ) * 0.9; }
-    vec2 g = w.zy * 22.0, id = floor( g ); float bead = step( 0.6, h1( id ) ) * smoothstep( 0.3, 0.1, length( fract( g ) - 0.5 + ( h1( id + 3.0 ) - 0.5 ) * 0.4 ) ); c = c * ( 1.0 + bead * 0.7 ) + bead * 0.004;
+    return c;
+  }
+  void main() {
+    vec3 V = normalize( w - cameraPosition ); vec2 g = w.zy, d = V.zy / max( abs( V.x ), 0.16 ); vec3 c = street( g, d );
+    // rain: beads that hold still, each with the street upside down in it, and a few that run
+    vec2 q = g * 26.0, id = floor( q ), o = fract( q ) - 0.5 + ( vec2( h1( id + 3.0 ), h1( id + 8.0 ) ) - 0.5 ) * 0.5; float r = 0.10 + 0.20 * h1( id + 5.0 ), b = step( 0.62, h1( id ) ) * smoothstep( r, r * 0.72, length( o ) );
+    vec2 k = vec2( g.x * 9.0, g.y ); float lane = floor( k.x ), go = fract( g.y * 0.42 + t * ( 0.05 + 0.07 * h0( lane ) ) + h0( lane + 4.0 ) ), e = ( fract( k.x ) - 0.5 + 0.18 * sin( g.y * 9.0 + lane ) ) / 9.0; vec2 run = vec2( e, ( go - 0.08 ) / 0.42 ) * 30.0;
+    float drop = step( 0.55, h0( lane + 9.0 ) ) * smoothstep( 0.42, 0.28, length( run * vec2( 1.0, 0.7 ) ) ), tail = step( 0.55, h0( lane + 9.0 ) ) * smoothstep( 0.010, 0.004, abs( e ) ) * smoothstep( 0.45, 0.08, go ) * step( 0.08, go );
+    if ( b > 0.0 ) c = mix( c, far( g + d * 14.0 - o / r * vec2( 9.0, 4.5 ) ) * 1.25, b * 0.85 );
+    if ( drop > 0.0 ) c = mix( c, far( g + d * 14.0 - run * vec2( 14.0, 7.0 ) ) * 1.35, drop );
+    c = mix( c, far( g + d * 14.0 + vec2( 5.0, 0.0 ) ) * 1.1, tail * 0.5 );
     c += across( w, reflect( V, vec3( 1.0, 0.0, 0.0 ) ) ) * 0.05;
     gl_FragColor = vec4( c, 1.0 );
   }`
@@ -137,6 +150,8 @@ export class Cafe {
     await run(Object.values(CELLS).map(({ at, draw }) => () => { c.save(); c.beginPath(); c.rect(...at); c.clip(); c.translate(at[0], at[1]); draw(c, at[2], at[3]); c.restore() }))
     art.needsUpdate = true
     const solid = SOLID_F.replace(LIGHT, INDOORS).replace(`if ( kind == ${PLASTER} || kind == ${TILES} ) {`, MORE)
+    const view = new THREE.TextureLoader().load('/station/glass.webp')
+    view.wrapS = view.wrapT = THREE.MirroredRepeatWrapping
     const mat = (f: string, v = SOLID_V, o: THREE.ShaderMaterialParameters = {}, more: Record<string, THREE.IUniform> = {}) => new THREE.ShaderMaterial({ uniforms: { ...this.box, ...more }, vertexShader: v, fragmentShader: f, side: THREE.DoubleSide, ...o })
     const things = mat(solid)
     await run([
@@ -145,7 +160,7 @@ export class Cafe {
       () => {
         const f = new Bag(); f.quad([X0, 0, Z], [X1, 0, Z], [X1, 0, -Z], [X0, 0, -Z], [0, 1, 0], [1, 1, 1])
         const m = f.mesh(mat(FLOOR_F, FLAT_V, {}, { uMirror: this.e.mirrorTex })); this.root.add(m); this.e.floor.push(m)
-        const g = new Bag(); g.quad([X0, 0.5, -Z], [X0, 0.5, Z], [X0, 2.7, Z], [X0, 2.7, -Z], [1, 0, 0], [1, 1, 1]); this.root.add(g.mesh(mat(STREET_F, FLAT_V)))
+        const g = new Bag(); g.quad([X0, 0.5, -Z], [X0, 0.5, Z], [X0, 2.7, Z], [X0, 2.7, -Z], [1, 0, 0], [1, 1, 1]); this.root.add(g.mesh(mat(STREET_F, FLAT_V, {}, { view: { value: view } })))
       },
       () => this.turning(things), () => this.vapour(),
     ])
