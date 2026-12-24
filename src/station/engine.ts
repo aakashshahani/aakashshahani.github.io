@@ -520,6 +520,8 @@ export class Engine {
   }
 
   /** The last step works like a camera: bright lights bleed a little, corners fall off, faint grain. */
+  /** the picture's own size, in dots */
+  get filmSize() { return this.film }
   private film = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   private lens = new THREE.ShaderMaterial({
     uniforms: { splat: { value: 0 }, t: { value: null as THREE.Texture | null }, time: { value: 0 }, px: { value: new THREE.Vector2(1, 1) } },

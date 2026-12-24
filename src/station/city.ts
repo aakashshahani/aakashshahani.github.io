@@ -5,6 +5,8 @@ import { Blocks } from './city/blocks'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { Cars } from './city/cars'
 import { Drive } from './city/drive'
+import { Truck } from './city/splat'
+import { hang, type Hook } from './city/neon'
 import { Boats } from './city/boats'
 import { Shows } from './city/shows'
 import { Posts } from './city/street'
@@ -83,6 +85,7 @@ export class City {
   private round = new THREE.HemisphereLight('#c9d2ea', '#8a7466', 1)
   posts: [number, number, number, number][] = []
   stand!: Posts
+  truck!: Truck
   constructor(e: Engine) {
     this.e = e
     this.blocks = new Blocks(e.renderer, '/city')
@@ -116,6 +119,20 @@ export class City {
     const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4)
     return i >= 0 && i < MASK.w * 4 && j >= 0 && j < MASK.d * 4 && this.lanes[j * MASK.w * 4 + i] > 110
   }
+  /** where signs can hang: from each street, straight to the side until there is a wall of some height */
+  private hooks() {
+    const out: Hook[] = [], street = (pts: [number, number][], gap: number, sides: number[]) => {
+      for (let k = 1; k < pts.length; k++) {
+        const [ax, az] = pts[k - 1], [bx, bz] = pts[k], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l
+        for (let d = gap / 2; d < l; d += gap) for (const s of sides) {
+          const x = ax + dx * (d + s * gap * 0.22), z = az + dz * (d + s * gap * 0.22), nx = -dz * s, nz = dx * s, y = this.level(x, z)
+          for (let o = 4; o < 34; o += 0.5) if (this.tall(x + nx * o, z + nz * o) > y + 9.5) { const top = Math.max(...[1, 3, 5].map((q) => this.tall(x + nx * (o + q), z + nz * (o + q)))) - y; if (o > 6 && top > 10) out.push({ top, x: x + nx * (o - 0.4), y, z: z + nz * (o - 0.4), nx: -nx, nz: -nz }); break }
+        }
+      }
+    }
+    street([[91, -30], [92, -230]], 8, [1]); street([[-201, -40], [-210, -230]], 10, [-1, 1]); street([[-60, -14], [40, -13]], 22, [-1])
+    return out
+  }
   tall(x: number, z: number) {
     const i = Math.floor(x - FIELD.x), j = Math.floor(z - FIELD.z)
     return i < 0 || j < 0 || i >= FIELD.w || j >= FIELD.d ? 0 : this.high[j * FIELD.w + i] / 50
@@ -135,10 +152,19 @@ export class City {
   }
   /** The camera comes in front of whatever stands between it and him. */
   private lens(cx: number, cz: number, x: number, z: number): [number, number, number] {
+    const [a, b, r] = this.sight_(cx, cz, x, z, true)
+    // with a car right behind him, better to look through the car than from inside his collar
+    if (Math.hypot(a - x, b - z) >= 1.3) return [a, b, r]
+    const [p, q, s] = this.sight_(cx, cz, x, z, false); if (Math.hypot(p - x, q - z) >= 1.3) return [p, q, s]
+    // his back is to a wall: from one side, then
+    for (const t of [0.7, -0.7, 1.3, -1.3, 2.0, -2.0, 3.1]) { const c = Math.cos(t), n = Math.sin(t), g = this.sight_(x + (cx - x) * c - (cz - z) * n, z + (cx - x) * n + (cz - z) * c, x, z, false); if (Math.hypot(g[0] - x, g[1] - z) > 1.9) return g }
+    return [p, q, s]
+  }
+  private sight_(cx: number, cz: number, x: number, z: number, cars: boolean): [number, number, number] {
     const eye = this.level(x, z) + 1.7
     for (let i = 2; i <= 12; i++) {
       const u = x + ((cx - x) * i) / 12, v = z + ((cz - z) * i) / 12
-      if (!this.cars?.inside(u, v, this.taxi.driven) && !(i > 10 && this.posts.some(([a, , b]) => Math.abs(a - u) < 0.4 && Math.abs(b - v) < 0.4)) && (!(this.at(u, v) & 0x8000) || this.tall(u, v) < eye - 0.3 || this.level(u, v) < 1.7)) continue
+      if (!(cars && this.cars?.inside(u, v, this.taxi.driven)) && !(i > 10 && this.posts.some(([a, , b]) => Math.abs(a - u) < 0.4 && Math.abs(b - v) < 0.4)) && (!(this.at(u, v) & 0x8000) || this.tall(u, v) < eye - 0.3 || this.level(u, v) < 1.7)) continue
       return [x + ((cx - x) * (i - 1.5)) / 12, z + ((cz - z) * (i - 1.5)) / 12, 400]
     }
     return [cx, cz, 400]
@@ -209,6 +235,10 @@ export class City {
     this.shows.build((x, z) => this.near(x, z))
     this.taxi = new Drive({ fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi)
+    this.root.add(hang(this.hooks()))
+    this.truck = new Truck(unzip, this.e.floor); this.truck.root.position.set(116, this.level(116, 68), 68); this.truck.root.rotation.y = 0.5; this.truck.root.updateMatrixWorld(); this.root.add(this.truck.root)
+    // nobody walks through it
+    for (let a = -3.6; a <= 3.6; a += 0.25) for (let b = -1.4; b <= 1.4; b += 0.25) { const c = Math.cos(0.5), s = Math.sin(0.5), i = Math.floor((116 + a * c + b * s - FIELD.x) * 2), j = Math.floor((68 - a * s + b * c - FIELD.z) * 2); this.walk[j * N + i] |= 0x8000 }
     this.root.add(this.isle.root, this.north.root, this.cars.root, this.boats.root)
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
@@ -245,5 +275,5 @@ export class City {
     this.e.level = shine.uLevel.value = this.level(p.x, p.z)
     shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
   }
-  step(dt: number) { this.stand.step(dt, this.who); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
+  step(dt: number) { this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
 }
