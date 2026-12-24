@@ -17,7 +17,7 @@ import { FIR } from './street'
 import { mapSvg } from './map'
 import { newYork } from './city/meter'
 import type { Moment } from './city/hand'
-import { Caption, Desk, Directory, Hello, Flood, Menu, Passage, RaceCard, Screen, Shop, Splats, Stall, Table, type Fortune } from './Panels'
+import { Caption, Desk, Directory, Hello, Flood, Menu, Pad, Passage, RaceCard, Screen, Shop, Splats, Stall, Table, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
@@ -1289,7 +1289,7 @@ export default function StationHome() {
         void w.man.walk([[-0.35, 11.3], [-1.15, 11.35], [-1.35, 11.1]])
         return
       }
-      const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3())
+      const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -w.man.pos.y), new THREE.Vector3())
       if (hit && hit.distanceTo(w.man.pos) < 30) { void w.man.walk([[hit.x, hit.z]], 1.5, true); setWalked(true) }
     },
     onPointerCancel: () => { grab.current = null },
@@ -1538,10 +1538,11 @@ export default function StationHome() {
       {stage === 'city' && close === 'table' && <Table m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
-      {stage === 'city' && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
+      {(stage === 'city' || stage === 'peak') && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
+      {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}
-      {stage === 'city' && <div className="st-acts"><button className="main" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button><button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
+      {stage === 'city' && tide < 0 && !close && <div className="st-acts"><button className="main" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button><button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button>{!driving && <><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></>}</div>}
       {stage === 'floor' && <Desk market={pitMarket} onDeal={(sell) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }} />}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
