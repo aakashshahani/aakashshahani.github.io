@@ -54,6 +54,7 @@ PALS = {
     "win-highwater": ("High water wins it!", "bm_george"), "win-tradepulse": ("Trade Pulse wins it!", "bm_george"), "win-fraudguard": ("Fraud Guard wins it!", "bm_george"), "win-newsrec": ("News Rec wins it!", "bm_george"), "win-jobhunt": ("Job hunt wins it!", "bm_george"),
     "pal-bun": ("There is no pineapple in it. I checked.", "am_michael"), "pal-set": ("I will have set B. Pie torch, please.", "am_puck"),
     "pal-steps": ("Two hundred and sixty-eight steps. Whose idea was this?", "am_puck"), "pal-dawn": ("Okay. That was worth getting up for.", "am_michael"), "pal-in": ("Nice one!", "am_michael"), "pal-three": ("From there? No way!", "am_michael"), "pal-run": ("Okay, now you are just showing off.", "am_michael"), "pal-out": ("Nobody saw that. Go again.", "am_puck"), "pal-food": ("I could eat everything on this street.", "am_puck"), "pal-luck": ("My fortune said to eat more.", "am_michael"),
+    "pal-street": ("Every building is where it should be. I checked.", "am_michael"), "pal-drive": ("You are not driving. I have seen you drive.", "am_puck"),
     "pal-noodles": ("One bowl of noodles, and then we go.", "am_puck"), "pal-hair": ("My hair did not need this wind.", "am_puck"), "pal-carry": ("Next time, you are carrying me up here.", "am_puck"),
 }
 
