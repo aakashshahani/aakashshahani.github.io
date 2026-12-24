@@ -11,9 +11,10 @@ import { beams, panels } from './city/panels'
 import { CardTable, TABLE } from './city/table'
 import { hang, type Hook } from './city/neon'
 import { Boats } from './city/boats'
-import { Shows } from './city/shows'
+import { type Sight, Shows } from './city/shows'
 import { Chart } from './city/chart'
 import type { Strollers } from './city/strollers'
+import { Heli, hinterland } from './city/heli'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
@@ -87,6 +88,8 @@ export class City {
   plants!: Plants
   cars!: Cars
   taxi!: Drive
+  heli!: Heli
+  get riding() { return this.taxi.driven || this.heli.driven }
   private lanes = new Uint8Array(0)
   shows = new Shows()
   boats = new Boats(SEA)
@@ -289,6 +292,8 @@ export class City {
     this.shows.build((x, z) => this.near(x, z))
     this.taxi = new Drive({ fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi)
+    this.heli = new Heli({ top: (x, z) => this.tall(x, z), level: (x, z) => this.level(x, z) }); this.root.add(this.heli.root, this.heli.under); this.e.floor.push(this.heli.under)
+    void hinterland().then((g) => { this.root.add(g); this.e.floor.push(g) }).catch(() => {})
     this.root.add(hang(this.hooks()))
     this.truck = new Truck(unzip, this.e.floor); this.truck.root.position.set(116, this.level(116, 68), 68); this.truck.root.rotation.y = 0.5; this.truck.root.updateMatrixWorld(); this.root.add(this.truck.root)
     this.root.add(gates((x, z) => this.level(x, z))); this.ways()
@@ -323,7 +328,13 @@ export class City {
     this.lamp.intensity = night * 30; this.lamp.distance = 22
   }
   /** the project whose show he is standing in front of */
-  get sight() { const p = this.who; return p ? this.shows.sights.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 9) ?? null : null }
+  /** in the air it is the wall he is flying past and looking at */
+  private passing() {
+    const { heli, shows } = this, d = this.e.camera.getWorldDirection(new THREE.Vector3()); let best = null as Sight | null, near = 150
+    for (const s of shows.sights) { const x = s.at.x - heli.x, z = s.at.z - heli.z, l = Math.hypot(x, s.at.y - heli.y, z); if (l < near && (x * d.x + z * d.z) / Math.hypot(x, z) > 0.55) { near = l; best = s } }
+    return best
+  }
+  get sight() { const p = this.who; return this.heli.driven ? this.passing() : p ? this.shows.sights.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 9) ?? null : null }
   /** the heights of every spot along this waterfront where one can stand, lowest first */
   private spots = new Float32Array(0)
   private census() {
@@ -356,7 +367,7 @@ export class City {
   who: THREE.Vector3 | null = null
   /** The mirror lies on whatever ground he is walking on, and the streets are damp by night. */
   private damp(p: THREE.Vector3) {
-    this.e.level = shine.uLevel.value = Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
+    this.e.level = shine.uLevel.value = this.heli.driven ? SEA : Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
     shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
   }
   step(dt: number) { this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position); if (this.others) { this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.who) } }

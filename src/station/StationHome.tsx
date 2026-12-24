@@ -179,6 +179,7 @@ export default function StationHome() {
   const [shop, setShop] = useState('')
   const [hour, setHour] = useState('dusk') // out in the city
   const [driving, setDriving] = useState(false)
+  const [flying, setFlying] = useState(false)
   const [tide, setTide] = useState(-1) // how far the sea is raised by hand; below nought, not at all
   const dial = useRef<HTMLElement>(null) // how fast
   const [stall, setStall] = useState('') // where he is standing in the market
@@ -513,7 +514,7 @@ export default function StationHome() {
     const w = world.current, c = w?.far.city
     if (!w || !c || stageNow.current !== 'city') return
     sound.tap()
-    setDriving(false); setTide(-1); setClose('')
+    setDriving(false); setFlying(false); setTide(-1); setClose('')
     await cut(() => { w.far.unboard(); if (c.hour < 0.5) { c.dusk(0.62); setHour('dusk') } w.e.show('city'); w.far.beside(id); w.e.pose(() => w.man.shot()) })
   }, [cut])
 
@@ -526,6 +527,16 @@ export default function StationHome() {
     await cut(() => { w.e.show('city'); w.far.unboard(); w.far.board(); w.e.pose(() => w.man.shot()) })
     sound.doorChime()
     setDriving(true)
+  }, [cut])
+
+  /** Up in the helicopter from the hotel's roof, and back to where he stood. */
+  const fly = useCallback(async () => {
+    const w = world.current
+    if (!w?.far.city || stageNow.current !== 'city') return
+    sound.tap(); setDriving(false); setTide(-1); setClose('')
+    const up = !w.far.city.heli.driven
+    await cut(() => { w.e.show('city'); if (up) w.far.fly(); else w.far.unboard(); w.e.pose(() => w.man.shot()) })
+    setFlying(up)
   }, [cut])
 
   /** Raise the sea over the streets, seen from above; anything below nought brings him back down. */
@@ -556,7 +567,7 @@ export default function StationHome() {
     urbanflow: ['Drive a taxi', () => void drive()], tickforge: ['Go to the trading floor', () => void travel('floor')],
   }
 
-  useEffect(() => { if (stage !== 'city') { setDriving(false); setTide(-1); setClose('') } }, [stage])
+  useEffect(() => { if (stage !== 'city') { setDriving(false); setFlying(false); setTide(-1); setClose('') } }, [stage])
   // the meter in the taxi counts New York's pickups instead of money
   const fare = useRef<HTMLElement>(null)
   const [ny, setNy] = useState(newYork)
@@ -581,7 +592,7 @@ export default function StationHome() {
     // the places further on go up while the first ones are showing
     void inside.current?.then(async () => { for (const r of far) { if (!touring.current) return; await w.far.raise(r).catch(() => {}) } })
     let was = 'harbour', here = 'harbour'
-    const stop = () => { const c = w.far.city; if (!c) return; if (c.taxi.driven) w.far.unboard(); man.keys.clear(); man.carried = null; c.calm(); c.table.playing = false }
+    const stop = () => { const c = w.far.city; if (!c) return; if (c.riding) w.far.unboard(); man.keys.clear(); man.carried = null; c.calm(); c.table.playing = false }
     const list = [...TOUR]
     for (let s; (s = list.shift());) {
       // the city is large: while it is still on its way, the places after it go first
@@ -859,12 +870,12 @@ export default function StationHome() {
     const ahead = new THREE.Vector3()
     /** The map in the corner, and the project nearest to him under it. */
     const plot = (el: HTMLElement, w: World) => {
-      const c = w.far.city, cv = el.querySelector('canvas')!, p = c.taxi.driven ? { x: c.taxi.x, z: c.taxi.z } : w.man.pos, size = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio))
+      const c = w.far.city, cv = el.querySelector('canvas')!, p = c.taxi.driven ? { x: c.taxi.x, z: c.taxi.z } : c.heli.driven ? { x: c.heli.x, z: c.heli.z } : w.man.pos, size = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio))
       if (!size) return
       if (cv.width !== size) cv.width = cv.height = size
       w.e.camera.getWorldDirection(ahead)
       const near = c.shows.sights.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a)), d = Math.hypot(near.x - p.x, near.z - p.z)
-      c.chart.draw(cv.getContext('2d')!, size, p.x, p.z, ahead.x, ahead.z, c.shows.sights, near.id, c.taxi.driven ? 150 : 105, c.taxi.driven ? null : { x: c.taxi.x, z: c.taxi.z })
+      c.chart.draw(cv.getContext('2d')!, size, p.x, p.z, ahead.x, ahead.z, c.shows.sights, near.id, c.heli.driven ? 210 : c.taxi.driven ? 150 : 105, c.taxi.driven ? null : { x: c.taxi.x, z: c.taxi.z })
       const say = `${STATIONS.find((s) => s.id === near.id)!.project}, ${d < 9 ? 'here' : `${Math.round(d / 5) * 5} m`}`
       if (say !== sign) { sign = say; el.querySelector('p')!.textContent = say }
     }
@@ -873,7 +884,7 @@ export default function StationHome() {
     const abroad = (w: World) => {
       const { far, man } = w, s = stageNow.current
       if (s === 'city' && chart.current && (odd = !odd)) plot(chart.current, w)
-      if (man.carried && dial.current) dial.current.textContent = String(Math.round(Math.abs(far.city.taxi.speed) * 3.6))
+      if (man.carried && dial.current) dial.current.textContent = String(Math.round(far.city.heli.driven ? far.city.heli.y : Math.abs(far.city.taxi.speed) * 3.6))
       if (far.shop !== atShop) { atShop = far.shop; setShop(atShop) }
       if (far.stall !== atStall) { atStall = far.stall; setStall(atStall); setStick(null) }
       const part = s === 'ferry' ? Math.floor((far.across - 0.1) / 0.24) : -1
@@ -1576,9 +1587,11 @@ export default function StationHome() {
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {stage === 'city' && !close && <div className="st-chart" ref={chart} aria-hidden><canvas /><p /></div>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
+      {flying && <p className="st-dial"><b ref={dial}>0</b> m up<span>W A S D to fly. Space climbs, Shift comes down.</span></p>}
+      {flying && <Pad air press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}
-      {stage === 'city' && tide < 0 && !close && <div className="st-acts"><button className="main" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button><button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button>{!driving && <><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></>}</div>}
+      {stage === 'city' && tide < 0 && !close && <div className="st-acts">{flying ? <button className="main" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : <button className="main" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button>}{!driving && !flying && <button className="main" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Fly a helicopter</button>}<button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button>{!driving && !flying && <><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></>}</div>}
       {stage === 'floor' && <Desk market={pitMarket} onDeal={(sell) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }} />}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}

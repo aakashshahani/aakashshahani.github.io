@@ -63,7 +63,7 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop, inside }: { s: 
 /** Out in the city: the sea, raised by hand. The one mark on the scale is a level highwater was checked against. */
 export const HELENE = 1.73
 /** Driving with two thumbs; only shown where there is no keyboard. */
-export function Pad({ press }: { press: (key: string, on: boolean) => void }) {
+export function Pad({ press, air }: { press: (key: string, on: boolean) => void; air?: boolean }) {
   const hold = (key: string) => ({
     onPointerDown: (ev: React.PointerEvent) => { ev.preventDefault(); ev.currentTarget.setPointerCapture(ev.pointerId); press(key, true) },
     onPointerUp: () => press(key, false), onPointerCancel: () => press(key, false), onContextMenu: (ev: React.MouseEvent) => ev.preventDefault(),
@@ -72,7 +72,8 @@ export function Pad({ press }: { press: (key: string, on: boolean) => void }) {
     <div className="st-pad">
       <button aria-label="Steer left" {...hold('a')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 7 12l8 7z" /></svg></button>
       <button aria-label="Steer right" {...hold('d')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 8 7-8 7z" /></svg></button>
-      <button className="far" {...hold('s')}>Brake</button>
+      {air && <><button className="up" {...hold('hand')}>Up</button><button className="up" {...hold('shift')}>Down</button></>}
+      <button className="far" {...hold('s')}>{air ? 'Back' : 'Brake'}</button>
       <button className="go" {...hold('w')}>Go</button>
     </div>
   )

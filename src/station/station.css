@@ -274,7 +274,7 @@
   .st:has(.st-pad) .st-fare { top: 78px; bottom: auto; width: 200px; padding: 8px 12px 10px; } .st:has(.st-pad) .st-fare b { font-size: 36px; } .st:has(.st-pad) .st-fare p { font-size: 14px; } .st:has(.st-pad) .st-fare .note { display: none; }
   .st-pad { position: absolute; inset: auto 16px 34px 16px; z-index: 21; display: flex; gap: 10px; pointer-events: none; }
   .st-pad button { display: grid; place-items: center; padding: 0; width: 72px; height: 72px; border: 0; border-radius: 8px; background: rgb(12 17 28 / .72); color: #fff; font: inherit; font-size: 16px; font-weight: 600; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .st-pad button:active { background: #384668; } .st-pad svg { width: 34px; fill: #fff; } .st-pad .far { margin-left: auto; } .st-pad .go { background: var(--amber, #ffc15a); color: #1c1a16; }
+  .st-pad button:active { background: #384668; } .st-pad svg { width: 34px; fill: #fff; } .st-pad .far { margin-left: auto; } .st-pad:has(.up) { gap: 6px; } .st-pad:has(.up) button { width: min(72px, calc((100vw - 62px) / 6)); font-size: 14px; } .st-pad .up + .up { margin-right: auto; } .st-pad .go { background: var(--amber, #ffc15a); color: #1c1a16; }
 }
 .st-fare { position: absolute; right: clamp(16px, 4vw, 56px); top: 84px; z-index: 17; width: 250px; box-sizing: border-box; padding: 12px 16px 14px; border: 3px solid #2a2d33; border-radius: 6px; background: #0a0b0d; color: #e6e9f0; }
 .st-fare b { display: block; color: #ff4b33; font-size: 58px; font-weight: 700; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgb(255 60 30 / .55); }

@@ -4,6 +4,7 @@ import type { Engine } from './engine'
 import { shows } from './extras'
 import type { Harbour } from './harbour'
 import type { Room } from './materials'
+import type { rotor } from './city/heli'
 import { sky } from './city/light'
 import { Passers, type Crowd, type Ground, type Stop, type Walker } from './people'
 import type { Peak } from './peak'
@@ -478,6 +479,17 @@ export class Abroad {
     taxi.onKnock = (k) => sound.bump(k)
     man.carried = () => taxi.shot(this.tick_, man.orbit, man.tilt)
   }
+  /** Into the helicopter on the hotel's roof; getting out puts him back where he was. */
+  fly() {
+    const { heli } = this.city, { man } = this
+    this.unboard(); this.ground_ = [man.pos.x, man.pos.z, man.view]
+    man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.root.visible = false; man.watch = null; heli.take()
+    heli.onKnock = (k) => sound.bump(k)
+    const g = sound.graph(); if (g) this.blades = heli.rotor(g.ctx, g.room)
+    man.carried = () => heli.shot(this.tick_, man.orbit, man.tilt)
+  }
+  private ground_: [number, number, number] = [0, 0, 0]
+  private blades: ReturnType<typeof rotor> | null = null
   private tick_ = 0.016
   /** Up over the harbour, from where it can be raised. */
   private high = 0
@@ -503,12 +515,13 @@ export class Abroad {
     if (city.up > 0.05 || this.dry === false) {
       const sea = city.sea_; this.dry = city.up <= 0.05
       for (const p of this.spots.city!.people.all) p.who.root.visible = sea < p.who.root.position.y + 0.15
-      if (!city.taxi.driven) man.root.visible = sea < man.root.position.y + 0.15
+      if (!city.riding) man.root.visible = sea < man.root.position.y + 0.15
     }
   }
   private dry = true
   unboard() {
     const { man } = this; if (!man.carried) return
+    if (this.city.heli.driven) { this.city.heli.leave(); this.blades?.stop(); this.blades = null; man.carried = null; man.root.visible = true; const [x, z, v] = this.ground_; man.put(x, z, v, this.city.ground); return }
     if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); this.city.table.playing = false; this.city.truck.size(1); man.carried = null; man.root.visible = true; return }
     const { taxi } = this.city, s = Math.sin(taxi.a), c = Math.cos(taxi.a)
     man.carried = null; taxi.leave(); man.root.visible = true
@@ -585,13 +598,16 @@ export class Abroad {
       const { taxi } = this.city
       this.tick_ = dt; taxi.step(dt, this.man.keys, taxi.driven ? this.city.cars.near.filter((c) => !c.mine) : [],
         taxi.driven ? [...this.spots.city!.people.all].map((p) => ({ x: p.who.move.pos.x, z: p.who.move.pos.z })) : [])
+      const { heli } = this.city; heli.step(dt, this.man.keys)
       if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
+      if (heli.driven) { this.man.pos.set(heli.x, heli.y, heli.z); this.blades?.work(Math.min(1, Math.abs(heli.speed) / 40 + Math.max(0, heli.vy) / 20)) }
       this.city.step(dt); this.hover(dt)
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
       if (taxi.driven) sound.passing({ x: 0, speed: 3 + Math.abs(taxi.speed), distance: 2.2 }, 0)
+      else if (heli.driven) sound.passing(undefined, 0)
       else sound.passing(a && { x: (a.c.x - cam.position.x) * m[0] + (a.c.z - cam.position.z) * m[2], speed: a.c.v, distance: a.d }, 0)
-      const s = this.city.sight; this.shop = s?.id ?? ''; this.man.watch = s && !taxi.driven && sky.uDusk.value > 0.12 ? s : null }
+      const s = this.city.sight; this.shop = s?.id ?? ''; this.man.watch = s && !this.city.riding && sky.uDusk.value > 0.12 ? s : null }
     else if (r === 'floor') { this.floor.step(dt); sound.bazaar(true, 0) }
     else if (r === 'market') {
       this.market.step(dt, cam)
