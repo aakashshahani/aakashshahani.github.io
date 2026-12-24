@@ -1,5 +1,4 @@
-import * as THREE from 'three'
-import { ball, join, limb, skin, type V } from './sculpt'
+import { ball, join, limb, skin, type Skin, type V } from './sculpt'
 
 /** A racehorse and its jockey: modelled standing, facing +z, and set galloping on the graphics card, where each leg
  * bends at the shoulder or hip, the knee or hock, and the fetlock. Metres, hooves on y = 0. */
@@ -76,17 +75,16 @@ const PARTS: [number, (x: number, y: number, z: number) => number][] = [[MANE, h
 const horse = (x: number, y: number, z: number) => join(join(join(trunk(x, y, z), skull(x, y, z), 0.06), Math.min(fore(x, y, z), hind(x, y, z)), 0.09), shins(x, y, z), 0.035)
 const all = (x: number, y: number, z: number) => { let d = horse(x, y, z); if (y > 1.1) for (const [, f] of PARTS) d = Math.min(d, f(x, y, z)); return d }
 
-export async function horseSkin() {
-  const g = await skin(all, [-0.42, -0.03, -1.82], [0.42, 2.34, 1.8] as V, 0.024)
-  const p = g.getAttribute('position'), part = new Float32Array(p.count)
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+export function horseSkin(): Skin {
+  const g = skin(all, [-0.42, -0.03, -1.82], [0.42, 2.34, 1.8] as V, 0.024)
+  const p = g.pos, part = new Float32Array(p.length / 3)
+  for (let i = 0; i < part.length; i++) {
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2]
     let best = horse(x, y, z), kind = y < 0.62 ? SHIN : z > -0.36 && z < 0.12 && y > 1.12 && y < 1.6 ? CLOTH : COAT
     for (const [k, f] of PARTS) { const d = y > 1.1 ? f(x, y, z) : 9; if (d < best) { best = d; kind = k } }
     part[i] = kind
   }
-  g.setAttribute('part', new THREE.BufferAttribute(part, 1))
-  return g
+  return { ...g, part }
 }
 
 /** `go`: how hard it gallops, 0 to 1. `beat`: where it is in its stride, 0 to 1. Changes p and n. */

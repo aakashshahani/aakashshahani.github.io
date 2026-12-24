@@ -1,5 +1,5 @@
-import * as THREE from 'three'
-import { breath } from './night'
+/** A surface, as plain numbers: it is worked out away from the page, see model.ts. */
+export interface Skin { pos: Float32Array<ArrayBuffer>; nor: Float32Array<ArrayBuffer>; idx: Uint32Array<ArrayBuffer>; part?: Float32Array<ArrayBuffer> }
 
 /** The Buddha, modelled as one continuous form: rounded shapes run together the way clay is, and then a skin
  * is laid over it. Metres; he sits on y = 0 and faces +z. */
@@ -70,16 +70,14 @@ function head(x: number, y: number, z: number) {
 }
 
 /** Lay a skin over a form, in cells of one size. Cells far from the surface are skipped in blocks. */
-export async function skin(f: (x: number, y: number, z: number) => number, lo: V, hi: V, s: number) {
+export function skin(f: (x: number, y: number, z: number) => number, lo: V, hi: V, s: number): Skin {
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / s) + 1), [X, Y, Z] = n, B = 6, val = new Float32Array(X * Y * Z).fill(9)
-  let since = performance.now()
   for (let k = 0; k < Z; k += B) for (let j = 0; j < Y; j += B) {
     for (let i = 0; i < X; i += B) {
       const far = f(lo[0] + (i + B / 2) * s, lo[1] + (j + B / 2) * s, lo[2] + (k + B / 2) * s)
       const some = Math.abs(far) < B * s * 1.35 + 0.35
       for (let c = k; c < Math.min(Z, k + B); c++) for (let b = j; b < Math.min(Y, j + B); b++) for (let a = i; a < Math.min(X, i + B); a++) val[a + X * (b + Y * c)] = some ? f(lo[0] + a * s, lo[1] + b * s, lo[2] + c * s) : far
     }
-    if (performance.now() - since > 14) { await breath(); since = performance.now() }
   }
   const at = new Int32Array(X * Y * Z).fill(-1), pos: number[] = [], idx: number[] = []
   for (let c = 0; c < Z - 1; c++) for (let b = 0; b < Y - 1; b++) for (let a = 0; a < X - 1; a++) {
@@ -98,16 +96,13 @@ export async function skin(f: (x: number, y: number, z: number) => number, lo: V
     const face = (q: number, u: number, w: number) => { if (v === val[q] < 0) return; const A = at[o], P = at[o - u], C = at[o - u - w], D = at[o - w]; if (A < 0 || P < 0 || C < 0 || D < 0) return; if (v) idx.push(A, P, C, A, C, D); else idx.push(A, C, P, A, D, C) }
     face(o + 1, X, X * Y); face(o + X, X * Y, 1); face(o + X * Y, 1, X)
   }
-  await breath()
   const nor = new Float32Array(pos.length), e = s * 0.6
   for (let i = 0; i < pos.length; i += 3) {
     const x = pos[i], y = pos[i + 1], z = pos[i + 2], a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1
     nor[i] = a / l; nor[i + 1] = b / l; nor[i + 2] = c / l
-    if (i % 3000 === 0 && performance.now() - since > 14) { await breath(); since = performance.now() }
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(idx)
-  return g
+  return { pos: new Float32Array(pos), nor, idx: new Uint32Array(idx) }
 }
 
-export const buddha = async () => [await skin(body, [-10.2, -0.6, -4.6], [10.2, 15.2, 7.6], 0.17), await skin(head, [-3.1, 14.2, -3.2], [3.1, 21.9, 3.8], 0.085)]
+export const buddhaBody = () => skin(body, [-10.2, -0.6, -4.6], [10.2, 15.2, 7.6], 0.17)
+export const buddhaHead = () => skin(head, [-3.1, 14.2, -3.2], [3.1, 21.9, 3.8], 0.085)

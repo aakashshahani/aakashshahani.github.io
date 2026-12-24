@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { Bag, breath, dice, hue, type Three } from './night'
-import { buddha } from './sculpt'
+import { model } from './model'
 
 /** The Big Buddha, above the clouds, as the sun comes up. The way up runs along -z, which is south: he faces
  * north, towards whoever climbs, and the sun rises to the left. It rises as fast as the visitor climbs. */
@@ -94,9 +94,10 @@ export class Dawn {
   }
 
   async build() {
+    const statue = [model('body'), model('head')] // under way while the mountain goes up
     const S = new Bag(), jobs = [() => this.stairs(S), () => this.altar(S), () => this.hill(S), () => this.solid(S), () => this.trees(), () => this.clouds(), () => this.peaks(), () => this.sky(), () => this.cable(), () => this.kites(), () => this.incense()]
     for (const j of jobs) { j(); await breath() }
-    for (const g of await buddha()) {
+    for (const g of await Promise.all(statue)) {
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: 'varying vec3 w; varying vec3 n; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: BRONZE }))
       m.position.set(...SEAT); this.root.add(m)
       await breath()
