@@ -1,5 +1,6 @@
 import { SHOP_GLSL, shopSigns } from './shops'
 import * as THREE from 'three'
+import { ease } from '../engine'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DAYLIGHT, NOISE, sky } from './light'
@@ -16,18 +17,21 @@ import { FAMOUS } from './famous'
 interface Part { q: number; nv: number; ni: number; v: [number, number]; i: [number, number] }
 interface Entry { id: string; o: [number, number]; s: number; p: number; lo: number[]; hi: number[] }
 interface Look { meshes: THREE.Mesh[]; maps: THREE.Texture[] }
+/** From how many metres on the walls are painted simply: without what the glass mirrors, the rooms behind it and strings of bulbs.
+ * That is a third of the work on a slow graphics card. Others never do it. */
+const plain = { uPlain: { value: 1e9 } }
 const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; faces = wall; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL}
+const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
     float turn_ = floor( atan( n.x, n.z ) * 64.0 + 0.5 ) / 64.0;
     if ( faces > 1.0 ) { vec2 f_ = vec2( sin( faces - 10.0 ), cos( faces - 10.0 ) ); float d_ = dot( normalize( n.xz + 1e-6 ), f_ ); if ( abs( d_ ) > 0.989 ) { turn_ = faces - ( d_ < 0.0 ? 13.14159265 : 10.0 ); if ( abs( n.y ) < 0.3 ) n = normalize( vec3( sin( turn_ ) , n.y, cos( turn_ ) ) ); } }
     vec2 along = vec2( cos( turn_ ), -sin( turn_ ) );
-    vec3 a = texture2D( map, u ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), dist = distance( w, cameraPosition );
+    vec3 a = texture2D( map, u ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), dist = distance( w, cameraPosition ); bool plain_ = dist > uPlain && ( kind < 0.5 || kind == 8.0 );
     if ( kind == 4.0 ) n = normalize( n + vec3( 0.0, 0.7, 0.0 ) );
     if ( dist < 60.0 ) lum = mix( dot( textureLod( map, u, 2.0 ).rgb, vec3( 0.3, 0.59, 0.11 ) ), lum, smoothstep( 20.0, 60.0, dist ) ); // grain in the picture must not cut holes in the windows
     a = mix( vec3( lum ), a, 1.12 ); // the photographs were taken through haze
@@ -65,7 +69,7 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4
       vec3 r = reflect( -E, vec3( 0.0, 1.0, 0.0 ) ); c += uRain * mix( 0.5, 0.95, pud ) * fr * mix( heaven( vec3( r.x, abs( r.y ), r.z ) ), min( m_, vec3( 5.0 ) ), here );
     }
     if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_ + heaven( vec3( r.x, abs( r.y ), r.z ) ) * f * glassy * ( 0.25 + 0.75 * sky_ ); }
-    if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) ) {
+    if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) && !plain_ ) {
       // windows: whatever is dark in the photograph is glass. It mirrors the sky, and after sunset some of it is lit from inside
       vec3 around = textureLod( map, u, 5.0 ).rgb; float ar = dot( around, vec3( 0.3, 0.59, 0.11 ) ), glass = max( smoothstep( 0.03, 0.12, ar - lum ), smoothstep( 0.10, 0.04, ar ) ) * smoothstep( 0.24, 0.10, lum ); vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 );
       float away = tall( w.xz + r.xz * 30.0, 4.0 ), clear = smoothstep( away + 6.0, away - 14.0, w.y + r.y * 30.0 ); clear = 1.0 - clear;
@@ -91,12 +95,19 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4
       if ( kind < 0.5 || kind > 7.5 ) glow = warm * on * pane * mix( glass, 0.45 * smoothstep( 0.42, 0.12, ar ), blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
       if ( kind == 8.0 ) glow += famous( w, n, side ) * smoothstep( 0.15, 0.55, uDusk );
     }
+    if ( plain_ && LEAFLESS && abs( n.y ) < 0.35 ) {
+      vec2 side = normalize( vec2( -n.z, n.x ) ), g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ), px = fwidth( g ); float glass = smoothstep( 0.24, 0.10, lum ), blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) ), late_ = h2( id + 3.0 );
+      float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), some = h2( floor( g / many ) + dice * 3.1 ), on = step( h2( id + dice * 1.7 ), 0.33 ) * smoothstep( 0.1 + 0.5 * late_, 0.25 + 0.55 * late_, uDusk ), pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y );
+      on = mix( on, 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ), blur ); pane = mix( pane, 0.55, blur ) * 0.8; vec3 r = reflect( -E, n ); c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * ( glass * 0.2 + 0.01 );
+      glow = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) ) * on * pane * mix( glass, 0.3, blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
+      if ( kind == 8.0 ) glow += famous( w, n, side ) * smoothstep( 0.15, 0.55, uDusk );
+    }
     if ( kind == 8.0 ) { c *= 1.0 - 0.45 * smoothstep( 0.4, 1.0, uDusk ); FAR_LIGHT }
     // the clock tower stands in floodlight, brightest at the foot
     if ( kind == 6.0 ) glow += a * vec3( 1.0, 0.70, 0.40 ) * smoothstep( 0.1, 0.6, uDusk ) * ( 0.35 + 1.5 * exp( -max( w.y - 5.0, 0.0 ) * 0.05 ) ) * ( 0.7 + 0.3 * abs( n.x ) );
     vec4 film_ = kind == 7.0 || kind == 9.0 ? shows( w, n ) : vec4( 0.0 );
     if ( kind == 7.0 ) glow += a * vec3( 0.95, 0.62, 0.42 ) * smoothstep( 0.1, 0.6, uDusk ) * 0.42 * exp( -max( w.y - 6.0, 0.0 ) * 0.055 ) * ( 1.0 - abs( n.y ) );
-    gl_FragColor = vec4( air( ( c + glow ) * ( 1.0 - 0.82 * film_.a ) + film_.rgb * 1.35 + ( kind == 4.0 || kind == 8.0 ? vec3( 0.0 ) : bulbs( w, n ) ), w ), 1.0 );
+    gl_FragColor = vec4( air( ( c + glow ) * ( 1.0 - 0.82 * film_.a ) + film_.rgb * 1.35 + ( kind == 4.0 || kind == 8.0 || plain_ ? vec3( 0.0 ) : bulbs( w, n ) ), w ), 1.0 );
   }`
 
 /** A shader with parts of it exchanged. A part that is not there is a mistake, and says so at once: a silent one
@@ -110,7 +121,7 @@ class Text extends String {
 const ALOFT = {
   vertex: new Text(VERT).swap('attribute float what, wall;', 'attribute float what, wall; uniform mat4 uHome; uniform vec3 uEye;').swap('w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition;', 'vec4 at_ = modelMatrix * vec4( position, 1.0 ); w = ( uHome * at_ ).xyz; rel = w - uEye;').swap('viewMatrix * vec4( w, 1.0 )', 'viewMatrix * at_'),
   // leaves: greener than red or blue, however dark. Nobody has a lamp on in a tree
-  fragment: new Text(`uniform float uHill; uniform vec3 uEye; uniform sampler2D uUnder; uniform vec4 uMap;\n${new Text(FRAG).swap('FAR_LIGHT', '').swap('    vec3 shine_ =', '    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = max( smoothstep( 1.02, 1.12, wide_.g / max( wide_.r, wide_.b * 1.15 ) ), uHill * smoothstep( 330.0, 260.0, dist ) ); a = mix( a, vec3( lum ) * vec3( 0.80, 1.0, 0.72 ), leaf * 0.6 );\n    vec3 shine_ =').swap('* smoothstep( 0.24, 0.10, lum );', '* smoothstep( 0.24, 0.10, lum ) * ( 1.0 - leaf );').swap('glow = warm * on * pane *', 'glow = ( 1.0 - leaf ) * warm * on * pane *')}`.replaceAll('cameraPosition', 'uEye')).swap('    gl_FragColor = vec4( air( ( c + glow )', `    float under_ = texture2D( uUnder, ( w.xz - uMap.xy ) / uMap.zw ).r * 255.0, over = w.y - under_;
+  fragment: new Text(`uniform float uHill; uniform vec3 uEye; uniform sampler2D uUnder; uniform vec4 uMap;\n${new Text(FRAG).swap('LEAFLESS', 'leaf < 0.5').swap('FAR_LIGHT', '').swap('    vec3 shine_ =', '    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = max( smoothstep( 1.02, 1.12, wide_.g / max( wide_.r, wide_.b * 1.15 ) ), uHill * smoothstep( 330.0, 260.0, dist ) ); a = mix( a, vec3( lum ) * vec3( 0.80, 1.0, 0.72 ), leaf * 0.6 );\n    vec3 shine_ =').swap('* smoothstep( 0.24, 0.10, lum );', '* smoothstep( 0.24, 0.10, lum ) * ( 1.0 - leaf );').swap('glow = warm * on * pane *', 'glow = ( 1.0 - leaf ) * warm * on * pane *')}`.replaceAll('cameraPosition', 'uEye')).swap('    gl_FragColor = vec4( air( ( c + glow )', `    float under_ = texture2D( uUnder, ( w.xz - uMap.xy ) / uMap.zw ).r * 255.0, over = w.y - under_;
     glow += ( a + 0.03 ) * vec3( 1.0, 0.52, 0.20 ) * exp( -max( over - 3.0, 0.0 ) / 13.0 ) * ( 1.0 - 0.93 * leaf ) * mix( 1.0, 0.12, smoothstep( 110.0, 230.0, under_ ) ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * uDusk * 3.4 * mix( mix( 0.17, 0.9, smoothstep( 120.0, 1300.0, dist ) ), 1.0, uHill );
     gl_FragColor = vec4( air( ( c + glow )`),
 }
@@ -118,7 +129,7 @@ const ALOFT = {
 const ACROSS = new Text(FRAG).swap('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( mix( a, vec3( lum ), w.z < 300.0 ? 0.6 : 0.0 ) + 0.04 ) * ( w.z < 300.0 ? vec3( 1.0, 0.66, 0.36 ) : vec3( 1.0, 0.56, 0.24 ) ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( w.z < 300.0 ? ( 0.7 + 0.8 * smoothstep( 60.0, 220.0, dist ) + 1.6 * smoothstep( 60.0, 220.0, dist ) * step( 0.9, abs( n.y ) ) * smoothstep( 9.0, 6.0, w.y ) ) * mix( 1.0, 0.26, smoothstep( 0.45, 1.0, uDusk ) ) : 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
 
 /** Nearby, the hills between the towers: the scan has their trees as a crumpled sheet, so it is given leaves, and no windows. */
-const STREET = new Text(ACROSS).swap('    vec3 shine_ =', `    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = 0.0;
+const STREET = new Text(ACROSS).swap('LEAFLESS', 'leaf < 0.5').swap('    vec3 shine_ =', `    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = 0.0;
     if ( ( kind < 0.5 || kind == 8.0 ) && w.z < -96.0 && w.y < 62.0 ) { // green, or crumpled: walls stand upright and floors lie flat
       float tilt = abs( n.y ); vec2 hill = abs( w.xz - vec2( 391.0, -172.0 ) ) - vec2( 73.0, 74.0 ); bool there = max( hill.x, hill.y ) < 0.0;
       leaf = max( smoothstep( 1.0, 1.08, wide_.g / max( wide_.r, wide_.b * 1.12 ) ) * step( 0.06, tilt ), there ? step( w.y > 17.0 ? -1.0 : 0.04, tilt ) * step( tilt, 0.985 ) : step( 0.22, tilt ) * step( tilt, 0.93 ) ) * smoothstep( 62.0, 48.0, w.y );
@@ -137,12 +148,13 @@ export class Blocks {
   private single: boolean
   private from: string
   private going = 0
-  private shared = { ...sky, ...show }
+  private shared = { ...sky, ...show, ...plain }
   private aloft = false
   private walls = new Walls()
   constructor(renderer: THREE.WebGLRenderer, from: string, single = false, aloft?: Record<string, THREE.IUniform>) {
     if (aloft) { this.aloft = true; this.shared = { ...this.shared, ...aloft } }
     this.from = from
+    this.settle()
     this.single = single
     this.ktx = Blocks.ktx ??= new KTX2Loader().setTranscoderPath('/station/basis/').setWorkerLimit(3).detectSupport(renderer)
   }
@@ -153,6 +165,18 @@ export class Blocks {
     await MeshoptDecoder.ready
   }
   private paint(map: THREE.Texture | null) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
+  private moved = false
+  /** There are hundreds and they stand still: each is put in its place only when new ones have come or all of them move. */
+  private settle() {
+    const r = this.root, was = new THREE.Matrix4()
+    r.updateMatrixWorld = () => {
+      r.updateMatrix()
+      if (r.parent) r.matrixWorld.multiplyMatrices(r.parent.matrixWorld, r.matrix); else r.matrixWorld.copy(r.matrix)
+      if (!this.moved && was.equals(r.matrixWorld)) return
+      this.moved = false; was.copy(r.matrixWorld)
+      for (const m of r.children) m.updateMatrixWorld(true)
+    }
+  }
   /** Something small painted like the walls. Their shader takes the graphics card seconds to get ready, and it can start before a single picture is here. */
   sample() {
     const all = new Uint16Array(18), g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(all, 6)
@@ -171,7 +195,7 @@ export class Blocks {
       if (!far && !this.aloft && !this.single) g.setAttribute('wall', new THREE.BufferAttribute(this.walls.read(all, 6, new Uint32Array(i.buffer), e.s, SY, e.o[0], e.o[1]), 1))
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
       const m = new THREE.Mesh(g, this.paint(map))
-      m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
+      m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld(); m.matrixAutoUpdate = false
       meshes.push(m); maps.push(map)
     }))
     return { meshes, maps }
@@ -184,7 +208,7 @@ export class Blocks {
   /** Asked for twice at once, it is fetched once; one that would not come is left alone for a while. */
   private async get(q: Blocks['list'][number], far: number) {
     if (q.have[far]) return
-    await (q.due[far] ??= this.fetchLook(q.e, far).then((l) => { q.have[far] = l; this.root.add(...l.meshes) }).catch((err) => { q.wait = performance.now() + 10000; console.warn('a block of the city did not load', err) }).finally(() => { q.due[far] = null }))
+    await (q.due[far] ??= this.fetchLook(q.e, far).then((l) => { q.have[far] = l; this.root.add(...l.meshes); this.moved = true }).catch((err) => { q.wait = performance.now() + 10000; console.warn('a block of the city did not load', err) }).finally(() => { q.due[far] = null }))
   }
   private frustum = new THREE.Frustum()
   private m = new THREE.Matrix4()
@@ -192,6 +216,7 @@ export class Blocks {
   step(cam: THREE.PerspectiveCamera) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     let best = null as Blocks['list'][number] | null, gap = 1e9
+    plain.uPlain.value = [1e9, 70, 45, 45][ease.level]
     const now = performance.now()
     for (const q of this.list) {
       const d = q.box.distanceToPoint(cam.position), seen = this.frustum.intersectsBox(q.box), want = this.single || d < this.near ? 0 : 1, far = q.have[want] ? want : 1 - want
