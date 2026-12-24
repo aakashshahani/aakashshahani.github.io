@@ -165,12 +165,14 @@ export class Person {
           if ( abs( dye.w ) > 0.01 && dye.w < 2.0 ) bare *= mix( vec3( 1.0 ), dye.w < 0.0 ? vec3( 3.0, 1.75, 1.15 ) : vec3( 1.7, 1.2, 1.0 ), hair ); // hair dyed brown
           diffuseColor.rgb = bare * mix( vec3( seen ), pow( vec3( seen ), vec3( 0.55, 0.9, 1.0 ) ), skin ); // light goes a little way through skin and comes back red
           roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52, skin );
-          roughnessFactor = mix( roughnessFactor, 0.46, hair * gel );`)
+          roughnessFactor = mix( roughnessFactor, 0.56, hair * gel );`)
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          normal = normalize( mix( normal, nonPerturbedNormal, 0.72 * hair * gel ) ); // combed flat: every ridge on its own would glint`)
           .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           if ( strip > 0.5 && dot( normal, vViewPosition ) < 0.0 ) normal = - normal;`)
           .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-          reflectedLight.indirectSpecular *= seen * seen * mix( 1.0, mix( 0.25, 0.6, gel ), hair );
+          reflectedLight.indirectSpecular *= seen * seen * mix( 1.0, mix( 0.25, 0.42, gel ), hair );
           if ( cloth < 0.5 && head < 0.5 && tone < 0.12 ) { // black leather and denim: warm lamps shine on them without turning them brown
             const vec3 Y = vec3( 0.3, 0.59, 0.11 );
             reflectedLight.indirectSpecular = 0.74 * mix( vec3( dot( reflectedLight.indirectSpecular, Y ) ), reflectedLight.indirectSpecular, 0.38 );
