@@ -408,3 +408,7 @@
   .st-shop.st-peek img { display: none; }
 }
 @media (max-height: 660px) { .st-shop.st-peek img { display: none; } }
+/* beside an open card the buttons keep clear of it, in two rows if need be */
+@media (min-width: 820px) and (max-width: 1439px) and (min-height: 520px) {
+  .st[data-stage='city']:has(.st-shop) .st-acts { flex-wrap: wrap; justify-content: flex-end; max-width: calc(92vw - 446px); }
+}
