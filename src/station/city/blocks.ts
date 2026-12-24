@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DAYLIGHT, NOISE, sky } from './light'
+import { show, SHOW_GLSL } from './shows'
+import { FAMOUS } from './famous'
 
 /** The streets themselves: real buildings, bridges, trees and ground, from the Lands Department's open 3D map of
  * Hong Kong, repacked in blocks of 125 metres (see station/city). A block near the camera is drawn in full; one
@@ -14,7 +16,7 @@ const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what; varying vec3 w; varying vec2 u; flat varying float kind; flat varying float dice;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; u = uv; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying float kind; flat varying float dice; ${NOISE} ${DAYLIGHT}
+const FRAG = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying float kind; flat varying float dice; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${FAMOUS}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( w ), dFdy( w ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     vec3 a = texture2D( map, u ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), dist = distance( w, cameraPosition );
@@ -29,13 +31,17 @@ const FRAG = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varyin
       vec2 side = normalize( vec2( -n.z, n.x ) ); vec2 g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ); float k = h2( id + dice * 1.7 ), whole = h2( vec2( id.y, dice ) );
       float on = step( k, 0.30 + 0.25 * step( 0.86, whole ) ) * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ); vec2 px = fwidth( g ); float blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) );
       float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); on = mix( on, 0.34 * smoothstep( 0.2, 0.7, uDusk ), blur );
+      // behind the glass: a ceiling lamp, darker below, and in many a curtain drawn part of the way
+      float h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * smoothstep( 0.0, 0.04, h5 * 0.8 - abs( q.x - 0.5 ) * 1.4 + 0.1 ); float room = mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + k * 40.0, q.y * 4.0 + id.y ) ) ); room = mix( room, 0.62, drawn * 0.7 ); pane *= mix( room, 0.8, blur );
       vec3 warm = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) );
-      if ( kind < 0.5 || kind > 7.5 ) glow = warm * on * pane * mix( glass, 0.45 * smoothstep( 0.42, 0.12, ar ), blur * 0.8 ) * 1.25;
+      if ( kind < 0.5 || kind > 7.5 ) glow = warm * on * pane * mix( glass, 0.45 * smoothstep( 0.42, 0.12, ar ), blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
+      if ( kind == 8.0 ) glow += famous( w, n, side ) * smoothstep( 0.15, 0.55, uDusk );
     }
     // the clock tower stands in floodlight, brightest at the foot
     if ( kind == 6.0 ) glow += a * vec3( 1.0, 0.70, 0.40 ) * smoothstep( 0.1, 0.6, uDusk ) * ( 0.35 + 1.5 * exp( -max( w.y - 5.0, 0.0 ) * 0.05 ) ) * ( 0.7 + 0.3 * abs( n.x ) );
+    vec4 film_ = kind == 7.0 || kind == 9.0 ? shows( w, n ) : vec4( 0.0 );
     if ( kind == 7.0 ) glow += a * vec3( 0.95, 0.62, 0.42 ) * smoothstep( 0.1, 0.6, uDusk ) * 0.42 * exp( -max( w.y - 6.0, 0.0 ) * 0.055 ) * ( 1.0 - abs( n.y ) );
-    gl_FragColor = vec4( air( c + glow, w ), 1.0 );
+    gl_FragColor = vec4( air( ( c + glow ) * ( 1.0 - 0.82 * film_.a ) + film_.rgb * 1.35, w ), 1.0 );
   }`
 
 export class Blocks {
@@ -48,7 +54,7 @@ export class Blocks {
   private single: boolean
   private from: string
   private going = 0
-  private shared = { ...sky }
+  private shared = { ...sky, ...show }
   constructor(renderer: THREE.WebGLRenderer, from: string, single = false) {
     this.from = from
     this.single = single
