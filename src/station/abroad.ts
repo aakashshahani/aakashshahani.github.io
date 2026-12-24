@@ -98,6 +98,13 @@ export class Abroad {
     for (const m of rain(night.box, LIGHT, KERB, UP)) { night.root.add(m); e.floor.push(m) }
     this.plane = new Airliner()
     night.root.add(this.plane.root)
+    // the camera stands out in the road when he looks into a shop: it steps back to the kerb for whatever comes along the near lane
+    const lens = night.ground.lens!
+    night.ground.lens = (cx, cz, x, z) => {
+      let by = 0
+      for (const v of traffic.near) if (v.z > 3) by = Math.max(by, 1 - THREE.MathUtils.smoothstep(Math.abs(v.x - cx), 7.5, 15))
+      return lens(cx, Math.max(cz, Math.min(6.2, cz + (6.2 - cz) * by * 1.4)), x, z)
+    }
     traffic.onBell = () => {
       const g = sound.graph(), far = traffic.near.find((q) => q.kind === 'tram')?.distance ?? 30
       if (g && e.room_ === 'night') bell(g.ctx, g.room, this.seat ? 0.8 : 0.9 / (1 + (far / 7) ** 2))
