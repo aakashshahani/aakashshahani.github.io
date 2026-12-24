@@ -36,6 +36,8 @@ const REAL: string[] = ['city', 'peak', 'ferry']
 const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city']
 const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' }, city: { loading: 'Coming in over the harbour', hash: 'city' } }
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
+/** Is there memory to spare for a city nobody has asked for yet? Browsers that do not say are taken to have it. */
+const roomy = () => { const n = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } }; return (n.deviceMemory ?? 16) > 8 && !n.connection?.saveData }
 const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
 /** The map, all of it. The engine widens the view for narrow windows, up to 1.75 times; an upright tablet needs a little more. */
@@ -1219,7 +1221,7 @@ export default function StationHome() {
           up.current = true
           if (!small()) void wait(1.5).then(() => { if (alive) return w.far.promenade() }).then(() => {
             // most people go into the city next: it is put up, without hurry, while they look at the water
-            if (alive && stageNow.current === 'harbour' && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return w.far.raise('city').then(() => {})
+            if (alive && stageNow.current === 'harbour' && roomy()) return w.far.raise('city').then(() => {})
           }).catch(() => {})
         })().catch((err) => { console.error(err); if (alive) to('flat') })
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
@@ -1566,7 +1568,7 @@ export default function StationHome() {
   useEffect(() => { if (stage !== 'loading' && stage !== 'harbour' && stage !== 'moving') setPeek('') }, [stage]) // left behind with the harbour
   const soon = useRef(() => {}) // a card is open: the city is put up, without hurry, while it is read
   const early = () => { if (stageNow.current === 'harbour') void inside.current?.then(() => world.current?.far.raise('city')).catch(() => {}) }
-  useEffect(() => { soon.current = early })
+  useEffect(() => { soon.current = () => { if (roomy()) early() } })
   const want = (what: string) => {
     setPeek('')
     const e = world.current?.e, up = inside.current

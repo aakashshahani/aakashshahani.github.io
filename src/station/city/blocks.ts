@@ -146,7 +146,7 @@ export class Blocks {
     this.single = single
     this.ktx = Blocks.ktx ??= new KTX2Loader().setTranscoderPath('/station/basis/').setWorkerLimit(3).detectSupport(renderer)
   }
-  async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; return t }
+  async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; t.onUpdate = () => { for (const m of t.mipmaps ?? []) (m as { data: unknown }).data = null }; return t } // once the graphics card has it, our copy goes: together they were 450 MB
   async open(only = /./) {
     const all = ((await (await fetch(`${this.from}/index.json`)).json()) as Entry[]).filter((e) => only.test(e.id))
     for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], busy: false, shown: -1 }) }
