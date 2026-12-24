@@ -55,6 +55,11 @@ PALS = {
     "pal-bun": ("There is no pineapple in it. I checked.", "am_michael"), "pal-set": ("I will have set B. Pie torch, please.", "am_puck"),
     "pal-steps": ("Two hundred and sixty-eight steps. Whose idea was this?", "am_puck"), "pal-dawn": ("Okay. That was worth getting up for.", "am_michael"), "pal-in": ("Nice one!", "am_michael"), "pal-three": ("From there? No way!", "am_michael"), "pal-run": ("Okay, now you are just showing off.", "am_michael"), "pal-out": ("Nobody saw that. Go again.", "am_puck"), "pal-food": ("I could eat everything on this street.", "am_puck"), "pal-luck": ("My fortune said to eat more.", "am_michael"),
     "pal-street": ("Every building is where it should be. I checked.", "am_michael"), "pal-drive": ("You are not driving. I have seen you drive.", "am_puck"),
+    # taxi passengers, a woman and a man, each asking for any of the six
+    **{f"fare-{k}-{w}": (t, v) for k, t in {
+        "tickforge": "Tick forge, please. I am late for the opening bell.", "pokersim": "Poker Sim, please. I feel lucky tonight.", "urbanflow": "Urban Flow, please. And turn the meter on.",
+        "splatforge": "Splat forge, please. It is by the blue truck.", "scholarlens": "Scholar Lens, please. I have a paper due.", "highwater": "High water, please. Before it floods.", "thanks": "Here is fine. Thank you!",
+    }.items() for w, v in (("w", "af_heart"), ("m", "am_fenrir"))},
     "pal-noodles": ("One bowl of noodles, and then we go.", "am_puck"), "pal-hair": ("My hair did not need this wind.", "am_puck"), "pal-carry": ("Next time, you are carrying me up here.", "am_puck"),
 }
 
@@ -138,6 +143,8 @@ else:
     else:
         k = Kokoro(str(TOOLS / "en.onnx"), str(TOOLS / "en.bin"))
         for key, (text, who) in PALS.items():
+            if len(sys.argv) > 5 and not key.startswith(sys.argv[5]):
+                continue
             a, rate = k.create(text, voice=who, speed=1.05, lang="en-us")
             sf.write(RAW / f"{key}.wav", a, rate)
             save(f"say-{key}", RAW / f"{key}.wav")
