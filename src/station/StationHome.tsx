@@ -8,14 +8,14 @@ import { useSeo } from '../lib/useSeo'
 import { Between } from './between'
 import type { Abroad, Far } from './abroad'
 import { COLOURS, RUNNERS } from './runners'
-import { after, bound, byId, LINES, SHOPS, START, STATIONS, type Station } from './data'
+import { after, bound, byId, LINES, SHOPS, START, STATIONS, WORLDS, type Station } from './data'
 import { Hall, Platform } from './dress'
 import { Engine, open as outdoors, POSES } from './engine'
 import { Harbour } from './harbour'
 import { christmas } from './neon'
 import { FIR } from './street'
 import { mapSvg } from './map'
-import { Caption, Directory, Hello, Menu, Passage, RaceCard, Screen, Shop, Stall, type Fortune } from './Panels'
+import { Caption, Desk, Directory, Hello, Menu, Passage, RaceCard, Screen, Shop, Stall, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
@@ -29,8 +29,8 @@ import './station.css'
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'tour' | 'flat' | Far
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
 /** Places where he is on his own two feet. */
-const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe']
-const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' } }
+const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor']
+const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' } }
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
@@ -261,7 +261,7 @@ export default function StationHome() {
     sound.harbour(r === 'harbour' || r === 'ferry')
     sound.street(r === 'night')
     sound.hill(['peak', 'court', 'dawn'].includes(r))
-    if (!['market', 'races', 'cafe'].includes(r)) sound.field(false) // those see to it themselves, as he moves
+    if (!['market', 'races', 'cafe', 'floor'].includes(r)) sound.field(false) // those see to it themselves, as he moves
   }
   /** The first pictures of a new place take longest: draw them behind the curtain. */
   const drawn = async () => { const e = world.current?.e; await e?.rest(); await e?.rest() }
@@ -371,7 +371,7 @@ export default function StationHome() {
   const below = useRef(async () => {})
   const toHall = useCallback(async () => {
     const w = world.current
-    if (!w || (!roamNow.current && !['night', 'peak', 'market', 'court', 'dawn', 'races', 'cafe'].includes(stageNow.current))) return
+    if (!w || (!roamNow.current && !['night', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor'].includes(stageNow.current))) return
     sound.street(false)
     sound.hill(false)
     sound.field(false)
@@ -400,7 +400,8 @@ export default function StationHome() {
     let off = false
     const t = setTimeout(async () => {
       // at the map, where the picture hardly moves, the rest of the city as well: whichever is picked is then there at once
-      const all: Far[] = stage === 'map' ? ['night', 'market', 'races', 'peak', 'dawn', 'cafe', 'court', 'ferry'] : ['night']
+      const here = WORLDS[world.current?.plat?.station.id ?? '']?.far
+      const all: Far[] = stage === 'map' ? ['night', 'market', 'races', 'peak', 'dawn', 'cafe', 'court', 'ferry', 'floor'] : here ? [here, 'night'] : ['night']
       for (const r of all) { if (off) return; await world.current?.far?.raise(r).catch(() => {}) }
     }, stage === 'map' ? 1200 : 3500)
     return () => { off = true; clearTimeout(t) }
@@ -419,6 +420,7 @@ export default function StationHome() {
     r.again()
     tell()
   }, [])
+  const pitMarket = useCallback(() => world.current?.far.floor?.market, [])
   const travel = useCallback(async (where: Far, what = '') => {
     const w = world.current, from = stageNow.current
     if (!w || from === 'flat' || from === 'loading' || (from === 'moving' && what !== 'tram')) return
@@ -479,6 +481,7 @@ export default function StationHome() {
     if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'market') { sound.bazaar(true); void w.man.walk(from === 'court' ? [[5.6, 0.9]] : [[-15.6, 0.3]], 1.35) }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [1.5, -0.3]], 1.3) }
+    if (where === 'floor') void w.man.walk([[0, 6.05]], 1.45)
     if (where === 'races') { race(); void w.man.walk([[1.3, -1.7]], 1.5) }
     if (where === 'dawn') { sound.hill(true); void w.man.walk([[0.4, 22.6]], 1.35) }
     if (where === 'court') { sound.hill(true); void w.man.walk([[1.1, -2.6]], 1.6) }
@@ -1394,7 +1397,7 @@ export default function StationHome() {
       if (stageNow.current === 'tour') { touring.current = false; return }
       if (roamNow.current && at) void watchScreen()
       else if (scopeNow.current) peer(false)
-      else if (['train', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe'].includes(stageNow.current)) void toMap()
+      else if (['train', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor'].includes(stageNow.current)) void toMap()
       else if (stageNow.current === 'map') {
         const w = world.current!
         to('hall')
@@ -1451,6 +1454,8 @@ export default function StationHome() {
       )}
       {stage === 'cafe' && stall === COUNTER.id && <Menu />}
       {stage === 'cafe' && <div className="st-acts"><button onClick={() => void travel('night')}>Neon street</button><button onClick={() => void travel('market')}>Night market</button>{stall === COUNTER.id && <button className="main" onClick={() => ask(COUNTER.id)}>{COUNTER.act}</button>}</div>}
+      {stage === 'floor' && <Desk market={pitMarket} onDeal={(sell) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }} />}
+      {stage === 'floor' && <div className="st-acts"><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
       {stage === 'races' && <div className="st-acts"><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'dawn' && onTop && <Hello />}
@@ -1476,11 +1481,12 @@ export default function StationHome() {
           <Screen key={at.id} s={at} live={live === at.id} onLive={() => setLive(at.id)} />
         </div>
       )}
-      {at && stage === 'train' && !roam && <Caption key={at.id} s={at} next={then!} onNext={() => void ride(then!.id)} onMap={() => void toMap()} onOff={() => { setLive(''); void getOff() }} onStop={live === at.id ? () => setLive('') : undefined} />}
+      {at && stage === 'train' && !roam && <Caption key={at.id} s={at} next={then!} onNext={() => void ride(then!.id)} onMap={() => void toMap()} onOff={() => { setLive(''); void getOff() }} inside={WORLDS[at.id] && { act: WORLDS[at.id].act, go: () => { setLive(''); void travel(WORLDS[at.id].far) } }} onStop={live === at.id ? () => setLive('') : undefined} />}
       {roam && (
         <div className="st-acts">
           {at && <button onClick={() => void watchScreen()}>Back to the screen</button>}
           {at && <button onClick={() => void travel('night')}>Up to the street</button>}
+          {at && WORLDS[at.id] && <button onClick={() => void travel(WORLDS[at.id].far)}>{WORLDS[at.id].act}</button>}
           <button onClick={() => void toMap()}>{at ? 'Map' : 'Choose a stop to ride to'}</button>
           {at && <button className="main" onClick={() => void ride(then!.id)}>Next stop: {then!.project}</button>}
         </div>
@@ -1573,7 +1579,7 @@ function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
   )
 }
 /** Said by a screen reader on arriving somewhere. */
-const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', cafe: 'In a tea café. The menu over the counter lists what he works with.' }
+const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', cafe: 'In a tea café. The menu over the counter lists what he works with.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
 function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) => void }) {

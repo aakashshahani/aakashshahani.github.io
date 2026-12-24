@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { education, experience, profile, projects, resumes, skills } from '../data/content'
-import { LINES, SHOPS, STATIONS, type Station } from './data'
+import { LINES, LOT, MOST, SHOPS, STATIONS, type Station } from './data'
+import type { Market } from './tickforge/market'
 import { COUNTER } from './stands'
 import { PLAIN } from '../data/plain'
 import { Show } from './Show'
@@ -29,7 +30,7 @@ export function Screen({ s, live, onLive }: { s: Station; live: boolean; onLive:
 }
 
 /** Under the screen, like a film's caption: what this is, and where to go from here. */
-export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station; next: Station; onNext: () => void; onMap: () => void; onOff: () => void; onStop?: () => void }) {
+export function Caption({ s, next, onNext, onMap, onOff, onStop, inside }: { s: Station; inside?: { act: string; go: () => void }; next: Station; onNext: () => void; onMap: () => void; onOff: () => void; onStop?: () => void }) {
   const p = projects.find((x) => x.id === s.id)!
   const box = useRef<HTMLElement>(null)
   // on a phone the film has all the height this leaves it
@@ -52,7 +53,7 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop }: { s: Station;
       </div>
       {onStop && <button className="shut" onClick={onStop}>Close the site</button>}
       <button onClick={onMap}>Map</button>
-      <button className="off" onClick={onOff}>Get off here</button>
+      {inside ? <button className="off in" onClick={inside.go}>{inside.act}</button> : <button className="off" onClick={onOff}>Get off here</button>}
       <button className="nx" onClick={onNext}>Next stop: {next.project}</button>
     </section>
   )
@@ -120,6 +121,28 @@ export function RaceCard({ stage, mine, order, colors, runners, onPick, onAgain,
       {place === 0 ? <p>You picked the winner.</p> : place > 0 && <p>{runners[mine].name} came {['', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'last'][place]}.</p>}
       <p>{p.tagline}</p>
       <p className="go"><button onClick={onAgain}>Race again</button>{p.demo && <Out href={p.demo}>Open {p.name}</Out>}<a href={`/work/${p.id}`}>How it works</a></p>
+    </section>
+  )
+}
+
+/** The visitor's desk on the trading floor. */
+export function Desk({ market, onDeal }: { market: () => Market | undefined; onDeal: (sell: boolean) => void }) {
+  const [now, setNow] = useState({ price: '', position: 0, pnl: 0 })
+  useEffect(() => {
+    const look = () => { const m = market(); if (m) setNow({ price: ((m.bid + m.ask) / 2).toFixed(2), position: m.position, pnl: Math.round(m.pnl) }) }
+    look()
+    const t = setInterval(look, 250)
+    return () => clearInterval(t)
+  }, [market])
+  const deal = (sell: boolean) => { market()?.trade(sell); onDeal(sell); const m = market(); if (m) setNow((q) => ({ ...q, position: m.position, pnl: Math.round(m.pnl) })) }
+  const { position: n, pnl } = now, p = projects.find((x) => x.id === 'tickforge')!
+  return (
+    <section className="st-shop st-desk" aria-label="Your desk">
+      <h2>{now.price}</h2>
+      <p>Buyers in green, sellers in red. My C++ exchange matches your orders against trading bots, live in this page.</p>
+      <p className="deal"><button className="buy" disabled={n >= MOST} onClick={() => deal(false)}>Buy {LOT}</button><button className="sell" disabled={n <= -MOST} onClick={() => deal(true)}>Sell {LOT}</button></p>
+      <p className="held" role="status">{n === 0 && pnl === 0 ? 'You hold nothing yet.' : <>You {n < 0 ? 'owe' : 'hold'} {Math.abs(n)} shares, <b className={pnl < 0 ? 'down' : 'up'}>{pnl < 0 ? `down $${-pnl}` : `up $${pnl}`}</b></>}</p>
+      <p className="go">{p.demo && <Out href={p.demo}>Open tickforge</Out>}{p.repo && <Out href={p.repo}>Code</Out>}</p>
     </section>
   )
 }

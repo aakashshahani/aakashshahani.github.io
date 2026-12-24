@@ -15,13 +15,14 @@ import type { Court } from './court'
 import type { Dawn } from './dawn'
 import type { Races } from './races'
 import type { Cafe } from './cafe'
+import type { Floor } from './floor'
 import { STOPS } from './stands'
 import { poster } from './signs'
 import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe'
+export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -40,6 +41,7 @@ export class Abroad {
   dawn!: Dawn
   races!: Races
   cafe!: Cafe
+  floor!: Floor
   spots: Partial<Record<Far, Spot>> = {}
   private coming: Partial<Record<Far, Promise<Spot>>> = {}
   private e: Engine
@@ -52,7 +54,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables', floor: 'exchange' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -295,6 +297,24 @@ export class Abroad {
     ])
     return this.open('cafe', m.root, { ground: m.ground, start: m.start, room: room(-1, 1.7, 0), people })
   }
+  /** The trading floor: tickforge's own engine runs the market in the pit. */
+  private async exchange() {
+    const { Floor } = await import('./floor')
+    const m = this.floor = new Floor(this.e)
+    await m.build(this.crowd)
+    const round = (r: number, from: number, way: number): Stop[] => Array.from({ length: 12 }, (_, i) => { const a = from + (way * i * Math.PI) / 6; return [Math.sin(a) * r, Math.cos(a) * r] as Stop })
+    const people = new Passers(this.crowd, [
+      { who: 0, pace: 1.5, stops: round(7.25, 1.2, 1) },
+      { who: 4, pace: 1.35, stops: round(6.6, 3.6, -1) },
+      { who: 2, stops: [[4.95, -1.2, 'stand', 0, -Math.PI / 2 - 0.2]], rest: 'fidle', does: ['flook', 'fthink', 'ftalk'] },
+      { who: 5, stops: [[-4.95, -2.0, 'stand', 0, Math.PI / 2]], rest: 'idle', does: ['think', 'talk', 'look'] },
+      { who: 3, stops: [[-5.0, -1.2, 'stand', 0, Math.PI / 2 + 0.4]], rest: 'text', does: [], phone: true },
+      { who: 6, stops: [[1.4, -5.6, 'stand', 0, 0]], rest: 'fidle', does: ['flook', 'ftalk'] },
+      { who: 7, stops: [[-0.4, -5.65, 'stand', 0, 0.15]], rest: 'idle', does: ['look', 'excited', 'talk'] },
+    ])
+    for (const p of people.all) p.who.waistcoat()
+    return this.open('floor', m.root, { ground: m.ground, start: m.start, room: room(0, 1.7, 7), people })
+  }
   private rung = 0
   private turned = false
   /** Under a blue sky his black clothes would shine blue. */
@@ -465,6 +485,7 @@ export class Abroad {
       this.stall = man.pos.x > 0.4 ? 'bun' : ''
       sound.bazaar(true, 0)
     }
+    else if (r === 'floor') { this.floor.step(dt); sound.bazaar(true, 0) }
     else if (r === 'market') {
       this.market.step(dt, cam)
       this.strokes?.(dt)
