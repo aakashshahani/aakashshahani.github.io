@@ -139,6 +139,8 @@ export class City {
     // across a wall's foot the four dots do not belong to one floor
     return Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.7 ? here : (a * (1 - f) + b * f) * (1 - g) + (c * (1 - f) + d * f) * g
   }
+  /** At the top of the station's stairs, his back to them. */
+  readonly stairs = { x: STAIRS.x, z: STAIRS.z + 1, heading: 0 }
   /** Which way on he has walked into: the station's stairs or the ferry's gangway. */
   get way() {
     const p = this.who; if (!p) return ''

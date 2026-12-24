@@ -49,7 +49,7 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
     }
     // museum walls are clad in small tiles
     if ( kind == 7.0 && abs( n.y ) < 0.6 && dist < 30.0 ) { vec2 q = vec2( dot( w.xz, along ), w.y ) / vec2( 0.24, 0.12 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); vec2 f = fract( q ), px = fwidth( q ); float j = 1.0 - smoothstep( 0.03, 0.06 + px.x, min( f.x, 1.0 - f.x ) ) * smoothstep( 0.06, 0.12 + px.y, min( f.y, 1.0 - f.y ) ); a *= mix( 1.0, ( 0.90 + 0.2 * h2( mod( floor( q ), 512.0 ) ) ) * ( 1.0 - 0.38 * j ), smoothstep( 30.0, 14.0, dist ) * smoothstep( 1.2, 0.4, max( px.x, px.y ) ) ); }
-    vec3 shine_ = vec3( 0.0 ); float glassy = -1.0; if ( kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0 ) shopfront( w, E, along, dist, dice, n, a, shine_, glassy );
+    vec3 shine_ = vec3( 0.0 ); float glassy = -1.0; if ( kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0 && !( w.x > -218.0 && w.x < -192.0 && w.z > 107.0 && w.z < 136.0 ) ) shopfront( w, E, along, dist, dice, n, a, shine_, glassy );
     vec3 c = a * light( w, n ), glow = vec3( 0.0 );
     if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_ + heaven( vec3( r.x, abs( r.y ), r.z ) ) * f * glassy * ( 0.25 + 0.75 * sky_ ); }
     if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) ) {

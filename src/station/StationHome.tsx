@@ -282,6 +282,8 @@ export default function StationHome() {
   }
   /** The first pictures of a new place take longest: draw them behind the curtain. */
   const drawn = async () => { const e = world.current?.e; await e?.rest(); await e?.rest() }
+  /** he came down to the station from the city, and goes back up to it */
+  const street = useRef(false)
   /** Through black; or straight, as in a film: the last picture stays until the first of the next one is drawn. */
   const cut = useCallback(async (change: () => void | Promise<void>, straight = false) => {
     if (straight) held.current = true
@@ -322,6 +324,7 @@ export default function StationHome() {
       e.hall.add(man.root)
       e.wear(man.mats, e.hallRoom)
       man.carry('')
+      street.current = false
       man.put(0, 13.2, Math.PI, HALL)
       e.pose(() => man.shot())
     })
@@ -392,6 +395,7 @@ export default function StationHome() {
   const toHall = useCallback(async () => {
     const w = world.current
     if (!w || (!roamNow.current && !['night', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city'].includes(stageNow.current))) return
+    if (!roamNow.current) street.current = stageNow.current === 'city'
     sound.street(false)
     sound.hill(false)
     sound.field(false)
@@ -471,7 +475,7 @@ export default function StationHome() {
         man.root.visible = true
         e.wear(man.mats, spot.room)
         far.alight()
-        const at = (where === 'night' && (door() || (from === 'market' && { x: 24, z: 8.4, heading: -Math.PI / 2 }))) || (where === 'market' && from === 'court' && { x: 7.4, z: 1.3, heading: -Math.PI / 2 }) || spot.start
+        const at = (where === 'night' && (door() || (from === 'market' && { x: 24, z: 8.4, heading: -Math.PI / 2 }))) || (what === 'stairs' && far.city.stairs) || (where === 'market' && from === 'court' && { x: 7.4, z: 1.3, heading: -Math.PI / 2 }) || spot.start
         if (!(['night', 'market', 'cafe'].includes(from) && ['night', 'market', 'cafe'].includes(where))) man.carry('') // what he bought goes with him along the street
         man.put(at.x, at.z, at.heading, spot.ground)
         if (where === 'ferry') far.sail(calm.current ? 0.8 : 0)
@@ -501,7 +505,7 @@ export default function StationHome() {
     if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'market') { sound.bazaar(true); void w.man.walk(from === 'court' ? [[5.6, 0.9]] : [[-15.6, 0.3]], 1.35) }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [1.5, -0.3]], 1.3) }
-    if (where === 'city' && !calm.current && from !== 'tour') {
+    if (where === 'city' && !calm.current && from !== 'tour' && what !== 'stairs') {
       // in over the water first, the whole front of the city ahead, and down to where he stands
       const { e, man } = w
       to('moving'); e.pose({ p: [-470, 74, 420], t: [-120, 34, 60], fov: 52 }); sound.harbour(true); sound.horn()
@@ -511,7 +515,7 @@ export default function StationHome() {
       if (stageNow.current !== 'moving') return
       e.pose(() => man.shot()); to(where)
     }
-    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.hour === 1 ? 'night' : 'dusk'); void w.man.walk([[-172.6, 177.6]], 1.35) }
+    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.hour === 1 ? 'night' : 'dusk'); void w.man.walk(what === 'stairs' ? [[w.far.city.stairs.x + 0.4, w.far.city.stairs.z + 4]] : [[-172.6, 177.6]], 1.35) }
     if (where === 'floor') void w.man.walk([[0, 6.05]], 1.45)
     if (where === 'races') { race(); void w.man.walk([[1.3, -1.7]], 1.5) }
     if (where === 'dawn') { sound.hill(true); void w.man.walk([[0.4, 22.6]], 1.35) }
@@ -802,6 +806,7 @@ export default function StationHome() {
   const toStreet = useCallback(async () => {
     const w = world.current
     if (!w || stageNow.current !== 'hall') return
+    if (street.current && (!full.current || watched.current)) { void travel('city', 'stairs'); return } // up the stairs he came down
     to('moving')
     await cut(() => {
       const { e, man, harbour } = w
@@ -815,12 +820,13 @@ export default function StationHome() {
     to('harbour')
     if (full.current) { // all six stamps: over to the railing to watch
       void w.man.walk([[-12.6, 1.2], [-9.6, 0.7], [-9.2, -2.2]], 1.6)
+      watched.current = true
       w.harbour.fireworks()
     } else void w.man.walk([[-12.6, 1.2], [-9.5, 0.4]], 1.45)
-  }, [cut, to])
+  }, [cut, to, travel])
   const aboard = useRef(true)
   const air = useRef<Room | null>(null)
-  const full = useRef(false)
+  const full = useRef(false), watched = useRef(false)
   useEffect(() => { full.current = stamps.length >= STATIONS.length }, [stamps])
 
   /** Touch the card to the nearest gate and go through. */
