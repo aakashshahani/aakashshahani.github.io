@@ -1,6 +1,6 @@
 /** The measurements that only an engineer in that field would follow, said for everybody else. */
 export const PLAIN: Record<string, string> = {
-  'game environments': 'games on one engine: poker and sealed-bid auctions',
+  'legal, usable decisions by the tool-calling agent': 'moves by the tool-using AI were legal and usable',
   'tests in CI': 'tests, run on every change',
   'data scanned by a one-day query': 'data read by a one-day query, once partitioned by day',
   'splats rendered in the browser': 'points of light drawn in the browser',

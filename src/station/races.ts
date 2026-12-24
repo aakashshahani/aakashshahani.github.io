@@ -9,7 +9,7 @@ import { model } from './model'
 import { SILKS } from './runners'
 
 /** A night at the races: a floodlit grass track in the middle of the city. Hong Kong races right-handed, so from
- * the stands the field comes from the right and goes away to the left. Ten horses run, one named after each project.
+ * the stands the field comes from the right and goes away to the left. Ten horses run.
  * Nobody can bet: a visitor picks one, and watches. The track runs along x, with the winning post at x = 0. */
 
 // the course: two straights and two half circles. The distance still to go, d, is 0 at the post.
@@ -256,7 +256,7 @@ export class Races {
     const m = this.put(new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 18), new THREE.ShaderMaterial({ uniforms: this.box, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4( mat3( viewMatrix ) ) * vec4( position, 1.0 ); gl_Position = p.xyww; }', fragmentShader: SKY })))
     m.renderOrder = -5
   }
-  /** The big screen in the middle: the race as television has it, and the order underneath. */
+  /** The big screen in the middle: the race as television has it, and the order above it, clear of the heads in front. */
   private big() {
     const g = this.screen = this.put(new THREE.Group()), W = 34, H = W / 2.5, y = 9.5, z = INNER - 9, B = new Bag(), dark = hue('#1c2026', 0.6)
     B.box(0, y + 0.0, z - 0.7, W + 1.2, H + 5.2, 1.1, dark, PAINT); for (const x of [-12, 0, 12]) B.rod([x, -0.1, z - 1], [x, y - H / 2, z - 1], 0.45, dark, 8, PAINT)
@@ -264,7 +264,7 @@ export class Races {
     const vert = 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }'
     const tv = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.ShaderMaterial({ uniforms: { map: { value: this.tv.texture } }, vertexShader: vert, fragmentShader: 'varying vec2 u; uniform sampler2D map; void main() { vec3 c = texture2D( map, u ).rgb; vec2 q = fract( u * vec2( 400.0, 160.0 ) ) - 0.5, px = fwidth( u * vec2( 400.0, 160.0 ) ); float dot_ = mix( 1.25 - 1.1 * dot( q, q ), 1.0, smoothstep( 0.2, 0.6, px.x ) ); gl_FragColor = vec4( c * 1.12 * dot_ + 0.010, 1.0 ); }' }))
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(W, W / 8), new THREE.ShaderMaterial({ uniforms: { map: { value: this.strip } }, vertexShader: vert, fragmentShader: 'varying vec2 u; uniform sampler2D map; void main() { gl_FragColor = vec4( texture2D( map, u ).rgb * 0.95, 1.0 ); }' }))
-    tv.position.set(0, y + 2.1, z); strip.position.set(0, y + 2.1 - H / 2 - W / 16, z); tv.frustumCulled = strip.frustumCulled = false
+    tv.position.set(0, y + 2.1 - W / 8, z); strip.position.set(0, y + 2.1 + H / 2 - W / 16, z); tv.frustumCulled = strip.frustumCulled = false
     g.add(B.mesh(new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: V, fragmentShader: SOLID, side: THREE.DoubleSide })), tv, strip)
   }
   private write(rows: [string, number, string][]) {
@@ -326,7 +326,7 @@ export class Races {
   step(dt: number, him: THREE.Vector3) {
     if (dt < 0) return
     this.box.t.value += dt
-    if (this.stage === 'pick') { if (!this.calm) this.wait -= dt; if (this.wait < 0) this.go(); this.write([['', -1, 'Next race: ten horses, each named after a project']]) }
+    if (this.stage === 'pick') { if (!this.calm) this.wait -= dt; if (this.wait < 0) this.go(); this.write([['', -1, 'Next race: ten horses. Pick one.']]) }
     if (this.clock > 0 || this.stage === 'race') this.clock += dt
     const mid = this.move(dt), first = Math.min(...this.togo), last = Math.max(...this.togo)
     if (this.stage === 'race') {

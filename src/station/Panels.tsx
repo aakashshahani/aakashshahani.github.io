@@ -184,23 +184,21 @@ export function Stall({ s, stick }: { s: { zh: string; en: string; note: string 
 }
 
 /** On the ferry there is time for where he has worked, one place at a time. */
-/** The race card: ten runners, named after the projects. Nothing is staked; it is only for watching. */
+/** The race card: ten runners. Nothing is staked; it is only for watching. */
 export function RaceCard({ stage, mine, order, colors, runners, onPick, onAgain, onLook }: { stage: 'pick' | 'race' | 'done'; mine: number; order: number[]; colors: string[]; runners: { id: string; name: string }[]; onPick: (i: number) => void; onAgain: () => void; onLook: () => void }) {
   if (stage === 'pick') return (
     <section className="st-shop st-card" aria-label="Race card" onPointerMove={onLook} onFocus={onLook}>
       <h2>Pick a horse</h2>
-      <p>Each is named after a project.</p>
       <ol>{runners.map((r, i) => <li key={r.id}><button onClick={() => onPick(i)}><i style={{ background: colors[i] }} />{i + 1} {r.name}</button></li>)}</ol>
     </section>
   )
   if (stage === 'race') return mine < 0 ? <section className="st-shop st-card" aria-live="polite"><p>They are off. You can pick a horse for the next race.</p></section> : <section className="st-shop st-card" aria-live="polite"><p><i style={{ background: colors[mine] }} />Your horse is number {mine + 1}, {runners[mine].name}.</p></section>
-  const first = runners[order[0]], place = order.indexOf(mine), p = projects.find((x) => x.id === first.id)!
+  const first = runners[order[0]], place = order.indexOf(mine)
   return (
     <section className="st-shop st-card" aria-live="polite">
       <h2><i style={{ background: colors[order[0]] }} />{first.name} wins</h2>
       {place === 0 ? <p>You picked the winner.</p> : place > 0 && <p>{runners[mine].name} came {['', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'last'][place]}.</p>}
-      <p>{p.tagline}</p>
-      <p className="go"><button onClick={onAgain}>Race again</button>{p.demo && <Out href={p.demo}>Open {p.name}</Out>}<a href={`/work/${p.id}`}>How it works</a></p>
+      <p className="go"><button onClick={onAgain}>Race again</button></p>
     </section>
   )
 }

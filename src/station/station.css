@@ -26,7 +26,10 @@
 /* the front page: the projects first, then the two ways to see everything */
 .st:has(.st-front) .st-quick { top: 82px; }
 .st:has(.st-front) .st-quick.two { top: 82px; left: calc(clamp(18px, 4vw, 64px) + 276px); }
-.st:has(.st-peek) :is(.st-who, .st-keys, .st-treat) { visibility: hidden; }
+.st:has(.st-peek) :is(.st-keys, .st-treat) { visibility: hidden; }
+/* whose work it is stays in sight beside an open card */
+.st:has(.st-peek) .st-who { left: auto; right: clamp(18px, 4vw, 64px); bottom: 112px; text-align: right; }
+@media (max-width: 1023px), (max-height: 519px) { .st:has(.st-peek) .st-who { visibility: hidden; } }
 .st-shop.st-peek { z-index: 27; }
 .st-walls.st-front { z-index: 26; }
 .st-shop.st-peek img { display: block; width: calc(100% + 44px); margin: -18px -22px 14px; aspect-ratio: 16 / 9; object-fit: cover; }
@@ -189,8 +192,7 @@
 .st-strip button i { margin-left: auto; font-style: normal; font-size: 15px; color: #545b64; }
 
 @media (max-width: 819px), (max-height: 519px) {
-  .st[data-stage='map'] .st-exit .sign span { display: none; }
-  .st[data-stage='map'] .st-exit .sign { padding: 0; }
+  .st[data-stage='map'] .st-exit .sign i { display: none; }
   .st-cap { flex-wrap: wrap; padding: 14px 16px 18px; background: #0a0d13; align-content: center; box-sizing: border-box; }
   .st-cap .what { width: 100%; }
   .st-cap h2 { font-size: 26px; }
@@ -242,11 +244,12 @@
 
 /* walking about on a platform: what you can do, and the ticket you are filling with stamps */
 .st-cards { position: absolute; left: 50%; bottom: 14px; z-index: 20; display: flex; gap: clamp(7px, .8vw, 14px); transform: translateX(-50%); animation: st-in .35s ease-out; }
-.st-cards button { position: relative; width: clamp(88px, min(11.3vw, 21vh), 236px); aspect-ratio: 360 / 224; padding: 0; border: 3px solid #f4f1e8; border-radius: 3px; overflow: hidden; background: #14203a; box-shadow: 0 6px 16px rgb(0 0 0 / .45); cursor: pointer; transition: transform .16s ease-out, border-color .16s; }
+.st-cards button { position: relative; width: clamp(74px, min(9.3vw, 21vh), 236px); aspect-ratio: 360 / 224; padding: 0; border: 3px solid #f4f1e8; border-radius: 3px; overflow: hidden; background: #14203a; box-shadow: 0 6px 16px rgb(0 0 0 / .45); cursor: pointer; transition: transform .16s ease-out, border-color .16s; }
 .st-cards button:hover, .st-cards button:focus-visible { transform: translateY(-6px) scale(1.04); border-color: var(--amber, #ffc15a); z-index: 1; }
 .st-cards img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .st-cards span { position: absolute; inset: auto 0 0; padding: 22px 9px 6px; background: linear-gradient(#0000, rgb(4 6 12 / .88)); color: #fff !important; font-size: clamp(13px, 1.15vw, 18px); font-weight: 600; line-height: 1.15; text-align: left; }
 .st-cards small { display: block; color: #ffd48a; font-size: .82em; font-weight: 600; }
+@media (max-width: 1239px) { .st-cards small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .st-cards, .st-cards button { animation: none; transition: none; } }
 .st-acts { position: absolute; right: clamp(16px, 4vw, 44px); bottom: 34px; z-index: 20; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .st-acts button { padding: 14px 20px; border: 0; border-radius: 4px; background: #2a3550; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
@@ -411,4 +414,10 @@
 /* beside an open card the buttons keep clear of it, in two rows if need be */
 @media (min-width: 820px) and (max-width: 1439px) and (min-height: 520px) {
   .st[data-stage='city']:has(.st-shop) .st-acts { flex-wrap: wrap; justify-content: flex-end; max-width: calc(92vw - 446px); }
+}
+/* on a phone the card is short and the other buttons wait, so that the wall it is about can be seen */
+@media (max-width: 599px) {
+  .st[data-stage='city'] .st-shop:not(.st-card) > p:not(.fig, .go) { display: none; }
+  .st[data-stage='city']:has(.st-shop) .st-acts button:not(.keep) { display: none; }
+  .st[data-stage='city'] .st-shop:not(.st-card) { bottom: 122px; }
 }
