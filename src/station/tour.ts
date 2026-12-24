@@ -27,6 +27,7 @@ const shot = (px: number, py: number, pz: number, tx: number, ty: number, tz: nu
 
 export const TOUR: Shot[] = [
   { room: 'harbour', secs: 7.5, him: [0, -1.55, Math.PI - 0.62], say: ['Aakash Shahani', 'Software and ML engineer'], path: [shot(-3.4, 1.0, 1.7, 26, 9, -60, 50), shot(-2.0, 1.9, 2.0, 26, 11, -60, 48), shot(-1.1, 2.3, 2.5, 26, 9.5, -60, 46)] },
+  { room: 'harbour', secs: 4.6, him: [-3.4, 0.7, -Math.PI / 2], walk: [[-11, 1.3]], pace: 1.4, path: [shot(1.6, 1.35, 0.7, -8, 2.7, 4.2, 56), shot(-0.6, 1.75, 0.5, -11, 2.5, 4.4, 52)] },
   { room: 'hall', secs: 4.8, him: [0.35, 9.2, Math.PI], walk: [[0, 4.6]], pace: 1.35, path: [shot(-2.6, 2.7, 13.2, 0.4, 1.7, -4, 50), shot(-1.0, 2.1, 10.4, 0.2, 1.7, -8, 48)] },
   { room: 'platform', stop: 'tickforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(0.9, 2.15, 2.05, 0.2, 1.75, 5.1, 60), shot(0.2, 2.1, 1.8, 0.02, 1.75, 5.1, 56)] },
   { room: 'platform', stop: 'highwater', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(-0.9, 2.1, 1.75, -0.05, 1.75, 5.1, 56), shot(0.3, 2.1, 1.75, 0.05, 1.75, 5.1, 56)] },
