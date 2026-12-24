@@ -1,22 +1,27 @@
 import * as THREE from 'three'
 import type { Crowd, Person } from '../people'
+import { Umbrella, plainUmbrella } from '../umbrella'
+import { DAYLIGHT, NOISE, sky } from './light'
 
 /** Everybody else in the streets. The passengers from the train again, but walking: each body's steps are written
  * down once, bone by bone, as a picture, and the graphics card then moves as many of them as there are, each with a
  * pace, a phase and clothes of its own. Where they go is a net of straight lines laid over whatever can be walked on. */
 
 const FRAMES = 64, FAR = 175
+const CLOTH = ['#15171c', '#1c2436', '#15171c', '#8a1f24', '#1f4d46', '#20242c', '#c79a2e', '#5b6b80', '#3d2350', '#b9bfc6'].map((c) => new THREE.Color(c))
 const DYES: [number, number, number, number][] = [[1, 1, 1, 0], [0.62, 0.8, 1, 2.2], [1, 0.74, 0.56, -1.9], [0.62, 0.86, 0.7, 0.9], [0.9, 0.9, 0.95, 0], [0.8, 0.7, 0.75, 3.0]]
 
 export interface Town { free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
-interface Kind { bones: THREE.DataTexture; meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; clear: THREE.InstancedBufferAttribute; stride: number; size: number }
+interface Kind { held: THREE.Matrix4[]; bones: THREE.DataTexture; meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; clear: THREE.InstancedBufferAttribute; stride: number; size: number }
 interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; dye: number; to: number; from: number; side: number; shy: number; clear: number; tall: number; trip?: Trip }
 
 /** One pair of steps of this body, as a picture: a row for each moment, three dots for each bone. */
 function steps(p: Person, pace: number) {
   let rig: THREE.SkinnedMesh | null = null
   p.root.traverse((o) => { if (!rig && o instanceof THREE.SkinnedMesh) rig = o })
-  const mesh = rig as unknown as THREE.SkinnedMesh, sk = mesh.skeleton, n = sk.bones.length, data = new Float32Array(n * 3 * FRAMES * 4), m = p.move
+  const mesh = rig as unknown as THREE.SkinnedMesh, sk = mesh.skeleton, n = sk.bones.length, data = new Float32Array(n * 3 * FRAMES * 2 * 4), m = p.move
+  // written down twice: once with the arms swinging, once with an umbrella up, and where that is held
+  const up = new Umbrella({ value: 1 }, '#fff'), held: THREE.Matrix4[] = []; p.root.add(up.root)
   m.pos.set(0, 0, 0); m.heading = 0; m.speed = pace; p.size = 1; p.root.scale.setScalar(1)
   for (let i = 0; i < 90; i++) m.animate(1 / 60)
   let was = m.stride
@@ -27,14 +32,16 @@ function steps(p: Person, pace: number) {
   while (k < FRAMES && time < 4) {
     if (m.stride >= k / FRAMES || m.stride < was - 0.5) {
       p.place(); p.root.updateMatrixWorld(true)
-      sk.bones.forEach((b, j) => { const e = B.multiplyMatrices(b.matrixWorld, sk.boneInverses[j]).elements, o = (k * n + j) * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[o + r * 4 + c] = e[c * 4 + r] })
+      const write = (row: number) => sk.bones.forEach((b, j) => { const e = B.multiplyMatrices(b.matrixWorld, sk.boneInverses[j]).elements, o = (row * n + j) * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[o + r * 4 + c] = e[c * 4 + r] })
+      write(k); up.hold(p); p.root.updateMatrixWorld(true); write(FRAMES + k); held.push(up.root.matrixWorld.clone())
       k++
       if (m.stride >= k / FRAMES) continue
     }
     was = m.stride; m.animate(0.002); time += 0.002
   }
-  const t = new THREE.DataTexture(data, n * 3, FRAMES, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true
-  return { t, stride: (pace * time * FRAMES) / (FRAMES - 1) }
+  up.root.removeFromParent()
+  const t = new THREE.DataTexture(data, n * 3, FRAMES * 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true
+  return { t, held, stride: (pace * time * FRAMES) / (FRAMES - 1) }
 }
 
 const SKIN = `
@@ -75,6 +82,7 @@ export class Strollers {
   private town: Town
   private shadow: THREE.InstancedMesh
   private seed = 5
+  private brollies: THREE.InstancedMesh
   /** nobody walks through a flood */
   away = false
 
@@ -90,6 +98,13 @@ export class Strollers {
     this.shadow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
       vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 p; void main() { gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.62 * exp( -dot( p, p ) / 0.055 ) * smoothstep( 0.55, 0.35, length( p ) ) ); }' }), Math.max(1, count))
     this.shadow.frustumCulled = false; this.shadow.renderOrder = 2; this.root.add(this.shadow)
+    this.brollies = new THREE.InstancedMesh(plainUmbrella(), new THREE.ShaderMaterial({ uniforms: { ...sky }, side: THREE.DoubleSide,
+      vertexShader: 'varying vec3 w, n, c; varying vec2 q; void main() { c = instanceColor; q = uv; vec4 p = modelMatrix * instanceMatrix * vec4( position, 1.0 ); w = p.xyz; n = mat3( modelMatrix ) * mat3( instanceMatrix ) * normal; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: `varying vec3 w, n, c; varying vec2 q; ${NOISE} ${DAYLIGHT} void main() { vec3 N = normalize( n ), E = normalize( cameraPosition - w ); if ( q.y < -0.5 ) { gl_FragColor = vec4( air( vec3( 0.16 ) * light( w, N ), w ), 1.0 ); return; }
+        bool under = !gl_FrontFacing; vec3 up_ = N.y < 0.0 ? -N : N, a = c * ( 0.86 + 0.14 * smoothstep( 0.02, 0.06, abs( fract( q.x + 0.5 ) - 0.5 ) * q.y ) ); vec3 l = light( w, up_ ), r = reflect( -E, up_ );
+        vec3 o = under ? a * ( l * 0.42 + lamps( w, vec3( 0.0, -1.0, 0.0 ) ) * 0.5 ) : a * l + ( heaven( vec3( r.x, abs( r.y ), r.z ) ) + lamps( w + r * 3.0, vec3( 0.0, 1.0, 0.0 ) ) * 0.5 ) * ( 0.05 + 0.5 * pow( 1.0 - max( dot( up_, E ), 0.0 ), 4.0 ) );
+        gl_FragColor = vec4( air( o, w ), 1.0 ); }` }), count)
+    this.brollies.setColorAt(0, new THREE.Color()); this.brollies.frustumCulled = false; this.brollies.count = 0; this.root.add(this.brollies)
   }
   private fill(count: number) {
     const room = this.ways.map((w, i) => (w.length ? i : -1)).filter((i) => i >= 0)
@@ -102,7 +117,7 @@ export class Strollers {
   private r() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647 }
 
   private kind(p: Person, most: number): Kind {
-    const pace = 1.3, { t, stride } = steps(p, pace), k: Kind = { bones: t, meshes: [], stride, size: 1, step: new THREE.InstancedBufferAttribute(new Float32Array(most), 1), dye: new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), clear: new THREE.InstancedBufferAttribute(new Float32Array(most), 1) }
+    const pace = 1.3, { t, held, stride } = steps(p, pace), k: Kind = { held, bones: t, meshes: [], stride, size: 1, step: new THREE.InstancedBufferAttribute(new Float32Array(most), 1), dye: new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), clear: new THREE.InstancedBufferAttribute(new Float32Array(most), 1) }
     p.root.traverse((o) => {
       if (!(o instanceof THREE.SkinnedMesh)) return
       const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(o.geometry.attributes)) g.setAttribute(n, a as THREE.BufferAttribute)
@@ -173,8 +188,10 @@ export class Strollers {
     const { M, q, p, s, fr, ball } = this, up = THREE.Object3D.DEFAULT_UP
     fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     this.fresh = this.last.distanceTo(cam.position) > 30; this.last.copy(cam.position)
-    const n = this.kinds.map(() => 0); let shadows = 0; this.busy = false
+    const n = this.kinds.map(() => 0), wet = sky.uRain.value; let shadows = 0, dry = 0, who = 0; this.busy = false
     for (const w of this.all) {
+      // most have one with them, and put it up when it gets serious; each at a different moment
+      const mine = (who++ * 0.618) % 1, up_ = mine < 0.78 ? THREE.MathUtils.smoothstep(wet, 0.12 + mine * 0.7, 0.3 + mine * 0.7) : 0
       const k = this.kinds[w.kind]
       { // the crowd stays where it is seen: whoever is far behind turns up again somewhere ahead
         const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z)
@@ -208,10 +225,13 @@ export class Strollers {
       if (w.clear < 0.03 || !fr.intersectsSphere(ball)) continue
       const i = n[w.kind]++
       M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, w.heading), s.setScalar(w.tall)); for (const m of k.meshes) m.setMatrixAt(i, M)
-      k.step.setX(i, Math.floor(w.phase * FRAMES) % FRAMES); k.dye.setXYZW(i, ...DYES[w.dye]); k.clear.setX(i, w.clear)
+      const f = Math.floor(w.phase * FRAMES) % FRAMES
+      if (up_ > 0.02 && w.clear > 0.5) { this.brollies.setMatrixAt(dry, M.multiply(k.held[f]).scale(s.set(0.12 + 0.88 * up_, 1, 0.12 + 0.88 * up_))); this.brollies.setColorAt(dry++, CLOTH[Math.floor(mine * 97) % CLOTH.length]) }
+      k.step.setX(i, f + (up_ > 0.02 ? FRAMES : 0)); k.dye.setXYZW(i, ...DYES[w.dye]); k.clear.setX(i, w.clear)
       if (w.clear > 0.9 && d < 90) { p.y += 0.02; this.shadow.setMatrixAt(shadows++, M.compose(p, q.identity(), s.setScalar(1))) }
     }
     this.kinds.forEach((k, i) => { for (const m of k.meshes) { m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = true } k.step.needsUpdate = k.dye.needsUpdate = k.clear.needsUpdate = true })
+    this.brollies.count = dry; this.brollies.visible = dry > 0; this.brollies.instanceMatrix.needsUpdate = true; if (this.brollies.instanceColor) this.brollies.instanceColor.needsUpdate = true
     this.shadow.count = shadows; this.shadow.visible = shadows > 0; this.shadow.instanceMatrix.needsUpdate = true
   }
 }

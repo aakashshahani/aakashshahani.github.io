@@ -588,6 +588,19 @@ function gale(secs: number) {
     n.start(); l.start(); n.stop(t + secs); l.stop(t + secs)
   }
 }
+/** Rain all around: a wide hiss, and nearer drops on stone. `under` a roof it is duller and further off. */
+let pour: { all: GainNode; tone: BiquadFilterNode } | null = null
+export function downpour(v: number, under = false) {
+  if (!ctx || (!pour && v < 0.01)) return
+  if (!pour) {
+    const all = ctx.createGain(), tone = ctx.createBiquadFilter(); all.gain.value = 0; tone.type = 'lowpass'; tone.frequency.value = 7000
+    for (const [type, f, q, g] of [['highpass', 1800, 0.3, 0.055], ['bandpass', 620, 0.6, 0.10], ['bandpass', 3400, 1.4, 0.05]] as [BiquadFilterType, number, number, number][]) {
+      const n = noise(true), b = ctx.createBiquadFilter(), k = ctx.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q; k.gain.value = g; n.connect(b).connect(k).connect(tone); n.start()
+    }
+    tone.connect(all).connect(out); pour = { all, tone }
+  }
+  pour.all.gain.setTargetAtTime(on ? v * (under ? 0.6 : 1) : 0, ctx.currentTime, 0.4); pour.tone.frequency.setTargetAtTime(under ? 1300 : 7000, ctx.currentTime, 0.25)
+}
 /** A roll of thunder, a moment after the flash. */
 export function thunder() {
   if (!on || !ctx) return

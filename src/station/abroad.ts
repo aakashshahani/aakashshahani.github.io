@@ -137,7 +137,7 @@ export class Abroad {
       { who: 9, stops: [[-0.4, 8.95, 'stand', 0, Math.PI / 2 - 0.2]], rest: 'talk', does: ['excited'], friend: true },
     ])
     traffic.board(await riders(e.renderer, this.crowd, traffic.places))
-    const own = this.man.shelter() // his is clear, so that the signs shine through
+    const own = this.man.brolly?.mats ?? this.man.shelter() // his is clear, so that the signs shine through
     this.man.brolly!.root.visible = false // he may be anywhere while this is built
     const spot = await this.open('night', night.root, { ground: night.ground, start: night.start, room: room(2, 2.3, 7.4), people })
     e.wear(own, spot.room)
@@ -341,6 +341,7 @@ export class Abroad {
     // and a street full of people going somewhere. They are left out of the wet ground's mirror
     if (!this.calm) {
       m.shells.onBang = () => sound.bang(true)
+      m.weather.onFlash = () => sound.thunder()
       const { Strollers } = await import('./city/strollers'), small = matchMedia('(hover: none) and (pointer: coarse)').matches
       m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190], () => this.e.rest())
       m.root.add(m.others.root); this.e.floor.push(m.others.root); people.mats.push(...m.others.mats)
@@ -348,7 +349,10 @@ export class Abroad {
     const { Fares } = await import('./city/fares'), riders = [4, 3].map((k) => { const p = this.crowd.people[k].twin(1); p.root.add(footing(p)); people.mats.push(...p.mats); return p })
     m.fares = new Fares({ road: (x, z) => m.road(x, z), paved: (x, z) => m.paved(x, z), free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z), level: (x, z) => m.level(x, z), tall: (x, z) => m.tall(x, z) }, m.shows.sights, riders)
     m.root.add(m.fares.root); this.e.floor.push(m.fares.root)
-    return this.open('city', m.root, { ground: m.ground, start: m.start, room: room(m.start.x, 6.2, m.start.z), people })
+    const own = this.man.brolly?.mats ?? this.man.shelter(); this.man.brolly!.root.visible = false
+    const spot = await this.open('city', m.root, { ground: m.ground, start: m.start, room: room(m.start.x, 6.2, m.start.z), people })
+    this.e.wear(own, spot.room)
+    return spot
   }
   /** Straight to where one of the walls is seen best. */
   beside(id: string) { const s = this.city.shows.sights.find((q) => q.id === id); if (s) this.man.put(s.x, s.z, s.face, this.city.ground); return !!s }
@@ -548,7 +552,8 @@ export class Abroad {
     if (this.paused) return
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
-    if (man.brolly) { const up = r === 'night' && !this.seat; man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
+    if (r !== 'city' && sky.uRain.value) { sky.uRain.value = sky.uFlash.value = 0; sound.downpour(0) }
+    if (man.brolly) { const up = (r === 'night' && !this.seat) || (r === 'city' && sky.uRain.value > 0.3 && !this.city.riding && this.city.weather.on(man.pos)); man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
     const shine = r === 'dawn' ? 0.5 : r === 'cafe' ? 1.1 : r === 'peak' ? 0.95 : 2.1
     if (man.mats[0].envMapIntensity !== shine) this.gleam(shine)
     if (r === 'night') {
@@ -606,7 +611,7 @@ export class Abroad {
       const { heli } = this.city; heli.step(dt, this.man.keys)
       if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
       if (heli.driven) { this.man.pos.set(heli.x, heli.y, heli.z); this.blades?.work(Math.min(1, Math.abs(heli.speed) / 40 + Math.max(0, heli.vy) / 20)) }
-      this.city.step(dt); this.hover(dt)
+      this.city.step(dt); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position))
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
       if (taxi.driven) sound.passing({ x: 0, speed: 3 + Math.abs(taxi.speed), distance: 2.2 }, 0)
@@ -625,6 +630,6 @@ export class Abroad {
     }
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { this.unboard(); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+  hush() { this.unboard(); sound.downpour(0); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)

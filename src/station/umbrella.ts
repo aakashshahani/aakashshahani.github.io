@@ -5,6 +5,18 @@ import type { Person } from './people'
 /** An umbrella: eight ribs with the cloth pulled tight between them, a steel shaft and a hooked handle. Metres, the
  * middle of the grip at 0, up along y. */
 const R = 0.54, TOP = 0.93, DEEP = 0.25, RIBS = 8
+/** A lighter one, cloth and stick in one piece, for people in a crowd. `uv.y` is -1 on the stick. */
+export function plainUmbrella() {
+  const p: number[] = [], uv: number[] = [], idx: number[] = [], N = 24, M = 4
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const t = j / M, a = (i / N) * Math.PI * 2, slack = 1 - rib(a), r = R * t * (1 - 0.085 * slack * t * t)
+    p.push(Math.cos(a) * r, TOP - drop(t) - 0.018 * slack * t, Math.sin(a) * r); uv.push((i / N) * RIBS, t)
+    if (j < M && i < N) { const k = j * (N + 1) + i; idx.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1) }
+  }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setIndex(idx); g.computeVertexNormals()
+  const s = new THREE.CylinderGeometry(0.008, 0.008, TOP + 0.13, 5, 1, true).translate(0, (TOP - 0.03) / 2, 0), v = s.attributes.uv; for (let i = 0; i < v.count; i++) v.setY(i, -1)
+  return mergeGeometries([g, s])!
+}
 const drop = (t: number) => DEEP * (1 - Math.cos(t * 1.38)) / (1 - Math.cos(1.38))
 /** 1 on a rib, 0 half way between two */
 const rib = (a: number) => Math.abs(Math.cos((a * RIBS) / 2))
