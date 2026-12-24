@@ -1,0 +1,98 @@
+import * as THREE from 'three'
+import type { Blocks } from './blocks'
+import { DAYLIGHT, FIELD, NOISE, sky } from './light'
+
+/** The ground of the harbour front: the scan's own colours, laid on a clean sheet that follows the real heights.
+ * Close by, asphalt, stone and grass get the grain that a picture from the air cannot hold. */
+
+/** the part covered by the picture of roads, land and grass */
+export const MASK = { x: -560, z: -160, w: 1152, d: 376 }
+const SIZE = 125
+
+export const shine = { uMirror: { value: null as THREE.Texture | null }, uWet: { value: 0.0 }, uLevel: { value: 0 } }
+
+const VERT = `uniform sampler2D uGround; varying vec3 w; varying vec2 u; uniform vec2 at;
+  void main() { vec3 p = position; w = vec3( at.x + p.x * ${SIZE}.0, 0.0, at.y + p.z * ${SIZE}.0 ); u = p.xz; w.y = textureLod( uGround, ( w.xz - vec2( ${FIELD.x}.0, ${FIELD.z}.0 ) ) / vec2( ${FIELD.w}.0, ${FIELD.d}.0 ), 0.0 ).r; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet, uLevel, uFar; uniform mat4 projectionMatrix; varying vec3 w; varying vec2 u; ${NOISE} ${DAYLIGHT}
+  void main() {
+    vec4 k = ( texture2D( uMask, ( w.xz - vec2( ${MASK.x}.0, ${MASK.z}.0 ) ) / vec2( ${MASK.w}.0, ${MASK.d}.0 ) ) * 255.0 - 128.0 ) / 127.0 * 4.0; // metres inside road, land, grass
+    if ( k.g < 0.0 ) discard;
+    vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 a = pow( texture2D( map, u ).rgb, vec3( 1.0 ) ); float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) );
+    float road = smoothstep( -0.05, 0.05, k.r ), grass = smoothstep( 0.0, 0.3, k.b ) * ( 1.0 - road ), near = 1.0 - smoothstep( 6.0, 38.0, dist );
+    vec2 e = vec2( 1.0, 0.0 ); vec2 G = ( w.xz - vec2( ${FIELD.x}.0, ${FIELD.z}.0 ) ) / vec2( ${FIELD.w}.0, ${FIELD.d}.0 ); vec2 px = 1.0 / vec2( ${FIELD.w}.0, ${FIELD.d}.0 );
+    vec3 n = normalize( vec3( textureLod( uGround, G - e.xy * px, 0.0 ).r - textureLod( uGround, G + e.xy * px, 0.0 ).r, 2.0, textureLod( uGround, G - e.yx * px, 0.0 ).r - textureLod( uGround, G + e.yx * px, 0.0 ).r ) );
+    // grain
+    float g1 = ns( w.xz * 55.0 ), g2 = ns( w.xz * 23.0 + 7.0 ), g3 = ns( w.xz * 1.3 ), g4 = ns( w.xz * 160.0 ); float rough = 0.0;
+    vec3 soft = textureLod( map, u, 5.0 ).rgb, calm = mix( a, soft, 0.62 * near ); // close to, the picture from the air is a blur: keep its colour, add the grain
+    vec3 stone = calm * ( 1.0 + near * ( ( g1 - 0.5 ) * 0.30 + ( g4 - 0.5 ) * 0.34 ) ); 
+    // slabs: the joints of the paving, 60 cm by 30, seen close
+    vec2 s = w.xz / vec2( 0.6, 0.3 ); s.x += 0.5 * mod( floor( s.y ), 2.0 ); vec2 f = abs( fract( s ) - 0.5 ), fw = fwidth( s ) + 0.012; float joint = max( smoothstep( 0.5 - fw.x * 1.2, 0.5, f.x ), smoothstep( 0.5 - fw.y * 1.6, 0.5, f.y ) ) * near;
+    stone *= ( 1.0 - joint * 0.34 ) * ( 1.0 + near * 0.14 * ( h2( floor( s ) ) - 0.5 ) );
+    float paint = smoothstep( 0.03, 0.10, dot( a - soft, vec3( 0.4, 0.5, 0.1 ) ) ); vec3 tar = mix( calm, a, paint ) * ( 1.0 + near * ( ( g4 - 0.5 ) * 0.75 + ( g1 - 0.5 ) * 0.4 ) ) + near * vec3( 0.05 ) * step( 0.93, g4 ) * 0.5;
+    vec3 lawn = mix( a, vec3( 0.075, 0.13, 0.035 ), 0.35 ) * ( 0.72 + 0.6 * mix( 0.5, g2 * 0.5 + g4 * 0.5, near ) );
+    vec3 c = mix( mix( stone, lawn, grass ), tar, road );
+    // the kerb: a pale stone edge along every road, and the gutter's shade beside it
+    float kerb = smoothstep( -0.26, -0.22, k.r ) * smoothstep( 0.03, -0.01, k.r ) * step( abs( k.r ), 3.0 ); c = mix( c, vec3( 0.30, 0.28, 0.26 ) * ( 0.85 + 0.3 * g1 ), kerb * 0.8 ); c *= 1.0 - 0.45 * smoothstep( 0.0, 0.05, k.r ) * smoothstep( 0.4, 0.05, k.r );
+    n = normalize( n + near * vec3( g1 - 0.5, 0.0, g2 - 0.5 ) * mix( 0.12, 0.35, grass ) );
+    vec3 o = c * light( w, n );
+    // after rain: a thin film everywhere and puddles where the ground dips, with the street upside down in them
+    float pud = uWet * ( 1.0 - grass ) * smoothstep( 0.42, 0.75, g3 * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 + road * 0.06 ), film = uWet * 0.42 * ( 1.0 - grass );
+    if ( uWet > 0.01 ) {
+      o *= 1.0 - 0.42 * max( film, pud ); float fr = 0.03 + 0.97 * pow( 1.0 - max( dot( vec3( 0.0, 1.0, 0.0 ), E ), 0.0 ), 5.0 );
+      vec4 q = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = q.xy / q.w * 0.5 + 0.5; v.x = 1.0 - v.x; vec2 jig = ( vec2( g1, g2 ) - 0.5 ) * mix( 0.05, 0.006, pud ) / ( 1.0 + dist * 0.03 ); v += jig;
+      float lod = mix( 3.2, 0.4, pud ); vec3 m = ( textureLod( uMirror, clamp( v, 0.002, 0.998 ), lod ).rgb * 0.4 + textureLod( uMirror, clamp( v + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 );
+      o += min( m, vec3( 5.0 ) ) * fr * mix( film * 0.9, 0.95, pud ) * smoothstep( 1.6, 0.4, abs( w.y - uLevel ) );
+    }
+    gl_FragColor = vec4( air( o, w ), 1.0 );
+  }`
+
+const WALL = `varying vec3 w; varying vec2 u; ${NOISE} ${DAYLIGHT}
+  void main() { vec3 n = normalize( cross( dFdx( w ), dFdy( w ) ) ), E = cameraPosition - w; if ( dot( n, E ) < 0.0 ) n = -n; vec2 b = vec2( u.x / 1.4 + 0.5 * mod( floor( w.y / 0.55 ), 2.0 ), w.y / 0.55 ), f = abs( fract( b ) - 0.5 ); float j = max( smoothstep( 0.47, 0.5, f.x ), smoothstep( 0.44, 0.5, f.y ) );
+    vec3 a = vec3( 0.20, 0.185, 0.165 ) * ( 0.7 + 0.5 * h2( floor( b ) ) ) * ( 0.7 + 0.6 * ns( u * 6.0 ) ) * ( 1.0 - 0.5 * j ); a = mix( vec3( 0.035, 0.045, 0.03 ), a, smoothstep( 1.4, 2.3, w.y + 0.5 * ns( vec2( u.x, 1.0 ) ) ) ); gl_FragColor = vec4( air( a * light( w, n ), w ), 1.0 ); }`
+
+export class Pavement {
+  root = new THREE.Group()
+  private grid = (n: number) => { const g = new THREE.PlaneGeometry(1, 1, n, n).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5); return g }
+  private fine = this.grid(125)
+  private rough = this.grid(25)
+  private tiles: { m: THREE.Mesh; x: number; z: number; near: THREE.Texture | null; far: THREE.Texture; busy: boolean }[] = []
+  private blocks: Blocks
+  private from: string
+  constructor(blocks: Blocks, from: string) { this.blocks = blocks; this.from = from }
+
+  async build(tiles: [number, number][], height: THREE.Texture, mask: THREE.Texture, quay: [number, number][][], level: (x: number, z: number) => number) {
+    await Promise.all(tiles.map(async ([cx, cz]) => {
+      const far = await this.blocks.picture(`${this.from}/g${cx}_${cz}_0s.ktx2`, 4)
+      const m = new THREE.Mesh(this.rough, new THREE.ShaderMaterial({ uniforms: { ...sky, ...shine, map: { value: far }, uMask: { value: mask }, uGround: { value: height }, at: { value: new THREE.Vector2(cx * SIZE, cz * SIZE) } }, vertexShader: VERT, fragmentShader: FRAG }))
+      m.frustumCulled = false
+      this.root.add(m); this.tiles.push({ m, x: (cx + 0.5) * SIZE, z: (cz + 0.5) * SIZE, near: null, far, busy: false })
+    }))
+    // the wall down to the water
+    const pos: number[] = [], uv: number[] = [], idx: number[] = []
+    for (const line of quay) {
+      let run = 0
+      line.forEach(([x, z], i) => {
+        if (i) run += Math.hypot(x - line[i - 1][0], z - line[i - 1][1])
+        // the height a step inland: the edge itself lies half in the water
+        let top = -9; for (let a = 0; a < 8; a++) top = Math.max(top, level(x + Math.cos(a * 0.785) * 1.5, z + Math.sin(a * 0.785) * 1.5))
+        pos.push(x, top + 0.03, z, x, -1, z); uv.push(run, top, run, -1)
+        if (i) { const k = pos.length / 3 - 4; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3) }
+      })
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx)
+    this.root.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: 'varying vec3 w; varying vec2 u; void main() { w = position; u = uv; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: WALL, side: THREE.DoubleSide })))
+  }
+  get meshes() { return this.tiles.map((t) => t.m) }
+  step(cam: THREE.Vector3) {
+    for (const t of this.tiles) {
+      const d = Math.max(Math.abs(cam.x - t.x), Math.abs(cam.z - t.z)) - SIZE / 2, close = Math.hypot(Math.max(d, 0), Math.max(cam.y - 20, 0)) < 110
+      t.m.geometry = close ? this.fine : this.rough
+      const map = (t.m.material as THREE.ShaderMaterial).uniforms.map
+      if (close && !t.near && !t.busy) {
+        t.busy = true
+        const name = `${this.from}/g${Math.floor(t.x / SIZE)}_${Math.floor(t.z / SIZE)}_0.ktx2`
+        void this.blocks.picture(name, 8).then((x) => { t.near = x; map.value = x }).finally(() => { t.busy = false })
+      } else if (!close && t.near && d > 220) { t.near.dispose(); t.near = null; map.value = t.far }
+    }
+  }
+}
