@@ -14,10 +14,10 @@ export const FAMOUS = `
     // Central Plaza: gold up the corners, and four bars at the top that tell the time by their colour
     p = w.xz - vec2( 236.0, 1617.0 ); if ( dot( p, p ) < 1500.0 && w.y > 60.0 ) { s = dot( p, side ); float bar = line( mod( s + 5.0, 10.0 ) - 5.0, 0.55 ); float top = smoothstep( 268.0, 274.0, w.y ); return mix( vec3( 1.0, 0.62, 0.22 ) * bar * 0.9, hue( 0.12 + floor( ( w.y - 270.0 ) / 12.0 ) * 0.13 + t * 0.01 ) * 1.9, top * step( 0.35, fract( w.y / 12.0 ) ) ); }
     // The Center: every floor a strip of one slowly changing colour
-    p = w.xz - vec2( -1711.0, 1108.0 ); if ( dot( p, p ) < 1300.0 && w.y > 30.0 ) { float strip = smoothstep( 0.32, 0.18, abs( fract( w.y / 7.8 ) - 0.5 ) ); return hue( 0.62 + w.y * 0.0005 + t * 0.012 ) * ( 0.25 + 1.5 * strip ) * 0.9; }
+    p = w.xz - vec2( -1711.0, 1108.0 ); if ( dot( p, p ) < 1300.0 && w.y > 30.0 ) { float strip = smoothstep( 0.32, 0.18, abs( fract( w.y / 7.8 ) - 0.5 ) ); return hue( 0.62 + w.y * 0.0005 + t * 0.012 ) * ( 0.2 + 1.3 * strip ) * 0.5; }
     // Cheung Kong Center: a net of small white lamps
     p = w.xz - vec2( -1115.0, 1669.0 ); if ( dot( p, p ) < 1500.0 && w.y > 40.0 ) { s = dot( p, side ); vec2 g = abs( fract( vec2( s / 7.2, w.y / 8.4 ) ) - 0.5 ); return vec3( 1.0, 0.93, 0.8 ) * smoothstep( 0.26, 0.08, length( g ) ) * 1.6; }
     // ICC: the whole face is a screen, here with waves of light rising up it
-    p = w.xz - ICC.xy; if ( dot( p, p ) < 2600.0 && w.y > 50.0 ) { s = dot( p, side ); float a = ns( vec2( s * 0.045, w.y * 0.018 - t * 0.35 ) ), b = ns( vec2( s * 0.09 + 7.0, w.y * 0.04 - t * 0.7 ) ); float dots = 0.5 + 0.5 * step( 0.3, fract( w.y / 4.2 ) ); return ( mix( vec3( 0.10, 0.28, 1.0 ), vec3( 0.95, 0.30, 0.75 ), a ) * smoothstep( 0.42, 0.75, a * 0.6 + b * 0.5 ) * 1.8 + vec3( 0.03, 0.05, 0.12 ) ) * dots; }
+    p = w.xz - ICC.xy; if ( dot( p, p ) < 2600.0 && w.y > 50.0 ) { s = dot( p, side ); float a = ns( vec2( s * 0.045, w.y * 0.018 - t * 0.35 ) ), b = ns( vec2( s * 0.09 + 7.0, w.y * 0.04 - t * 0.7 ) ); float dots = 0.5 + 0.5 * step( 0.3, fract( w.y / 4.2 ) ); return ( mix( vec3( 0.10, 0.28, 1.0 ), vec3( 0.95, 0.30, 0.75 ), a ) * smoothstep( 0.42, 0.75, a * 0.6 + b * 0.5 ) * 0.62 + vec3( 0.03, 0.05, 0.12 ) ) * dots; }
     return vec3( 0.0 );
   }`.replaceAll('BOC', 'vec3( -1026.0, 1708.0, 8.0 )').replaceAll('ICC', 'vec3( -1149.0, -951.0, 0.0 )')

@@ -25,7 +25,7 @@ const SKY_F = `varying vec3 d; ${NOISE} ${DAYLIGHT}
       float k = smoothstep( 0.47, 0.80, a * 0.62 + b * 0.42 ) * smoothstep( 0.01, 0.16, v.y ); float round_ = pow( s, 3.0 );
       vec3 lit = mix( mix( vec3( 0.52, 0.40, 0.47 ), vec3( 1.9, 0.86, 0.38 ), round_ * 0.85 + 0.15 ), vec3( 0.40, 0.17, 0.17 ) * ( 0.35 + round_ ), smoothstep( 0.0, 0.5, uDusk ) ); lit = mix( lit, vec3( 0.050, 0.036, 0.046 ), smoothstep( 0.45, 0.95, uDusk ) );
       c = mix( c, lit * ( 0.72 + 0.6 * b ), k * 0.82 );
-      vec2 q = v.xz / ( v.y + 0.6 ) * 150.0, i = floor( q ); float star = step( 0.985, h2( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ) * h2( i + 4.0 ); c += star * smoothstep( 0.7, 1.0, uDusk ) * ( 1.0 - k ) * 0.55 * smoothstep( 0.1, 0.5, v.y );
+      vec2 q = v.xz / ( v.y + 0.6 ) * 150.0, i = floor( q ); float star = step( 0.996, h2( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ) * h2( i + 4.0 ); c += star * smoothstep( 0.7, 1.0, uDusk ) * ( 1.0 - k ) * 0.55 * smoothstep( 0.1, 0.5, v.y );
     }
     gl_FragColor = vec4( c, 1.0 );
   }`
