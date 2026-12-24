@@ -62,6 +62,7 @@ def seen(P,I,eyes,az,n,vis,F):
             for xx in range(W):
                 if K[yy,xx]>=0: vis[K[yy,xx]]=1
 EYES=np.array([[-170,6.2,150],[-60,6,175],[90,6,160],[250,6,172],[380,6,140],[430,6,40],[-250,6,60],[-120,60,260],[200,90,330],[-100,14,500],[150,14,800],[-400,30,700],[600,30,500],[0,160,420],[-60,6,10],[130,6,-10],[300,6,-30],[-215,6,-60],[-68,6,-60],[88,6,-60],[-130,110,-20],[250,140,20]],float)
+if os.environ.get('EYES'): EYES=np.array(json.loads(os.environ['EYES']),float)
 def pack(a):
     key,R,name=a; t0=time.time(); PAGE=2048; C=[]; V=[]; UV=[]; T=[]; nv=0
     for P,U,I,im,near in R:
@@ -88,6 +89,7 @@ if __name__=='__main__':
     if os.environ.get('CLIP'): # leave out what the streets already have
         zc=float(os.environ['CLIP']); R=[(P,U,I[P[I][:,:,2].mean(1)<zc],im) for P,U,I,im in R]; R=[r for r in R if len(r[2])]
     R=[(P,U,I[P[I][:,:,1].max(1)>2.6],im) for P,U,I,im in R]; R=[r for r in R if len(r[2])] # the scan's own sea
+    k=len(R); R=[r for r in R if np.isfinite(r[0]).all() and np.isfinite(r[1]).all()]; print('left out as broken',k-len(R),flush=True)
     off=np.cumsum([0]+[len(r[0]) for r in R]); P=np.concatenate([r[0] for r in R]); I=np.concatenate([r[2]+off[i] for i,r in enumerate(R)]); lo,hi=P.min(0),P.max(0); print('box',lo.round(1),hi.round(1),flush=True)
     if len(sys.argv)>3 and sys.argv[2]=='box':
         y=P[:,1]; h,e=np.histogram(y,bins=np.arange(-20,30,.25)); k=np.argsort(-h)[:5]; print([(round(e[i],2),int(h[i])) for i in k]); sys.exit()
@@ -102,5 +104,5 @@ if __name__=='__main__':
         if not v.any(): continue
         J=r[2][v]; c=r[0].mean(0); near=np.min([np.linalg.norm(r[0]-e,axis=1) for e in EYES],0); cells.setdefault((int(np.floor(c[0]/CELL)),int(np.floor(c[2]/CELL))),[]).append((r[0],r[1],J,r[3],near))
     os.environ['DOT']=str(DOT); os.environ['CELL']=str(CELL)
-    with ProcessPoolExecutor(6) as ex: out=list(ex.map(pack,[(k,v,name) for k,v in cells.items()]))
+    with ProcessPoolExecutor(int(os.environ.get('HANDS','6'))) as ex: out=list(ex.map(pack,[(k,v,name) for k,v in cells.items()]))
     print(len(out),'cells',sum(o[1] for o in out),'triangles',sum(o[2] for o in out),'pages',round(time.time()-t),'s')

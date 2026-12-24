@@ -5,6 +5,7 @@ import { breath } from './breath'
 import type { Engine } from './engine'
 import { Fireworks } from './fireworks'
 import type { Ground } from './people'
+import { Below, ON_MAP } from './below'
 import { landmarks } from './landmarks'
 import { patch } from './materials'
 import { sign } from './signs'
@@ -54,7 +55,10 @@ const ease = (a: number, b: number, v: number) => { const k = Math.max(0, Math.m
 /** How high the island is, by how far from the water: flat streets, then a slope that keeps getting steeper. */
 const SLOPE: P2[] = [[0, 4], [380, 6], [520, 16], [650, 45], [800, 95], [950, 150], [1080, 205], [1200, 285], [1330, 392], [1600, 470], [3000, 430]]
 const FALL: P2[] = [[0, 2], [50, 46], [100, 96], [200, 172], [330, 232], [500, 286], [700, 334], [1000, 374], [1400, 386]]
+/** the real city, once it is there */
+let real: Below | null = null
 const lift = (x: number, z: number) => {
+  if (real?.has(x, z)) return real.height(x, z)
   if (!within(ISLAND, x, z)) return within(KOWLOON, x, z) ? 4 : 0
   const open = ease(1.45, 0.98, Math.atan2(Math.abs(x), -z))
   const s = gap(NORTH, x, z) - 330 * ease(500, 1500, east(x, z)), d = Math.hypot(x, z)
@@ -198,16 +202,16 @@ const heroSkin = (t: object) => new THREE.ShaderMaterial({
 /** The land and the sea in one skin, so that no shore flickers: a drawn map says which is which and where the streets
  * are. The sea mirrors a picture of the city taken once, from as far under the water as the terrace is above it. */
 const ground = (t: object, far: THREE.Texture, near: THREE.Texture, mirror: object, matrix: THREE.Matrix4, F: number[], N: number[]) => new THREE.ShaderMaterial({
-  uniforms: { t, uFar: { value: far }, uNear: { value: near }, uMirror: mirror, uM: { value: matrix }, uF: { value: new THREE.Vector4(...F) }, uN: { value: new THREE.Vector4(...N) } } as Record<string, THREE.IUniform>,
+  uniforms: { t, uFar: { value: far }, uNear: { value: near }, uMirror: mirror, uM: { value: matrix }, uUnder: { value: real?.map.value ?? null }, uReal: { value: real ? 1 : 0 }, uF: { value: new THREE.Vector4(...F) }, uN: { value: new THREE.Vector4(...N) } } as Record<string, THREE.IUniform>,
   vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }',
   fragmentShader: `
-    uniform float t; uniform sampler2D uFar, uNear, uMirror; uniform mat4 uM; uniform vec4 uF, uN; varying vec3 w;
+    uniform float t, uReal; uniform sampler2D uFar, uNear, uMirror, uUnder; uniform mat4 uM; ${ON_MAP} uniform vec4 uF, uN; varying vec3 w;
     ${HASH}${HAZE}
     void main() {
       vec2 a = ( w.xz - uF.xy ) / uF.zw, b = ( w.xz - uN.xy ) / uN.zw;
       vec3 m = texture2D( uFar, vec2( a.x, 1.0 - a.y ) ).rgb, k = texture2D( uNear, vec2( b.x, 1.0 - b.y ) ).rgb;
       vec2 e = min( b, 1.0 - b ); m = mix( m, k, smoothstep( 0.0, 0.05, min( e.x, e.y ) ) );
-      float alt = w.y + ${SEA.toFixed(1)}, d = length( w - cameraPosition ), land = smoothstep( 0.35, 0.65, m.b ); vec3 c = vec3( 0.0 );
+      float alt = w.y + ${SEA.toFixed(1)}, d = length( w - cameraPosition ), land = smoothstep( 0.35, 0.65, m.b ); vec2 om = onMap( w.xz ); land *= 1.0 - uReal * step( 0.5, texture2D( uUnder, om ).g ) * step( abs( om.x - 0.5 ), 0.5 ) * step( abs( om.y - 0.5 ), 0.5 ); vec3 c = vec3( 0.0 );
       if ( land > 0.0 ) {
         float grow = smoothstep( 150.0, 215.0, alt ), leaf = n( w.xz * 0.16 ) * 0.6 + n( w.xz * 0.5 ) * 0.4;
         vec3 wood = vec3( 0.0065, 0.0085, 0.0070 ) * ( 0.35 + 1.4 * leaf * leaf ) + vec3( 0.020, 0.012, 0.006 ) * exp( -max( 0.0, alt - 120.0 ) / 60.0 );
@@ -342,6 +346,8 @@ export class Peak {
 
   /** Everything is made in pieces, with a breath between them, so that the page goes on moving. */
   async build() {
+    real = await Below.open(this.e, SEA).catch((err) => { console.warn('the city below did not load', err); return null })
+    if (real) this.city.add(real.root)
     this.famous(); await breath()
     const maps = this.plan(); await breath()
     this.fill(); await breath()
@@ -374,6 +380,7 @@ export class Peak {
     const parts: THREE.BufferGeometry[] = [], KEEP: THREE.Object3D[] = []
     from.root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
+      if (real) { const c = o instanceof THREE.InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere!), q = c.center.clone().applyMatrix4(o.matrixWorld); if (real.has(q.x, q.z)) return }
       const m = o.material as THREE.ShaderMaterial
       if (o instanceof THREE.InstancedMesh) {
         // rods of light: never thinner than the screen can show from here
@@ -400,8 +407,8 @@ export class Peak {
       set('cell', [...u.cell.value.toArray(), ...u.lit.value.toArray()]); set('kind', [Number(m.defines!.KIND), u.top.value])
       parts.push(g.applyMatrix4(o.matrixWorld))
     })
-    const all = new THREE.Mesh(under(mergeGeometries(parts)!), heroSkin(this.time))
-    this.city.add(all, ...KEEP)
+    if (parts.length) this.city.add(new THREE.Mesh(under(mergeGeometries(parts)!), heroSkin(this.time)))
+    if (KEEP.length) this.city.add(...KEEP)
     for (const q of from.heroes) this.heroes.push({ x: q.x, z: q.z, r: q.w * 0.62 + 8 })
     for (const q of from.glow) this.halos.push([q.x, q.y, q.z, q.w * 0.9, q.h * 0.9, q.c.r * 0.5, q.c.g * 0.5, q.c.b * 0.5])
     const r = dice(41)
@@ -437,7 +444,7 @@ export class Peak {
         g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); shells.push(g)
       }
       const m = new THREE.Mesh(mergeGeometries(shells)!, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))
-      m.position.set(x, 0, z); m.rotation.y = a; this.city.add(m)
+      m.position.set(x, 0, z); m.rotation.y = a; if (!real?.has(x, z)) this.city.add(m)
       this.box(x, z, 236, 92, 24, a, { kind: 1, lit: 0.95, cool: 0.1, seed: 0.005 }); this.box(x + 40, z + 90, 200, 90, 40, a, { kind: 1, lit: 0.6, cool: 0.3, seed: 0.006 })
       this.halo(x, 34, z, 420, 170, '#ffc983', 0.4)
     }
@@ -566,6 +573,7 @@ export class Peak {
 
   private towers() {
     // nearest first: what stands behind is then never painted at all
+    if (real) this.boxes = this.boxes.filter((b) => b.look[1] === 4 || !real!.has(b.x, b.z))
     const all = this.boxes.sort((a, b) => a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z), n = all.length
     const spot = new Float32Array(n * 3), size = new Float32Array(n * 3), look = new Float32Array(n * 4), tint = new Float32Array(n * 4)
     all.forEach((b, i) => { spot.set([b.x, b.y, b.z], i * 3); size.set([b.w, b.h, b.d], i * 3); look.set(b.look, i * 4); tint.set([...b.tint, b.turn], i * 4) })
@@ -627,7 +635,7 @@ export class Peak {
     for (let j = 0; j < R; j++) {
       if (j % 24 === 23) await breath()
       const d = 2.2 * Math.pow(11600 / 2.2, j / (R - 1))
-      for (let i = 0; i <= A; i++) { const a = (i / A) * Math.PI * 2, x = Math.sin(a) * d, z = -Math.cos(a) * d; pos.set([x, lift(x, z), z], (j * (A + 1) + i) * 3) }
+      for (let i = 0; i <= A; i++) { const a = (i / A) * Math.PI * 2, x = Math.sin(a) * d, z = -Math.cos(a) * d; pos.set([x, real?.has(x, z) ? 0 : lift(x, z), z], (j * (A + 1) + i) * 3) }
     }
     for (let j = 0; j < R - 1; j++) for (let i = 0; i < A; i++) { const o = j * (A + 1) + i; idx.push(o, o + A + 1, o + 1, o + 1, o + A + 1, o + A + 2) }
     const g = new THREE.BufferGeometry()
@@ -654,6 +662,7 @@ export class Peak {
     const culled = this.city.children.map((o) => o.frustumCulled)
     for (const o of this.city.children) o.frustumCulled = false
     alone.add(this.city)
+    real?.look(this.under)
     renderer.setRenderTarget(rt)
     const ready = renderer.compileAsync(alone, this.under)
     renderer.setRenderTarget(null)
@@ -1031,6 +1040,7 @@ export class Peak {
 
   step(dt: number, _cam: THREE.Vector3) {
     this.time.value += dt
+    real?.look(this.e.camera)
     if (this.calm) return
     if ((this.due -= dt) < 0) { this.due = 150; this.shells.start(48) }
     this.shells.step(dt)
