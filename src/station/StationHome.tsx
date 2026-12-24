@@ -12,6 +12,8 @@ import { after, bound, byId, LINES, SHOPS, START, STATIONS, type Station } from 
 import { Hall, Platform } from './dress'
 import { Engine, open as outdoors, POSES } from './engine'
 import { Harbour } from './harbour'
+import { christmas } from './neon'
+import { FIR } from './street'
 import { mapSvg } from './map'
 import { Caption, Directory, Hello, Menu, Passage, RaceCard, Screen, Shop, Stall, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
@@ -197,9 +199,10 @@ export default function StationHome() {
   const treat = useRef(() => {})
   /** beside the friends, and the photo taken with them */
   const [pals, setPals] = useState(false)
+  const [fir, setFir] = useState(false) // by the Christmas tree
   const [photo, setPhoto] = useState('')
   const postcard = useRef<() => void>(() => {})
-  const snap = useRef(async () => {})
+  const snap = useRef(async (_tree?: boolean) => {})
   /** which button was pressed before there was anything to walk into */
   const [asked, setAsked] = useState('')
   /** the first view, as a picture, until the real one is there. A link to one project skips the harbour */
@@ -790,7 +793,7 @@ export default function StationHome() {
       }
     }
     /** Things that happen because of where he is. */
-    let greeted = false, atVan = false, byPals = false
+    let greeted = false, atVan = false, byPals = false, byFir = false
     const chatter = new Chatter()
     let speaker: { x: number; z: number } | null = null, until = 0
     const say = (line: Line, from: { x: number; z: number }) => {
@@ -823,7 +826,7 @@ export default function StationHome() {
       })
     }
     /** Whatever is on the screen now, as a print with a white border. */
-    const develop = () => {
+    const develop = (tree = false) => {
       e.render() // the picture has to be read before the browser clears it
       const from = e.canvas, h = from.height, wide = Math.min(from.width, h * 1.5)
       const c = document.createElement('canvas'), W = 1500, H = 1000, M = 40
@@ -832,20 +835,20 @@ export default function StationHome() {
       g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, c.width, c.height)
       g.drawImage(from, (from.width - wide) / 2, (h - wide / 1.5) / 2, wide, wide / 1.5, M, M, W, H)
       g.fillStyle = '#1b1e24'; g.textBaseline = 'middle'
-      g.font = '700 46px "StationSong", serif'; g.fillText('香港', M + 4, H + M * 2 + 26)
-      g.font = '500 34px "StationSans", sans-serif'; g.fillText('Hong Kong', M + 112, H + M * 2 + 28)
+      g.font = '700 46px "StationSong", serif'; g.fillText(tree ? '聖誕快樂' : '香港', M + 4, H + M * 2 + 26)
+      g.font = '500 34px "StationSans", sans-serif'; g.fillText(tree ? 'Merry Christmas from Hong Kong' : 'Hong Kong', M + (tree ? 204 : 112), H + M * 2 + 28)
       g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28)
       setPhoto(c.toDataURL('image/jpeg', 0.92))
     }
     postcard.current = () => { if (!['ferry', 'peak', 'dawn'].includes(stageNow.current)) return; sound.shutter(); develop() }
-    /** The three of them at the railing with the city behind; he looks at the view, as ever. */
-    snap.current = async () => {
+    /** The three of them at the railing with the city behind, or in front of the tree; he looks at the view, as ever. */
+    snap.current = async (tree = false) => {
       const w = world.current, pals = w?.out?.all.filter((q) => q.friend)
       if (!w || !pals?.length || stageNow.current !== 'harbour') return
       sound.tap()
       to('moving')
-      const face = Math.PI - 0.62, dx = Math.sin(face), dz = Math.cos(face), x = 0, z = -1.45
-      const lens = new THREE.Vector3(x - dx * 3.3, 1.55, z - dz * 3.3)
+      const face = tree ? 0 : Math.PI - 0.62, dx = Math.sin(face), dz = Math.cos(face), x = tree ? FIR.x : 0, z = tree ? 4.7 : -1.45, back = tree ? 6 : 3.3
+      const lens = new THREE.Vector3(x - dx * back, 1.55, z - dz * back)
       await cut(() => {
         speaker = null
         setTalk(null)
@@ -857,14 +860,14 @@ export default function StationHome() {
           m.heading = Math.atan2(lens.x - m.pos.x, lens.z - m.pos.z)
           Object.assign(q, { still: true, treat: undefined, met: true, next: 9, left: 0, i: 0, stops: [[m.pos.x, m.pos.z, 'stand', 0, m.heading]], lens })
         })
-        e.pose({ p: [lens.x, 1.55, lens.z], t: [x + dx * 6, 2.05, z + dz * 6], fov: 47 })
+        e.pose(tree ? { p: [lens.x, 1.2, lens.z], t: [x, 3.15, FIR.z], fov: 50 } : { p: [lens.x, 1.55, lens.z], t: [x + dx * 6, 2.05, z + dz * 6], fov: 47 })
       })
-      pals.forEach((q) => q.who.move.gesture('wave'))
+      pals.forEach((q) => q.who.move.gesture('wave', true))
       await wait(1.5)
       sound.shutter()
       const lit = [...new Set(pals.flatMap((q) => q.who.mats))], was = lit.map((m) => m.envMapIntensity)
       for (const m of lit) m.envMapIntensity *= 1.9 // the flash
-      develop()
+      develop(tree)
       lit.forEach((m, i) => { m.envMapIntensity = was[i] })
       await wait(0.5)
       pals.forEach((q) => { q.lens = undefined })
@@ -897,6 +900,8 @@ export default function StationHome() {
       if (hatch !== atVan) { atVan = hatch; setVan(hatch) }
       const near = s === 'harbour' && !!w.out?.all.some((q) => q.friend && q.still && Math.hypot(p.x - q.who.move.pos.x, p.z - q.who.move.pos.z) < 2.6)
       if (near !== byPals) { byPals = near; setPals(near) }
+      const under = s === 'harbour' && Math.hypot(p.x - FIR.x, p.z - 5) < 2.4 && christmas()
+      if (under !== byFir) { byFir = under; setFir(under) }
       if (s === 'hall') {
         const lane = Math.round(p.x / 0.88) + 2
         if (lane > 0 && lane < 5 && gate.current < 0 && ((p.z < 4.3 && p.z > 3.3 && Math.cos(man.heading) < -0.4) || (p.z > 1.2 && p.z < 1.95 && Math.cos(man.heading) > 0.4))) void open(lane)
@@ -1484,10 +1489,10 @@ export default function StationHome() {
           <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Go to the map' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
         </div>
       )}
-      {pals && !(van && !treated) && !photo && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current()}>Take a photo together</button>}
+      {(fir || pals) && !(van && !treated) && !photo && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current(fir)}>{fir ? 'Take a Christmas photo' : 'Take a photo together'}</button>}
       {photo && (
         <div className="st-photo" role="dialog" aria-label="Your photo" onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setPhoto('') } }}>
-          <img src={photo} alt={stage === 'dawn' ? 'He stands below the Big Buddha at sunrise' : stage === 'peak' ? 'He looks down on Hong Kong at night from the Peak' : stage === 'ferry' ? 'He looks out at the harbour from the deck of a ferry' : 'He looks out at the harbour at night; his two friends either side of him wave at the camera'} />
+          <img src={photo} alt={stage === 'dawn' ? 'He stands below the Big Buddha at sunrise' : stage === 'peak' ? 'He looks down on Hong Kong at night from the Peak' : stage === 'ferry' ? 'He looks out at the harbour from the deck of a ferry' : fir ? 'He looks up at a Christmas tree on the waterfront; his two friends either side of him wave at the camera' : 'He looks out at the harbour at night; his two friends either side of him wave at the camera'} />
           <div><a href={photo} download="hong-kong.jpg">Save the photo</a><button autoFocus onClick={() => setPhoto('')}>Close</button></div>
         </div>
       )}

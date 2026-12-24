@@ -188,7 +188,9 @@ export class Mover {
   }
 
   /** Do something once, then go back to resting. */
-  gesture(name: string) {
+  /** `now`: whatever else they were doing makes way. */
+  gesture(name: string, now = false) {
+    if (now && this.once) { this.once.fadeOut(0.3); this.base.play(); this.once = null }
     if (this.once || this.speed > 0.2) return
     const a = this.get(name).reset().setLoop(THREE.LoopOnce, 1)
     a.clampWhenFinished = true
