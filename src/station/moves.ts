@@ -191,7 +191,7 @@ export class Mover {
   /** `now`: whatever else they were doing makes way. */
   gesture(name: string, now = false) {
     if (now && this.once) { this.once.fadeOut(0.3); this.base.play(); this.once = null }
-    if (this.once || this.speed > 0.2) return
+    if (this.once || this.speed > 0.2 || !clips!.has(name)) return
     const a = this.get(name).reset().setLoop(THREE.LoopOnce, 1)
     a.clampWhenFinished = true
     a.play().fadeIn(0.45)
