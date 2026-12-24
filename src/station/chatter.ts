@@ -28,7 +28,7 @@ export const CHATTER: Line[] = [
   { id: 'windy', yue: '好大風呀！', en: 'It\u2019s so windy!', woman: false, where: ['peak', 'ferry', 'city'] },
   { id: 'breeze', yue: '海風好舒服呀！', en: 'The sea breeze feels so good!', woman: true, where: ['ferry', 'city'] },
   { id: 'bill', yue: '唔該，埋單！', en: 'The bill, please!', woman: false, where: ['market', 'cafe'] },
-  { id: 'wok-hei', yue: '好有鑊氣呀！', en: 'Now that is a hot wok!', woman: true, where: ['market'] },
+  { id: 'wok-hei', yue: '好有鑊氣呀！', en: 'Now that is real wok flavour!', woman: true, where: ['market'] },
   { id: 'win', yue: '食糊！', en: 'Mahjong! I win!', woman: true, where: ['market'] },
   { id: 'goldfish', yue: '啲金魚好靚呀！', en: 'The goldfish are so pretty!', woman: true, where: ['market'] },
   { id: 'raining', yue: '落雨喇，快啲行啦！', en: 'It\u2019s raining. Walk faster!', woman: true, where: ['city'], wet: true },

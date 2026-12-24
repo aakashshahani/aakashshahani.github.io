@@ -64,8 +64,8 @@ export const experience: Experience[] = [
     period: 'Jan 2026 to Present',
     current: true,
     bullets: [
-      'Built an evaluation pipeline that compares three LLMs (GPT-4.1, Gemini 2.5 Flash, Claude Sonnet 4.6) with six trained models on two tasks: detecting negotiation strategies in dialogue.',
-      'The best LLM setup reached 0.79 macro-F1 and 0.81 accuracy, significantly ahead of every trained model (XGBoost, fine-tuned DistilBERT), measured with grouped cross-validation and bootstrapped significance tests.',
+      'Built an evaluation pipeline that compares three LLMs (GPT-4.1, Gemini 2.5 Flash, Claude Sonnet 4.6) with six trained models on two tasks: detecting negotiation strategies, and detecting cues, in dialogue.',
+      'For strategies, the best LLM setup reached 0.79 macro-F1 and 0.81 accuracy, significantly ahead of every trained model (XGBoost, fine-tuned DistilBERT), measured with grouped cross-validation and bootstrapped significance tests.',
     ],
   },
   {
@@ -139,7 +139,7 @@ export const projects: Project[] = [
     highlights: [
       'Built a price-time-priority matching engine in C++20 handling 12-14M orders/s on one core at ~110 ns median, 1.3-1.4x the throughput of a textbook std::map book with a lower p99, and replayed a full Nasdaq ITCH 5.0 day (368M messages) in 132 s with no missing orders.',
       'Recorded 16 hours of Coinbase BTC/ETH/SOL over A/B websocket lines with failover and dedup: 0 sequence gaps, 0 missing trades, volume matching the exchange candles on a spot check.',
-      'Showed a price-only backtest credits a market maker with 1.8x the volume and hides adverse selection; caught 393 of 417 planted spoofs with 0 of 600 decoys flagged.',
+      'Showed a price-only backtest credits a market maker with 1.8x the volume and hides adverse selection; caught 393 of the 417 planted spoofs above the alert size, with 0 of 600 decoys flagged.',
       'Crash recovery with a CRC-checked journal and TCP replication: a backup takes over in ~10 ms with identical state in all 64 crash tests; fuzzed with libFuzzer under ASan/UBSan in CI.',
       'Compiled the engine to WebAssembly for a bot lab: write a trading bot in the browser, practice on 40 simulated markets, then get a score with a 95% range on 200 markets it has not seen. The bot\u2019s code runs with no network access.',
     ],
@@ -238,13 +238,13 @@ export const projects: Project[] = [
       'A per-residue protein binding-site predictor built on ESM-2 embeddings and LoRA fine-tuning, benchmarked against the published CLAPE-SMB method on its own split, where I caught 46% train–test homology and re-measured generalization honestly.',
     highlights: [
       'Built a modeling ladder on ESM-2 650M embeddings (a BiLSTM baseline, a frozen-encoder token head, and LoRA fine-tuning), reaching test AUPRC 0.715 / MCC 0.665, within 0.034 MCC of the published CLAPE-SMB benchmark (0.699).',
-      'Caught 46% train–test sequence homology in the published split via MMseqs2 clustering at 30% identity, then re-scored on a homology-reduced test set and cluster-grouped 5-fold CV (AUPRC 0.567 ± 0.028), the honest number reported next to the headline.',
+      'Caught 46% train–test sequence homology in the published split via MMseqs2 clustering at 30% identity, then re-scored on a homology-reduced test set and with cluster-grouped 5-fold CV of the BiLSTM (AUPRC 0.567 ± 0.028), the honest number reported next to the headline.',
       'Handled 2.7% class imbalance with focal loss; fine-tuned the 650M encoder with LoRA on a free Colab T4 (it won’t train on a 4 GB laptop GPU) and a 150M variant locally, with zero-retuning transfer to a separate IDP set at AUPRC 0.799.',
       'Shipped a FastAPI + Docker per-residue inference service with cached embeddings, offline W&B tracking, unit tests, and GitHub Actions CI.',
     ],
     metrics: [
       { value: '0.715', label: 'test AUPRC' },
-      { value: '0.665', label: 'MCC (SOTA 0.699)' },
+      { value: '0.665', label: 'MCC (published CLAPE-SMB: 0.699)' },
       { value: '46%', label: 'of the benchmark test set overlaps training' },
     ],
     stack: ['PyTorch', 'ESM-2', 'LoRA / PEFT', 'MMseqs2', 'FastAPI', 'Docker'],
@@ -257,12 +257,12 @@ export const projects: Project[] = [
   {
     id: 'jobhunt',
     name: 'jobhunt',
-    tagline: 'An MCP server that lets Claude run a job search, without inventing resume facts.',
+    tagline: 'An MCP server that lets Claude run a job search, with every resume bullet traced to a checked fact.',
     blurb:
       'A job-search pipeline with an MCP server on top. Claude searches postings, drops ineligible ones with quoted evidence, scores fit, and builds one-page resumes only from fact-checked bullets: a rewording that adds a number the source does not state is rejected before it compiles.',
     highlights: [
       'Built an MCP server (12 tools, 4 resources, 2 prompts) that lets Claude run a job search end to end, using the connected client’s model at no API cost.',
-      'Kept resume tailoring traceable: the model picks approved bullets by id, and a claim guard rejects rewordings that add a number (as digits, number words or hidden characters), raise a claim, use banned wording, or run past one page.',
+      'Kept resume tailoring traceable: the model picks approved bullets by id, and a claim guard rejects rewordings that add a number (as digits, number words or hidden characters), use banned wording, or run past one page. It caught 16 of 24 held-out overstatements, so a person still reads the result.',
       'Built a sourcing pipeline over 28 company job boards plus LinkedIn, Indeed and JobsDB that processes 4,770 postings in 91 s.',
       'Kept it running when JobsDB put its site behind a bot challenge: detected the challenge on the first request, stood the source down instead of retrying, and moved JobsDB listings to SEEK’s search API through JobSpy. 215 tests, CI green.',
     ],
@@ -281,7 +281,7 @@ export const projects: Project[] = [
     name: 'PokerSim',
     tagline: 'AI agents playing poker and auctions, with a harness that scores them.',
     blurb:
-      'A poker table where the players are AI agents that reason out loud and call real math tools. The same engine also runs a sealed-bid auction, and recovers known game theory, proving it measures strategy, not just poker.',
+      'A poker table where the players are AI agents that reason out loud and call real math tools. The same engine also runs a sealed-bid auction, and recovers known game theory, which is evidence that it measures strategy, not just poker.',
     highlights: [
       'Built a platform (not a bot): the same agent + evaluation machinery drives Texas Hold’em and a sealed-bid auction, and recovers game theory (truthful bidding wins second-price, shading wins first-price).',
       'Engineered a tool-calling (ReAct) LLM agent that decides which tools to call (equity, pot odds, opponent reads) and chains them, with every action validated and clamped to a legal move.',
@@ -385,7 +385,7 @@ export const projects: Project[] = [
     metrics: [
       { value: '+0.139', label: 'AUC over the best classical model' },
       { value: '1.1 ms', label: 'p99 to serve a recommendation' },
-      { value: '+83%', label: 'top-1 clicks vs popularity (offline replay)' },
+      { value: '+83%', label: 'top-1 clicks vs a simple popularity ranking (offline replay)' },
     ],
     stack: ['PyTorch', 'FAISS', 'FastAPI', 'PyArrow', 'Docker'],
     period: 'Jul 2026',
@@ -433,7 +433,7 @@ export const currentWork = {
   org: 'Bellini College, USF',
   status: 'Paper under review',
   blurb:
-    'AI-assisted negotiation-coaching research: detecting strategic-adaptation cues turn-by-turn against the Heunis et al. (2024) framework. Benchmarked GPT-4.1, Gemini 2.5 Flash, and Claude Sonnet 4.6 against trained baselines to 0.79 macro-F1, validated against human annotation across 1,030 dialogue turns. Co-authored paper under review at Computers in Human Behavior (Elsevier).',
+    'AI-assisted negotiation-coaching research: detecting strategic-adaptation cues turn-by-turn against the Heunis et al. (2024) framework. Benchmarked GPT-4.1, Gemini 2.5 Flash, and Claude Sonnet 4.6 against trained baselines (0.79 macro-F1 on negotiation strategies), validated against human annotation across 1,030 dialogue turns. Co-authored paper under review at Computers in Human Behavior (Elsevier).',
   tags: ['Research', 'LLM evaluation', 'Human eval', 'Paper under review'],
 }
 

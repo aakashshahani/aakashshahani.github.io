@@ -1,4 +1,4 @@
-# Aakash Shahani — Portfolio
+# Aakash Shahani: portfolio
 
 [![ci](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml)
 
@@ -50,8 +50,7 @@ Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier v
 - The voices are made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both
   Apache 2.0) by `station/voices.py`. Every other sound is made by the browser as you hear it (`src/station/sound.ts`).
 
-All content lives in a single file: [`src/data/content.ts`](src/data/content.ts).
-Edit it once and the whole site updates.
+Project and job details live in [`src/data/content.ts`](src/data/content.ts).
 
 ## Develop
 
