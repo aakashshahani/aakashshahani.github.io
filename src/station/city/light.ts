@@ -1,0 +1,58 @@
+import * as THREE from 'three'
+
+/** The light over the city: a low sun over the harbour, and night. Everything in the city is lit by these few
+ * lines, so that a wall, a taxi and the water agree on where the sun is. `uDusk` goes from 0, just before sunset, to
+ * 1, night. `uTall` is a picture of how high everything stands, one metre to a dot: shadows and the shade in the
+ * streets are read from it. */
+
+/** The part of the city in the height picture: its corner and size in metres. */
+export const FIELD = { x: -560, z: -760, w: 1536, d: 1152, high: 320 }
+export const sky = {
+  t: { value: 0 }, uDusk: { value: 0 }, uSun: { value: new THREE.Vector3(-0.86, 0.155, 0.42).normalize() },
+  uTall: { value: null as THREE.Texture | null }, uLamp: { value: null as THREE.Texture | null },
+}
+
+export const NOISE = `
+  float h2( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
+  float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h2( i ), h2( i + vec2( 1, 0 ) ), f.x ), mix( h2( i + vec2( 0, 1 ) ), h2( i + vec2( 1, 1 ) ), f.x ), f.y ); }`
+
+export const DAYLIGHT = `
+  uniform float t, uDusk; uniform vec3 uSun; uniform sampler2D uTall, uLamp;
+  const vec4 AREA = vec4( ${FIELD.x}.0, ${FIELD.z}.0, ${FIELD.w}.0, ${FIELD.d}.0 );
+  vec3 sunlight() { return mix( vec3( 3.5, 2.25, 1.28 ), vec3( 0.0 ), smoothstep( 0.0, 0.45, uDusk ) ); }
+  // the sky, by direction: warm round the sun, violet away from it
+  vec3 heaven( vec3 d ) {
+    float up = max( d.y, 0.0 ), s = max( dot( normalize( vec3( d.x, 0.0, d.z ) + 1e-5 ), normalize( vec3( uSun.x, 0.0, uSun.z ) ) ), -1.0 ) * 0.5 + 0.5, near = pow( s, 3.0 );
+    vec3 low = mix( vec3( 0.50, 0.40, 0.47 ), vec3( 1.35, 0.62, 0.25 ), near ), mid = mix( vec3( 0.34, 0.38, 0.55 ), vec3( 0.78, 0.52, 0.42 ), near ), top = vec3( 0.13, 0.23, 0.44 );
+    vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) );
+    vec3 late = mix( mix( vec3( 0.115, 0.070, 0.078 ), vec3( 0.030, 0.030, 0.062 ), smoothstep( 0.0, 0.22, up ) ), vec3( 0.008, 0.011, 0.028 ), smoothstep( 0.1, 0.8, up ) );
+    vec3 blue = mix( mix( mix( vec3( 0.16, 0.15, 0.27 ), vec3( 0.62, 0.27, 0.16 ), near ), vec3( 0.075, 0.105, 0.25 ), smoothstep( 0.0, 0.25, up ) ), vec3( 0.020, 0.040, 0.13 ), smoothstep( 0.15, 0.8, up ) );
+    return uDusk < 0.5 ? mix( day, blue, smoothstep( 0.0, 0.5, uDusk ) ) : mix( blue, late, smoothstep( 0.5, 1.0, uDusk ) );
+  }
+  float tall( vec2 p, float lod ) { vec2 u = ( p - AREA.xy ) / AREA.zw; return u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ? 0.0 : textureLod( uTall, u, lod ).r * ${FIELD.high}.0; }
+  float noise_( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
+  // is the sun behind something? Steps towards it over the height picture, longer and longer
+  float sunny( vec3 p, vec3 n ) {
+    if ( uDusk > 0.44 ) return 0.0;
+    vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 + 0.35 * noise_( gl_FragCoord.xy );
+    for ( int i = 0; i < 24; i++ ) { vec3 q = o + uSun * d; float gap = q.y - tall( q.xz, 0.0 ); s = min( s, 0.5 + gap * 7.0 / ( d + 5.0 ) ); if ( s < 0.0 ) break; d *= 1.22; }
+    return smoothstep( 0.0, 1.0, clamp( s, 0.0, 1.0 ) );
+  }
+  // how much of the sky a spot sees: less at the bottom of a street and in corners
+  float open( vec3 p, vec3 n ) {
+    vec2 o = p.xz + n.xz * 1.5; float a = max( tall( o + n.xz * 1.0, 2.0 ) - p.y, 0.0 ), b = max( tall( o + n.xz * 6.0, 4.0 ) - p.y, 0.0 ), c = max( tall( o + n.xz * 22.0, 5.5 ) - p.y, 0.0 );
+    return ( 1.0 / ( 1.0 + a * 0.16 ) ) * ( 1.0 / ( 1.0 + b * 0.055 ) ) * ( 1.0 / ( 1.0 + c * 0.022 ) );
+  }
+  // lamps and shop windows near the ground, from a picture of the light in the streets
+  vec3 lamps( vec3 p, vec3 n ) {
+    vec2 u = ( p.xz + n.xz * 1.6 - AREA.xy ) / AREA.zw; if ( u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ) return vec3( 0.0 ); vec4 l = textureLod( uLamp, u, 0.0 );
+    float h = p.y - l.a * 64.0; return l.rgb * l.rgb * exp( -max( h - 3.0, 0.0 ) * 0.17 ) * smoothstep( -8.0, -1.0, h ) * smoothstep( 0.12, 0.6, uDusk ) * 3.2;
+  }
+  vec3 light( vec3 p, vec3 n ) {
+    float o = open( p, n ); vec3 s = sunlight() * max( dot( n, uSun ), 0.0 ) * sunny( p, n );
+    vec3 h = heaven( normalize( n + vec3( 0.0, 0.55, 0.0 ) ) ); h = mix( vec3( dot( h, vec3( 0.3, 0.55, 0.15 ) ) ), h, 0.55 ); // light bounced about the streets has lost much of the sky's colour
+    vec3 a = h * ( 0.62 + 0.38 * n.y ) * o * 1.15 + sunlight() * 0.045 * ( 1.0 - 0.6 * n.y ) * ( 0.35 + 0.65 * o );
+    return s + a + lamps( p, n ) + vec3( 0.030, 0.024, 0.026 ) * smoothstep( 0.2, 0.8, uDusk ) * ( 0.75 + 0.25 * n.y ) + 0.003; // and the glow of the whole city
+  }
+  // distance: the air takes on the colour of the sky low down
+  vec3 air( vec3 c, vec3 p ) { vec3 v = p - cameraPosition; float d = length( v ); v /= d; vec3 far = heaven( normalize( vec3( v.x, 0.03, v.z ) ) ); return mix( c, far * mix( 0.92, 1.0, uDusk ), ( 1.0 - exp( -pow( d / 4200.0, 1.25 ) ) ) * exp( -max( p.y, 0.0 ) * 0.0012 ) ); }`
