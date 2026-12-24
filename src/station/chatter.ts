@@ -1,7 +1,8 @@
 /** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
+import { christmas } from './neon'
 
 type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city'
-export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string; wet?: boolean }
+export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string; wet?: boolean; xmas?: boolean }
 
 export const CHATTER: Line[] = [
   { id: 'dragon', yue: '嘩，條龍好靚呀！', en: 'Wow, look at that dragon!', woman: true, where: ['harbour'] },
@@ -33,6 +34,9 @@ export const CHATTER: Line[] = [
   { id: 'raining', yue: '落雨喇，快啲行啦！', en: 'It\u2019s raining. Walk faster!', woman: true, where: ['city'], wet: true },
   { id: 'share', yue: '一齊擔遮啦！', en: 'Let\u2019s share the umbrella!', woman: true, where: ['city'], wet: true },
   { id: 'pouring', yue: '嘩，落好大雨呀！', en: 'Wow, it\u2019s pouring!', woman: false, where: ['city'], wet: true },
+  { id: 'merry', yue: '聖誕快樂呀！', en: 'Merry Christmas!', woman: true, where: ['harbour', 'hall', 'night', 'city'], xmas: true },
+  { id: 'lights', yue: '一齊去睇燈飾囉！', en: 'Let\u2019s go and see the lights!', woman: false, where: ['harbour', 'night', 'city'], xmas: true },
+  { id: 'packed', yue: '嘩，成街都係人呀！', en: 'Wow, the whole street is packed!', woman: true, where: ['night', 'city'], xmas: true },
   // the two friends, in English
   { id: 'sunrise', yue: '嘩，日出呀！', en: 'Wow, the sunrise!', woman: true, where: ['dawn'] },
   { id: 'pal-steps', by: 'f1', yue: '', en: 'Two hundred and sixty-eight steps. Whose idea was this?', woman: false, where: ['dawn'] },
@@ -112,7 +116,7 @@ export class Chatter {
       if (d < near && this.now - (this.spoke.get(p.who) ?? -99) > 24) { near = d; best = p }
     }
     if (!best) return null
-    const fits = CHATTER.filter((l) => !this.done.has(l.id) && (l.by ? l.by === best.who.file : !best.who.file.startsWith('f') && l.woman === best.woman) && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop) && (!l.wet || wet))
+    const fits = CHATTER.filter((l) => !this.done.has(l.id) && (l.by ? l.by === best.who.file : !best.who.file.startsWith('f') && l.woman === best.woman) && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop) && (!l.wet || wet) && (!l.xmas || christmas()))
     if (!fits.length) return null
     const fresh = fits.filter((l) => !this.said.includes(l.id))
     const pool = fresh.length ? fresh : fits.filter((l) => l.id !== this.said.at(-1))

@@ -41,6 +41,7 @@ TALK = {
     "sit-down": ("坐低先啦，飲咩呀？", WOMAN2), "less-sweet": ("凍檸茶，少甜，唔該！", WOMAN), "hot-bun": ("菠蘿油一個，趁熱食！", MAN),
     "neon": ("嘩，好多霓虹燈呀！", WOMAN2), "dingding": ("叮叮嚟喇！", WOMAN), "noodles": ("去食碗雲吞麵先啦！", MAN), "view": ("嘩，夜景好靚呀！", WOMAN), "windy": ("好大風呀！", MAN2), "come-on": ("快啲呀！跑呀！", WOMAN2), "sunrise": ("嘩，日出呀！", WOMAN2), "mango": ("芒果一杯，包甜！", MAN), "har-gow": ("蝦餃燒賣，啱啱蒸好！", MAN2), "hot-waffle": ("新鮮熱辣雞蛋仔！", MAN2), "iced-tea": ("凍奶茶一杯，多謝！", WOMAN), "bill": ("唔該，埋單！", MAN), "wok-hei": ("好有鑊氣呀！", WOMAN2), "win": ("食糊！", WOMAN), "goldfish": ("啲金魚好靚呀！", WOMAN2),
     "raining": ("落雨喇，快啲行啦！", WOMAN), "share": ("一齊擔遮啦！", WOMAN2), "pouring": ("嘩，落好大雨呀！", MAN),
+    "merry": ("聖誕快樂呀！", WOMAN2), "lights": ("一齊去睇燈飾囉！", MAN), "packed": ("嘩，成街都係人呀！", WOMAN),
     "careful": ("小心呀！", WOMAN), "slow-down": ("喂！使唔使咁快呀？", WOMAN2), "can-drive": ("喂！你識唔識揸車㗎？", MAN), "mind-car": ("睇車呀！", MAN2),
     "breeze": ("海風好舒服呀！", WOMAN2),
 }
