@@ -32,8 +32,19 @@ const FRAG = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varyin
         n = normalize( n + near * vec3( g1 - 0.5, 0.0, g2 - 0.5 ) * 0.10 );
       } else a = mix( a, mix( a, soft, 0.35 ) * ( 1.0 + ( g1 - 0.5 ) * 0.16 + ( g2 - 0.5 ) * 0.22 ) * ( 0.94 + 0.12 * ns( w.xz * 0.9 + w.y ) ), near );
     }
+    // the long benches there: their fronts lay in shadow when the picture was taken
+    if ( kind == 1.0 && w.y > 9.0 && w.y < 9.85 && abs( n.y ) < 0.5 && w.x < -40.0 && w.z > 112.0 ) a = mix( vec3( 0.27, 0.235, 0.20 ) * ( 0.75 + 0.35 * step( 0.12, fract( ( w.y - 9.0 ) / 0.17 ) ) ), a, 0.25 );
+    // the railings of the viewing deck: seen from the air they were a dark smear, so they are drawn here, bar by bar
+    if ( kind == 10.0 && ( w.y > 9.04 || abs( n.y ) > 0.5 ) ) {
+      float way = floor( atan( n.x, n.z ) * 24.0 + 0.5 ) / 24.0, s = dot( w.xz, vec2( -cos( way ), sin( way ) ) ), h = w.y - 9.04, px = min( length( vec3( fwidth( w.x ), fwidth( w.y ), fwidth( w.z ) ) ), 0.3 ) * 0.7, top = 0.86, q = ( fract( h / 0.17 ) - 0.5 ) * 0.17, t = ( fract( s / 1.6 ) - 0.5 ) * 1.6, up = 0.0;
+      if ( abs( n.y ) < 0.5 ) {
+        if ( h > top ) up = clamp( ( h - top ) / 0.05 - 1.0, -1.0, 1.0 ); else if ( abs( t ) < max( 0.032, px * 0.6 ) ) up = 0.0; else if ( abs( q ) < max( 0.013, px * 0.6 ) ) up = clamp( q / 0.013, -1.0, 1.0 ); else if ( px < 0.05 || mod( floor( gl_FragCoord.x ) + floor( gl_FragCoord.y ), 2.0 ) < 0.5 ) discard;
+        n = normalize( n + vec3( 0.0, up * 1.2, 0.0 ) );
+      }
+      vec3 r = reflect( -E, n ); a = vec3( 0.34, 0.35, 0.36 ); gl_FragColor = vec4( air( a * light( w, n ) + heaven( vec3( r.x, abs( r.y ), r.z ) ) * 0.14, w ), 1.0 ); return;
+    }
     vec3 c = a * light( w, n ), glow = vec3( 0.0 );
-    if ( ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 ) {
+    if ( ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) ) {
       // windows: whatever is dark in the photograph is glass. It mirrors the sky, and after sunset some of it is lit from inside
       vec3 around = textureLod( map, u, 5.0 ).rgb; float ar = dot( around, vec3( 0.3, 0.59, 0.11 ) ), glass = max( smoothstep( 0.03, 0.12, ar - lum ), smoothstep( 0.10, 0.04, ar ) ) * smoothstep( 0.24, 0.10, lum ); vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 );
       float away = tall( w.xz + r.xz * 30.0, 4.0 ), clear = smoothstep( away + 6.0, away - 14.0, w.y + r.y * 30.0 ); clear = 1.0 - clear;
