@@ -6,7 +6,13 @@ import { DAYLIGHT, NOISE, sky } from './light'
  * the taxi is driven: forwards, round, up and down. Walls stop it, and it can come down on any roof. */
 
 export const PAD = { x: 54.4, z: -84.3 }
-const SEA = 1.25, NORTH = -99, SOUTH = 1060, WEST = -760, EAST = 900, HIGH = 250, FAST = 46
+const SEA = 1.25, NORTH = -99, WEST = -1700, EAST = 900, HIGH = 250, FAST = 46
+/** how far over to the other shore it may go: up to the water's edge there, which is not straight */
+const SHORE: [number, number][] = [[-1700, 420], [-1400, 540], [-1100, 660], [-850, 790], [-600, 1000], [0, 1000], [300, 930], [900, 850]]
+const south = (x: number) => { let i = 0; while (i < SHORE.length - 2 && x > SHORE[i + 1][0]) i++; const [a, b] = SHORE[i], [c, d] = SHORE[i + 1]; return b + (d - b) * THREE.MathUtils.clamp((x - a) / (c - a), 0, 1) }
+/** west of the ferry pier only over the water: the map of heights ends there */
+const north = (x: number) => (x > -545 ? NORTH : 170)
+const over = (x: number, z: number) => x > WEST && x < EAST && z > north(x) && z < south(x)
 
 export interface Air { top(x: number, z: number): number; level(x: number, z: number): number }
 
@@ -138,13 +144,13 @@ export class Heli {
       this.vx = (nf * c + nr * s) * (1 - k * h * 4) + (nf * c2 + nr * s2) * k * h * 4; this.vz = (-nf * s + nr * c) * (1 - k * h * 4) + (-nf * s2 + nr * c2) * k * h * 4
       // it may not leave the harbour: near the edge it is held back
       const x = this.x + this.vx * h, z = this.z + this.vz * h
-      const free = (u: number, v: number) => u > WEST && u < EAST && v > NORTH && v < SOUTH && this.round(u, v) < this.y + 2.6 && this.floor(u, v) < this.y + 0.9
+      const free = (u: number, v: number) => over(u, v) && this.round(u, v) < this.y + 2.6 && this.floor(u, v) < this.y + 0.9
       if (free(x, z)) { this.x = x; this.z = z }
       else {
         const hard = Math.hypot(this.vx, this.vz)
         if (free(x, this.z)) { this.x = x; this.vz *= -0.2 } else if (free(this.x, z)) { this.z = z; this.vx *= -0.2 } else { this.vx *= -0.3; this.vz *= -0.3 }
         if (go && !on('shift') && this.round(x, z) < this.y + 16) this.vy = Math.max(this.vy, 6) // over a tree or a lamp it climbs by itself
-        const lost = hard - Math.hypot(this.vx, this.vz), wall = x > WEST && x < EAST && z > NORTH && z < SOUTH
+        const lost = hard - Math.hypot(this.vx, this.vz), wall = over(x, z)
         if (wall && lost > 5) { this.knock = Math.min(1, lost / 25); this.onKnock?.(this.knock) }
       }
       this.y += this.vy * h
@@ -197,10 +203,15 @@ export function rotor(ctx: AudioContext, out: AudioNode) {
  * would be water between the houses. Its heights are the ones the Peak uses. */
 export async function hinterland() {
   const u = await new THREE.TextureLoader().loadAsync('/city/peak/under.png'); u.flipY = false; u.generateMipmaps = false; u.minFilter = THREE.LinearFilter; u.needsUpdate = true
-  const W = 1500, D = 1200, g = new THREE.PlaneGeometry(W, D, 100, 80).rotateX(-Math.PI / 2).translate(-560 + W / 2, 0, -157 - D / 2)
+  const land = (x: number, z: number, w: number, d: number) => { const g = new THREE.PlaneGeometry(w, d, w / 15, d / 15).rotateX(-Math.PI / 2).translate(x + w / 2, 0, z + d / 2); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g }
+  const g = mergeGeometries([land(-560, -1357, 1500, 1200), land(-2745, 690, 4500, 1650)])!
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky, uUnder: { value: u } },
     vertexShader: 'uniform sampler2D uUnder; varying vec3 w; varying float on; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); vec2 k = texture2D( uUnder, ( q.xz - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ) ).rg; on = k.g; q.y = max( k.r * 255.0, 3.4 ) - 0.6; w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }',
-    fragmentShader: `varying vec3 w; varying float on; ${NOISE} ${DAYLIGHT} void main() { if ( on < 0.4 ) discard; float n = ns( w.xz * 0.35 ) * 0.5 + ns( w.xz * 1.7 ) * 0.5, night = smoothstep( 0.12, 0.6, uDusk ); vec3 a = vec3( 0.075, 0.072, 0.075 ) * ( 0.7 + 0.6 * n );
-      vec3 o = a * heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.8 + a * vec3( 1.0, 0.62, 0.34 ) * night * ( 0.35 + 1.6 * pow( ns( w.xz * 0.05 ), 3.0 ) ); gl_FragColor = vec4( air( o, w ), 1.0 ); }` }))
+    fragmentShader: `varying vec3 w; varying float on; ${NOISE} ${DAYLIGHT} void main() { if ( on < 0.4 ) discard; float n = ns( w.xz * 0.35 ) * 0.5 + ns( w.xz * 1.7 ) * 0.5, night = smoothstep( 0.12, 0.6, uDusk ), wood = smoothstep( 16.0, 34.0, w.y + 9.0 * ( ns( w.xz * 0.03 ) - 0.5 ) );
+      vec3 a = mix( vec3( 0.075, 0.072, 0.075 ) * ( 0.7 + 0.6 * n ), vec3( 0.016, 0.026, 0.012 ) * ( 0.35 + 1.3 * ns( w.xz * 0.11 ) * ( 0.6 + 0.8 * n ) ), wood );
+      // streets, a lamp every thirty metres; from high up only their light
+      vec2 g = mat2( 0.985, 0.174, -0.174, 0.985 ) * w.xz + 46.0 * vec2( ns( w.zx * 0.006 ), ns( w.xz * 0.005 ) ), s = abs( fract( g / vec2( 47.0, 78.0 ) ) - 0.5 ) * vec2( 47.0, 78.0 ), px = fwidth( g ); float wide = 3.6, far = smoothstep( 250.0, 900.0, distance( w, cameraPosition ) ), run = max( smoothstep( wide + px.x, wide - px.x, s.x ), smoothstep( wide + px.y, wide - px.y, s.y ) ); run = mix( run, 0.16, far );
+      vec2 lamp = s.x < s.y ? vec2( s.x, ( fract( g.y / 30.0 ) - 0.5 ) * 30.0 ) : vec2( ( fract( g.x / 30.0 ) - 0.5 ) * 30.0, s.y ); float pool = mix( exp( -dot( lamp, lamp ) / 70.0 ), 0.32, smoothstep( 2.0, 9.0, max( px.x, px.y ) ) );
+      vec3 o = a * heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.8 + vec3( 1.0, 0.60, 0.30 ) * night * ( 1.0 - wood ) * ( 0.012 + run * ( 0.03 + 0.30 * pool ) * ( 0.4 + 1.2 * ns( w.xz * 0.011 ) ) ); gl_FragColor = vec4( air( o, w ), 1.0 ); }` }))
   m.frustumCulled = false; return m
 }

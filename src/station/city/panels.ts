@@ -36,6 +36,7 @@ export async function panels(aloft?: Record<string, THREE.IUniform>) {
   const M = new THREE.Matrix4(), S = new THREE.Vector3(), how = new Float32Array(n * 2)
   all.forEach(([x, y, z, w, h, k, kind], i) => { m.setMatrixAt(i, M.makeScale(kind ? w * 1.5 : w * 1.6, kind ? h : h * 1.5, 1).setPosition(x, kind ? y - h / 2 : y + h * 0.75, z)); const row = best.findIndex((q) => q.i === i); how.set([k, row < 0 ? kind : 2 + row], i * 2); if (row >= 0) m.setMatrixAt(i, M.makeRotationY(THREE.MathUtils.clamp(Math.atan2(x + 550, z - 450), -0.7, 0.7)).scale(S.set(h * 8.8, h * 2.2, 1)).setPosition(x, y + h * 1.0, z)) })
   m.geometry.setAttribute('how', new THREE.InstancedBufferAttribute(how, 2)); m.frustumCulled = false
+  m.userData.signs = best.map((q, row) => ({ id: projects[row].id, at: new THREE.Vector3(all[q.i][0], all[q.i][1] + all[q.i][4], all[q.i][2]) }))
   return m
 }
 

@@ -538,7 +538,7 @@ export default function StationHome() {
     if (!w?.far.city || stageNow.current !== 'city') return
     sound.tap(); setDriving(false); setTide(-1); setClose('')
     const up = !w.far.city.heli.driven
-    await cut(() => { w.e.show('city'); if (up) w.far.fly(); else w.far.unboard(); w.e.pose(() => w.man.shot()) })
+    await cut(() => { w.e.show('city'); if (up) { if (w.far.city.hour < 0.42) w.far.city.dusk(0.42); w.far.fly() } else w.far.unboard(); w.e.pose(() => w.man.shot()) })
     setFlying(up)
   }, [cut])
 
@@ -548,7 +548,7 @@ export default function StationHome() {
     const { man } = world.current!
     if (m < 0) f.aloft(null)
     else { if (!man.carried) f.aloft((t) => f.city.overlook(t, man.orbit, man.tilt)); f.city.tide = m }
-    setTide(m)
+    setTide(m); setFlying(false); setDriving(false)
   }, [])
   /** Up close to the card table or the truck, and back. */
   const [close, setClose] = useState<'' | 'table' | 'truck'>('')
@@ -557,7 +557,7 @@ export default function StationHome() {
   const lean = useCallback(async (to: '' | 'table' | 'truck') => {
     const w = world.current, f = w?.far; if (!w || !f?.city) return
     const { man } = w, { table, truck } = f.city
-    sound.tap(); setClose(to); setGrain(1)
+    sound.tap(); setClose(to); setGrain(1); setFlying(false); setDriving(false)
     if (!to) { f.aloft(null, 1.6); return }
     if (to === 'truck') { f.aloft((t) => truck.shot(t, man.orbit, man.tilt), 2.4); return }
     await table.open().catch(() => {})
@@ -570,7 +570,7 @@ export default function StationHome() {
     urbanflow: ['Drive a taxi', () => void drive()], tickforge: ['Go to the trading floor', () => void travel('floor')],
   }
 
-  useEffect(() => { if (stage === 'city' && shop && tide < 0 && !close) setWalls((l) => (l.includes(shop) ? l : [...l, shop])) }, [stage, shop, tide, close])
+  useEffect(() => { if (stage === 'city' && STATIONS.some((s) => s.id === shop) && tide < 0 && !close) setWalls((l) => (l.includes(shop) ? l : [...l, shop])) }, [stage, shop, tide, close])
   useEffect(() => {
     if (walls.length < STATIONS.length) return
     const id = setTimeout(() => { const c = world.current?.far.city; if (!c) return; c.hour = 1; setHour('night'); if (!calm.current) c.shells.start(75); setDone(true) }, 2600) // time to look at the last one
@@ -1609,7 +1609,7 @@ export default function StationHome() {
       {flying && <Pad air press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}
-      {stage === 'city' && tide < 0 && !close && <div className="st-acts">{flying ? <button className="main" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : !driving && <button className="main" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Fly a helicopter</button>}{!flying && <button className={driving ? 'main' : ''} onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button>}<button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button>{!driving && !flying && <><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></>}</div>}
+      {stage === 'city' && tide < 0 && !close && <div className="st-acts">{flying ? <button className="main" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : !driving && <button className="main" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Fly a helicopter</button>}{!flying && <button className={driving ? 'main' : ''} onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button>}<button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? (flying ? 0.42 : 0) : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button>{!driving && !flying && <><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></>}</div>}
       {stage === 'floor' && <Desk market={pitMarket} onDeal={(sell) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }} />}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}

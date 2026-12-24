@@ -178,7 +178,7 @@ export class Strollers {
         }
       }
       const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z, (w.y + 1.4 - cam.position.y) * 1.0)
-      const to = this.away || d < 1.6 || d > FAR ? 0 : 1; w.clear += THREE.MathUtils.clamp(to - w.clear, -dt * 4, dt * 4)
+      const to = this.away || d < 2.3 || d > FAR ? 0 : 1; w.clear += THREE.MathUtils.clamp(to - w.clear, -dt * 4, dt * 4)
       ball.center.set(w.x, w.y + 0.9, w.z)
       if (w.clear < 0.03 || !fr.intersectsSphere(ball)) continue
       const i = n[w.kind]++

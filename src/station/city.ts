@@ -11,7 +11,7 @@ import { beams, panels } from './city/panels'
 import { CardTable, TABLE } from './city/table'
 import { hang, type Hook } from './city/neon'
 import { Boats } from './city/boats'
-import { type Sight, Shows } from './city/shows'
+import { Shows } from './city/shows'
 import { Chart } from './city/chart'
 import type { Strollers } from './city/strollers'
 import { Fireworks } from './fireworks'
@@ -306,7 +306,7 @@ export class City {
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
     await Promise.all([near, north].map((b) => b.then((q) => q.outline())))
-    this.across = this.isle.open().then(() => this.isle.outline()).then(async () => { this.root.add(await panels(), await beams()) })
+    this.across = this.isle.open().then(() => this.isle.outline()).then(async () => { const names = await panels(); this.signs = names.userData.signs; this.root.add(names, await beams()) })
   }
   /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
   hour = 0.45
@@ -330,8 +330,11 @@ export class City {
   }
   /** the project whose show he is standing in front of */
   /** in the air it is the wall he is flying past and looking at */
-  private passing() {
-    const { heli, shows } = this, d = this.e.camera.getWorldDirection(new THREE.Vector3()); let best = null as Sight | null, near = 150
+  private signs: { id: string; at: THREE.Vector3 }[] = []
+  private passing(): { id: string; at: THREE.Vector3; w: number } | null {
+    const { heli, shows } = this, d = this.e.camera.getWorldDirection(new THREE.Vector3()); let best = null as { id: string; at: THREE.Vector3; w: number } | null, near = 150, ahead = 0.9
+    // on the other shore it is the name on a roof he is heading for
+    if (heli.z > 400) { for (const s of this.signs) { const x = s.at.x - heli.x, z = s.at.z - heli.z, l = Math.hypot(x, z), k = (x * d.x + z * d.z) / l / Math.hypot(d.x, d.z); if (l < 760 && k > ahead) { ahead = k; best = { ...s, w: 40 } } } return best }
     for (const s of shows.sights) { const x = s.at.x - heli.x, z = s.at.z - heli.z, l = Math.hypot(x, s.at.y - heli.y, z); if (l < near && (x * d.x + z * d.z) / Math.hypot(x, z) > 0.55) { near = l; best = s } }
     return best
   }
