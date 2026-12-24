@@ -609,7 +609,7 @@ export class Night {
     lens: (cx, cz) => [cx, cz, cz > 9.1 || (cx < -21.8 && cz > 6.4 && cz < 9.2) ? 2.45 : 3.1],
     height: (_x, z) => (Math.abs(z) > KERB ? UP : 0),
   }
-  start = { x: -21.4, z: 8.6, heading: Math.PI / 2 }
+  start = { x: -22.4, z: 8.6, heading: Math.PI / 2 } // he stops 2.2 further on, where the first sign can be read whole
   exit = { x: -22.7, z: 7.85 }
   shops: { id: string; x: number; z: number; screen: THREE.Mesh }[] = []
 
