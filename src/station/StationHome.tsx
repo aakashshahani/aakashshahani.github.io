@@ -174,6 +174,8 @@ export default function StationHome() {
   /** what the places further off show on the page */
   const [shop, setShop] = useState('')
   const [hour, setHour] = useState('dusk') // out in the city
+  const [driving, setDriving] = useState(false)
+  const dial = useRef<HTMLElement>(null) // how fast
   const [stall, setStall] = useState('') // where he is standing in the market
   const [stick, setStick] = useState<Fortune | null>(null)
   const shaking = useRef(false)
@@ -226,6 +228,7 @@ export default function StationHome() {
   const to = useCallback((s: Stage) => {
     if (stageNow.current === 'flat') return // the list has taken over; whatever was going on is off
     stageNow.current = s
+    setDriving(false)
     hurry = 1
     const w = world.current
     if (w) {
@@ -505,7 +508,18 @@ export default function StationHome() {
     const w = world.current, c = w?.far.city
     if (!w || !c || stageNow.current !== 'city') return
     sound.tap()
+    setDriving(false)
     await cut(() => { if (c.hour < 0.5) { c.dusk(0.62); setHour('dusk') } w.e.show('city'); w.far.beside(id); w.e.pose(() => w.man.shot()) })
+  }, [cut])
+
+  const drive = useCallback(async () => {
+    const w = world.current
+    if (!w?.far.city || stageNow.current !== 'city') return
+    sound.tap()
+    if (w.man.carried) { w.far.unboard(); w.e.pose(() => w.man.shot()); setDriving(false); return }
+    await cut(() => { w.e.show('city'); w.far.board(); w.e.pose(() => w.man.shot()) })
+    sound.doorChime()
+    setDriving(true)
   }, [cut])
 
   // ---- sit back and watch
@@ -783,6 +797,7 @@ export default function StationHome() {
     const mark = new THREE.Vector3()
     const abroad = (w: World) => {
       const { far, man } = w, s = stageNow.current
+      if (man.carried && dial.current) dial.current.textContent = String(Math.round(Math.abs(far.city.taxi.speed) * 3.6))
       if (far.shop !== atShop) { atShop = far.shop; setShop(atShop) }
       if (far.stall !== atStall) { atStall = far.stall; setStall(atStall); setStick(null) }
       const part = s === 'ferry' ? Math.floor((far.across - 0.1) / 0.24) : -1
@@ -1173,7 +1188,7 @@ export default function StationHome() {
   // walk with the keys, turn by dragging, or click where to go
   useEffect(() => {
     const down = (ev: KeyboardEvent) => {
-      const w = world.current, k = KEYS[ev.key.toLowerCase()]
+      const w = world.current, k = ev.key === ' ' && w?.man.carried && !(ev.target as HTMLElement).closest?.('button,a') ? 'hand' : KEYS[ev.key.toLowerCase()]
       if (w && ev.key === ' ' && stageNow.current === 'court' && !(ev.target as HTMLElement).closest?.('button,a,input,.st-dir')) { ev.preventDefault(); if (!ev.repeat) shoot(); return }
       if (!w || !k || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement).closest?.('input,textarea,.st-tv,.st-dir')) return
       if (scopeNow.current) { ev.preventDefault(); w.man.keys.add(k); return }
@@ -1183,7 +1198,7 @@ export default function StationHome() {
       w.man.keys.add(k)
       if (k !== 'shift') setWalked(true)
     }
-    const up = (ev: KeyboardEvent) => { const k = KEYS[ev.key.toLowerCase()]; if (k) world.current?.man.keys.delete(k) }
+    const up = (ev: KeyboardEvent) => { const k = ev.key === ' ' ? 'hand' : KEYS[ev.key.toLowerCase()]; if (k) world.current?.man.keys.delete(k) }
     const clear = () => world.current?.man.keys.clear()
     addEventListener('keydown', down)
     addEventListener('keyup', up)
@@ -1477,7 +1492,8 @@ export default function StationHome() {
       {stage === 'city' && shop && <Shop key={shop} id={shop} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {stage === 'city' && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
-      {stage === 'city' && <div className="st-acts"><button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
+      {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
+      {stage === 'city' && <div className="st-acts"><button className="main" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button><button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'floor' && <Desk market={pitMarket} onDeal={(sell) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }} />}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}

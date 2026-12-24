@@ -262,6 +262,9 @@
 .st-walls button:hover { background: #384668; }
 .st-walls button[aria-pressed='true'] { background: var(--amber, #ffc15a); color: #1c1a16; }
 @media (max-width: 819px), (max-height: 519px) { .st-walls { top: 74px; max-width: calc(100vw - 32px); } .st-walls b { display: none; } .st-walls button { padding: 8px 10px; font-size: 14px; } }
+.st-dial { position: absolute; left: clamp(16px, 4vw, 56px); top: 78px; z-index: 17; margin: 0; color: #fff; font-size: 18px; font-weight: 600; text-shadow: 0 1px 6px #000; }
+.st-dial b { font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.st-dial span { display: block; font-size: 15px; font-weight: 500; }
 .st-credit { position: absolute; left: clamp(16px, 4vw, 56px); bottom: 8px; z-index: 17; margin: 0; font-size: 13px; line-height: 1.3; color: #e6e9f0; text-shadow: 0 1px 3px #000; }
 .st-credit a { color: inherit; }
 @media (max-width: 819px) { .st-credit { max-width: 60vw; font-size: 11px; } }

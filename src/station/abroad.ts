@@ -450,7 +450,21 @@ export class Abroad {
   }
   /** How far along the street the ride has got: from the near end, below nought, to the far one. */
   aboard() { const o = this.seat?.object; return o ? o.position.x * Math.sign(Math.cos(o.rotation.y)) : 99 }
-  alight() { this.seat = null; this.traffic?.ride(false) }
+  /** Into the taxi on the harbour front, and out of it again on the side of the pavement. */
+  board() {
+    const { taxi } = this.city, { man } = this
+    man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.root.visible = false; man.watch = null; taxi.take()
+    taxi.onKnock = (k) => sound.bump(k)
+    man.carried = () => taxi.shot(this.tick_, man.orbit, man.tilt)
+  }
+  private tick_ = 0.016
+  unboard() {
+    const { man } = this; if (!man.carried) return
+    const { taxi } = this.city, s = Math.sin(taxi.a), c = Math.cos(taxi.a)
+    man.carried = null; taxi.leave(); man.root.visible = true
+    const [x, z] = this.city.near(taxi.x - s * 2.3, taxi.z - c * 2.3); man.put(x, z, Math.atan2(c, -s), this.city.ground)
+  }
+  alight() { this.unboard(); this.seat = null; this.traffic?.ride(false) }
   view(look: { x: number; y: number }) {
     const s = this.seat!
     s.object.updateMatrixWorld()
@@ -518,11 +532,16 @@ export class Abroad {
       sound.bazaar(true, 0)
     }
     else if (r === 'city') {
+      const { taxi } = this.city
+      this.tick_ = dt; taxi.step(dt, this.man.keys, taxi.driven ? this.city.cars.near.filter((c) => !c.mine) : [],
+        taxi.driven ? [...this.spots.city!.people.all].map((p) => ({ x: p.who.move.pos.x, z: p.who.move.pos.z })) : [])
+      if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
       this.city.step(dt)
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
-      sound.passing(a && { x: (a.c.x - cam.position.x) * m[0] + (a.c.z - cam.position.z) * m[2], speed: a.c.v, distance: a.d }, 0)
-      const s = this.city.sight; this.shop = s?.id ?? ''; this.man.watch = s && sky.uDusk.value > 0.12 ? s : null }
+      if (taxi.driven) sound.passing({ x: 0, speed: 3 + Math.abs(taxi.speed), distance: 2.2 }, 0)
+      else sound.passing(a && { x: (a.c.x - cam.position.x) * m[0] + (a.c.z - cam.position.z) * m[2], speed: a.c.v, distance: a.d }, 0)
+      const s = this.city.sight; this.shop = s?.id ?? ''; this.man.watch = s && !taxi.driven && sky.uDusk.value > 0.12 ? s : null }
     else if (r === 'floor') { this.floor.step(dt); sound.bazaar(true, 0) }
     else if (r === 'market') {
       this.market.step(dt, cam)
@@ -535,6 +554,6 @@ export class Abroad {
     }
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+  hush() { this.unboard(); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)
