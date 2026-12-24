@@ -250,7 +250,7 @@ const smearMaterial = (t: { value: number }) => new THREE.ShaderMaterial({
  * Convention Centre, then a long bend to starboard until Central stands over the bow. */
 const DRAWN = new THREE.CubicBezierCurve3(new THREE.Vector3(110, 0, -27), new THREE.Vector3(124, 0, -245), new THREE.Vector3(420, 0, -322), new THREE.Vector3(650, 0, -442))
 /** The real one, for when the real shores are there: from the ferry pier below the clock tower to the piers of Central. */
-const REAL = new THREE.CubicBezierCurve3(new THREE.Vector3(761, 0, -6), new THREE.Vector3(888, 0, -236), new THREE.Vector3(1070, 0, -425), new THREE.Vector3(1256, 0, -621))
+const REAL = new THREE.CubicBezierCurve3(new THREE.Vector3(761, 0, -6), new THREE.Vector3(945, 0, -190), new THREE.Vector3(1096, 0, -400), new THREE.Vector3(1256, 0, -621))
 DRAWN.arcLengthDivisions = REAL.arcLengthDivisions = 400
 let WAY = DRAWN, CENTRAL = [760, -880]
 const SLOW = 0.2 // the share of the time spent getting under way, and as much on slowing down

@@ -17,11 +17,11 @@ export const show = {
 interface Screen { id: string; at: [number, number, number]; from: [number, number, number]; w: number; deep: number; spot: [number, number]; face: number }
 const SCREENS: Screen[] = [
   { id: 'pokersim', at: [-103, 27, 141], from: [-0.84, 0.05, 0.54], w: 37, deep: 26, spot: [-130, 163], face: 2.2 },
-  { id: 'tickforge', at: [-234, 43, 12], from: [0.21, 0.03, 0.98], w: 46, deep: 22, spot: [-206, 84], face: -2.8 },
+  { id: 'tickforge', at: [-234, 43, 12], from: [0.21, 0.03, 0.98], w: 46, deep: 22, spot: [-210, 82], face: -2.86 },
   { id: 'highwater', at: [72, 13.5, 40], from: [0.95, 0.16, 0.06], w: 38, deep: 40, spot: [118, 46], face: -1.55 },
-  { id: 'splatforge', at: [76, 26, 94], from: [0.12, 0.08, -1], w: 32, deep: 30, spot: [128, 60], face: -0.97 },
-  { id: 'urbanflow', at: [-158, 28, 46], from: [0.05, 0.05, -1], w: 36, deep: 12, spot: [-136, -4.5], face: -0.4 },
-  { id: 'scholarlens', at: [-104, 15.2, 20], from: [0.05, 0.05, -1], w: 24, deep: 7, spot: [-104, -11.5], face: 0.05 },
+  { id: 'splatforge', at: [76, 26, 94], from: [0.12, 0.08, -1], w: 32, deep: 30, spot: [97, 58], face: -0.55 },
+  { id: 'urbanflow', at: [-158, 28, 46], from: [0.05, 0.05, -1], w: 36, deep: 12, spot: [-130, -5], face: -0.5 },
+  { id: 'scholarlens', at: [-104, 15.2, 20], from: [0.05, 0.05, -1], w: 24, deep: 7, spot: [-88, -9.5], face: -0.5 },
 ]
 const RATIO = 1.45 // width to height: the film with its name underneath
 

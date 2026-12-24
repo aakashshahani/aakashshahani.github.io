@@ -341,3 +341,10 @@
 @media (min-width: 820px) and (min-height: 520px) { .st-menu { clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; } }
 @media (max-height: 519px) { .st .st-menu { top: 12px; bottom: 140px; overflow-y: auto; } }
 @media (min-width: 820px) and (max-width: 1130px) { .st[data-stage='market'] .st-acts { max-width: calc(100vw - 540px); } }
+
+/* the round map in the corner of the city */
+.st-chart { position: absolute; left: clamp(16px, 4vw, 56px); top: 80px; z-index: 17; width: 168px; pointer-events: none; }
+.st-chart canvas { display: block; width: 168px; height: 168px; border-radius: 50%; box-shadow: 0 0 0 4px rgb(12 17 28 / .82); }
+.st-chart p { margin: 12px 0 0; color: #fff; font-size: 16px; font-weight: 600; text-align: center; text-shadow: 0 1px 4px #000; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st:has(.st-chart) .st-dial { left: calc(clamp(16px, 4vw, 56px) + 192px); }
+@media (max-width: 819px), (max-height: 519px) { .st-chart { display: none; } .st:has(.st-chart) .st-dial { left: clamp(16px, 4vw, 56px); } }

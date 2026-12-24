@@ -486,7 +486,7 @@ export default function StationHome() {
     setAt(null)
     history.replaceState(null, '', `#${SHOPS.includes(what) ? what : FAR[where].hash}`)
     to(where)
-    if (where === 'ferry') { sound.harbour(true); sound.horn(); void w.man.walk([[0, -8.4], [-1.55, -10.6]], 1.25) }
+    if (where === 'ferry') { sound.harbour(true); sound.horn(); void w.man.walk([[-0.75, -7.4], [-1.55, -8.8], [-1.6, -11.6]], 1.25) }
     if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'market') { sound.bazaar(true); void w.man.walk(from === 'court' ? [[5.6, 0.9]] : [[-15.6, 0.3]], 1.35) }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [1.5, -0.3]], 1.3) }
@@ -571,6 +571,7 @@ export default function StationHome() {
   const touring = useRef(false)
   const [line, setLine] = useState<Shot['say'] | null>(null)
   const [credit, setCredit] = useState(false)
+  const chart = useRef<HTMLDivElement>(null)
   const tour = useCallback(async () => {
     const w = world.current
     if (!w || stageNow.current !== 'harbour') return
@@ -854,10 +855,24 @@ export default function StationHome() {
       }
     }
     /** The same, in the places further off. */
+    let odd = false, sign = ''
+    const ahead = new THREE.Vector3()
+    /** The map in the corner, and the project nearest to him under it. */
+    const plot = (el: HTMLElement, w: World) => {
+      const c = w.far.city, cv = el.querySelector('canvas')!, p = c.taxi.driven ? { x: c.taxi.x, z: c.taxi.z } : w.man.pos, size = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio))
+      if (!size) return
+      if (cv.width !== size) cv.width = cv.height = size
+      w.e.camera.getWorldDirection(ahead)
+      const near = c.shows.sights.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a)), d = Math.hypot(near.x - p.x, near.z - p.z)
+      c.chart.draw(cv.getContext('2d')!, size, p.x, p.z, ahead.x, ahead.z, c.shows.sights, near.id, c.taxi.driven ? 150 : 105, c.taxi.driven ? null : { x: c.taxi.x, z: c.taxi.z })
+      const say = `${STATIONS.find((s) => s.id === near.id)!.project}, ${d < 9 ? 'here' : `${Math.round(d / 5) * 5} m`}`
+      if (say !== sign) { sign = say; el.querySelector('p')!.textContent = say }
+    }
     let atStall = '', atShop = '', told = -1, byScope = false, atAim = false, wasTop = false
     const mark = new THREE.Vector3()
     const abroad = (w: World) => {
       const { far, man } = w, s = stageNow.current
+      if (s === 'city' && chart.current && (odd = !odd)) plot(chart.current, w)
       if (man.carried && dial.current) dial.current.textContent = String(Math.round(Math.abs(far.city.taxi.speed) * 3.6))
       if (far.shop !== atShop) { atShop = far.shop; setShop(atShop) }
       if (far.stall !== atStall) { atStall = far.stall; setStall(atStall); setStick(null) }
@@ -1559,6 +1574,7 @@ export default function StationHome() {
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
+      {stage === 'city' && !close && <div className="st-chart" ref={chart} aria-hidden><canvas /><p /></div>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}

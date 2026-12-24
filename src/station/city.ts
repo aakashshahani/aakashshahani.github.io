@@ -12,6 +12,7 @@ import { CardTable, TABLE } from './city/table'
 import { hang, type Hook } from './city/neon'
 import { Boats } from './city/boats'
 import { Shows } from './city/shows'
+import { Chart } from './city/chart'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
@@ -172,6 +173,9 @@ export class City {
     street([[91, -30], [92, -230]], 8, [1]); street([[-201, -40], [-210, -230]], 10, [-1, 1]); street([[-60, -14], [40, -13]], 22, [-1])
     return out
   }
+  private drawn: Chart | null = null
+  /** the map in the corner, drawn the first time it is asked for */
+  get chart() { return this.drawn ??= new Chart((x, z) => !!(this.at(x, z) & 0x8000), (x, z) => this.tall(x, z), (x, z) => this.paved(x, z), (x, z) => (this.at(x, z) & 0x7fff) / 200 - 5) }
   tall(x: number, z: number) {
     const i = Math.floor(x - FIELD.x), j = Math.floor(z - FIELD.z)
     return i < 0 || j < 0 || i >= FIELD.w || j >= FIELD.d ? 0 : this.high[j * FIELD.w + i] / 50
