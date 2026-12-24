@@ -84,14 +84,15 @@ const ALOFT = {
     gl_FragColor = vec4( air( ( c + glow )`),
 }
 
-const ACROSS = FRAG.replace('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( mix( a, vec3( lum ), w.z < 300.0 ? 0.6 : 0.0 ) + 0.04 ) * ( w.z < 300.0 ? vec3( 1.0, 0.66, 0.36 ) : vec3( 1.0, 0.56, 0.24 ) ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( w.z < 300.0 ? ( 1.5 + 1.6 * step( 0.9, abs( n.y ) ) * smoothstep( 9.0, 6.0, w.y ) ) * mix( 1.0, 0.26, smoothstep( 0.45, 1.0, uDusk ) ) : 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
+const ACROSS = FRAG.replace('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( mix( a, vec3( lum ), w.z < 300.0 ? 0.6 : 0.0 ) + 0.04 ) * ( w.z < 300.0 ? vec3( 1.0, 0.66, 0.36 ) : vec3( 1.0, 0.56, 0.24 ) ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( w.z < 300.0 ? ( 0.7 + 0.8 * smoothstep( 60.0, 220.0, dist ) + 1.6 * smoothstep( 60.0, 220.0, dist ) * step( 0.9, abs( n.y ) ) * smoothstep( 9.0, 6.0, w.y ) ) * mix( 1.0, 0.26, smoothstep( 0.45, 1.0, uDusk ) ) : 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
 
 /** Nearby, the hills between the towers: the scan has their trees as a crumpled sheet, so it is given leaves, and no windows. */
 const STREET = ACROSS.replace('    vec3 shine_ =', `    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = 0.0;
     if ( ( kind < 0.5 || kind == 8.0 ) && w.z < -96.0 && w.y < 62.0 ) { // green, or crumpled: walls stand upright and floors lie flat
       float tilt = abs( n.y ); vec2 hill = abs( w.xz - vec2( 391.0, -172.0 ) ) - vec2( 73.0, 74.0 ); bool there = max( hill.x, hill.y ) < 0.0;
-      leaf = max( smoothstep( 1.0, 1.08, wide_.g / max( wide_.r, wide_.b * 1.12 ) ), there ? step( w.y > 17.0 ? -1.0 : 0.04, tilt ) * step( tilt, 0.985 ) : step( 0.22, tilt ) * step( tilt, 0.93 ) ) * smoothstep( 62.0, 48.0, w.y );
+      leaf = max( smoothstep( 1.0, 1.08, wide_.g / max( wide_.r, wide_.b * 1.12 ) ) * step( 0.06, tilt ), there ? step( w.y > 17.0 ? -1.0 : 0.04, tilt ) * step( tilt, 0.985 ) : step( 0.22, tilt ) * step( tilt, 0.93 ) ) * smoothstep( 62.0, 48.0, w.y );
     }
+    if ( kind == 8.0 && w.z < -96.0 && w.y < 9.0 && abs( n.y ) > 0.9 ) { float g = grit( mod( w.xz, 16.0 ) * 48.0 ); a = mix( a, vec3( lum ) * vec3( 0.80, 0.82, 0.86 ), 0.8 * ( 1.0 - leaf ) ) * ( 1.0 + ( g - 0.5 ) * 0.7 * smoothstep( 40.0, 8.0, dist ) ); }
     if ( leaf > 0.0 ) { vec3 q = w * 2.3; float g = ns( q.xz + q.y ) * 0.5 + ns( q.zy * 2.1 + q.x ) * 0.5, big = ns( w.xz * 0.35 + w.y * 0.3 ); a = mix( a, vec3( 0.10, 0.155, 0.05 ) * ( 0.25 + 1.1 * g ) * ( 0.6 + 0.8 * big ), leaf * 0.9 ); n = normalize( mix( n, normalize( vec3( g - 0.5, 0.75, big - 0.5 ) * 1.4 + n * 0.4 ), leaf ) ); }
     vec3 shine_ =`).replace('kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0', 'kind < 0.5 && leaf < 0.5 && abs( n.y ) < 0.3 && dist < 62.0').replace('glassy < 0.0 && ( kind', 'glassy < 0.0 && leaf < 0.5 && ( kind')
 

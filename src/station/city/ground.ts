@@ -78,7 +78,8 @@ export class Pavement {
         // the height a step inland: the edge itself lies half in the water
         let top = -9; for (let a = 0; a < 8; a++) top = Math.max(top, level(x + Math.cos(a * 0.785) * 1.5, z + Math.sin(a * 0.785) * 1.5))
         pos.push(x, top + 0.03, z, x, -1, z); uv.push(run, top, run, -1)
-        if (i) { const k = pos.length / 3 - 4; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3) }
+        if (i && !(z < -99.2 && line[i - 1][1] < -99.2)) { // not where the detailed ground merely ends
+          const k = pos.length / 3 - 4; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3) }
       })
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx)
