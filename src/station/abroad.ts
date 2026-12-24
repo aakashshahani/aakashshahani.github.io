@@ -102,7 +102,7 @@ export class Abroad {
       { who: 4, pace: 1.34, stops: [[10, 8.3], [-20, 7.7], [-19.5, 8.6], [-8.6, 9.0, 'text', 10, 0.3], [23, 8.8]], rain: '#c79a2e' },
       { who: 6, stops: [[13.4, 7.2, 'stand', 0, Math.PI + 0.2]], rest: 'ftext', phone: true },
       { who: 7, stops: [[14.3, 7.25, 'stand', 0, Math.PI - 0.6]], rest: 'talk', does: ['excited'], rain: '#20242c' },
-      { who: 2, stops: [[-11.6, 9.3, 'stand', 0, Math.PI + 0.5]], rest: 'ftalk', does: ['flaugh'], rain: '#7a4a78' },
+      { who: 2, stops: [[-11.6, 9.3, 'stand', 0, Math.PI + 0.5]], rest: 'ftalk', does: ['flaugh'] },
       { who: 3, stops: [[-12.3, 8.7, 'stand', 0, 0.9]], rest: 'listen', does: ['talk'] },
       { who: 8, stops: [[0.6, 9.2, 'stand', 0, -Math.PI / 2 - 0.4]], rest: 'listen', does: ['talk', 'look'], friend: true },
       { who: 9, stops: [[-0.4, 8.95, 'stand', 0, Math.PI / 2 - 0.2]], rest: 'talk', does: ['excited'], friend: true },
@@ -356,14 +356,14 @@ export class Abroad {
   catch() {
     for (let i = 0; i < 900; i++) {
       const t = this.traffic.tram(), x = t ? t.object.position.x : 99
-      if (t && Math.abs(x) > 30 && Math.abs(x) < 58 && x * Math.cos(t.object.rotation.y) < 0) { this.seat = { object: t.object, seat: t.seat.clone() }; return true }
+      if (t && Math.abs(x) > 30 && Math.abs(x) < 58 && x * Math.cos(t.object.rotation.y) < 0) { this.seat = { object: t.object, seat: t.seat.clone() }; this.traffic.ride(true); return true }
       this.traffic.step(0.1, i % 2 ? AWAY : BACK)
     }
     return false
   }
   /** How far along the street the ride has got: from the near end, below nought, to the far one. */
   aboard() { const o = this.seat?.object; return o ? o.position.x * Math.sign(Math.cos(o.rotation.y)) : 99 }
-  alight() { this.seat = null }
+  alight() { this.seat = null; this.traffic?.ride(false) }
   view(look: { x: number; y: number }) {
     const s = this.seat!
     s.object.updateMatrixWorld()

@@ -895,6 +895,8 @@ export class Traffic {
   onBell: (() => void) | null = null
   /** the lamps at the crossing, for whoever draws them */
   signal: 'green' | 'amber' | 'red' = 'green'
+  /** With him upstairs on a tram: the lights stay with it and nobody waits at the stop, so that the street keeps moving. */
+  riding = false
   /** the colour the ends of the street fade to */
   haze = { value: new THREE.Color(0.052, 0.033, 0.043) }
   private cars: Car[] = []
@@ -1037,6 +1039,8 @@ export class Traffic {
       if (line > -0.25 && this.signal !== 'green' && (this.signal === 'red' || line > (c.v * c.v) / (1.7 * s.brake))) halt(line)
       if (c.kind === 'tram') {
         const gap = TRAM_STOP * d - p
+        if (this.riding && c.wait > 0) c.wait = Math.min(c.wait, 1.4)
+        else if (this.riding) c.served = true
         if (c.wait > 0) {
           c.wait -= dt
           a = -9
@@ -1134,11 +1138,14 @@ export class Traffic {
     }
   }
 
+  /** He sits down in a tram, or gets off it. */
+  ride(on: boolean) { this.riding = on; if (on) this.clock = 0 }
+
   /** Move everything on. listener is where the visitor stands, for `near` and `tram()`. */
   step(dt: number, listener: THREE.Vector3) {
     dt = clamp(dt, 0, 0.1)
     this.time += dt
-    this.clock = (this.clock + dt) % 40
+    this.clock = this.riding ? Math.min(this.clock + dt, 24) : (this.clock + dt) % 40
     this.signal = this.clock < 25 ? 'green' : this.clock < 28 ? 'amber' : 'red'
     for (const l of this.lanes) this.drive(l, dt)
     this.place(listener)
