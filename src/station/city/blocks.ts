@@ -99,27 +99,33 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4
     gl_FragColor = vec4( air( ( c + glow ) * ( 1.0 - 0.82 * film_.a ) + film_.rgb * 1.35 + ( kind == 4.0 || kind == 8.0 ? vec3( 0.0 ) : bulbs( w, n ) ), w ), 1.0 );
   }`
 
+/** A shader with parts of it exchanged. A part that is not there is a mistake, and says so at once: a silent one
+ * once left the whole city undrawn from the Peak. */
+class Text extends String {
+  swap(a: string, b: string) { if (!this.includes(a)) throw new Error(`not in the shader: ${a.slice(0, 60)}`); return new Text(this.replace(a, () => b)) }
+}
+
 /** Seen from the Peak: the camera and the city do not share a frame there, and light rises from the streets between
  * the towers. From kilometres away one cannot see lamps, only what they light. */
 const ALOFT = {
-  vertex: VERT.replace('attribute float what;', 'attribute float what; uniform mat4 uHome; uniform vec3 uEye;').replace('w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition;', 'vec4 at_ = modelMatrix * vec4( position, 1.0 ); w = ( uHome * at_ ).xyz; rel = w - uEye;').replace('viewMatrix * vec4( w, 1.0 )', 'viewMatrix * at_'),
+  vertex: new Text(VERT).swap('attribute float what, wall;', 'attribute float what, wall; uniform mat4 uHome; uniform vec3 uEye;').swap('w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition;', 'vec4 at_ = modelMatrix * vec4( position, 1.0 ); w = ( uHome * at_ ).xyz; rel = w - uEye;').swap('viewMatrix * vec4( w, 1.0 )', 'viewMatrix * at_'),
   // leaves: greener than red or blue, however dark. Nobody has a lamp on in a tree
-  fragment: `uniform float uHill; uniform vec3 uEye; uniform sampler2D uUnder; uniform vec4 uMap;\n${FRAG.replace('FAR_LIGHT', '').replace('    vec3 shine_ =', '    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = max( smoothstep( 1.02, 1.12, wide_.g / max( wide_.r, wide_.b * 1.15 ) ), uHill * smoothstep( 330.0, 260.0, dist ) ); a = mix( a, vec3( lum ) * vec3( 0.80, 1.0, 0.72 ), leaf * 0.6 );\n    vec3 shine_ =').replace('* smoothstep( 0.24, 0.10, lum );', '* smoothstep( 0.24, 0.10, lum ) * ( 1.0 - leaf );').replace('glow = warm * on * pane *', 'glow = ( 1.0 - leaf ) * warm * on * pane *')}`.replaceAll('cameraPosition', 'uEye').replace('    gl_FragColor = vec4( air( ( c + glow )', `    float under_ = texture2D( uUnder, ( w.xz - uMap.xy ) / uMap.zw ).r * 255.0, over = w.y - under_;
+  fragment: new Text(`uniform float uHill; uniform vec3 uEye; uniform sampler2D uUnder; uniform vec4 uMap;\n${new Text(FRAG).swap('FAR_LIGHT', '').swap('    vec3 shine_ =', '    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = max( smoothstep( 1.02, 1.12, wide_.g / max( wide_.r, wide_.b * 1.15 ) ), uHill * smoothstep( 330.0, 260.0, dist ) ); a = mix( a, vec3( lum ) * vec3( 0.80, 1.0, 0.72 ), leaf * 0.6 );\n    vec3 shine_ =').swap('* smoothstep( 0.24, 0.10, lum );', '* smoothstep( 0.24, 0.10, lum ) * ( 1.0 - leaf );').swap('glow = warm * on * pane *', 'glow = ( 1.0 - leaf ) * warm * on * pane *')}`.replaceAll('cameraPosition', 'uEye')).swap('    gl_FragColor = vec4( air( ( c + glow )', `    float under_ = texture2D( uUnder, ( w.xz - uMap.xy ) / uMap.zw ).r * 255.0, over = w.y - under_;
     glow += ( a + 0.03 ) * vec3( 1.0, 0.52, 0.20 ) * exp( -max( over - 3.0, 0.0 ) / 13.0 ) * ( 1.0 - 0.93 * leaf ) * mix( 1.0, 0.12, smoothstep( 110.0, 230.0, under_ ) ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * uDusk * 3.4 * mix( mix( 0.17, 0.9, smoothstep( 120.0, 1300.0, dist ) ), 1.0, uHill );
     gl_FragColor = vec4( air( ( c + glow )`),
 }
 
-const ACROSS = FRAG.replace('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( mix( a, vec3( lum ), w.z < 300.0 ? 0.6 : 0.0 ) + 0.04 ) * ( w.z < 300.0 ? vec3( 1.0, 0.66, 0.36 ) : vec3( 1.0, 0.56, 0.24 ) ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( w.z < 300.0 ? ( 0.7 + 0.8 * smoothstep( 60.0, 220.0, dist ) + 1.6 * smoothstep( 60.0, 220.0, dist ) * step( 0.9, abs( n.y ) ) * smoothstep( 9.0, 6.0, w.y ) ) * mix( 1.0, 0.26, smoothstep( 0.45, 1.0, uDusk ) ) : 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
+const ACROSS = new Text(FRAG).swap('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( mix( a, vec3( lum ), w.z < 300.0 ? 0.6 : 0.0 ) + 0.04 ) * ( w.z < 300.0 ? vec3( 1.0, 0.66, 0.36 ) : vec3( 1.0, 0.56, 0.24 ) ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( w.z < 300.0 ? ( 0.7 + 0.8 * smoothstep( 60.0, 220.0, dist ) + 1.6 * smoothstep( 60.0, 220.0, dist ) * step( 0.9, abs( n.y ) ) * smoothstep( 9.0, 6.0, w.y ) ) * mix( 1.0, 0.26, smoothstep( 0.45, 1.0, uDusk ) ) : 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
 
 /** Nearby, the hills between the towers: the scan has their trees as a crumpled sheet, so it is given leaves, and no windows. */
-const STREET = ACROSS.replace('    vec3 shine_ =', `    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = 0.0;
+const STREET = new Text(ACROSS).swap('    vec3 shine_ =', `    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = 0.0;
     if ( ( kind < 0.5 || kind == 8.0 ) && w.z < -96.0 && w.y < 62.0 ) { // green, or crumpled: walls stand upright and floors lie flat
       float tilt = abs( n.y ); vec2 hill = abs( w.xz - vec2( 391.0, -172.0 ) ) - vec2( 73.0, 74.0 ); bool there = max( hill.x, hill.y ) < 0.0;
       leaf = max( smoothstep( 1.0, 1.08, wide_.g / max( wide_.r, wide_.b * 1.12 ) ) * step( 0.06, tilt ), there ? step( w.y > 17.0 ? -1.0 : 0.04, tilt ) * step( tilt, 0.985 ) : step( 0.22, tilt ) * step( tilt, 0.93 ) ) * smoothstep( 62.0, 48.0, w.y );
     }
     if ( kind == 8.0 && w.z < -96.0 && w.y < 9.0 && abs( n.y ) > 0.9 ) { float g = grit( mod( w.xz, 16.0 ) * 48.0 ); a = mix( a, vec3( lum ) * vec3( 0.80, 0.82, 0.86 ), 0.8 * ( 1.0 - leaf ) ) * ( 1.0 + ( g - 0.5 ) * 0.7 * smoothstep( 40.0, 8.0, dist ) ); }
     if ( leaf > 0.0 ) { vec3 q = w * 2.3; float g = ns( q.xz + q.y ) * 0.5 + ns( q.zy * 2.1 + q.x ) * 0.5, big = ns( w.xz * 0.35 + w.y * 0.3 ); a = mix( a, vec3( 0.10, 0.155, 0.05 ) * ( 0.25 + 1.1 * g ) * ( 0.6 + 0.8 * big ), leaf * 0.9 ); n = normalize( mix( n, normalize( vec3( g - 0.5, 0.75, big - 0.5 ) * 1.4 + n * 0.4 ), leaf ) ); }
-    vec3 shine_ =`).replace('kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0', 'kind < 0.5 && leaf < 0.5 && abs( n.y ) < 0.3 && dist < 62.0').replace('glassy < 0.0 && ( kind', 'glassy < 0.0 && leaf < 0.5 && ( kind')
+    vec3 shine_ =`).swap('kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0', 'kind < 0.5 && leaf < 0.5 && abs( n.y ) < 0.3 && dist < 62.0').swap('glassy < 0.0 && ( kind', 'glassy < 0.0 && leaf < 0.5 && ( kind')
 
 export class Blocks {
   root = new THREE.Group()
@@ -157,7 +163,7 @@ export class Blocks {
       if (!this.aloft && !this.single && e.hi[1] > 119) for (let k = 0; k < all.length; k += 6) { const y = all[k + 1] * SY - OY, to = y > 119 ? levelled(e.o[0] + all[k] * e.s, y, e.o[1] + all[k + 2] * e.s) : y; if (to !== y) all[k + 1] = Math.round((to + OY) / SY) }
       if (!far && !this.aloft && !this.single) g.setAttribute('wall', new THREE.BufferAttribute(this.walls.read(all, 6, new Uint32Array(i.buffer), e.s, SY, e.o[0], e.o[1]), 1))
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: this.aloft ? ALOFT.vertex : VERT, fragmentShader: this.aloft ? ALOFT.fragment : STREET, side: THREE.DoubleSide }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }))
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
       meshes.push(m); maps.push(map)
     }))
