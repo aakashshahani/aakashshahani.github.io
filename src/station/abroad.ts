@@ -241,6 +241,12 @@ export class Abroad {
       { who: 2, stops: [[-6.1, 2.35, 'stand', 0, -0.6]], rest: 'flisten', does: ['flaugh'] },
       { who: 7, stops: [[-7.1, 2.45, 'stand', 0, 0.7]], rest: 'talk', does: ['look'] },
       { who: 3, pace: 1.1, stops: [[-14, 5.6], [3, 5.9, 'look', 9, Math.PI], [14, 2.4, 'look', 8, Math.PI]] },
+      { who: 0, stops: [[-9.0, -2.45, 'stand', 0, Math.PI + 0.25]], rest: 'idle', does: ['look', 'excited'], has: 'tea' },
+      { who: 4, stops: [[-9.9, -2.4, 'stand', 0, Math.PI - 0.4]], rest: 'flisten', does: ['flaugh'] },
+      { who: 5, stops: [[9.3, -2.45, 'stand', 0, Math.PI - 0.15]], rest: 'talk', does: ['excited'], has: 'tea' },
+      { who: 2, stops: [[10.2, -2.4, 'stand', 0, Math.PI + 0.6]], rest: 'fidle', does: ['flook'] },
+      { who: 7, stops: [[-5.0, -2.5, 'stand', 0, Math.PI]], rest: 'text', phone: true },
+      { who: 1, pace: 1.15, stops: [[13, 4.4], [-4, 4.8, 'look', 10, Math.PI], [-14, 3.2]] },
     ])
     return this.open('races', m.root, { ground: m.ground, start: m.start, room: room(0, 3, 0), people })
   }
@@ -275,6 +281,9 @@ export class Abroad {
       { who: 6, stops: [[6.6, -2.45, 'stand', 0, Math.PI]], rest: 'ftext', phone: true },
       { who: 8, stops: [[2.6, -2.35, 'stand', 0, Math.PI - 0.5]], rest: 'idle', does: ['look', 'talk'], friend: true },
       { who: 9, stops: [[3.5, -2.3, 'stand', 0, Math.PI + 0.5]], rest: 'listen', does: ['yawn', 'look'], friend: true },
+      { who: 0, stops: [[-9.4, -2.4, 'stand', 0, Math.PI + 0.1]], rest: 'idle', does: ['look'] },
+      { who: 4, stops: [[-10.2, -2.35, 'stand', 0, Math.PI - 0.3]], rest: 'fidle', does: ['flook', 'fhair'] },
+      { who: 5, pace: 1.2, stops: [[11, 0.9], [-4, 1.1], [-11, 0.6, 'look', 9, Math.PI], [6, 1.3]] },
     ])
     return this.open('peak', p.root, { ground: p.ground, start: p.start, room: room(0, 1.8, 0), people })
   }
@@ -372,7 +381,7 @@ export class Abroad {
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
     if (man.brolly) { const up = r === 'night' && !this.seat; man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
-    const shine = r === 'dawn' ? 0.7 : r === 'cafe' ? 0.55 : 1.75
+    const shine = r === 'dawn' ? 0.7 : r === 'cafe' ? 0.55 : r === 'peak' ? 0.95 : 1.75
     if (man.mats[0].envMapIntensity !== shine) this.gleam(shine)
     if (r === 'night') {
       this.night.signal = this.traffic.signal
