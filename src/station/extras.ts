@@ -194,8 +194,8 @@ export class Extras {
       c.fillStyle = s ? LINES[s.line].color : '#141c29'; c.fillRect(0, 0, w, h)
       if (!p) return
       c.fillStyle = '#fff'
-      c.font = '700 62px "StationSans", sans-serif'; c.fillText(p.name, 34, 74)
-      const at = 34 + c.measureText(p.name).width + 34
+      c.font = '700 62px "StationSans", sans-serif'; c.fillText(p.name, 520, 74) // clear of the bins that stand before it
+      const at = 520 + c.measureText(p.name).width + 34
       c.font = '500 44px "StationSans", sans-serif'; c.fillText(p.tagline, at, 71, w - at - 30)
     })
     this.big.visible = !!this.wall.map
@@ -203,6 +203,8 @@ export class Extras {
   }
   /** The film runs only while someone is out there to see it. */
   still = false // for people who asked for less movement
+  /** the tour is looking at it, though nobody is walking about */
+  watched = false
   private roll(v: boolean) {
     const f = this.film
     if (!f || this.still || f.paused !== v) return
@@ -212,7 +214,7 @@ export class Extras {
   step(dt: number, man: Walker) {
     this.people.step(dt, man)
     const p = man.pos
-    this.roll(p.z > -0.9 && man.on)
+    this.roll(p.z > -0.9 && (man.on || this.watched))
     const near = p.z > 1.0 && Math.abs(p.x - LIFT.x) < 2 && man.on
     this.ajar += ((near ? 1 : 0) - this.ajar) * Math.min(1, dt * 3.2)
     this.leaves[0].position.x = LIFT.x - 0.32 - 0.6 * this.ajar
