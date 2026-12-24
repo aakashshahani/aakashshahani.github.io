@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { christmas } from './neon'
 import { sign } from './signs'
 import * as sound from './sound'
 
@@ -7,6 +8,7 @@ import * as sound from './sound'
  * end, trees and benches, and an ice cream van. +x is west. */
 const VAN = { x: 8.6, z: 7.75 }
 const TOWER = { x: 104, z: 7 }
+export const FIR = { x: -5.25, z: 7.65, r: 1.55, tall: 6.4 }
 
 const many = (n: number, f: (i: number) => THREE.BufferGeometry) => mergeGeometries(Array.from({ length: n }, (_, i) => f(i)))!
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
@@ -82,13 +84,13 @@ export class Street {
     const spots = [-24.5, -13.5, -2.5, 19.5, 30.5, 41.5, 52.5, 63.5]
     const bark = new THREE.MeshStandardMaterial({ color: '#4b3c2e', roughness: 0.95 })
     const wood: THREE.BufferGeometry[] = []
-    const LEAVES = 1100, HEDGE = 5200, bulbs: number[] = [] // x, y, z and when each one twinkles
+    const LEAVES = 1100, HEDGE = 5200, NEEDLES = 11000, bulbs: number[] = [] // x, y, z and when each one twinkles
     const bulb = (x: number, y: number, z: number) => bulbs.push(x, y, z, r())
     const card = new THREE.BufferGeometry()
     card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.5, 0.16, 0.07, 1, 0, 0, 0.5, -0.16, 0.07], 3))
     card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3))
     card.setIndex([0, 2, 1, 0, 3, 2])
-    const leaves = new THREE.InstancedMesh(card, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.8, emissive: '#160d03' }), spots.length * LEAVES + HEDGE)
+    const leaves = new THREE.InstancedMesh(card, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.8, emissive: '#160d03' }), spots.length * LEAVES + HEDGE + (christmas() ? NEEDLES : 0))
     const o = new THREE.Object3D(), tint = new THREE.Color()
     spots.forEach((x, t) => {
       const z = 9.2 + r() * 0.5, h = 2.7 + r() * 0.5
@@ -120,6 +122,10 @@ export class Street {
       o.rotation.set(top ? -1.2 + r() * 0.8 : r() * 1.4 - 0.7, r() * 6.28, r() * 1.8 - 0.6); o.scale.setScalar(0.11 + r() * 0.10); o.updateMatrix()
       leaves.setMatrixAt(spots.length * LEAVES + i, o.matrix); leaves.setColorAt(spots.length * LEAVES + i, tint.setHSL(0.27 + r() * 0.06, 0.42, 0.07 + r() * 0.08))
     }
+    if (christmas()) this.fir(r, bulb, (i, at, a, droop, size, light) => {
+      o.position.set(...at); o.rotation.set(0, -a, droop); o.scale.set(size, size * 0.4, size); o.updateMatrix()
+      leaves.setMatrixAt(spots.length * LEAVES + HEDGE + i, o.matrix); leaves.setColorAt(spots.length * LEAVES + HEDGE + i, tint.setHSL(0.37 + r() * 0.04, 0.5, light))
+    }, NEEDLES)
     for (let x = -34; x < 68; x += 0.3) bulb(x, 0.42 + 0.30 * Math.sin(x * 5.236), 9.29)
     const net = new THREE.BufferGeometry(); net.setAttribute('position', new THREE.Float32BufferAttribute(bulbs.filter((_, i) => i % 4 < 3), 3)); net.setAttribute('one', new THREE.Float32BufferAttribute(bulbs.filter((_, i) => i % 4 === 3), 1))
     const lights = new THREE.Points(net, new THREE.ShaderMaterial({
@@ -138,6 +144,43 @@ export class Street {
     const slats = many(at.length * 5, (i) => box(1.9, 0.045, 0.085, at[Math.floor(i / 5)], 0.46, 7.55 + (i % 5) * 0.105))
     const ends = many(at.length * 2, (i) => box(0.16, 0.44, 0.5, at[Math.floor(i / 2)] + (i % 2 ? 0.75 : -0.75), 0.22, 7.76))
     this.root.add(new THREE.Mesh(slats, new THREE.MeshStandardMaterial({ color: '#7a4f2c', roughness: 0.6 })), new THREE.Mesh(ends, new THREE.MeshStandardMaterial({ color: '#77736c', roughness: 0.85 })))
+  }
+
+  /** The big tree on the waterfront, there as long as the buildings wear their Christmas lights. */
+  private fir(r: () => number, bulb: (x: number, y: number, z: number) => void, needle: (i: number, at: [number, number, number], a: number, droop: number, size: number, light: number) => void, n: number) {
+    const g = new THREE.Group(), foot = 0.85
+    g.position.set(FIR.x, 0, FIR.z)
+    // boughs in rings, each hanging over the one below
+    const wide = (k: number) => FIR.r * (1 - k) ** 0.92 * (0.80 + 0.26 * (1 - ((k * 9) % 1))) + 0.03
+    const on = (k: number, a: number, out = 1): [number, number, number] => [FIR.x + Math.cos(a) * wide(k) * out, foot + k * FIR.tall, FIR.z + Math.sin(a) * wide(k) * out]
+    for (let i = 0; i < n; i++) { const k = 1 - Math.sqrt(1 - r() * 0.998), a = r() * 6.2832, out = 0.62 + 0.3 * r(); needle(i, on(k, a, out), a + (r() - 0.5) * 1.5, -0.15 - r() * 0.75, (0.24 + r() * 0.20) * (1 - k * 0.45), 0.045 + 0.10 * r() * out) }
+    for (let i = 0, k = 0, a = 0; i < 1500 && k < 0.985; i++) { bulb(...on(k, a, 1.0 + 0.06 * r())); const w = Math.max(0.1, wide(k)); a += 0.125 / w; k += 0.0078 * (0.125 / w) * 1.35 }
+    g.add(new THREE.Mesh(new THREE.ConeGeometry(FIR.r * 0.74, FIR.tall * 0.97, 24).translate(0, foot + FIR.tall * 0.485, 0), new THREE.MeshStandardMaterial({ color: '#030a05', roughness: 1 })))
+    // glass balls, red and gold
+    const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.16, metalness: 0.75, envMapIntensity: 1.8, emissive: '#1c0a04' }), 150)
+    const m = new THREE.Matrix4(), c = new THREE.Color()
+    for (let i = 0; i < 150; i++) {
+      const k = 0.02 + 0.93 * (1 - Math.sqrt(1 - (i + 0.5) / 150)), [x, y, z] = on(k, i * 2.39996, 1.0), s = (0.062 + 0.05 * r()) * (1 - k * 0.4)
+      balls.setMatrixAt(i, m.makeScale(s, s, s).setPosition(x - FIR.x, y - 0.05, z - FIR.z)); balls.setColorAt(i, c.set(i % 5 < 2 ? '#d8161c' : i % 5 < 4 ? '#f0b040' : '#e8e4dc'))
+    }
+    // the star
+    const pts = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, d = i % 2 ? 0.15 : 0.37; return new THREE.Vector2(Math.sin(a) * d, Math.cos(a) * d) })
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.05, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.03, bevelSegments: 1 }).translate(0, 0, -0.025), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd98a').multiplyScalar(3.2) }))
+    star.position.y = foot + FIR.tall + 0.3; star.rotation.y = 0.6
+    // a red drum to stand in, and presents round it
+    const paint = (q: string, rough = 0.45) => new THREE.MeshStandardMaterial({ color: q, roughness: rough, emissive: q, emissiveIntensity: 0.10 })
+    const red: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.62, 0.5, 0.8, 28).translate(0, 0.4, 0)], gold: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.632, 0.625, 0.07, 28).translate(0, 0.70, 0)], green: THREE.BufferGeometry[] = [], cream: THREE.BufferGeometry[] = []
+    for (let i = 0; i < 11; i++) {
+      const a = Math.PI + 0.25 + (i / 10) * (Math.PI - 0.5), d = 0.95 + (i % 3) * 0.24, w = 0.30 + r() * 0.26, h = 0.20 + r() * 0.30, e = 0.28 + r() * 0.2, turn = r() * 1.2 - 0.6
+      const put = (q: THREE.BufferGeometry) => q.rotateY(turn).translate(Math.cos(a) * d, 0, Math.sin(a) * d)
+      ;[red, green, cream][i % 3].push(put(box(w, h, e, 0, h / 2, 0)))
+      const tie = i % 3 === 2 ? red : gold
+      tie.push(put(box(0.05, h + 0.012, e + 0.012, 0, h / 2, 0)), put(box(w + 0.012, h + 0.012, 0.05, 0, h / 2, 0)))
+      for (const s of [-1, 1]) tie.push(put(new THREE.TorusGeometry(0.055, 0.014, 6, 14).scale(1.25, 0.8, 1).rotateZ(s * 0.5).translate(s * 0.06, h + 0.045, 0)))
+    }
+    const join = (q: THREE.BufferGeometry[]) => mergeGeometries(q.map((p) => (p.index ? p.toNonIndexed() : p)))!
+    g.add(balls, star, new THREE.Mesh(join(red), paint('#a8101a')), new THREE.Mesh(join(gold), paint('#d8a038', 0.3)), new THREE.Mesh(join(green), paint('#0f5a34')), new THREE.Mesh(join(cream), paint('#d8d0c0', 0.6)))
+    this.root.add(g)
   }
 
   /** An ice cream van in red, white and blue, its hatch open to the promenade. */

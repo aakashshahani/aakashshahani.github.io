@@ -97,7 +97,7 @@ const ALWAYS: ((c: C) => void)[] = [
     for (const [x, y, s] of [[130, 200, 0.8], [270, 280, 1.15], [410, 180, 0.7]]) { c.save(); c.translate(x, y); line(c, '#ffc83a', poly([0, -y], [0, -78 * s]), 5); c.scale(s, s); line(c, '#ff4b3e', curve('M-40,-66 Q-104,0 -40,66 L40,66 Q104,0 40,-66 L-40,-66')); line(c, '#ff4b3e', curve('M0,-66 Q0,0 0,66'), 6); line(c, '#ff8a5c', curve('M-22,-66 Q-52,0 -22,66'), 5); line(c, '#ff8a5c', curve('M22,-66 Q52,0 22,66'), 5); line(c, '#ffc83a', poly([-46, -74], [46, -74]), 10); line(c, '#ffc83a', poly([-46, 74], [46, 74]), 10); for (const q of [-18, 0, 18]) line(c, '#ffc83a', poly([q, 84], [q, 128]), 5); c.restore() } },
 ]
 /** In Hong Kong's own calendar: December, and the first days of the new year. */
-const christmas = (now = new Date()) => { const [d, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', day: 'numeric', month: 'numeric' }).format(now).split('/').map(Number); return m === 12 || (m === 1 && d < 3) }
+export const christmas = (now = new Date()) => { const [d, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', day: 'numeric', month: 'numeric' }).format(now).split('/').map(Number); return m === 12 || (m === 1 && d < 3) }
 
 /** Neon over the shops and pictures in bulbs on the towers behind them. */
 export class Neon {

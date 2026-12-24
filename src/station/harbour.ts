@@ -3,8 +3,8 @@ import type { Engine } from './engine'
 import { sign } from './signs'
 import { Drones } from './drones'
 import { Fireworks } from './fireworks'
-import { Neon } from './neon'
-import { Street } from './street'
+import { christmas, Neon } from './neon'
+import { FIR, Street } from './street'
 import { landmarks, type Hero } from './landmarks'
 
 /**
@@ -440,6 +440,7 @@ export class Harbour {
           float lamp = 0.0; float mid = clamp( floor( ( w.x - 3.0 ) / 11.0 + 0.5 ), 0.0, 8.0 ); for ( int i = -3; i <= 3; i ++ ) { vec2 d = w.xz - vec2( ( mid + float( i ) ) * 11.0 + 3.0, 6.4 ); lamp += 1.0 / ( 1.0 + dot( d, d ) * 0.075 ); }
           vec2 k = w.xz - vec2( -15.2, 1.4 ); float door = 1.0 / ( 1.0 + dot( k, k ) * 0.10 );
           vec2 v2 = w.xz - vec2( 9.1, 6.0 ); float van = 1.0 / ( 1.0 + dot( v2, v2 ) * 0.42 );
+          vec2 v3 = w.xz - vec2( ${FIR.x.toFixed(2)}, ${FIR.z.toFixed(2)} ); van += ${christmas() ? '1.1' : '0.0'} / ( 1.0 + dot( v3, v3 ) * 0.16 );
           vec3 light = vec3( 1.0, 0.86, 0.66 ) * van * 0.7 + vec3( 1.0, 0.74, 0.47 ) * lamp * 0.42 + vec3( 0.95, 0.98, 1.0 ) * door * 0.85 + vec3( 0.05, 0.055, 0.08 );
           vec3 c = base * light * mix( 1.0, 0.5, wet );
           vec2 uv = gl_FragCoord.xy / uSize; uv.x = 1.0 - uv.x;
