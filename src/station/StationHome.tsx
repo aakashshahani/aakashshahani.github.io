@@ -31,6 +31,9 @@ const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
+/** The map, all of it. The engine widens the view for narrow windows, up to 1.75 times; an upright tablet needs a little more. */
+const mapView = () => ({ ...POSES.map, fov: Math.max(POSES.map.fov, 2 * Math.atan((0.62 * innerHeight) / (1.75 * innerWidth)) * (180 / Math.PI)) })
+
 /** How sharp to draw. When frames come slowly the picture is made a little coarser, and if that did not
  * make them any quicker (the processor is what is slow, not the graphics card) it goes back. */
 class Sharpness {
@@ -310,7 +313,7 @@ export default function StationHome() {
     history.replaceState(null, '', location.pathname)
     const { e, man } = w
     if (from === 'hall' && !calm.current) {
-      await Promise.all([man.walk([[1.75, -6.4]], 2.3), e.go(POSES.map, 1.7)])
+      await Promise.all([man.walk([[1.75, -6.4]], 2.3), e.go(mapView, 1.7)])
     } else {
       sound.harbour(false)
       await cut(async () => {
@@ -321,7 +324,7 @@ export default function StationHome() {
         e.wear(man.mats, e.hallRoom)
         man.carry('')
         man.put(1.75, -6.4, Math.PI, HALL)
-        e.pose(POSES.map)
+        e.pose(mapView)
       })
     }
     to('map')
@@ -437,7 +440,7 @@ export default function StationHome() {
         e.wear(man.mats, spot.room)
         far.alight()
         const at = (where === 'night' && (door() || (from === 'market' && { x: 24, z: 8.4, heading: -Math.PI / 2 }))) || (where === 'market' && from === 'court' && { x: 7.4, z: 1.3, heading: -Math.PI / 2 }) || spot.start
-        if (!(['market', 'cafe'].includes(from) && ['night', 'market', 'cafe'].includes(where))) man.carry('') // what he bought goes with him along the street
+        if (!(['night', 'market', 'cafe'].includes(from) && ['night', 'market', 'cafe'].includes(where))) man.carry('') // what he bought goes with him along the street
         man.put(at.x, at.z, at.heading, spot.ground)
         if (where === 'ferry') far.sail(calm.current ? 0.8 : 0)
         e.look.set(0, 0)
@@ -1134,7 +1137,7 @@ export default function StationHome() {
     if (calm.current || straight) {
       await cut(async () => {
         await built()
-        e.show('platform'); e.train.add(man.root); e.wear(man.mats, e.carRoom)
+        e.show('platform'); e.train.add(man.root); e.wear(man.mats, e.carRoom); man.carry('')
         e.train.position.x = 0; plat.set(s); w.extras.set(s); e.setDoors(1); e.captureAll('platform'); inCar()
       })
     } else {
@@ -1150,6 +1153,7 @@ export default function StationHome() {
           e.show('platform')
           e.platform.add(man.root)
           e.wear(man.mats, e.room)
+          man.carry('')
           e.train.position.x = 62
           man.put(-0.9, 1.75, Math.PI / 2 + 0.12, PLATFORM)
           e.pose(() => man.shot())

@@ -127,7 +127,7 @@
 /* everything on one page */
 .st-dir { position: absolute; inset: 0; z-index: 40; overflow-y: auto; background: var(--paper); font-size: 18px; line-height: 1.4; outline: none; }
 .st-flat .st-dir { position: static; min-height: 100vh; }
-.st-dir .inner { max-width: 780px; margin: 0 auto; padding: 40px 24px 80px; }
+.st-dir .inner { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
 .st-dir p { margin: 0; }
 .st-dir .top { display: flex; justify-content: space-between; align-items: start; gap: 24px; margin-bottom: 16px; }
 .st-dir .name { font-size: 40px; font-weight: 700; line-height: 1.15; }
@@ -142,9 +142,20 @@
 .st-dir .fig { color: #3c434b; }
 .st-dir .fig b { color: var(--ink); }
 .st-dir .more { list-style: none; margin: 0; padding: 0; }
-.st-dir .more li { margin-bottom: 14px; }
+.st-dir .more li { position: relative; margin-bottom: 26px; }
+.st-dir .more li, .st-dir .line li { min-height: 158px; box-sizing: border-box; }
+.st-dir .more li:not(:has(.glimpse)) { min-height: 0; }
+.st-dir li > :not(.glimpse) { max-width: calc(100% - 300px); }
+.st-dir .glimpse { position: absolute; right: 0; top: 14px; width: 272px; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.st-dir .more .glimpse { top: 4px; }
+.st-dir .glimpse img { display: block; width: 100%; height: auto; transition: transform .25s; }
+.st-dir .glimpse:hover img { transform: scale(1.04); }
+.st-dir .skills h2 { margin: 26px 0 8px; font-size: 22px; font-weight: 700; }
+.st-dir .skills dl { margin: 0; }
+.st-dir .skills dl div { display: grid; grid-template-columns: 210px 1fr; gap: 16px; padding: 5px 0; }
+.st-dir .skills dt { font-weight: 700; }
+.st-dir .skills dd { margin: 0; }
 .st-dir .more h3 { font-size: 20px; }
-.st-dir .more a { margin-left: 8px; color: var(--ink); font-weight: 600; white-space: nowrap; }
 .st-dir .cv p { margin-bottom: 12px; }
 .st-dir .cv b { display: block; font-size: 20px; }
 .st-dir .cv span { display: block; color: #545b64; }
@@ -190,6 +201,9 @@
   .st-show .fact { max-width: 46%; }
   .st-show .run { max-width: 46%; box-sizing: border-box; padding: 12px 15px; }
   .st-dir .top { flex-direction: column-reverse; }
+  .st-dir li > :not(.glimpse) { max-width: none; }
+  .st-dir .glimpse, .st-dir .more .glimpse { position: static; display: block; width: 100%; max-width: 420px; margin-top: 14px; }
+  .st-dir .skills dl div { display: block; }
 }
 @media (min-width: 820px) and (max-width: 1120px) { .st-cap .with, .st-cap .stop { display: none; } }
 /* a finger or a keyboard: each is told its own way to walk */
@@ -215,7 +229,7 @@
 
 /* walking about on a platform: what you can do, and the ticket you are filling with stamps */
 .st-cards { position: absolute; left: 50%; bottom: 14px; z-index: 20; display: flex; gap: clamp(7px, .8vw, 14px); transform: translateX(-50%); animation: st-in .35s ease-out; }
-.st-cards button { position: relative; width: clamp(104px, min(11.3vw, 21vh), 236px); aspect-ratio: 360 / 224; padding: 0; border: 3px solid #f4f1e8; border-radius: 3px; overflow: hidden; background: #14203a; box-shadow: 0 6px 16px rgb(0 0 0 / .45); cursor: pointer; transition: transform .16s ease-out, border-color .16s; }
+.st-cards button { position: relative; width: clamp(88px, min(11.3vw, 21vh), 236px); aspect-ratio: 360 / 224; padding: 0; border: 3px solid #f4f1e8; border-radius: 3px; overflow: hidden; background: #14203a; box-shadow: 0 6px 16px rgb(0 0 0 / .45); cursor: pointer; transition: transform .16s ease-out, border-color .16s; }
 .st-cards button:hover, .st-cards button:focus-visible { transform: translateY(-6px) scale(1.04); border-color: var(--amber, #ffc15a); z-index: 1; }
 .st-cards img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .st-cards span { position: absolute; inset: auto 0 0; padding: 22px 9px 6px; background: linear-gradient(#0000, rgb(4 6 12 / .88)); color: #fff !important; font-size: clamp(13px, 1.15vw, 18px); font-weight: 600; line-height: 1.15; text-align: left; }
@@ -260,7 +274,6 @@
 .st-scope { position: absolute; inset: 0; z-index: 9; pointer-events: none; background: radial-gradient(circle at 50% 50%, #0000 43vmin, rgb(0 0 0 / .75) 45.5vmin, #000 47vmin); }
 .st-names { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
 .st-names span { position: absolute; left: 0; top: 0; padding: 3px 9px 4px; background: rgb(6 8 12 / .72); color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .25s; }
-.st-dir .more button { padding: 3px 10px 4px; border: 0; border-radius: 4px; background: #e6e8e4; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; }
 .st-strip .more { margin: 20px 0 0 12px; width: calc(100% - 12px); padding: 12px 14px; background: #14203a; color: #fff; border-radius: 4px; }
 .st-strip .more span { color: #d6dbe4; }
 @media (max-width: 819px) { .st-shop { bottom: 150px; } .st-shop h2 { font-size: 26px; } .st[data-stage='night'] .st-shop, .st[data-stage='market'] .st-shop, .st[data-stage='cafe'] .st-shop { bottom: 206px; } .st-meter { bottom: 168px; } .st-tale { bottom: 166px; font-size: 18px; } }
@@ -278,3 +291,5 @@
 @media (max-width: 819px) { .st-menu { width: auto; } .st-menu dl div { grid-template-columns: 92px 1fr; gap: 8px; padding: 1px 0; } .st-menu dt, .st-menu dd { font-size: 12.5px; } }
 /* on a wide screen the menu is read off the wall */
 @media (min-width: 820px) and (min-height: 520px) { .st-menu { clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; } }
+@media (max-height: 519px) { .st .st-menu { top: 12px; bottom: 140px; overflow-y: auto; } }
+@media (min-width: 820px) and (max-width: 1130px) { .st[data-stage='market'] .st-acts { max-width: calc(100vw - 540px); } }
