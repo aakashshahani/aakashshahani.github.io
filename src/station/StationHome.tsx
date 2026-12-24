@@ -579,7 +579,10 @@ export default function StationHome() {
     void inside.current?.then(async () => { for (const r of far) { if (!touring.current) return; await w.far.raise(r).catch(() => {}) } })
     let was = 'harbour', here = 'harbour'
     const stop = () => { const c = w.far.city; if (!c) return; if (c.taxi.driven) w.far.unboard(); man.keys.clear(); man.carried = null; c.calm(); c.table.playing = false }
-    for (const s of TOUR) {
+    const list = [...TOUR]
+    for (let s; (s = list.shift());) {
+      // the city is large: while it is still on its way, the places after it go first
+      if (s.room === 'city' && was !== 'city' && !w.far.spots.city && list.some((q) => q.room === 'peak')) { const all = [s, ...list], town = all.filter((q) => q.room === 'city'), rest = all.filter((q) => q.room !== 'city'), i = rest.findIndex((q) => q.room === 'peak'); list.splice(0, list.length, ...rest.slice(0, i), ...town, ...rest.slice(i)); s = list.shift()! }
       if (!touring.current) break
       let k = 0, there = true
       const view = along(s), set = async () => {

@@ -3,15 +3,16 @@
 [![ci](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml)
 
 My portfolio, live at [aakashshahani.github.io](https://aakashshahani.github.io): a night out in Hong
-Kong that runs in the browser. You walk from the harbour into a subway station and take the train to each
-project, where a recording of it plays on the big screen. The street, the night market, the tea café, the
+Kong that runs in the browser. You walk from the harbour into the real waterfront, where the projects play on
+the walls and each has something to do: flood the streets, drive a taxi, watch a hand of poker. Or go down into
+the subway and take the train from project to project. The street, the night market, the tea café, the
 ferry, the races, the Peak, the basketball court and the Big Buddha are all there to walk around.
 
 ![The harbour at night, with the skyline of Hong Kong Island](public/og.jpg)
 
 - **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) goes through all of it in under two
   minutes, and "Resume and contact" is on every screen.
-- **Keys:** W A S D or the arrows to walk, drag to look around (all the way round him, if you like), Esc for the map.
+- **Keys:** W A S D or the arrows to walk or drive, drag to look around (all the way round him, if you like), Esc for the map.
 - **Postcards:** "Take a photo" on the ferry, at the Peak and at the Buddha makes one to keep.
 
 Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier version, a globe, is still at
@@ -32,7 +33,7 @@ Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier v
   `station/bay.py`, `station/light.py`), so the page only has to show it.
 - Everything outside the station is built by the page itself from code: buildings, signs, trams, boats,
   weather, fireworks. The surface textures come from `station/textures.py`.
-- The harbour front you can walk and drive around is the real one. It is made from the 3D Visualisation Map of
+- The harbour front you can walk and drive around is the real one, and so is the city below the Peak. Both are made from the 3D Visualisation Map of
   the Lands Department, Government of the Hong Kong Special Administrative Region, downloaded from the
   [CSDI Portal](https://portal.csdi.gov.hk). The Government of the Hong Kong SAR owns the intellectual property
   rights in that data. `station/city/` holds the scripts that repack it for the browser; the shops, railings,
