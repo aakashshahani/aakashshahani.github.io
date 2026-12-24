@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Engine } from './engine'
 import { Blocks } from './city/blocks'
 import { sky } from './city/light'
+import { panels } from './city/panels'
 import { show, Shows } from './city/shows'
 
 /** Both shores of the real harbour, for the ferry: the Island as it is seen on the way over (station/city/cross.sh) and
@@ -23,11 +24,13 @@ export class Crossing {
   private hidden: THREE.Object3D[] = []
   private moved: { o: { x: number; z: number }; x: number; z: number }[] = []
 
+  private look_: Record<string, THREE.IUniform>
+
   private constructor(e: Engine, under: THREE.Texture) {
     this.root.rotation.y = Math.PI
     this.root.position.set(HERE.x, -RISE, HERE.z)
     const dark = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dark.needsUpdate = true
-    const look = { ...sky, uDusk: { value: 1 }, uTall: { value: dark }, uLamp: { value: dark }, uEye: this.eye, uHome: this.home, uUnder: { value: under }, uMap: { value: new THREE.Vector4(-2760, -1360, 4700, 3720) }, uHill: { value: 0 } }
+    const look = this.look_ = { ...sky, uDusk: { value: 1 }, uTall: { value: dark }, uLamp: { value: dark }, uEye: this.eye, uHome: this.home, uUnder: { value: under }, uMap: { value: new THREE.Vector4(-2760, -1360, 4700, 3720) }, uHill: { value: 0 } }
     this.sets = [new Blocks(e.renderer, '/city/cross', true, look), new Blocks(e.renderer, '/city', false, look)]
     this.sets[1].near = -1 // never closer than its far look
     for (const s of this.sets) this.root.add(s.root)
@@ -38,7 +41,7 @@ export class Crossing {
     t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true
     if (!show.uName.value) new Shows().build((x, z) => [x, z]) // the projects on the walls, whoever comes first puts them there
     const c = new Crossing(e, t)
-    await Promise.all(c.sets.map((s) => s.open().then(() => s.outline())))
+    await Promise.all([...c.sets.map((s) => s.open().then(() => s.outline())), panels(c.look_).then((p) => { c.root.add(p) })])
     return c
   }
 
