@@ -51,6 +51,11 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
     if ( kind == 7.0 && abs( n.y ) < 0.6 && dist < 30.0 && w.x > -192.0 && a.b < a.g * 1.25 + 0.02 ) { vec2 q = vec2( dot( w.xz, along ), w.y ) / vec2( 0.24, 0.12 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); vec2 f = fract( q ), px = fwidth( q ); float j = 1.0 - smoothstep( 0.03, 0.06 + px.x, min( f.x, 1.0 - f.x ) ) * smoothstep( 0.06, 0.12 + px.y, min( f.y, 1.0 - f.y ) ); a *= mix( 1.0, ( 0.90 + 0.2 * h2( mod( floor( q ), 512.0 ) ) ) * ( 1.0 - 0.26 * j ), smoothstep( 30.0, 14.0, dist ) * smoothstep( 1.2, 0.4, max( px.x, px.y ) ) ); }
     vec3 shine_ = vec3( 0.0 ); float glassy = -1.0; if ( kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0 && !( w.x > -218.0 && w.x < -192.0 && w.z > 107.0 && w.z < 136.0 ) ) shopfront( w, E, along, dist, dice, n, a, shine_, glassy );
     vec3 c = a * light( w, n ), glow = vec3( 0.0 );
+    // rain on paving, decks and roofs: darker, and it throws back the sky and the lamps
+    if ( uRain > 0.01 && n.y > 0.9 && kind != 8.0 && tall( w.xz, 0.0 ) < w.y + 1.5 ) {
+      float pud = smoothstep( 0.30, 0.62, ns( w.xz * 1.3 ) * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 ); vec2 jig = vec2( ns( w.xz * 9.0 + t * 2.0 ), ns( w.zx * 9.0 - t * 2.0 ) ) - 0.5; vec3 r = reflect( -E, normalize( vec3( jig.x * 0.05, 1.0, jig.y * 0.05 ) ) ); float fr = 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 );
+      c *= 1.0 - uRain * mix( 0.30, 0.5, pud ); vec2 on_ = normalize( r.xz + 1e-4 ); vec3 glo = lamps( w + vec3( on_.x, 0.0, on_.y ) * 5.0, vec3( 0.0, 1.0, 0.0 ) ) + lamps( w + vec3( on_.x, 0.0, on_.y ) * 12.0, vec3( 0.0, 1.0, 0.0 ) ) * 0.7; c += uRain * mix( 0.35, 1.0, pud ) * fr * ( heaven( vec3( r.x, abs( r.y ), r.z ) ) * 1.4 + glo * 0.45 );
+    }
     if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_ + heaven( vec3( r.x, abs( r.y ), r.z ) ) * f * glassy * ( 0.25 + 0.75 * sky_ ); }
     if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) ) {
       // windows: whatever is dark in the photograph is glass. It mirrors the sky, and after sunset some of it is lit from inside

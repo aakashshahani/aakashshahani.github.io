@@ -17,6 +17,7 @@ import type { Strollers } from './city/strollers'
 import { Fireworks } from './fireworks'
 import type { Fares } from './city/fares'
 import { Heli, hinterland } from './city/heli'
+import { Rain } from './city/rain'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
@@ -36,7 +37,8 @@ const SKY_F = `varying vec3 d; ${NOISE} ${DAYLIGHT}
       float k = smoothstep( 0.47, 0.80, a * 0.62 + b * 0.42 ) * smoothstep( 0.01, 0.16, v.y ); float round_ = pow( s, 3.0 );
       vec3 lit = mix( mix( vec3( 0.52, 0.40, 0.47 ), vec3( 1.9, 0.86, 0.38 ), round_ * 0.85 + 0.15 ), vec3( 0.40, 0.17, 0.17 ) * ( 0.35 + round_ ), smoothstep( 0.0, 0.5, uDusk ) ); lit = mix( lit, vec3( 0.050, 0.036, 0.046 ), smoothstep( 0.45, 0.95, uDusk ) );
       c = mix( c, lit * ( 0.72 + 0.6 * b ), k * 0.82 );
-      vec2 q = v.xz / ( v.y + 0.6 ) * 150.0, i = floor( q ); float star = step( 0.996, h2( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ) * h2( i + 4.0 ); c += star * smoothstep( 0.7, 1.0, uDusk ) * ( 1.0 - k ) * 0.55 * smoothstep( 0.1, 0.5, v.y );
+      if ( uRain > 0.001 ) { float r_ = fbm( p * 1.3 + vec2( t * 0.03, t * 0.012 ) ); c = mix( c, heaven( v ) * ( 0.45 + 1.15 * r_ ) * ( 1.0 + 2.0 * uFlash * r_ ), uRain ); }
+      vec2 q = v.xz / ( v.y + 0.6 ) * 150.0, i = floor( q ); float star = step( 0.996, h2( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ) * h2( i + 4.0 ); c += star * ( 1.0 - uRain ) * smoothstep( 0.7, 1.0, uDusk ) * ( 1.0 - k ) * 0.55 * smoothstep( 0.1, 0.5, v.y );
     }
     gl_FragColor = vec4( c, 1.0 );
   }`
@@ -127,7 +129,8 @@ export class City {
     this.floor = new Pavement(this.blocks, '/city')
     shine.uMirror = e.mirrorTex
     this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z), out: (x, z) => this.inside(x, z), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z), under: (cx, cz, x, z) => (inStairs(x, z) ? this.level(cx, cz) + 1.35 : 0.35) }
-    this.root.add(this.round, this.sun, this.lamp, this.shells.points)
+    this.weather = new Rain(matchMedia('(hover: none) and (pointer: coarse)').matches ? 2200 : 6500); this.weather.on = (p) => this.tall(p.x, p.z) < p.y + 2.4
+    this.root.add(this.round, this.sun, this.lamp, this.shells.points, this.weather.root); e.floor.push(this.weather.root)
   }
   private at(x: number, z: number) {
     const i = Math.floor((x - FIELD.x) * 2), j = Math.floor((z - FIELD.z) * 2)
@@ -319,7 +322,7 @@ export class City {
   }
   /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
   hour = 0.45
-  dusk(k: number) { this.hour = sky.uDusk.value = k }
+  dusk(k: number) { this.hour = sky.uDusk.value = k; this.pour = sky.uRain.value = sky.uFlash.value = 0 }
   /** is this spot in the sun? The same walk towards it as the shaders make */
   private sunlit(x: number, y: number, z: number) {
     const s = sky.uSun.value; let k = 1
@@ -386,7 +389,12 @@ export class City {
   /** The mirror lies on whatever ground he is walking on, and the streets are damp by night. */
   private damp(p: THREE.Vector3) {
     this.e.level = shine.uLevel.value = this.heli.driven ? SEA : Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
-    shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
+    shine.uWet.value = THREE.MathUtils.lerp(0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8), 1, sky.uRain.value)
   }
-  step(dt: number) { this.shells.step(Math.min(dt, 0.05)); this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  /** 1 while it is meant to be raining */
+  pour = 0
+  weather: Rain
+  /** Raining, and has been for a while. */
+  soak() { this.pour = sky.uRain.value = 1 }
+  step(dt: number) { this.weather.step(dt, this.pour, this.still); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }

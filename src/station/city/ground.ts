@@ -38,10 +38,12 @@ const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet
     n = normalize( n + near * vec3( g1 - 0.5, 0.0, g2 - 0.5 ) * mix( 0.12, 0.35, grass ) );
     vec3 o = c * light( w, n );
     // after rain: a thin film everywhere and puddles where the ground dips, with the street upside down in them
-    float pud = uWet * ( 1.0 - grass ) * smoothstep( 0.42, 0.75, g3 * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 + road * 0.06 ), film = uWet * 0.42 * ( 1.0 - grass );
+    float pud = uWet * ( 1.0 - grass ) * smoothstep( 0.42 - 0.13 * uRain, 0.75 - 0.13 * uRain, g3 * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 + road * 0.06 ), film = uWet * mix( 0.42, 0.6, uRain ) * ( 1.0 - grass );
     if ( uWet > 0.01 ) {
       o *= 1.0 - 0.42 * max( film, pud ); float fr = 0.03 + 0.97 * pow( 1.0 - max( dot( vec3( 0.0, 1.0, 0.0 ), E ), 0.0 ), 5.0 );
       vec4 q = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = q.xy / q.w * 0.5 + 0.5; v.x = 1.0 - v.x; vec2 jig = ( vec2( g1, g2 ) - 0.5 ) * mix( 0.05, 0.006, pud ) / ( 1.0 + dist * 0.03 ); v += jig;
+      // rings where the drops fall
+      if ( uRain > 0.01 && dist < 22.0 ) { vec2 rg = vec2( 0.0 ); for ( int i = 0; i < 2; i++ ) { vec2 z = w.xz * ( i == 0 ? 2.3 : 3.7 ) + float( i ) * 5.3, id = floor( z ); float beat = t * 1.5 + h2( id ) * 7.0, n_ = floor( beat ), a_ = fract( beat ); vec2 o_ = fract( z ) - 0.5 - 0.5 * ( vec2( h2( id + n_ * 0.37 ), h2( id + n_ * 0.71 + 2.0 ) ) - 0.5 ); float r_ = length( o_ ); rg += o_ / max( r_, 0.01 ) * sin( ( r_ - a_ * 0.42 ) * 46.0 ) * smoothstep( 0.09, 0.0, abs( r_ - a_ * 0.42 ) ) * ( 1.0 - a_ ); } v += rg * 0.016 * uRain * mix( 0.35, 1.0, pud ) * smoothstep( 22.0, 7.0, dist ); }
       float lod = mix( 3.2, 0.4, pud ); vec3 m = ( textureLod( uMirror, clamp( v, 0.002, 0.998 ), lod ).rgb * 0.4 + textureLod( uMirror, clamp( v + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 );
       o += min( m, vec3( 5.0 ) ) * fr * mix( film * 0.9, 0.95, pud ) * smoothstep( 1.6, 0.4, abs( w.y - uLevel ) );
     }
