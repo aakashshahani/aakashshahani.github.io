@@ -57,7 +57,11 @@ const TURF = `varying vec3 w; ${COMMON}
     float along = r > -2.0 && ( p.x > ${X1}.0 || p.x < ${X0}.0 ) ? atan( p.y - ( ${CZ}.0 ), abs( p.x - ( p.x > 0.0 ? ${X1}.0 : ${X0}.0 ) ) ) * ${RIN + 10}.0 : p.x;
     float band = smoothstep( -0.12, 0.12, sin( along * 0.349 ) ), deep = smoothstep( -0.15, 0.15, sin( p.x * 0.42 ) );
     float tuft = ns( p * 1.3 ) * 0.4 + ns( p * 5.0 ) * 0.3 + ns( p * vec2( 60.0, 24.0 ) ) * 0.3 * smoothstep( 30.0, 4.0, d ) + 0.15 * smoothstep( 4.0, 30.0, d );
-    vec3 a = mix( vec3( 0.026, 0.066, 0.017 ), vec3( 0.043, 0.094, 0.024 ), track > 0.5 ? band : deep ) * ( 0.62 + 0.72 * tuft );
+    vec3 a = mix( vec3( 0.023, 0.052, 0.017 ), vec3( 0.046, 0.088, 0.027 ), track > 0.5 ? band : deep ) * ( 0.55 + 0.86 * tuft );
+    // close up: blades lying every way, drier ones among them, and where hooves have dug in
+    float close = smoothstep( 16.0, 3.0, d ), blade = ns( p * vec2( 150.0, 46.0 ) + ns( p * 7.0 ) * 6.0 ); a *= mix( 1.0, 0.50 + 1.0 * blade, close * 0.8 ); a = mix( a, vec3( 0.105, 0.100, 0.042 ), close * 0.35 * smoothstep( 0.68, 0.86, ns( p * vec2( 88.0, 30.0 ) + 9.0 ) ) );
+    { vec2 g = p / vec2( 0.62, 0.46 ), id = floor( g ), f = fract( g ) - 0.5 - 0.5 * ( vec2( h1( id ), h1( id + 5.0 ) ) - 0.5 ); a = mix( a, vec3( 0.022, 0.018, 0.011 ), track * step( 0.72, h1( id + 2.0 ) ) * smoothstep( 0.17, 0.07, length( f * vec2( 1.0, 1.5 ) ) ) * smoothstep( 34.0, 8.0, d ) * 0.7 ); }
+    a *= 1.0 - 0.42 * exp( -abs( r ) * 3.0 ) - 0.42 * exp( -abs( r - ${WIDE}.0 ) * 3.0 ); // under the rails, where the mower does not reach
     if ( track > 0.5 ) a = mix( a, vec3( 0.066, 0.058, 0.028 ), 0.45 * smoothstep( 0.55, 0.8, ns( p * vec2( 0.5, 2.0 ) ) ) * smoothstep( 14.0, 3.0, r ) );
     else if ( r < 0.0 ) { // football pitches in the middle
       vec2 q = vec2( mod( p.x + 135.0, 77.5 ) - 38.75, p.y - ( ${CZ}.0 ) ); float L = max( line( max( abs( q.x ) - 33.0, abs( q.y ) - 50.0 ), 0.07 ), line( q.y, 0.07 ) * step( abs( q.x ), 33.0 ) ); L = max( L, line( length( q ) - 9.15, 0.07 ) ); L = max( L, line( max( abs( q.x ) - 20.1, abs( abs( q.y ) - 41.75 ) - 8.25 ), 0.07 ) );
