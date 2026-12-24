@@ -32,6 +32,11 @@ Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier v
   `station/bay.py`, `station/light.py`), so the page only has to show it.
 - Everything outside the station is built by the page itself from code: buildings, signs, trams, boats,
   weather, fireworks. The surface textures come from `station/textures.py`.
+- The harbour front you can walk and drive around is the real one. It is made from the 3D Visualisation Map of
+  the Lands Department, Government of the Hong Kong Special Administrative Region, downloaded from the
+  [CSDI Portal](https://portal.csdi.gov.hk). The Government of the Hong Kong SAR owns the intellectual property
+  rights in that data. `station/city/` holds the scripts that repack it for the browser; the shops, railings,
+  lights, traffic and people are added by this site.
 - The people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars (MIT licence),
   reworked in `station/people.py`.
 - The voices are made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both
