@@ -96,7 +96,7 @@ export class Shows {
       const on = lit && !still && n < 2
       if (on && !f.v) {
         const v = f.v = document.createElement('video')
-        Object.assign(v, { src: `/station/live/${f.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
+        Object.assign(v, { crossOrigin: 'anonymous', src: `/station/live/${f.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
         v.addEventListener('playing', () => { if (f.v !== v) return; const t = new THREE.VideoTexture(v); show.uFilm.value[i] = t }, { once: true })
         void v.play().catch(() => {})
       } else if (!on && f.v) { const t = show.uFilm.value[i]; f.v.pause(); f.v.removeAttribute('src'); f.v.load(); f.v = null; if (t !== f.still) t?.dispose(); show.uFilm.value[i] = f.still }

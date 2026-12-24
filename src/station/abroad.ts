@@ -447,7 +447,7 @@ export class Abroad {
     const old = this.films.get(at)
     if (old) { if (old.paused) void old.play().catch(() => {}); return }
     const v = document.createElement('video'), m = this.night.shops.find((s) => s.id === at)!.screen.material as THREE.MeshBasicMaterial
-    Object.assign(v, { src: `/station/live/${at}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
+    Object.assign(v, { crossOrigin: 'anonymous', src: `/station/live/${at}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
     this.films.set(at, v)
     let tries = 0
     const show = () => {

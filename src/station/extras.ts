@@ -175,7 +175,7 @@ export class Extras {
       })
     } else {
       const v = document.createElement('video')
-      Object.assign(v, { src: `/station/live/${s.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
+      Object.assign(v, { crossOrigin: 'anonymous', src: `/station/live/${s.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
       let tries = 0
       const show = () => {
         if (this.film !== v) return
