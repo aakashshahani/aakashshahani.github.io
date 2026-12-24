@@ -614,7 +614,7 @@ export class Abroad {
       if (taxi.driven) this.city.fares?.step(dt, taxi)
       const { heli } = this.city; heli.step(dt, this.man.keys)
       if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
-      if (heli.driven) { this.man.pos.set(heli.x, heli.y, heli.z); this.blades?.work(Math.min(1, Math.abs(heli.speed) / 40 + Math.max(0, heli.vy) / 20)) }
+      if (heli.driven) { this.man.pos.set(heli.x, heli.y, heli.z); if (!this.blades) { const g = sound.graph(); if (g) this.blades = heli.rotor(g.ctx, g.room) } this.blades?.work(Math.min(1, Math.abs(heli.speed) / 40 + Math.max(0, heli.vy) / 20)) }
       this.city.step(dt); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position))
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements

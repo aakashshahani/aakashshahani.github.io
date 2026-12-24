@@ -53,8 +53,8 @@ function noise(loop = false) {
 export function ready() { if (!ctx) try { start() } catch { ctx = null } }
 export function setSound(v: boolean) {
   if (!ctx && 'AudioContext' in window === false) return // no sound here; the visit goes on without it
-  on = v
-  if (v && !ctx) start()
+  if (v) ready()
+  on = v && !!ctx
   if (!ctx) return
   void ctx.resume()
   out.gain.setTargetAtTime(v ? 0.8 : 0, ctx.currentTime, 0.08)
@@ -170,7 +170,7 @@ export function woof() {
 const clips = new Map<string, Promise<AudioBuffer | null>>()
 const clip = (name: string) => {
   let c = clips.get(name)
-  if (!c) clips.set(name, (c = fetch(`/station/voice/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).catch(() => null)))
+  if (!c) clips.set(name, (c = fetch(`/station/voice/${name}.mp3`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer() }).then((b) => ctx!.decodeAudioData(b)).catch(() => { clips.delete(name); return null })))
   return c
 }
 /** How much to turn a clip up or down so that every voice is as loud as the next. */
