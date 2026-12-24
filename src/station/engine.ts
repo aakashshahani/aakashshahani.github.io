@@ -34,6 +34,41 @@ export const POSES = {
 /** A fixed place to look from, or one that moves, like over someone's shoulder. */
 export type View = Pose | (() => Pose)
 
+/** How much is left out because this graphics card cannot keep up: 0 is nothing, 3 the most. The engine draws
+ * its reflections half as often and a coarser picture, and the city has fewer people in it. */
+export const ease = { level: 0 }
+/** Decides that, from how long the pictures take. Only under the sky, where there is most to draw. */
+class Effort {
+  private took: number[] = []
+  private last = 0
+  private place = ''
+  private known = new Map<string, { level: number; first: number; quick: number; tries: number; shut: boolean }>()
+  /** Told of every picture; says whether something has changed. */
+  next(place: Place, busy: boolean) {
+    const now = performance.now(), ms = now - this.last, was = ease.level
+    this.last = now
+    if (!open(place)) { ease.level = 0; return was > 0 }
+    let q = this.known.get(place)
+    if (!q) this.known.set(place, (q = { level: 0, first: 0, quick: 0, tries: 0, shut: false }))
+    if (place !== this.place) { this.place = place; this.took = [] }
+    ease.level = q.level
+    if (busy || ms > 250) this.took = [] // being built, or a pause: that says nothing about the card
+    else if (!q.shut && this.took.push(ms) >= 24) {
+      const mid = this.took.sort((a, b) => a - b)[12]
+      this.took = []
+      if (mid > 26) {
+        q.quick = 0
+        if (!q.level) q.first = mid
+        // a screen or a battery that allows thirty pictures a second and no more: leaving things out gains nothing there
+        const capped = (ms: number) => ms > 32 && ms < 35
+        if (q.level && capped(q.first) && capped(mid)) { q.level = 0; q.shut = true } else q.level = Math.min(3, q.level + (mid > 45 ? 2 : 1))
+      } else if (mid < 18 && q.level && q.tries < 2 && ++q.quick > 30) { q.quick = 0; q.tries++; q.level-- } // it may only have been busy for a while
+      ease.level = q.level
+    }
+    return ease.level !== was
+  }
+}
+
 /** The most pixels drawn per frame. Above this a sharper picture costs more than it shows. */
 const PIXELS = 1.9e6
 const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (6 * x - 15) + 10) }
@@ -434,8 +469,13 @@ export class Engine {
     return rt.texture
   }
 
+  private effort = new Effort()
+  private window_: [number, number, number] = [0, 0, 1]
   resize(w: number, h: number, dpr: number) {
-    this.renderer.setPixelRatio(Math.min(dpr, Math.sqrt(PIXELS / (w * h))) * this.scale)
+    this.window_ = [w, h, dpr]
+    // coarser where the card is slow, but never less than half
+    this.renderer.setPixelRatio(Math.min(dpr, Math.sqrt(PIXELS / (w * h))) * Math.max(Math.min(this.scale, 0.5), this.scale * [1, 1, 0.85, 0.7][ease.level]))
+    this.film.samples = [4, 4, 2, 2][ease.level]
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
@@ -591,10 +631,17 @@ export class Engine {
   eyes: ((cam: THREE.Camera) => void) | null = null
   private cut = new THREE.Plane()
   private q = new THREE.Vector4()
+  private odd = false
+  private before: number[] = []
   render() {
+    if (this.window_[0] && this.effort.next(this.room_, pace.haste)) { this.film.dispose(); this.resize(...this.window_); this.odd = false }
     // the floor's mirror: the scene seen from under the floor, flipped back in the shader
     const c = this.camera, m = this.mirrorCam
     c.updateMatrixWorld()
+    // on a slow card every other time, but only while the view stands still: with the view moving, a mirror one picture old would shake
+    const calm = ease.level > 0 && (this.room_ === 'city' || this.room_ === 'peak') && c.matrixWorld.elements.every((v, i) => Math.abs(v - this.before[i]) < 0.0015)
+    this.before = c.matrixWorld.toArray()
+    const mirrored = !calm || (this.odd = !this.odd)
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion)
     m.position.set(c.position.x, 2 * this.level - c.position.y, c.position.z)
     m.up.set(0, -1, 0)
@@ -616,11 +663,13 @@ export class Engine {
     // both pictures show the same moment, so everything is put in its place once
     this.scene.updateMatrixWorld()
     this.scene.matrixWorldAutoUpdate = false
-    this.eyes?.(m)
-    // what is in the mirror cannot look into it: no picture may be read while it is being painted
-    this.blank.needsUpdate = this.blank.version === 0; this.mirrorTex.value = this.blank
-    this.renderer.setRenderTarget(this.mirror)
-    this.renderer.render(this.scene, m)
+    if (mirrored) {
+      this.eyes?.(m)
+      // what is in the mirror cannot look into it: no picture may be read while it is being painted
+      this.blank.needsUpdate = this.blank.version === 0; this.mirrorTex.value = this.blank
+      this.renderer.setRenderTarget(this.mirror)
+      this.renderer.render(this.scene, m)
+    }
     this.renderer.setRenderTarget(null)
     this.renderer.toneMapping = tm
     for (const f of seen) f.visible = true
