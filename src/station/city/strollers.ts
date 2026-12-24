@@ -148,7 +148,7 @@ export class Strollers {
   private s = new THREE.Vector3()
   private fr = new THREE.Frustum()
   private ball = new THREE.Sphere(new THREE.Vector3(), 1.3)
-  step(dt: number, cam: THREE.PerspectiveCamera, him: THREE.Vector3 | null) {
+  step(dt: number, cam: THREE.PerspectiveCamera, him: THREE.Vector3 | null, wide = 0.6) {
     const { M, q, p, s, fr, ball } = this, up = THREE.Object3D.DEFAULT_UP
     fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     this.fresh = this.last.distanceTo(cam.position) > 30; this.last.copy(cam.position)
@@ -170,6 +170,7 @@ export class Strollers {
         const want = Math.atan2(gx - w.x, gz - w.z), turn = Math.atan2(Math.sin(want - w.heading), Math.cos(want - w.heading)); w.heading += THREE.MathUtils.clamp(turn, -2.4 * dt, 2.4 * dt)
         const v = w.pace * (0.45 + 0.55 * Math.max(0, Math.cos(turn))) * dt
         w.x += Math.sin(w.heading) * v; w.z += Math.cos(w.heading) * v; w.phase = (w.phase + v / (k.stride * w.tall)) % 1
+        if (him && Math.abs(him.y - w.y) < 3) { const hx = w.x - him.x, hz = w.z - him.z, l = Math.hypot(hx, hz) || 1; if (l < wide) { w.x += (hx / l) * (wide - l); w.z += (hz / l) * (wide - l) } } // nobody walks through him, or through his taxi
         w.y += (this.town.level(w.x, w.z) - w.y) * Math.min(1, dt * 12)
         if (on > l - 1.3) { // on to the next corner, sooner straight ahead than back
           const from = w.to, all = this.ways[from]; let best = w.from, most = -9
