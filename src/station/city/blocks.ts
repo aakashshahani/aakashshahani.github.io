@@ -30,7 +30,7 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
     float near = kind == 8.0 ? 0.0 : smoothstep( 26.0, 5.0, dist );
     if ( near > 0.0 ) {
       vec3 soft = textureLod( map, u, 3.0 ).rgb; float s = dot( soft, vec3( 0.3, 0.59, 0.11 ) ); vec2 m = mod( abs( n.y ) > 0.6 ? w.xz : vec2( dot( w.xz, normalize( vec2( -n.z, n.x ) + 1e-5 ) ), w.y ), 16.0 ); float g1 = grit( m * 48.0 ), g2 = grit( m * 150.0 );
-      if ( abs( n.y ) > 0.95 && ( kind == 1.0 || kind == 7.0 ) ) {
+      if ( n.y > 0.95 && ( kind == 1.0 || kind == 7.0 ) ) {
         vec2 q = w.xz / vec2( 0.6, 0.3 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); vec2 f = fract( q ), px = fwidth( q ); vec2 e = min( f, 1.0 - f ); float joint = 1.0 - smoothstep( 0.010, 0.022 + px.x, e.x ) * smoothstep( 0.020, 0.044 + px.y, e.y );
         vec3 stone = mix( soft, vec3( s ) * vec3( 1.07, 1.0, 0.90 ), 0.65 ) * ( 0.88 + 0.24 * h2( mod( floor( q ), 512.0 ) ) ) * ( 1.0 + ( g1 - 0.5 ) * 0.28 + ( g2 - 0.5 ) * 0.34 ) * ( 1.0 - 0.42 * joint ); a = mix( a, stone, near );
         n = normalize( n + near * vec3( g1 - 0.5, 0.0, g2 - 0.5 ) * 0.10 );
@@ -47,8 +47,8 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
       }
       vec3 r = reflect( -E, n ); a = vec3( 0.34, 0.35, 0.36 ); gl_FragColor = vec4( air( a * light( w, n ) + heaven( vec3( r.x, abs( r.y ), r.z ) ) * 0.14, w ), 1.0 ); return;
     }
-    // museum walls are clad in small tiles
-    if ( kind == 7.0 && abs( n.y ) < 0.6 && dist < 30.0 ) { vec2 q = vec2( dot( w.xz, along ), w.y ) / vec2( 0.24, 0.12 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); vec2 f = fract( q ), px = fwidth( q ); float j = 1.0 - smoothstep( 0.03, 0.06 + px.x, min( f.x, 1.0 - f.x ) ) * smoothstep( 0.06, 0.12 + px.y, min( f.y, 1.0 - f.y ) ); a *= mix( 1.0, ( 0.90 + 0.2 * h2( mod( floor( q ), 512.0 ) ) ) * ( 1.0 - 0.38 * j ), smoothstep( 30.0, 14.0, dist ) * smoothstep( 1.2, 0.4, max( px.x, px.y ) ) ); }
+    // museum walls are clad in small tiles; the ferry pier, the bus station and the painted hoardings are not
+    if ( kind == 7.0 && abs( n.y ) < 0.6 && dist < 30.0 && w.x > -192.0 && a.b < a.g * 1.25 + 0.02 ) { vec2 q = vec2( dot( w.xz, along ), w.y ) / vec2( 0.24, 0.12 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); vec2 f = fract( q ), px = fwidth( q ); float j = 1.0 - smoothstep( 0.03, 0.06 + px.x, min( f.x, 1.0 - f.x ) ) * smoothstep( 0.06, 0.12 + px.y, min( f.y, 1.0 - f.y ) ); a *= mix( 1.0, ( 0.90 + 0.2 * h2( mod( floor( q ), 512.0 ) ) ) * ( 1.0 - 0.26 * j ), smoothstep( 30.0, 14.0, dist ) * smoothstep( 1.2, 0.4, max( px.x, px.y ) ) ); }
     vec3 shine_ = vec3( 0.0 ); float glassy = -1.0; if ( kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0 && !( w.x > -218.0 && w.x < -192.0 && w.z > 107.0 && w.z < 136.0 ) ) shopfront( w, E, along, dist, dice, n, a, shine_, glassy );
     vec3 c = a * light( w, n ), glow = vec3( 0.0 );
     if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_ + heaven( vec3( r.x, abs( r.y ), r.z ) ) * f * glassy * ( 0.25 + 0.75 * sky_ ); }
