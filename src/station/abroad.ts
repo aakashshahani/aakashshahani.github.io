@@ -548,12 +548,15 @@ export class Abroad {
 
   /** Between places nothing moves, or the one he is leaving would start up again. */
   paused = false
+  /** for how long he has been under cover */
+  private covered = 0
   step(dt: number, hurry = 1) {
     if (this.paused) return
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
     if (r !== 'city' && sky.uRain.value) { sky.uRain.value = sky.uFlash.value = 0; sound.downpour(0) }
-    if (man.brolly) { const up = (r === 'night' && !this.seat) || (r === 'city' && sky.uRain.value > 0.3 && !this.city.riding && this.city.weather.on(man.pos)); man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
+    if (r === 'city') this.covered = this.city.weather.on(man.pos) ? 0 : this.covered + dt // nobody folds it for one tree
+    if (man.brolly) { const up = (r === 'night' && !this.seat) || (r === 'city' && sky.uRain.value > 0.3 && !this.city.riding && this.covered < 4); man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
     const shine = r === 'dawn' ? 0.5 : r === 'cafe' ? 1.1 : r === 'peak' ? 0.95 : 2.1
     if (man.mats[0].envMapIntensity !== shine) this.gleam(shine)
     if (r === 'night') {
