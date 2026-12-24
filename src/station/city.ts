@@ -7,7 +7,7 @@ import { Cars } from './city/cars'
 import { Drive } from './city/drive'
 import { Truck } from './city/splat'
 import { GANGWAY, gates, inStairs, PIER, STAIRS, sunk } from './city/gate'
-import { panels } from './city/panels'
+import { beams, panels } from './city/panels'
 import { CardTable, TABLE } from './city/table'
 import { hang, type Hook } from './city/neon'
 import { Boats } from './city/boats'
@@ -300,7 +300,7 @@ export class City {
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
     await Promise.all([near, north].map((b) => b.then((q) => q.outline())))
-    this.across = this.isle.open().then(() => this.isle.outline()).then(async () => { this.root.add(await panels()) })
+    this.across = this.isle.open().then(() => this.isle.outline()).then(async () => { this.root.add(await panels(), await beams()) })
   }
   /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
   hour = 0.45

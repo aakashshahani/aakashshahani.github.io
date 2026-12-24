@@ -38,3 +38,29 @@ export async function panels(aloft?: Record<string, THREE.IUniform>) {
   m.geometry.setAttribute('how', new THREE.InstancedBufferAttribute(how, 2)); m.frustumCulled = false
   return m
 }
+
+/** The light show of eight in the evening: searchlights on the far shore's roofs, all following one plan. For a while
+ * they fan out, then lean together, then chase one another along the shore. Only once it is dark. */
+export async function beams() {
+  const all = (await (await fetch('/city/panels.json')).json()) as number[][], roofs: number[][] = []
+  for (const q of all.filter((a) => a[6] === 0).sort((a, b) => b[1] - a[1])) if (roofs.length < 26 && roofs.every((r) => Math.hypot(r[0] - q[0], r[2] - q[2]) > 70)) roofs.push(q)
+  roofs.sort((a, b) => a[0] - b[0])
+  const n = roofs.length * 2, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0), new THREE.ShaderMaterial({ uniforms: { ...sky }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec2 how; uniform float t; varying vec2 u; varying vec3 tint; varying float far;
+      vec3 hue_( float k ) { return clamp( abs( fract( k + vec3( 0.0, 0.667, 0.333 ) ) * 6.0 - 3.0 ) - 1.0, 0.0, 1.0 ); }
+      void main() {
+        float along = how.x, twin = how.y, T = t / 14.0, act = mod( floor( T ), 3.0 ), next = mod( act + 1.0, 3.0 ), mixed = smoothstep( 0.75, 1.0, fract( T ) );
+        vec3 lean = vec3( ( along - 0.5 ) * 1.5 + 0.10 * sin( t * 0.5 ), ( 0.5 - along ) * 1.3 + 0.08 * sin( t * 0.7 + along * 3.0 ), 0.55 * sin( t * 0.55 - along * 9.0 ) ); // three figures
+        float a = ( act < 0.5 ? lean.x : act < 1.5 ? lean.y : lean.z ) * ( 1.0 - mixed ) + ( next < 0.5 ? lean.x : next < 1.5 ? lean.y : lean.z ) * mixed + ( twin - 0.5 ) * ( 0.20 + 0.16 * sin( t * 0.31 ) );
+        vec4 base = modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); float k = length( modelMatrix[0].xyz );
+        vec3 d = normalize( mat3( modelMatrix ) * vec3( sin( a ), cos( a ), 0.22 + 0.12 * sin( t * 0.23 + along * 5.0 ) ) ), p = base.xyz + d * position.y * 900.0 * k;
+        p += normalize( cross( d, p - cameraPosition ) ) * position.x * k * ( 2.5 + 30.0 * position.y );
+        u = vec2( position.x, position.y ); far = distance( p, cameraPosition ) / k; tint = mix( hue_( 0.52 + 0.30 * sin( floor( T ) * 1.7 + along * 2.2 ) ), vec3( 1.0 ), 0.35 ) * ( 0.55 + 0.45 * smoothstep( -0.2, 0.6, sin( t * 1.1 - along * 12.0 ) ) );
+        gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 ); }`,
+    fragmentShader: `uniform float uDusk; varying vec2 u; varying vec3 tint; varying float far;
+      void main() { float across = clamp( 1.0 - abs( u.x ), 0.0, 1.0 ), up = clamp( 1.0 - u.y, 0.0, 1.0 ); gl_FragColor = vec4( tint * 0.62 * pow( across, 1.6 ) * up * up / ( 0.35 + 2.4 * ( 1.0 - up ) ) * exp( -far / 7000.0 ) * smoothstep( 0.7, 1.0, uDusk ), 1.0 ); }` }), n)
+  const M = new THREE.Matrix4(), how = new Float32Array(n * 2), x0 = roofs[0][0], x1 = roofs[roofs.length - 1][0]
+  for (let i = 0; i < n; i++) { const [x, y, z] = roofs[i >> 1]; m.setMatrixAt(i, M.makeTranslation(x, y, z)); how.set([(x - x0) / (x1 - x0), i % 2], i * 2) }
+  m.geometry.setAttribute('how', new THREE.InstancedBufferAttribute(how, 2)); m.frustumCulled = false; m.renderOrder = 4
+  return m
+}
