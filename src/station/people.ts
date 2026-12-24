@@ -259,6 +259,7 @@ export class Person {
     const hand = this.body.getObjectByName('Bip01_R_Hand')
     if (!hand) return
     this.cornet?.removeFromParent()
+    this.cornet?.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
     this.cornet = null
     if (!what) return
     const g = new THREE.Group(), mat = (c: string, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: c, emissiveIntensity: 0.12 })

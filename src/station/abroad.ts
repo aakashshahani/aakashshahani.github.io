@@ -108,9 +108,9 @@ export class Abroad {
       { who: 9, stops: [[-0.4, 8.95, 'stand', 0, Math.PI / 2 - 0.2]], rest: 'talk', does: ['excited'], friend: true },
     ])
     const own = this.man.shelter() // his is clear, so that the signs shine through
+    this.man.brolly!.root.visible = false // he may be anywhere while this is built
     const spot = await this.open('night', night.root, { ground: night.ground, start: night.start, room: room(2, 2.3, 7.4), people })
     e.wear(own, spot.room)
-    this.man.brolly!.root.visible = false
     return spot
   }
 
@@ -140,20 +140,20 @@ export class Abroad {
     m.lion.onBeat = (what) => { drummer.who.strike(); if (this.e.room_ === 'market') sound.drum(what, 1 / (1 + (this.far_ / 5) ** 2)) }
     const sit = (who: number, i: number, rest: string, does: string[], friend = false) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does, friend } }
     const people = new Passers(this.crowd, [
-      { who: 0, stops: [[-13.3, 4.15, 'stand', 0, Math.PI - 0.1]], rest: 'idle', does: ['look', 'talk'] },
+      { who: 1, stops: [[-13.3, 4.15, 'stand', 0, Math.PI - 0.1]], rest: 'idle', does: ['look', 'talk'] },
       { who: 6, stops: [[-7.0, -4.15, 'stand', 0, 0.1]], rest: 'fidle', does: ['ftalk'] },
       { who: 3, stops: [[5.6, -5.32, 'stand', 0, 0]], rest: 'text', does: [] },
       { who: 5, stops: [[-6.75, 4.1, 'stand', 0, Math.PI - 0.15]], rest: 'idle', does: ['look', 'talk'] },
-      sit(1, 12, 'sit', ['think']), sit(5, 13, 'fidget', ['think']), sit(7, 14, 'sit', ['scratch', 'think']), sit(2, 15, 'fsit', ['flook', 'fthink']),
+      sit(0, 12, 'fsit', ['fthink']), sit(5, 13, 'fidget', ['think']), sit(7, 14, 'sit', ['scratch', 'think']), sit(2, 15, 'fsit', ['flook', 'fthink']),
       sit(8, 5, 'sit', ['think', 'yawn'], true), sit(9, 7, 'sit2', ['think'], true),
       { who: 4, stops: [[10.5, -3.42, 'stand', 0, 0]], rest: 'fidle' }, // on the drum
       { who: 3, pace: 1.2, stops: [[-17, 0.9], [-3.4, 1.7, 'look', 9, 0], [8.0, 1.5], [11.0, 1.5, 'look', 8, Math.PI / 2], [-5, -1.0], [-13.6, -1.6, 'look', 7, Math.PI]] },
       // the crowd: some with something hot in one hand, some only looking
       { who: 7, pace: 1.0, stops: [[-15, -0.7], [4.4, -0.5], [5.2, -0.3, 'look', 10, 1.9], [9.6, 1.3], [-1.2, 1.9, 'look', 9, 0], [-14, 1.0]], has: 'waffle' },
       { who: 2, pace: 1.0, stops: [[9.4, 0.4], [-9.2, 0.3], [-15.5, -0.4, 'text', 11, 1.4], [-9.5, -1.0], [2.4, 0.3], [10.4, 1.8, 'look', 9, 1.6]] },
-      { who: 1, pace: 1.12, stops: [[2, 0.9], [12, 0.8], [11.8, -1.3, 'look', 9, -1.7], [0, -0.9], [-16, -1.1], [-16.2, 0.4]] },
+      { who: 0, pace: 1.12, stops: [[2, 0.9], [12, 0.8], [11.8, -1.3, 'look', 9, -1.7], [0, -0.9], [-16, -1.1], [-16.2, 0.4]] },
       { who: 6, stops: [[-11.5, 2.15, 'stand', 0, 0.35]], rest: 'fidle', does: ['ftalk'], has: 'waffle' },
-      { who: 0, stops: [[-5.9, -2.1, 'stand', 0, Math.PI - 0.3]], rest: 'idle', does: ['look'], has: 'tea' },
+      { who: 1, stops: [[-5.9, -2.1, 'stand', 0, Math.PI - 0.3]], rest: 'idle', does: ['look'], has: 'tea' },
       { who: 4, stops: [[5.3, -0.35, 'stand', 0, 1.95]], rest: 'flisten', does: ['flaugh'] },
     ])
     const drummer = people.all[10]
@@ -256,7 +256,7 @@ export class Abroad {
     await m.build()
     const sit = (who: number, i: number, rest: string, does: string[], friend = false) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does, friend } }
     const people = new Passers(this.crowd, [
-      { who: 0, stops: [[5.25, 0.45, 'stand', 0, -Math.PI / 2]], rest: 'idle', does: ['look', 'talk'] }, // behind the counter
+      { who: 1, stops: [[5.25, 0.45, 'stand', 0, -Math.PI / 2]], rest: 'idle', does: ['look', 'talk'] }, // behind the counter
       { who: 3, stops: [[6.55, -0.9, 'stand', 0, Math.PI / 2]], rest: 'text', does: [] },
       sit(8, 12, 'sit', ['think', 'yawn'], true), sit(9, 13, 'sit2', ['think'], true),
       sit(2, 4, 'fsit', ['flook', 'fhair']), sit(7, 5, 'sit', ['think', 'scratch']),
