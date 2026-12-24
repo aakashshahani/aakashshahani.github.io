@@ -201,7 +201,7 @@ export class Cafe {
       const bx = x + d * 0.70
       B.box(bx, 0.21, zc, 0.42, 0.42, long, teak, WOOD); B.box(bx - d * 0.01, 0.455, zc, 0.46, 0.09, long, hide, VINYL, 4)
       B.box(bx + d * 0.225, 0.74, zc, 0.07, 0.56, long - 0.06, hide, VINYL, 4)
-      if (d < 0 || i === BOOTHS.length - 1) { const px = x + d * 0.975; B.box(px, 0.66, zc, 0.05, 1.32, long, teak, WOOD, 1); B.box(px, 1.34, zc, 0.09, 0.05, long + 0.02, teak, WOOD); B.box(px, 0.67, s * z0, 0.1, 1.34, 0.07, teak, WOOD, 1); this.ball(px, 1.4, s * z0, 0.045, teak, 12, WOOD) }
+      if (d < 0 || i === BOOTHS.length - 1) { const px = x + d * 0.975; B.box(px, 0.66, zc, 0.05, 1.32, long, teak, WOOD, 1); B.box(px, 1.34, zc, 0.09, 0.05, long + 0.02, teak, WOOD); B.box(px, 0.67, s * z0, 0.1, 1.34, 0.07, teak, WOOD, 1) }
     }
     B.box(x, 0.745, zc + s * 0.03, 0.62, 0.03, long - 0.06, top, FORMICA); B.box(x, 0.745, zc + s * 0.03, 0.635, 0.018, long - 0.045, steel, METAL)
     B.rod([x, 0, zc + s * 0.1], [x, 0.73, zc + s * 0.1], 0.03, steel, 10, METAL); this.turn(x, 0, zc + s * 0.1, [[0.2, 0], [0.19, 0.02], [0.03, 0.06]], steel, 16, METAL)
@@ -243,7 +243,7 @@ export class Cafe {
     B.box(x + 0.32, 1.17, 1.25, 0.4, 0.2, 0.42, hue('#3a3c3e', 0.6)); B.box(x + 0.24, 1.33, 1.25, 0.05, 0.13, 0.3, hue('#2a2c2e', 0.6)); B.box(x + 0.212, 1.33, 1.25, 0.004, 0.07, 0.22, hue('#3aff9a', 1.3), LAMP)
     for (let i = 0; i < 4; i++) { const b = -0.35 + i * 0.24; this.turn(x + 0.2, 1.07, b, [[0.075, 0], [0.08, 0.16], [0.06, 0.19]], hue(['#d8b070', '#a86a34', '#e8d8b0', '#c85a3a'][i], 0.75), 16, FORMICA); this.turn(x + 0.2, 1.26, b, [[0.065, 0], [0.065, 0.03], [0.01, 0.035]], hue('#c8241e', 0.8), 16) }
     // over it, the menu
-    B.box(x + 0.16, 2.48, 0, 0.14, 1.24, 5.9, green, FORMICA); this.face('menu', x + 0.085, 2.38, 0, 5.6, 0.98, 'x', -1, 0, 1.0); this.face('name', x + 0.085, 2.985, 0, 1.12, 0.21, 'x', -1, 0, 1.0)
+    B.box(x + 0.16, 2.53, 0, 0.14, 1.12, 5.45, green, FORMICA); this.face('menu', x + 0.085, 2.46, 0, 5.2, 0.91, 'x', -1, 0, 1.0); this.face('name', x + 0.085, 3.005, 0, 0.88, 0.165, 'x', -1, 0, 1.0)
     for (const s of [-1, 1]) B.rod([x + 0.16, H, s * 2.4], [x + 0.16, 3.0, s * 2.4], 0.015, steel, 6, METAL)
   }
 
