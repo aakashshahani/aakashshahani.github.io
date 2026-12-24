@@ -116,18 +116,20 @@ export function Splats({ size, count, onSize, onDone }: { size: number; count: n
 }
 
 /** Beside a shop window on the neon street, or a wall in the city: what the project there is, and there something to do. */
-export function Shop({ id, act, onAct }: { id: string; act?: string; onAct?: () => void }) {
+export function Shop({ id, act, onAct, pic, onNear, onClose }: { id: string; act?: string; onAct?: () => void; pic?: boolean; onNear?: () => void; onClose?: () => void }) {
   const p = projects.find((x) => x.id === id)!, m = p.metrics[0]
   return (
-    <section className="st-shop" aria-label={p.name}>
+    <section className={pic ? 'st-shop st-peek' : 'st-shop'} aria-label={p.name}>
+      {pic && <img src={`/station/live/${p.id}.webp`} alt="" />}
       <h2>{p.name}</h2>
       <p>{p.tagline}</p>
       <p className="fig"><b>{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
-      {act && <button className="act" onClick={onAct}>{act}</button>}
+      {act && <button className="act" onPointerEnter={onNear} onFocus={onNear} onClick={onAct}>{act}</button>}
       <p className="go">
         {p.demo && <Out href={p.demo}>Open it</Out>}
         {p.repo && <Out href={p.repo}>Code</Out>}
         <a href={`/work/${p.id}`}>How it works</a>
+        {onClose && <button onClick={onClose}>Close</button>}
       </p>
     </section>
   )

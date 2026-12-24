@@ -23,6 +23,13 @@
 .st-quick { position: absolute; top: 18px; left: clamp(18px, 4vw, 64px); z-index: 30; height: 42px; padding: 0 16px; border: 0; background: rgb(6 8 12 / .72); color: #fff !important; font-size: 17px !important; font-weight: 600 !important; }
 .st-quick:hover { background: #26324a; }
 .st-quick.two { top: 68px; }
+/* the front page: the projects first, then the two ways to see everything */
+.st:has(.st-front) .st-quick { top: 82px; }
+.st:has(.st-front) .st-quick.two { top: 82px; left: calc(clamp(18px, 4vw, 64px) + 276px); }
+.st:has(.st-peek) :is(.st-who, .st-keys, .st-treat) { visibility: hidden; }
+.st-shop.st-peek { z-index: 27; }
+.st-walls.st-front { z-index: 26; }
+.st-shop.st-peek img { display: block; width: calc(100% + 44px); margin: -18px -22px 14px; aspect-ratio: 16 / 9; object-fit: cover; }
 
 /* the one thing to press, and the quick way beside it */
 .st-go { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 20; display: flex; gap: 10px; }

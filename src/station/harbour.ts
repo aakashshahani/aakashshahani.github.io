@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Engine } from './engine'
 import { sign } from './signs'
+import { STATIONS } from './data'
 import { Drones } from './drones'
 import { Fireworks } from './fireworks'
 import { christmas, Neon } from './neon'
@@ -17,6 +18,11 @@ const HERE = { lat: 22.293, lon: 114.175 }
 /** The far shore stands closer than it is, as a longer lens would show it: true heights and true
  * directions, two thirds of the distance. */
 const NEAR = 0.68
+/** The six projects on the skyline: where, how high, how far off, and the colour of the light. */
+const SIGNS: [number, number, number, string, string][] = [
+  [178, 84, -812, '#ff3b30', 'tickforge'], [318, 56, -806, '#22c55e', 'pokersim'], [440, 82, -802, '#ffb020', 'urbanflow'],
+  [566, 58, -796, '#22b8ff', 'splatforge'], [880, 62, -600, '#b26bff', 'scholarlens'], [1172, 50, -520, '#2f6bff', 'highwater'],
+]
 const at = (lat: number, lon: number): [number, number] => [(HERE.lon - lon) * 102900 * NEAR, (lat - HERE.lat) * 111000 * NEAR]
 
 /** Small numbers from a seed, the same on every visit. */
@@ -142,6 +148,8 @@ export class Harbour {
   private eye = new THREE.Vector3()
   drones = new Drones()
   private icons: Hero[] = []
+  /** the projects, on rooftops across the water: each can be tapped */
+  private names: { x: number; y: number; z: number; w: number; h: number; id: string }[] = []
   /** what else is on the water. Whoever sails across moves them out of the way: see ferry.ts */
   ferry = new THREE.Group()
   junk = new THREE.Group()
@@ -177,18 +185,20 @@ export class Harbour {
     this.lineColor.push(c.r, c.g, c.b, c.r, c.g, c.b)
   }
   private glow: { x: number; y: number; z: number; w: number; h: number; c: THREE.Color }[] = []
-  /** A lit sign on a roof, and the haze it lights. */
-  private roofSign(x: number, y: number, z: number, w: number, h: number, color: string, words = '') {
+  /** A lit sign on a roof, and the haze it lights. With an `id` it is a project's. */
+  private roofSign(x: number, y: number, z: number, w: number, h: number, color: string, words = '', id = '') {
     const c = new THREE.Color(color)
     const t = sign(512, 128, (g, W, H) => {
       g.fillStyle = `#${c.clone().multiplyScalar(words ? 0.25 : 1).getHexString()}`
       g.fillRect(0, 0, W, H)
-      if (words) { g.fillStyle = '#fff'; g.font = '700 84px "StationSong", serif'; g.textAlign = 'center'; g.fillText(words, W / 2, 96) }
+      if (words) { g.fillStyle = '#fff'; g.font = id ? '700 80px "StationSans", sans-serif' : '700 84px "StationSong", serif'; g.textAlign = 'center'; g.fillText(words, W / 2, id ? 91 : 96, W - 36) }
     })
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(2.2, 2.2, 2.2) }))
     m.position.set(x, y, z)
+    if (id) m.rotation.y = Math.atan2(-x, -z) * 0.85 // turned to whoever stands on this side
     this.root.add(m)
-    this.glow.push({ x, y, z: z + 4, w: w * 3.4, h: h * 9, c })
+    this.glow.push({ x, y, z: z + 4, w: id ? w * 1.9 : w * 3.4, h: id ? h * 4.4 : h * 9, c })
+    if (id) this.names.push({ x, y, z, w, h, id })
   }
 
   private city() {
@@ -240,10 +250,14 @@ export class Harbour {
     fill(150, -4200, -1300, () => -2000, 900, 40, 130, 0.25)
     fill(60, 2200, 3600, () => -760, 500, 40, 150, 0.4)
     // rooftop signs, spread along the front
-    for (const [x, y, z, w, h, c, t] of [[-250, 150, -1270, 46, 13, '#ff2b2b', ''], [-420, 128, -1290, 40, 12, '#24c7ff', ''], [330, 142, -1230, 52, 13, '#ff5a1f', '香港'], [470, 158, -1240, 44, 13, '#ffffff', ''], [640, 118, -1200, 50, 13, '#2d7bff', ''], [820, 132, -1150, 46, 12, '#ff3e6b', ''], [-640, 116, -1320, 44, 12, '#ff3a2f', ''], [-900, 108, -1380, 44, 12, '#ffb52e', ''], [1920, 120, -760, 44, 12, '#ff2b2b', '']] as [number, number, number, number, number, string, string][]) {
+    for (const [x, y, z, w, h, c, t] of [[-250, 150, -1270, 46, 13, '#ff2b2b', ''], [-420, 128, -1290, 40, 12, '#24c7ff', ''], [330, 142, -1230, 52, 13, '#ff5a1f', '香港'], [-640, 116, -1320, 44, 12, '#ff3a2f', ''], [-900, 108, -1380, 44, 12, '#ffb52e', ''], [1920, 120, -760, 44, 12, '#ff2b2b', '']] as [number, number, number, number, number, string, string][]) {
       const sx = x * NEAR, sz = z * NEAR, sy = Math.min(y * 0.78, low(sx, sz, w) - 4)
       this.box(sx, sz - 16, w * 0.9, 28, 0, sy - h / 2, { lit: 0.4, cool: 0.7 })
       this.roofSign(sx, sy, sz, w, h, c, t)
+    }
+    for (const [x, y, z, c, id] of SIGNS) {
+      this.box(x, z - 18, 88, 30, 0, y - 12, { lit: 0.4, cool: 0.6, turn: Math.atan2(-x, -z) * 0.85 }) // each on a block of its own by the water, with nothing in front
+      this.roofSign(x, y, z, 104, 26, c, STATIONS.find((s) => s.id === id)!.project, id)
     }
     // street lamps and piers along the far shore
     for (let i = 0; i < 260; i++) { const x = -2600 + i * 19 + r() * 9, z = shoreZ(Math.max(-1500, Math.min(2300, x))) + 26; this.line([x * NEAR, 5 + r() * 3, z * NEAR], [x * NEAR + 5, 5 + r() * 3, z * NEAR], r() < 0.8 ? '#ffb766' : '#e8f0ff', 1.6) }
@@ -570,7 +584,12 @@ export class Harbour {
   }
 
   /** The landmark under a point of the picture (-1 to 1), and where its top is in that picture. */
-  what(x: number, y: number, c: THREE.Camera) {
+  what(x: number, y: number, c: THREE.Camera): { name: string; x: number; y: number; id?: string } | null {
+    const p = new THREE.Vector3(), q = new THREE.Vector3()
+    for (const s of this.names) { // the signs first: they are small, so a little more than the sign itself counts
+      p.set(s.x - s.w * 0.55, s.y - s.h * 0.75, s.z).applyMatrix4(this.root.matrixWorld).project(c); q.set(s.x + s.w * 0.55, s.y + s.h * 0.75, s.z).applyMatrix4(this.root.matrixWorld).project(c)
+      if (p.z < 1 && x > p.x && x < q.x && y > p.y && y < q.y) return { name: STATIONS.find((k) => k.id === s.id)!.what, x: (p.x + q.x) / 2, y: q.y, id: s.id }
+    }
     const top = new THREE.Vector3(), foot = new THREE.Vector3()
     let best: { name: string; x: number; y: number } | null = null, near = 1e9
     for (const q of this.icons) {

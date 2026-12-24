@@ -178,6 +178,7 @@ export default function StationHome() {
   const [ahead, setAhead] = useState<Far | null>(null) // the place that is still being built: a picture of it is shown meanwhile, which then comes to life
   /** what the places further off show on the page */
   const [shop, setShop] = useState('')
+  const [peek, setPeek] = useState('') // on the front page: the project whose card is open
   const [hour, setHour] = useState('dusk') // out in the city
   const [driving, setDriving] = useState(false)
   const [flying, setFlying] = useState(false)
@@ -447,7 +448,7 @@ export default function StationHome() {
   }, [])
   const pitMarket = useCallback(() => world.current?.far.floor?.market, [])
   const travel = useCallback(async (where: Far, what = '') => {
-    const w = world.current, from = stageNow.current
+    const w = world.current, from = stageNow.current, wall = what.startsWith('wall:') ? what.slice(5) : ''
     if (!w || from === 'flat' || from === 'loading' || (from === 'moving' && what !== 'tram')) return
     const door = () => {
       const x = w.far.night.shops.find((s) => s.id === what)?.x
@@ -480,6 +481,7 @@ export default function StationHome() {
         if (!(['night', 'market', 'cafe'].includes(from) && ['night', 'market', 'cafe'].includes(where))) man.carry('') // what he bought goes with him along the street
         man.put(at.x, at.z, at.heading, spot.ground)
         if (where === 'ferry') far.sail(calm.current ? 0.8 : 0)
+        if (wall) { if (far.city.hour < 0.5) far.city.dusk(0.62); far.beside(wall) } // straight to a project, its show running
         e.look.set(0, 0)
         e.pose(() => man.shot())
         there = true
@@ -506,7 +508,7 @@ export default function StationHome() {
     if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'market') { sound.bazaar(true); void w.man.walk(from === 'court' ? [[5.6, 0.9]] : [[-15.6, 0.3]], 1.35) }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [1.5, -0.3]], 1.3) }
-    if (where === 'city' && !calm.current && from !== 'tour' && what !== 'stairs') {
+    if (where === 'city' && !calm.current && from !== 'tour' && what !== 'stairs' && !wall) {
       // in over the water first, the whole front of the city ahead, and down to where he stands
       const { e, man } = w
       to('moving'); e.pose({ p: [-470, 74, 420], t: [-120, 34, 60], fov: 52 }); sound.harbour(true); sound.horn()
@@ -516,7 +518,7 @@ export default function StationHome() {
       if (stageNow.current !== 'moving') return
       e.pose(() => man.shot()); to(where)
     }
-    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.pour ? 'rain' : w.far.city.hour === 1 ? 'night' : 'dusk'); void w.man.walk(what === 'stairs' ? [[w.far.city.stairs.x + 0.4, w.far.city.stairs.z + 4]] : [[-172.6, 177.6]], 1.35) }
+    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.pour ? 'rain' : w.far.city.hour === 1 ? 'night' : 'dusk'); if (!wall) void w.man.walk(what === 'stairs' ? [[w.far.city.stairs.x + 0.4, w.far.city.stairs.z + 4]] : [[-172.6, 177.6]], 1.35) }
     if (where === 'floor') void w.man.walk([[0, 6.05]], 1.45)
     if (where === 'races') { race(); void w.man.walk([[1.3, -1.7]], 1.5) }
     if (where === 'dawn') { sound.hill(true); void w.man.walk([[0.4, 22.6]], 1.35) }
@@ -1235,9 +1237,8 @@ export default function StationHome() {
           setOpening(true)
           await wait(0.3)
           harbour.drones.start()
-          await e.go(POSES.city, 4.4)
-          await wait(0.5)
-          await e.go(() => man.shot(), 2.6)
+          await e.go(POSES.city, 2.8)
+          await e.go(() => man.shot(), 1.9)
           setOpening(false)
         } else harbour.drones.draw(45)
         if (!alive) return
@@ -1384,6 +1385,8 @@ export default function StationHome() {
         void w.man.walk([[-0.35, 11.3], [-1.15, 11.35], [-1.35, 11.1]])
         return
       }
+      const named = stageNow.current === 'harbour' ? w.harbour.what((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2, w.e.camera)?.id : ''
+      if (named) { sound.tap(); setPeek(named); return }
       const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -w.man.pos.y), new THREE.Vector3())
       if (hit && hit.distanceTo(w.man.pos) < 30) { void w.man.walk([[hit.x, hit.z]], 1.5, true); setWalked(true) }
     },
@@ -1549,12 +1552,17 @@ export default function StationHome() {
     sound.tap()
     await w.man.walk([[Math.min(w.man.pos.x, 0) - 1.2, 0.4], [-13.4, 1.4], [-18.6, 1.4]], 2.7)
   }, [enter])
+  const front = useRef(false)
+  useEffect(() => { front.current = !!peek; if (peek) soon.current() }, [peek])
   const act = useRef<(what: string) => void>(() => {})
-  useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : what === 'tour' ? (calm.current || small() ? undefined : tour()) : faraway(what) ? travel(faraway(what)!, what) : ride(what, true)) }, [goIn, toMap, ride, tour, travel])
+  useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : what === 'tour' ? (calm.current || small() ? undefined : tour()) : what.startsWith('wall:') ? travel('city', what) : faraway(what) ? travel(faraway(what)!, what) : ride(what, true)) }, [goIn, toMap, ride, tour, travel])
   /** Asked for before the opening is over: finish it quickly, then go. */
   /** the pointer is on its way to the button: a head start of a second or so */
+  const soon = useRef(() => {}) // a card is open: the city is put up, without hurry, while it is read
   const early = () => { if (stageNow.current === 'harbour') void inside.current?.then(() => world.current?.far.raise('city')).catch(() => {}) }
+  useEffect(() => { soon.current = early })
   const want = (what: string) => {
+    setPeek('')
     const e = world.current?.e, up = inside.current
     if (e && up) { e.haste = true; void up.then(() => { e.haste = false }) } // no more building at leisure
     if (stageNow.current === 'loading') { keen.current = what; setAsked(what); return }
@@ -1568,6 +1576,7 @@ export default function StationHome() {
       // the space bar presses the button it is on
       if (ev.key === ' ' && (ev.target as HTMLElement).closest?.('button,a,input')) return
       if (ev.key === 'Escape' && list) { setList(false); return }
+      if (ev.key === 'Escape' && front.current) { setPeek(''); return }
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if (ev.key !== 'Escape' || list) return
       if (stageNow.current === 'tour') { touring.current = false; return }
@@ -1694,6 +1703,8 @@ export default function StationHome() {
         {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? late || 'Opening the station' : <><b>{linked.project}</b> {linked.what}</>}</span>}</div>}
       </div>
 
+      {((stage === 'loading' && still) || opening || stage === 'harbour') && <nav className="st-walls st-front" aria-label="Projects"><b>Projects</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={peek === s.id} title={s.what} onClick={() => { sound.tap(); setPeek(peek === s.id ? '' : s.id) }}>{s.project}</button>)}</nav>}
+      {((stage === 'loading' && still) || opening || stage === 'harbour') && peek && <Shop key={peek} id={peek} pic act={asked === `wall:${peek}` ? 'One moment' : 'See it in the city'} onNear={early} onAct={() => { const id = peek; want(`wall:${id}`); if (stageNow.current === 'loading') setPeek(id) }} onClose={() => setPeek('')} />}
       {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
       {stage === 'harbour' && !reduced && !narrow && <button className="st-quick two" onClick={() => { sound.tap(); void tour() }}>Sit back and take the tour</button>}
 
