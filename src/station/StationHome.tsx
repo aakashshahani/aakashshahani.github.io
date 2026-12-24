@@ -205,7 +205,7 @@ export default function StationHome() {
   const [still] = useState(() => !byId(location.hash.slice(1)))
   useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own first picture
   const [linked] = useState(() => byId(location.hash.slice(1)))
-  const keen = useRef(faraway(location.hash.slice(1)) ? location.hash.slice(1) : '') // what was asked for meanwhile: 'in', 'map' or a project
+  const keen = useRef(faraway(location.hash.slice(1)) || location.hash === '#tour' ? location.hash.slice(1) : '') // what was asked for meanwhile: 'in', 'map' or a project
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(read('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
   const [live, setLive] = useState('') // the project whose own site is running in the screen
@@ -1331,7 +1331,7 @@ export default function StationHome() {
     await w.man.walk([[Math.min(w.man.pos.x, 0) - 1.2, 0.4], [-13.4, 1.4], [-18.6, 1.4]], 2.7)
   }, [enter])
   const act = useRef<(what: string) => void>(() => {})
-  useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : faraway(what) ? travel(faraway(what)!, what) : ride(what, true)) }, [goIn, toMap, ride, travel])
+  useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : what === 'tour' ? (calm.current || small() ? undefined : tour()) : faraway(what) ? travel(faraway(what)!, what) : ride(what, true)) }, [goIn, toMap, ride, tour, travel])
   /** Asked for before the opening is over: finish it quickly, then go. */
   const want = (what: string) => {
     const e = world.current?.e, up = inside.current
