@@ -218,6 +218,7 @@ export class Abroad {
     const { Races } = await import('./races')
     const m = this.races = new Races(this.e, RUNNERS.map((r) => r.name))
     await m.build()
+    m.calm = this.calm
     m.onCall = (what) => { if (this.e.room_ === 'races') void sound.talk(what.startsWith('win-') ? `win-${RUNNERS[Number(what.slice(4))].id}` : what) }
     const people = new Passers(this.crowd, [
       { who: 8, stops: [[-1.9, -2.5, 'stand', 0, Math.PI - 0.5]], rest: 'idle', does: ['look', 'talk'], friend: true },
@@ -231,6 +232,7 @@ export class Abroad {
     return this.open('races', m.root, { ground: m.ground, start: m.start, room: room(0, 3, 0), people })
   }
   private rung = 0
+  private turned = false
   /** Under a blue sky his black clothes would shine blue. */
   private gleam(k: number) { for (const m of this.man.mats) m.envMapIntensity = k }
 
@@ -369,7 +371,12 @@ export class Abroad {
       this.ferry.step(dt, this.across, cam)
     } else if (r === 'peak') this.peak.step(dt, cam)
     else if (r === 'court') this.play(dt)
-    else if (r === 'races') { this.races.step(dt, man.pos); sound.field(true, this.races.near, this.races.side, this.races.roar) }
+    else if (r === 'races') {
+      this.races.step(dt, man.pos)
+      // his eyes go with the horses, unless the visitor is steering
+      const to = this.races.follow, off = Math.atan2(Math.sin(man.view - Math.PI), Math.cos(man.view - Math.PI))
+      if (man.settled > 1 && Math.abs(off) < 1.1) { if (to !== null) { man.view += (to - off) * Math.min(1, dt * 2.6); this.turned = true } else if (this.turned) { man.view -= off * Math.min(1, dt * 1.2); if (Math.abs(off) < 0.02) this.turned = false } }
+      sound.field(true, this.races.near, this.races.side, this.races.roar) }
     else if (r === 'dawn') {
       this.dawn.step(dt, man.pos)
       // he looks up at it, unless the visitor is steering

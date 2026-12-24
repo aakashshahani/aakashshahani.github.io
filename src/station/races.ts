@@ -118,6 +118,10 @@ export class Races {
   near = 0
   side = 0
   roar = 0
+  /** for people who asked for less movement: no race until they pick a horse, and nobody jumping */
+  calm = false
+  /** which way to look to see the field come home, or null when there is nothing to follow */
+  follow: number | null = null
   private names: string[]
   private box = { t: { value: 0 }, cheer: { value: 0 } }
   private place = new Float32Array(40)
@@ -220,7 +224,7 @@ export class Races {
   }
   private trees(B: Bag) {
     const r = this.r, leaf = hue('#3d5c2a', 0.4)
-    for (let i = 0; i < 230; i++) { const a = r() * 6.2832, out = 6 + r() * 14, x = (Math.cos(a) > 0 ? X1 : X0) + Math.cos(a) * (RIN + WIDE + out), z = CZ + Math.sin(a) * (RIN + WIDE + out); const X = i % 2 ? x : X0 + r() * (X1 - X0), Z = i % 2 ? z : CZ - RIN - WIDE - out; if (Z > -12) continue; const h = 5 + r() * 7; for (let j = 0; j < 5; j++) { const y = h * (0.35 + j * 0.15), w = h * (0.42 - Math.abs(j - 1.6) * 0.09), o = (r() - 0.5) * 2; B.rod([X + o, y, Z], [X + o * 0.6, y + h * 0.2, Z + o], w, leaf, 7, LEAF, 0, w * 0.5) } }
+    for (let i = 0; i < 230; i++) { const a = r() * 6.2832, out = 15 + r() * 12, x = (Math.cos(a) > 0 ? X1 : X0) + Math.cos(a) * (RIN + WIDE + out), z = CZ + Math.sin(a) * (RIN + WIDE + out); const X = i % 2 ? x : X0 + r() * (X1 - X0), Z = i % 2 ? z : CZ - RIN - WIDE - out; if (Z > -12) continue; const h = 5 + r() * 7; for (let j = 0; j < 5; j++) { const y = h * (0.35 + j * 0.15), w = h * (0.42 - Math.abs(j - 1.6) * 0.09), o = (r() - 0.5) * 2; B.rod([X + o, y, Z], [X + o * 0.6, y + h * 0.2, Z + o], w, leaf, 7, LEAF, 0, w * 0.5) } }
   }
   private city() {
     const B = new Bag(), r = this.r, paint = ['#b9a78c', '#c8b4a0', '#9aa0a4', '#a89a94', '#b4b8b2', '#8a8f98', '#c4a898', '#a4aca0']
@@ -309,7 +313,7 @@ export class Races {
   step(dt: number, him: THREE.Vector3) {
     if (dt < 0) return
     this.box.t.value += dt
-    if (this.stage === 'pick') { this.wait -= dt; if (this.wait < 0) this.go(); this.write([['', -1, 'Next race: ten runners, one for each project']]) }
+    if (this.stage === 'pick') { if (!this.calm) this.wait -= dt; if (this.wait < 0) this.go(); this.write([['', -1, 'Next race: ten runners, one for each project']]) }
     if (this.clock > 0 || this.stage === 'race') this.clock += dt
     const mid = this.move(dt), first = Math.min(...this.togo), last = Math.max(...this.togo)
     if (this.stage === 'race') {
@@ -323,7 +327,8 @@ export class Races {
     const far = Math.hypot(this.at.x - him.x, this.at.z - him.z), live = this.stage === 'race' || (this.stage === 'done' && mid > -140)
     this.near = live ? 1 / (1 + (far / 26) ** 2) : 0; this.side = THREE.MathUtils.clamp((this.at.x - him.x) / 40, -1, 1)
     const loud = this.stage === 'race' ? THREE.MathUtils.smoothstep(X1 + 40 - mid, 0, X1) : this.stage === 'done' ? Math.max(0, 1 + (mid + 3) / 60) : 0
-    this.roar += (loud - this.roar) * Math.min(1, dt * 2); this.box.cheer.value = this.roar
+    this.roar += (loud - this.roar) * Math.min(1, dt * 2); this.box.cheer.value = this.calm ? 0 : this.roar
+    this.follow = !this.calm && live && mid < 125 && mid > -75 ? THREE.MathUtils.clamp(Math.atan2(him.x - this.at.x, him.z - this.at.z), -0.95, 0.95) : null
     if ((this.odd ^= 1)) this.film(mid)
   }
   /** What the camera car sees, drawn small, every other frame. */
@@ -331,7 +336,7 @@ export class Races {
     const { eye, look } = this, r = this.e.renderer, idle = this.clock === 0
     spot(mid - (idle ? 0 : 1.5), 6.5 + 9.5 * THREE.MathUtils.smoothstep(X1 - 5 - mid, 0, 130), this.at); look.set(this.at.x, 1.25, this.at.z)
     const a = this.at.w + Math.PI / 2 - 0.42 // square on, and a little ahead of them
-    const near = THREE.MathUtils.smoothstep(X1 - 5 - mid, 0, 130), R = 34 - 21 * near; eye.position.set(look.x + Math.sin(a) * R, 3.4 - 0.9 * near, look.z + Math.cos(a) * R); eye.fov = idle ? 22 : 15 + 21 * near; eye.lookAt(look); eye.updateProjectionMatrix(); eye.updateMatrixWorld()
+    const near = THREE.MathUtils.smoothstep(X1 - 5 - mid, 0, 130), R = 27 - 14 * near; eye.position.set(look.x + Math.sin(a) * R, 3.4 - 0.9 * near, look.z + Math.cos(a) * R); eye.fov = idle ? 27 : 19 + 17 * near; eye.lookAt(look); eye.updateProjectionMatrix(); eye.updateMatrixWorld()
     const was = r.getRenderTarget(), auto = r.autoClear
     this.screen.visible = false; r.autoClear = true; r.setRenderTarget(this.tv); r.render(this.root, eye); r.setRenderTarget(was); r.autoClear = auto; this.screen.visible = true
   }
