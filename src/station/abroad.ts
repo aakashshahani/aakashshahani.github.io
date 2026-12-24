@@ -314,9 +314,10 @@ export class Abroad {
   private async quarter() {
     const { City } = await import('./city'), { SEATS, TABLE, out } = await import('./city/table')
     const player = (who: number, i: number, does: string[]) => { const { a, r } = SEATS[i], [x, z] = out(Math.sin(a) * r, Math.cos(a) * r); return { who, stops: [[x, z, 'stand', 0, a + Math.PI + TABLE.turn]] as Stop[], rest: 'sit', does } }
-    const m = this.city = new City(this.e)
+    const m = new City(this.e)
     m.who = this.man.pos
     await m.build()
+    this.city = m // not before: it may be put up while he is somewhere else, and nobody may ask a half-built city for a taxi
     // people out by the water: strolling, taking pictures, waiting for a friend
     const on = (l: Stop[]) => l.map(([x, z, ...r]) => [...m.near(x, z), ...r] as Stop)
     const people = new Passers(this.crowd, [
