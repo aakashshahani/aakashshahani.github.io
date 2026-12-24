@@ -84,7 +84,7 @@ const ALOFT = {
     gl_FragColor = vec4( air( ( c + glow )`),
 }
 
-const ACROSS = FRAG.replace('FAR_LIGHT', 'glow += ( a + 0.04 ) * vec3( 1.0, 0.56, 0.24 ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * 3.0;')
+const ACROSS = FRAG.replace('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( a + 0.04 ) * vec3( 1.0, 0.56, 0.24 ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
 
 export class Blocks {
   root = new THREE.Group()

@@ -163,7 +163,7 @@ export class Strollers {
         // along the line, a little to its left, and round him if he is in the way
         const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, on = (w.x - a[0]) * ux + (w.z - a[1]) * uz
         let shy = 0
-        if (him) { const hx = him.x - w.x, hz = him.z - w.z, near = Math.hypot(hx, hz), ahead = hx * ux + hz * uz; if (near < 2.6 && ahead > -0.4) shy = (hx * uz - hz * ux > 0 ? -1 : 1) * 0.8 * (1 - near / 2.6) }
+        if (him) { const hx = him.x - w.x, hz = him.z - w.z, near = Math.hypot(hx, hz), ahead = hx * ux + hz * uz; if (near < 2.6 && ahead > -0.4) shy = (hx * uz - hz * ux > 0 ? -1 : 1) * 1.35 * (1 - near / 2.6) }
         w.shy += (shy - w.shy) * Math.min(1, dt * 4)
         const off = Math.min(w.side, 0.5) + w.shy, t = Math.min(l, on + 1.6), gx = a[0] + ux * t + uz * off, gz = a[1] + uz * t - ux * off
         const want = Math.atan2(gx - w.x, gz - w.z), turn = Math.atan2(Math.sin(want - w.heading), Math.cos(want - w.heading)); w.heading += THREE.MathUtils.clamp(turn, -2.4 * dt, 2.4 * dt)

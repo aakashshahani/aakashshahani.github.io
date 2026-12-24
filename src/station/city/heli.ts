@@ -5,7 +5,7 @@ import { DAYLIGHT, NOISE, sky } from './light'
 /** The helicopter on the roof of the grand hotel, which in the real city has two pads up there too. It is flown like
  * the taxi is driven: forwards, round, up and down. Walls stop it, and it can come down on any roof. */
 
-export const PAD = { x: 34, z: -84 }
+export const PAD = { x: 54.4, z: -84.3 }
 const SEA = 1.25, NORTH = -99, SOUTH = 1060, WEST = -760, EAST = 900, HIGH = 250, FAST = 46
 
 export interface Air { top(x: number, z: number): number; level(x: number, z: number): number }
