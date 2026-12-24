@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Pose } from './engine'
 import type { Far } from './abroad'
+import { experience } from '../data/content'
 
 /** The whole city in a little over a minute, for people who would rather watch than walk: a list of shots, each
  * a way for the camera to go. He is in most of them, always seen from behind. */
@@ -20,6 +21,8 @@ export interface Shot {
   say?: [string, string]
 }
 
+/** A job, as a caption. */
+const job = (i: number): [string, string] => [experience[i].role, `${experience[i].org}, ${experience[i].current ? 'now' : experience[i].period}`]
 const shot = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, fov = 46): Pose => ({ p: [px, py, pz], t: [tx, ty, tz], fov })
 
 export const TOUR: Shot[] = [
@@ -28,12 +31,15 @@ export const TOUR: Shot[] = [
   { room: 'platform', stop: 'tickforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(0.9, 2.15, 2.05, 0.2, 1.75, 5.1, 60), shot(0.2, 2.1, 1.8, 0.02, 1.75, 5.1, 56)] },
   { room: 'platform', stop: 'highwater', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(-0.9, 2.1, 1.75, -0.05, 1.75, 5.1, 56), shot(0.3, 2.1, 1.75, 0.05, 1.75, 5.1, 56)] },
   { room: 'platform', stop: 'splatforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(0.5, 2.1, 1.7, 0, 1.75, 5.1, 58), shot(0.1, 2.05, 2.1, 0, 1.75, 5.1, 56)] },
+  { room: 'ferry', secs: 5.2, him: [-1.1, -9.6, Math.PI], walk: [[-1.5, -10.7]], pace: 0.9, say: job(0), path: [shot(0.35, 1.95, 1.2, -0.2, 1.7, -14, 52), shot(0.25, 1.85, -4.6, -0.6, 2.2, -16, 50)] },
+  { room: 'ferry', secs: 5.2, him: [-1.5, -10.7, Math.PI], say: job(1), path: [shot(-0.5, 1.75, -6.9, -2.6, 2.5, -17, 48), shot(-1.0, 1.9, -7.7, -3.2, 3.0, -17, 46)] },
   { room: 'night', secs: 5, him: [-9, 8.3, Math.PI / 2], walk: [[4, 8.4]], pace: 1.4, path: [shot(-27, 5.6, 1.6, 0, 3.2, 5.4, 46), shot(-17, 3.0, 4.2, 6, 2.6, 6.2, 48)] },
   { room: 'night', secs: 7, him: [-13.6, 8.5, Math.PI / 2], walk: [[1.5, 8.5]], pace: 1.75, say: ['Four more projects', 'in the shop windows'], path: [shot(-19.4, 2.75, 7.55, -12.5, 2.5, 9.2, 52), shot(-4.4, 2.6, 7.5, 3.0, 2.35, 9.2, 52)] },
   { room: 'market', secs: 5.5, him: [-15.2, 0.1, Math.PI / 2], walk: [[-4.5, 0.2]], pace: 1.4, path: [shot(-19.6, 2.3, -0.5, -4, 1.9, 0.3, 50), shot(-9.6, 1.9, -0.7, 6, 1.8, 0.4, 48)] },
   { room: 'cafe', secs: 4.5, him: [-2.4, 0, Math.PI / 2], walk: [[0.9, -0.1]], pace: 0.9, say: ['Skills', 'are on the menu'], path: [shot(-5.0, 1.75, -0.35, 3, 1.75, 0.1, 48), shot(-3.0, 1.75, 0.45, 6, 2.0, 0, 44)] },
   { room: 'court', secs: 5, him: [1.1, -3.4, Math.PI], path: [shot(4.2, 0.9, 2.4, 0.2, 2.6, -8, 50), shot(2.8, 1.7, 0.6, 0, 2.7, -8, 48)] },
   { room: 'races', secs: 5.5, him: [1.3, -1.7, Math.PI], path: [shot(4.4, 1.9, 2.6, -6, 1.2, -14, 48), shot(2.4, 2.1, 1.4, 5, 1.2, -14, 48)] },
+  { room: 'peak', secs: 3.6, him: [0.4, -2.0, Math.PI], path: [shot(-2.6, 1.5, -1.0, 3.2, 2.5, 9.5, 50), shot(-0.6, 1.75, -0.8, 3.7, 2.45, 9.5, 47)] },
   { room: 'peak', secs: 6.5, him: [0.4, -2.0, Math.PI], path: [shot(2.6, 2.3, 1.5, 0.4, 0.75, -8, 42), shot(1.3, 3.1, 0.7, 0.9, 0.1, -8, 40)] },
   { room: 'dawn', secs: 4.8, him: [0.4, 15, Math.PI], walk: [[0.4, 8]], pace: 1.2, path: [shot(-3.2, 1.0, 29, 0, 11, -20, 50), shot(-0.6, 4.6, 21.5, 0, 14, -30, 46)] },
   { room: 'dawn', secs: 9, him: [0.4, -14.4, Math.PI], path: [shot(-4.4, 10.3, -8.6, -4.0, 14.5, -52, 56), shot(1.2, 11.2, -8.2, -2, 15.5, -52, 54)] },

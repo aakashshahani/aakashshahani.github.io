@@ -516,6 +516,7 @@ export default function StationHome() {
         } else if (s.him) man.put(...s.him, man.ground)
         man.root.visible = man.filmed = true
         if (s.room === 'races') w.far.races.late(4.4)
+        if (s.room === 'ferry' && !w.far.sailing) w.far.sail(0.4)
         if (s.room === 'peak') { w.far.peak.show(); for (let i = 0; i < 45; i++) w.far.peak.step(0.08, man.pos) } // some are up already
         here = s.room
         e.look.set(0, 0); e.lean.set(0, 0)
@@ -529,6 +530,7 @@ export default function StationHome() {
       if (!touring.current) break
       const st = s.stop && byId(s.stop)
       setLine(s.say ?? (st ? [st.project, st.what] : null))
+      if (s.room === 'ferry') sound.harbour(true)
       if (s.room === 'night') sound.street(true)
       if (s.room === 'market' || s.room === 'cafe') sound.bazaar(true)
       if (s.room === 'platform') sound.doorChime()
