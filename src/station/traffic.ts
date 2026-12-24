@@ -705,16 +705,6 @@ function flip(k: Kit) {
   for (let i = 0; i < n.length; i++) n[i] *= -1
 }
 
-/** Someone sitting, from the seat up. */
-function sitter() {
-  const k = new Kit(), room: Lit = { c: [0.85, 0.72, 0.52], y: 1.45 }
-  const cloth: Paint = { c: '#ffffff', r: 0.85, f: 1, room }, skin: Paint = { c: '#6f4731', r: 0.8, room }, hair: Paint = { c: '#0b0908', r: 0.45, room }
-  k.add(new THREE.LatheGeometry([[0.0, 0], [0.17, 0.02], [0.165, 0.2], [0.2, 0.38], [0.205, 0.46], [0.15, 0.53], [0.06, 0.565], [0.052, 0.62]].map(([x, y]) => new THREE.Vector2(x, y)), 8).scale(0.62, 1, 1).translate(-0.03, 0, 0), cloth)
-  k.add(new THREE.SphereGeometry(0.088, 10, 7).scale(1.08, 1.3, 0.92).translate(0.0, 0.715, 0), skin); k.add(new THREE.SphereGeometry(0.094, 9, 5, 0, Math.PI * 2, 0, 1.95).scale(1.12, 1.26, 1.02).rotateZ(0.5).translate(-0.01, 0.724, 0), hair)
-  for (const s of [-1, 1]) { k.rod([-0.05, 0.06, s * 0.09], [0.36, 0.08, s * 0.1], 0.075, { ...cloth, c: '#555' }, 5); k.rod([-0.03, 0.46, s * 0.2], [0.04, 0.2, s * 0.235], 0.047, cloth, 5); k.rod([0.04, 0.2, s * 0.235], [0.25, 0.17, s * 0.13], 0.04, cloth, 5) }
-  return k.build()
-}
-
 // ---------------------------------------------------------------- light
 
 /** What a shiny side sees at night as it drives: shop fronts and signs on both sides, worked out from
@@ -907,7 +897,7 @@ export class Traffic {
   private panes = {} as Record<Kind, THREE.InstancedMesh>
   private wheels = {} as Record<Kind, THREE.InstancedMesh>
   private states = {} as Record<Kind, THREE.InstancedBufferAttribute>
-  private people!: THREE.InstancedMesh
+  private people: THREE.InstancedMesh | null = null
   private riders: { car: Car; at: THREE.Matrix4 }[] = []
   private cards!: THREE.InstancedMesh
   private tint!: THREE.InstancedBufferAttribute
@@ -929,6 +919,10 @@ export class Traffic {
     m.onAfterRender = () => { m.count = n }
   }
 
+  get places() { return this.riders.length }
+  /** Passengers for every seat that is taken. */
+  board(m: THREE.InstancedMesh) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.people = m; this.unmirrored(m); this.root.add(m); this.place(new THREE.Vector3()) }
+
   private rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296 }
 
   constructor() {
@@ -942,7 +936,6 @@ export class Traffic {
       this.root.add(m)
       return m
     }
-    const cloth = ['#1b1d24', '#2c2320', '#22303a', '#3a3630', '#40211f', '#14161a', '#5b564b']
     const coats = ['#a30f14', '#0d5a35']
     for (const kind of KINDS) {
       const { n, axles, r } = SPEC[kind], b = make[kind], geo = b.body.build()
@@ -976,10 +969,6 @@ export class Traffic {
         this.lamps(car)
       }
     }
-    const who = sitter(), n = this.riders.length, st = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), co = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)
-    for (let i = 0; i < n; i++) { col.set(cloth[Math.floor(this.rnd() * cloth.length)]); co.setXYZ(i, col.r, col.g, col.b) }
-    who.setAttribute('aState', st); who.setAttribute('aCoat', co)
-    this.people = instanced(who, paint, n)
     const card = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     this.tint = new THREE.InstancedBufferAttribute(new Float32Array(this.lights.length * 4), 4)
     this.tint.setUsage(THREE.DynamicDrawUsage)
@@ -988,7 +977,7 @@ export class Traffic {
     this.cards = instanced(card, glows(), this.lights.length, 7)
     const dark = sign(128, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.filter = 'blur(6px)'; c.fillStyle = '#000'; c.fillRect(12, 12, w - 24, h - 24) })
     this.shade = instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dark, transparent: true, opacity: 0.88, depthWrite: false }), this.cars.length, 1)
-    this.unmirrored(this.shade); this.unmirrored(this.people)
+    this.unmirrored(this.shade)
     this.begin()
     this.place(new THREE.Vector3())
   }
@@ -1116,7 +1105,7 @@ export class Traffic {
       r.kind = c.kind; r.x = c.x; r.z = z; r.speed = c.v; r.distance = Math.hypot(Math.max(0, Math.abs(dx) - s.long / 2), dz)
       if (c.kind === 'tram' && Math.hypot(dx, dz) < best) { best = Math.hypot(dx, dz); this.tramOut.object = o; this.hasTram = true }
     }
-    for (let i = 0; i < this.riders.length; i++) { const r = this.riders[i]; this.people.setMatrixAt(i, r.car.lane ? N.multiplyMatrices(r.car.object.matrix, r.at) : Z) }
+    if (this.people) { for (let i = 0; i < this.riders.length; i++) { const r = this.riders[i]; this.people.setMatrixAt(i, r.car.lane ? N.multiplyMatrices(r.car.object.matrix, r.at) : Z) } this.people.instanceMatrix.needsUpdate = true }
     for (let i = 0; i < this.lights.length; i++) {
       const l = this.lights[i], c = l.car
       if (!c.lane) { this.cards.setMatrixAt(i, Z); continue }
@@ -1126,7 +1115,7 @@ export class Traffic {
       const k = l.brake ? 0.32 + 0.9 * c.brake : 1
       this.tint.setXYZ(i, l.c.r * k, l.c.g * k, l.c.b * k)
     }
-    this.tint.needsUpdate = this.people.instanceMatrix.needsUpdate = this.cards.instanceMatrix.needsUpdate = this.shade.instanceMatrix.needsUpdate = true
+    this.tint.needsUpdate = this.cards.instanceMatrix.needsUpdate = this.shade.instanceMatrix.needsUpdate = true
     for (const k of KINDS) this.bodies[k].instanceMatrix.needsUpdate = this.panes[k].instanceMatrix.needsUpdate = this.wheels[k].instanceMatrix.needsUpdate = this.states[k].needsUpdate = true
     // nearest first
     this.near.length = count

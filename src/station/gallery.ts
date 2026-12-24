@@ -5,13 +5,15 @@ import { breath } from './night'
 /** A crowd too big to model: every passenger photographed in a few poses and other clothes, once, when a place
  * first needs it. The pictures then stand in the seats, each turned to whoever is looking. They face -z. */
 
-const COLS = 8, WIDE = 1.1, TALL = 2.2
-const ROWS: { man: string; woman: string; act?: [string, string] }[] = [
+const COLS = 8, W = COLS * 160, H = 7 * 320, WIDE = 1.1, TALL = 2.2
+const ROWS: { man: string; woman: string; act?: [string, string]; turn?: number }[] = [
   { man: 'sit', woman: 'fsit' },
   { man: 'idle', woman: 'fidle' },
   { man: 'idle', woman: 'fidle', act: ['excited', 'flaugh'] },
   { man: 'sit2', woman: 'fsit', act: ['think', 'fhair'] },
-  { man: 'idle', woman: 'fidle' }, // seen from behind
+  { man: 'idle', woman: 'fidle', turn: Math.PI }, // seen from behind
+  { man: 'sit', woman: 'fsit', turn: Math.PI / 2 }, // on a bus, from the side
+  { man: 'sit', woman: 'fsit', turn: Math.PI },
 ]
 const BACK = 4
 let sheet: Promise<THREE.Texture> | null = null
@@ -27,7 +29,7 @@ async function shoot(renderer: THREE.WebGLRenderer, crowd: Crowd) {
   for (let r = 0; r < ROWS.length; r++) for (let c = 0; c < COLS; c++) {
     const who = crowd.people[c].twin(r + 1), q = ROWS[r]
     who.move.pos.set((c + 0.5) * WIDE, 0, 0)
-    who.move.heading = ((c * 0.37 + r * 0.61) % 1 - 0.5) * 0.9 + (r === BACK ? Math.PI : 0)
+    who.move.heading = ((c * 0.37 + r * 0.61) % 1 - 0.5) * (r > BACK ? 0.3 : 0.9) + (q.turn ?? 0)
     who.move.rest(who.woman ? q.woman : q.man)
     who.move.animate(0.5)
     if (q.act) { who.move.gesture(q.act[who.woman ? 1 : 0]); for (let i = 0; i < 4; i++) who.move.animate(0.3 + c * 0.05) }
@@ -38,20 +40,46 @@ async function shoot(renderer: THREE.WebGLRenderer, crowd: Crowd) {
     who.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) bones.push(o.skeleton) })
     if (c % 2) await breath()
   }
-  const rt = new THREE.WebGLRenderTarget(COLS * 160, ROWS.length * 320, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 })
+  // drawn with smooth edges, then copied to a picture a quarter of the size in memory: square roots, so that dark clothes keep their folds
+  const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }), out = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 })
+  const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { map: { value: rt.texture } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'uniform sampler2D map; varying vec2 u; void main() { vec4 a = texture2D( map, u ); gl_FragColor = vec4( sqrt( clamp( a.rgb * 0.5, 0.0, 1.0 ) ), a.a ); }' }))
+  copy.frustumCulled = false
   await renderer.compileAsync(scene, eye)
   const was = renderer.getRenderTarget(), auto = renderer.autoClear, back = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha()
   renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.setRenderTarget(rt); renderer.render(scene, eye)
+  renderer.setRenderTarget(out); renderer.render(copy, eye)
   renderer.setRenderTarget(was); renderer.autoClear = auto; renderer.setClearColor(back, a)
+  rt.dispose(); copy.geometry.dispose(); copy.material.dispose()
   for (const m of mats) m.dispose()
   for (const b of new Set(bones)) b.dispose()
-  return rt.texture
+  return out.texture
+}
+const pictures = (renderer: THREE.WebGLRenderer, crowd: Crowd) => sheet ??= shoot(renderer, crowd).catch((err) => { sheet = null; throw err })
+const READ = 'uniform sampler2D map; vec3 seen( vec4 a ) { return a.rgb * a.rgb * 2.0 / a.a; }'
+
+/** People on seats that move: one for each instance, facing its +x, with the seat at its origin. */
+export async function riders(renderer: THREE.WebGLRenderer, crowd: Crowd, n: number) {
+  const map = await pictures(renderer, crowd), g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), who = new Float32Array(n * 2)
+  for (let i = 0; i < n; i++) who.set([(i * 5 + (i >> 3) * 3) % COLS, (i * 0.618) % 1], i * 2)
+  g.setAttribute('who', new THREE.InstancedBufferAttribute(who, 2))
+  return new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
+    uniforms: { map: { value: map } },
+    vertexShader: `attribute vec2 who; varying vec2 q; varying float k;
+      void main() {
+        vec3 o = instanceMatrix[ 3 ].xyz, x = instanceMatrix[ 0 ].xyz; float size = length( x ); vec2 f = normalize( x.xz + 1e-6 ), d = normalize( cameraPosition.xz - o.xz );
+        float to = dot( f, d ), side = f.x * d.y - f.y * d.x, flip = 1.0, row = to > 0.62 ? ( who.y < 0.5 ? 0.0 : 3.0 ) : to < -0.62 ? 6.0 : 5.0; if ( row == 5.0 && side < 0.0 ) flip = -1.0;
+        vec3 w = o + size * ( vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} + vec3( 0.0, position.y * ${TALL} - 0.47, 0.0 ) );
+        q = vec2( who.x + 0.5 + position.x * 0.97 * flip, row + position.y * 0.985 ) / vec2( ${COLS}.0, ${ROWS.length}.0 ); k = 0.26 + 0.12 * who.y;
+        gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
+      }`,
+    fragmentShader: `${READ} varying vec2 q; varying float k; void main() { vec4 a = texture2D( map, q ); if ( a.a < 0.42 ) discard; gl_FragColor = vec4( seen( a ) * k * vec3( 1.0, 0.92, 0.80 ), 1.0 ); }`,
+  }), n)
 }
 
 /** Seats: where each one is (their feet, or the floor under the chair), whether they sit, and how much
  * light falls there. Whoever is `front` is only ever seen from the front, such as a shopkeeper. */
 export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats: { x: number; y: number; z: number; sit: boolean; light: number; front?: boolean }[], box: Record<string, THREE.IUniform>, air: string) {
-  const map = await (sheet ??= shoot(renderer, crowd).catch((err) => { sheet = null; throw err }))
+  const map = await pictures(renderer, crowd)
   const at = new Float32Array(seats.length * 4), who = new Float32Array(seats.length * 4)
   let s = 11
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647
@@ -75,8 +103,8 @@ export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats
         q = ( vec2( who.x + 0.5 + position.x * ( who.z < 0.5 ? 0.97 : -0.97 ), row + position.y * 0.985 ) ) / vec2( ${COLS}.0, ${ROWS.length}.0 ); k = who.w;
         gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
       }`,
-    fragmentShader: `uniform sampler2D map; varying vec2 q; varying vec3 w; varying float k; ${air}
-      void main() { vec4 a = texture2D( map, q ); if ( a.a < 0.42 ) discard; gl_FragColor = vec4( air( a.rgb / a.a * k, w ), 1.0 ); }`,
+    fragmentShader: `${READ} varying vec2 q; varying vec3 w; varying float k; ${air}
+      void main() { vec4 a = texture2D( map, q ); if ( a.a < 0.42 ) discard; gl_FragColor = vec4( air( seen( a ) * k, w ), 1.0 ); }`,
   }))
   m.frustumCulled = false
   return m
