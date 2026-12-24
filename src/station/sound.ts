@@ -532,6 +532,14 @@ export function horn() {
   if (!on || !ctx) return
   for (const [f, v] of [[138, 0.05], [174, 0.035]]) tone(f, 0, 2.2, v, 'sawtooth')
 }
+/** The car against a kerb, or another car. */
+export function bump(hard: number) {
+  if (!on || !ctx) return
+  const t = ctx.currentTime, n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain()
+  f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(80, t + 0.18)
+  g.gain.setValueAtTime(0.5 * hard, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28)
+  n.connect(f).connect(g).connect(out); n.start(); n.stop(t + 0.3)
+}
 /** A rubber stamp coming down on a ticket. */
 export function thunk() {
   if (!on || !ctx) return

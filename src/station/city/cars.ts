@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { TAXI_AXLES, BUS_AXLES, MINI_AXLES, Traffic, wheelOf, words, type Kind } from '../traffic'
 import { DAYLIGHT, NOISE, sky } from './light'
+import type { Drive } from './drive'
 
 /** Traffic on the real lanes of the harbour front, traced from the road's own arrows. It keeps left. */
 
@@ -20,7 +21,7 @@ const LANES: { p: Pt[]; stop: number[]; w: [K, number][] }[] = [
 const SPEC: Record<K, { n: number; long: number; v: number; acc: number; axles: number[]; r: number; track: number; w: number; lamp: [number, number]; tail: [number, number] }> = {
   bus: { n: 9, long: 12.1, v: 9.5, acc: 0.9, axles: BUS_AXLES, r: 0.48, track: 1.08, w: 0.3, lamp: [0.93, 0.85], tail: [1.0, 1.43] },
   minibus: { n: 6, long: 7.1, v: 11, acc: 1.3, axles: MINI_AXLES, r: 0.38, track: 0.88, w: 0.22, lamp: [0.78, 0.885], tail: [0.88, 1.02] },
-  taxi: { n: 17, long: 4.75, v: 12, acc: 1.7, axles: TAXI_AXLES, r: 0.31, track: 0.725, w: 0.19, lamp: [0.57, 0.69], tail: [0.62, 0.77] },
+  taxi: { n: 18, long: 4.75, v: 12, acc: 1.7, axles: TAXI_AXLES, r: 0.31, track: 0.725, w: 0.19, lamp: [0.57, 0.69], tail: [0.62, 0.77] },
 }
 
 const VERT = `attribute vec3 color; attribute vec3 surf; attribute vec2 flag; attribute vec4 inn; attribute vec3 aCoat; attribute vec2 aCar; varying vec3 w, n, c; varying vec3 s; varying vec4 room; varying vec2 u; varying float lampy;
@@ -75,10 +76,15 @@ export class Cars {
   /** true while people may cross */
   walk = false
   /** where the cars are, for whoever steps into the road */
-  near: { x: number; z: number; v: number; kind: K }[] = []
+  near: { x: number; z: number; v: number; kind: K; long: number; ax: number; az: number; mine: boolean }[] = []
+  /** is this spot inside something on wheels? `own` leaves out the one being driven */
+  inside(x: number, z: number, own: boolean) {
+    return this.near.some((c) => { if (own && c.mine) return false; const u = x - c.x, w = z - c.z; return Math.abs(u * c.ax + w * c.az) < c.long / 2 + 0.5 && Math.abs(w * c.ax - u * c.az) < SPEC[c.kind].track + 0.5 })
+  }
 
-  static async make(level: (x: number, z: number) => number) {
-    const c = new Cars(), models = await Traffic.models(['bus', 'minibus', 'taxi']), map = words()
+  mine!: Drive
+  static async make(level: (x: number, z: number) => number, mine: Drive) {
+    const c = new Cars(); c.mine = mine; const models = await Traffic.models(['bus', 'minibus', 'taxi']), map = words()
     c.paths = LANES.map((l) => new Path(l.p, level, l.stop))
     const paint = new THREE.ShaderMaterial({ uniforms: { ...sky, map: { value: map } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide })
     const pane = new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: 'varying vec3 w, n; void main() { mat4 M = modelMatrix * instanceMatrix; w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: GLASS, transparent: true, depthWrite: false })
@@ -91,11 +97,12 @@ export class Cars {
       c.body[kind] = add(g, paint, n); c.glass[kind] = add(models[kind].glass.build(), pane, n); c.glass[kind].renderOrder = 6
       const wg = wheelOf(kind, r, w), m = n * axles.length * 2; wg.setAttribute('aCoat', new THREE.InstancedBufferAttribute(new Float32Array(m * 3), 3)); wg.setAttribute('aCar', new THREE.InstancedBufferAttribute(new Float32Array(m * 2), 2)); c.wheels[kind] = add(wg, paint, m)
     }
-    const left: Record<K, number> = { bus: SPEC.bus.n, minibus: SPEC.minibus.n, taxi: SPEC.taxi.n }
+    const left: Record<K, number> = { bus: SPEC.bus.n, minibus: SPEC.minibus.n, taxi: SPEC.taxi.n - 1 }
     // share them out along the lanes, some way apart
-    const order: K[] = []; for (let k = 0; order.length < SPEC.bus.n + SPEC.minibus.n + SPEC.taxi.n; k++) for (const q of ['taxi', 'taxi', 'bus', 'taxi', 'minibus'] as K[]) if (left[q] > 0) { left[q]--; order.push(q) }
+    const order: K[] = []; for (let k = 0; order.length < SPEC.bus.n + SPEC.minibus.n + SPEC.taxi.n - 1; k++) for (const q of ['taxi', 'taxi', 'bus', 'taxi', 'minibus'] as K[]) if (left[q] > 0) { left[q]--; order.push(q) }
     const count: Record<K, number> = { bus: 0, minibus: 0, taxi: 0 }
     order.forEach((kind, j) => { const lane = j % LANES.length, row = Math.floor(j / LANES.length), n = Math.ceil(order.length / LANES.length); c.cars.push({ kind, i: count[kind]++, lane, s: ((row + 0.35 + 0.4 * ((j * 0.618) % 1)) / n) * c.paths[lane].long, v: 8, brake: 0 }) })
+    c.cars.push({ kind: 'taxi', i: SPEC.taxi.n - 1, lane: -1, s: 0, v: 0, brake: 0 }) // the one to drive
     const lit = (n: number, flat: boolean) => {
       const g = new THREE.PlaneGeometry(1, 1); if (flat) g.rotateX(-Math.PI / 2)
       const m = new THREE.ShaderMaterial({ uniforms: { uDusk: sky.uDusk }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fragmentShader: GLOW, vertexShader: flat
@@ -121,16 +128,24 @@ export class Cars {
   step(dt: number, man: THREE.Vector3 | null) {
     this.clock = (this.clock + dt) % 44
     this.walk = this.clock > 28 && this.clock < 41
-    const red = this.clock > 25, { P, Q, M, N, X, Y, Z } = this
+    const red = this.clock > 25, { P, Q, M, X, Y, Z } = this
     this.near.length = 0
+    const me = this.mine, about = man ? [{ x: man.x, z: man.z, r: 2.1 }] : []; about.push({ x: me.x, z: me.z, r: 2.7 })
     this.cars.forEach((c, j) => {
-      const sp = SPEC[c.kind], path = this.paths[c.lane], nose = c.s + sp.long / 2
+      const sp = SPEC[c.kind]
+      if (c.lane < 0) {
+        const k = Math.cos(me.a), s = Math.sin(me.a); c.s = me.rolled; c.v = me.speed; c.brake = me.driven ? me.brake : 0
+        X.set(k, me.pitch, -s).normalize(); Z.set(s, -me.roll, k); Y.crossVectors(Z, X).normalize(); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z).setPosition(me.x, me.y + 0.02, me.z)
+        this.near.push({ x: me.x, z: me.z, v: Math.abs(me.speed), kind: 'taxi', long: sp.long, ax: k, az: -s, mine: true })
+        this.show(c, j, M, me.steer); return
+      }
+      const path = this.paths[c.lane], nose = c.s + sp.long / 2
       let gap = 1e9
       for (const o of this.cars) if (o !== c && o.lane === c.lane && o.s > c.s) gap = Math.min(gap, o.s - SPEC[o.kind].long / 2 - nose - 2.2)
       // two lanes that run into one: mind whoever is just ahead on the other
       if (c.lane === 4 || c.lane === 2) { const o = this.cars.filter((q) => q.lane === (c.lane === 4 ? 2 : 4)); path.at(nose + 5, P); for (const q of o) { this.paths[q.lane].at(q.s, Q); const d = Math.hypot(Q.x - P.x, Q.z - P.z); if (d < SPEC[q.kind].long * 0.62 && (c.lane === 4 || q.v > 0.5 && this.ahead(c, Q))) gap = Math.min(gap, 0.5) } }
       if (red) for (const s of path.stops) if (s > nose - 1) gap = Math.min(gap, s - nose)
-      if (man) for (let k = 1; k < 5; k++) { path.at(nose + k * 2.2, P); if (Math.hypot(P.x - man.x, P.z - man.z) < 2.1) { gap = Math.min(gap, (k - 1) * 2.2 - 0.6); break } }
+      for (let k = 1; k < 5; k++) { path.at(nose + k * 2.2, P); if (about.some((q) => Math.hypot(P.x - q.x, P.z - q.z) < q.r)) { gap = Math.min(gap, (k - 1) * 2.2 - 0.6); break } }
       const want = gap > 60 ? sp.v : Math.min(sp.v, Math.sqrt(Math.max(0, gap) * 2 * 2.1)), a = THREE.MathUtils.clamp((want - c.v) * 2, -6, sp.acc)
       c.v = Math.max(0, c.v + a * dt); c.s += c.v * dt; c.brake += ((a < -0.4 || c.v < 0.3 ? 1 : 0) - c.brake) * Math.min(1, dt * 9)
       if (c.s > path.long - 2) { let first = 1e9; for (const o of this.cars) if (o !== c && o.lane === c.lane) first = Math.min(first, o.s); c.s = first > 20 ? 1 : path.long - 2; if (c.s > 2) c.v = 0 }
@@ -138,16 +153,21 @@ export class Cars {
       X.subVectors(P, Q).normalize(); Z.crossVectors(X, Y.set(0, 1, 0)).normalize(); Y.crossVectors(Z, X)
       const mid = P.add(Q).multiplyScalar(0.5); mid.y += 0.02
       M.makeBasis(X, Y, Z).setPosition(mid)
-      this.near.push({ x: mid.x, z: mid.z, v: c.v, kind: c.kind })
+      this.near.push({ x: mid.x, z: mid.z, v: c.v, kind: c.kind, long: sp.long, ax: X.x, az: X.z, mine: false })
+      this.show(c, j, M, 0)
+    })
+    for (const k of ['bus', 'minibus', 'taxi'] as K[]) { this.body[k].instanceMatrix.needsUpdate = this.glass[k].instanceMatrix.needsUpdate = this.wheels[k].instanceMatrix.needsUpdate = this.flags[k].needsUpdate = true }
+    this.shade.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = this.pool.instanceMatrix.needsUpdate = true
+  }
+  /** Everything that belongs to one car, put where the car is. */
+  private show(c: Car, j: number, M: THREE.Matrix4, steer: number) {
+    const sp = SPEC[c.kind], N = this.N
       this.body[c.kind].setMatrixAt(c.i, M); this.glass[c.kind].setMatrixAt(c.i, M); this.flags[c.kind].setY(c.i, 0.35 + 1.2 * c.brake)
-      sp.axles.forEach((x, k) => [-1, 1].forEach((side, q) => { N.makeRotationZ(-c.s / sp.r); if (side < 0) N.premultiply(new THREE.Matrix4().makeRotationY(Math.PI)); N.setPosition(x, sp.r, side * sp.track); this.wheels[c.kind].setMatrixAt((c.i * sp.axles.length + k) * 2 + q, N.premultiply(M)) }))
+      sp.axles.forEach((x, k) => [-1, 1].forEach((side, q) => { N.makeRotationZ(-c.s / sp.r); if (side < 0) N.premultiply(new THREE.Matrix4().makeRotationY(Math.PI)); if (steer && !k) N.premultiply(new THREE.Matrix4().makeRotationY(steer)); N.setPosition(x, sp.r, side * sp.track); this.wheels[c.kind].setMatrixAt((c.i * sp.axles.length + k) * 2 + q, N.premultiply(M)) }))
       const h = sp.long / 2
       for (let k = 0; k < 4; k++) { const f = k < 2, s = k % 2 ? 1 : -1, l = f ? sp.lamp : sp.tail, z = f ? 1.5 : 0.7 + 0.5 * c.brake; N.makeScale(f ? z : -z, z, z).setPosition(f ? h : -h, l[1], s * l[0]); this.glow.setMatrixAt(j * 4 + k, N.premultiply(M)) }
       N.makeScale(sp.long * 1.12, 1, sp.track * 2 + 1.1).setPosition(0, 0.035, 0); this.shade.setMatrixAt(j, N.premultiply(M))
       N.makeScale(11, 1, 5).setPosition(h + 4.4, 0.05, 0); this.pool.setMatrixAt(j * 2, N.premultiply(M)); N.makeScale(4, 1, 3.4).setPosition(-h - 1, 0.06, 0); this.pool.setMatrixAt(j * 2 + 1, N.premultiply(M))
-    })
-    for (const k of ['bus', 'minibus', 'taxi'] as K[]) { this.body[k].instanceMatrix.needsUpdate = this.glass[k].instanceMatrix.needsUpdate = this.wheels[k].instanceMatrix.needsUpdate = this.flags[k].needsUpdate = true }
-    this.shade.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = this.pool.instanceMatrix.needsUpdate = true
   }
   private ahead(c: Car, q: THREE.Vector3) { const a = new THREE.Vector3(), b = new THREE.Vector3(); this.paths[c.lane].at(c.s, a); this.paths[c.lane].at(c.s + 1, b); return (q.x - a.x) * (b.x - a.x) + (q.z - a.z) * (b.z - a.z) > 0 }
 }
