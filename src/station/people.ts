@@ -44,6 +44,29 @@ export function shade(w: number, d: number) {
   return m
 }
 
+const SOLE = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2)
+/** The shadow somebody stands in: faint under the body, dark where a sole touches, gone where a foot is lifted. */
+function footing(who: Person) {
+  const u = { l: { value: new THREE.Vector3() }, r: { value: new THREE.Vector3() }, clear: who.clear }
+  const m = new THREE.Mesh(SOLE, new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+    vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: `uniform vec3 l, r; uniform float clear; varying vec2 p;
+      float sole( vec3 f ) { vec2 d = ( p - f.xz - vec2( 0.0, 0.055 ) ) / vec2( 0.105, 0.19 ); return 0.85 * exp( -dot( d, d ) * 0.9 ) * ( 1.0 - smoothstep( 0.13, 0.30, f.y ) ); }
+      void main() { vec2 b = p - 0.5 * ( l.xz + r.xz ); gl_FragColor = vec4( 0.0, 0.0, 0.0, ( 1.0 - ( 1.0 - 0.66 * exp( -dot( b, b ) / 0.15 ) ) * ( 1.0 - sole( l ) ) * ( 1.0 - sole( r ) ) ) * clear * smoothstep( 0.74, 0.5, length( p ) ) ); }`,
+  }))
+  const at = (['L', 'R'] as const).map((s) => who.body.getObjectByName(`Bip01_${s}_Foot`)!), back = new THREE.Matrix4()
+  m.onBeforeRender = () => {
+    back.copy(who.root.matrixWorld).invert()
+    u.l.value.setFromMatrixPosition(at[0].matrixWorld).applyMatrix4(back); u.r.value.setFromMatrixPosition(at[1].matrixWorld).applyMatrix4(back)
+    m.material.uniformsNeedUpdate = true
+  }
+  m.position.y = 0.008
+  m.renderOrder = 2
+  m.frustumCulled = false
+  return m
+}
+
 const DYES: [number, number, number, number][] = [[1, 1, 1, 0], [0.62, 0.8, 1, 2.2], [1, 0.74, 0.56, -1.9], [0.62, 0.86, 0.7, 0.9]]
 /** how many of each passenger are about already */
 const copies = new Map<number, number>()
@@ -365,7 +388,7 @@ export class Walker extends Person {
 
   async ready() {
     await this.load('man', 1.75)
-    this.root.add(shade(1.05, 1.05))
+    this.root.add(footing(this))
     this.move.quick = 9
     this.move.onStep = () => this.onStep?.()
     return this
@@ -598,7 +621,7 @@ export class Crowd {
       p.move.rest(c.rest, c.arms)
       if (c.rest.includes('sit') || c.rest === 'fidget') p.body.position.y = 0
       if (c.arms || c.rest === 'ftext') p.phone()
-      p.root.add(shade(0.9, 0.9))
+      p.root.add(footing(p))
       p.move.animate(0.5)
       e.train.add(p.root)
       this.people[i] = p
@@ -638,7 +661,7 @@ export class Passers {
       const nth = copies.get(q.who) ?? 0
       copies.set(q.who, nth + 1)
       const who = crowd.people[q.who].twin(q.friend || q.who > 7 ? 0 : nth) // friends keep their own clothes
-      who.root.add(shade(0.95, 0.95))
+      who.root.add(footing(who))
       this.root.add(who.root)
       this.mats.push(...who.mats)
       if (q.rain) this.mats.push(...who.shelter(q.rain))
