@@ -65,6 +65,8 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop, inside }: { s: 
 export const HELENE = 1.73
 /** Driving with two thumbs; only shown where there is no keyboard. */
 export function Pad({ press, air }: { press: (key: string, on: boolean) => void; air?: boolean }) {
+  // the buttons may go away under a thumb that is still down
+  useEffect(() => () => { for (const k of ['a', 'd', 'w', 's', 'hand', 'shift']) press(k, false) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const hold = (key: string) => ({
     onPointerDown: (ev: React.PointerEvent) => { ev.preventDefault(); ev.currentTarget.setPointerCapture(ev.pointerId); press(key, true) },
     onPointerUp: () => press(key, false), onPointerCancel: () => press(key, false), onContextMenu: (ev: React.MouseEvent) => ev.preventDefault(),
@@ -119,9 +121,11 @@ export function Splats({ size, count, onSize, onDone }: { size: number; count: n
 /** Two findings side by side: the visitor judges them first, then sees what a person and ScholarLens said. */
 export function Papers({ onDone }: { onDone: () => void }) {
   const [n, setN] = useState(0), [mine, setMine] = useState<Verdict | ''>(''), p = PAIRS[n]
+  const head = useRef<HTMLHeadingElement>(null), moved = useRef(false)
+  useEffect(() => { if (moved.current) head.current?.focus({ preventScroll: true }) }, [n])
   return (
     <section className="st-shop st-papers" aria-label="Two findings to compare" key={n}>
-      <h2>Do these two findings disagree?</h2>
+      <h2 ref={head} tabIndex={-1}>Do these two findings disagree?</h2>
       <blockquote>{p.a}.</blockquote>
       <blockquote>{p.b}.</blockquote>
       {!mine ? <p className="pick">{(Object.keys(VERDICT) as Verdict[]).map((v) => <button key={v} onClick={() => setMine(v)}>{VERDICT[v]}</button>)}</p> : (
@@ -131,7 +135,7 @@ export function Papers({ onDone }: { onDone: () => void }) {
         </div>
       )}
       <p className="note">Pair {n + 1} of {PAIRS.length} from its test set. In this recorded run it got {RUN.right} of {RUN.of} right, on pairs also used to tune it.</p>
-      <p className="go">{mine && <button autoFocus onClick={() => { setMine(''); setN((n + 1) % PAIRS.length) }}>Next pair</button>}<button onClick={onDone}>Back to the street</button></p>
+      <p className="go">{mine && <button autoFocus onClick={() => { moved.current = true; setMine(''); setN((n + 1) % PAIRS.length) }}>Next pair</button>}<button onClick={onDone}>Back to the street</button></p>
     </section>
   )
 }
