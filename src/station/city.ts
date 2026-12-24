@@ -180,6 +180,8 @@ export class City {
     }
     return g
   }
+  /** done when the island stands across the water */
+  across: Promise<void> = Promise.resolve()
   async build() {
     await this.maps()
     const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
@@ -191,9 +193,10 @@ export class City {
     this.shows.build((x, z) => this.near(x, z))
     this.cars = await Cars.make((x, z) => this.level(x, z))
     this.root.add(this.isle.root, this.north.root, this.cars.root, this.boats.root)
-    const all = [this.blocks, this.isle, this.north]
-    await Promise.all(all.map((b) => b.open()))
-    await Promise.all(all.map((b) => b.outline()))
+    // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
+    const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
+    await Promise.all([near, north].map((b) => b.then((q) => q.outline())))
+    this.across = this.isle.open().then(() => this.isle.outline())
   }
   /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
   hour = 0.45

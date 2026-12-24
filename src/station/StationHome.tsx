@@ -487,6 +487,7 @@ export default function StationHome() {
       const { e, man } = w
       to('moving'); e.pose({ p: [-470, 74, 420], t: [-120, 34, 60], fov: 52 }); sound.harbour(true); sound.horn()
       await e.go({ p: [-292, 26, 268], t: [-150, 17, 90], fov: 54 }, 5)
+      await Promise.race([w.far.city.across, wait(6)])
       await e.go(() => man.shot(), 3.2)
       if (stageNow.current !== 'moving') return
       e.pose(() => man.shot()); to(where)
