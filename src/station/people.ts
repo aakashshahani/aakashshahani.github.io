@@ -173,6 +173,12 @@ export class Person {
           .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
           reflectedLight.indirectSpecular *= seen * seen * mix( 1.0, mix( 0.25, 0.42, gel ), hair );
+          if ( hair * gel > 0.01 ) { // a lamp close by draws every strand: black hair takes little of its colour, and strands finer than a dot run together
+            float thin = 1.0 - smoothstep( 0.05, 0.35, length( fwidth( normal ) ) );
+            vec3 grey = vec3( 0.3, 0.59, 0.11 );
+            reflectedLight.directSpecular = mix( reflectedLight.directSpecular, mix( vec3( dot( reflectedLight.directSpecular, grey ) ), reflectedLight.directSpecular, 0.35 ) * mix( 0.22, 0.5, thin ), hair );
+            reflectedLight.directDiffuse *= mix( 1.0, 0.45, hair );
+          }
           if ( cloth < 0.5 && head < 0.5 && tone < 0.12 ) { // black leather and denim: warm lamps shine on them without turning them brown
             const vec3 Y = vec3( 0.3, 0.59, 0.11 );
             reflectedLight.indirectSpecular = 0.74 * mix( vec3( dot( reflectedLight.indirectSpecular, Y ) ), reflectedLight.indirectSpecular, 0.38 );
