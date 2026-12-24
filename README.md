@@ -4,7 +4,8 @@
 
 My portfolio, live at [aakashshahani.github.io](https://aakashshahani.github.io): a night out in Hong
 Kong that runs in the browser. You walk from the harbour into the real waterfront, where the projects play on
-the walls and each has something to do: flood the streets, drive a taxi, watch a hand of poker. Or go down into
+the walls and each has something to do: flood the streets, drive a taxi, watch a hand of poker. Take the
+helicopter from the hotel's roof across the harbour, where every project has its name on a building. Or go down into
 the subway and take the train from project to project. The street, the night market, the tea café, the
 ferry, the races, the Peak, the basketball court and the Big Buddha are all there to walk around.
 
@@ -12,7 +13,7 @@ ferry, the races, the Peak, the basketball court and the Big Buddha are all ther
 
 - **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) goes through all of it in under two
   minutes, and "Resume and contact" is on every screen.
-- **Keys:** W A S D or the arrows to walk or drive, drag to look around (all the way round him, if you like), Esc for the map.
+- **Keys:** W A S D or the arrows to walk, drive or fly (Space climbs, Shift comes down), drag to look around (all the way round him, if you like), Esc for the map.
 - **Postcards:** "Take a photo" on the ferry, at the Peak and at the Buddha makes one to keep.
 
 Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier version, a globe, is still at
@@ -37,7 +38,7 @@ Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier v
   the Lands Department, Government of the Hong Kong Special Administrative Region, downloaded from the
   [CSDI Portal](https://portal.csdi.gov.hk). The Government of the Hong Kong SAR owns the intellectual property
   rights in that data. `station/city/` holds the scripts that repack it for the browser; the shops, railings,
-  lights, traffic and people are added by this site.
+  lights, traffic, the crowd and the helicopter are added by this site.
 - The people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars (MIT licence),
   reworked in `station/people.py`.
 - The voices are made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both
