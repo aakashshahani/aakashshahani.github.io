@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Blocks } from './blocks'
+import { HOLE } from './gate'
 import { DAYLIGHT, FIELD, NOISE, sky } from './light'
 
 /** The ground of the harbour front: the scan's own colours, laid on a clean sheet that follows the real heights.
@@ -17,6 +18,7 @@ const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet
   void main() {
     vec4 k = ( texture2D( uMask, ( w.xz - vec2( ${MASK.x}.0, ${MASK.z}.0 ) ) / vec2( ${MASK.w}.0, ${MASK.d}.0 ) ) * 255.0 - 128.0 ) / 127.0 * 4.0; // metres inside road, land, grass
     if ( k.g < 0.0 ) discard;
+    ${HOLE}
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 a = pow( texture2D( map, u ).rgb, vec3( 1.0 ) ); float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) );
     float road = smoothstep( -0.05, 0.05, k.r ), grass = smoothstep( 0.0, 0.3, k.b ) * ( 1.0 - road ), near = 1.0 - smoothstep( 6.0, 38.0, dist );
     vec2 e = vec2( 1.0, 0.0 ); vec2 G = ( w.xz - vec2( ${FIELD.x}.0, ${FIELD.z}.0 ) ) / vec2( ${FIELD.w}.0, ${FIELD.d}.0 ); vec2 px = 1.0 / vec2( ${FIELD.w}.0, ${FIELD.d}.0 );

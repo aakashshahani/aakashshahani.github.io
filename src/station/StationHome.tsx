@@ -850,6 +850,7 @@ export default function StationHome() {
       if (s === 'ferry' && far.across >= 1) void travel('night')
       if (s === 'night') { const x = far.night.exit; if (Math.hypot(man.pos.x - x.x, man.pos.z - x.z) < 0.7) void below.current(); else if (man.pos.x > 25.2) void travel('market') }
       if (s === 'market' && man.pos.x < far.market.exit.x) void travel('night')
+      if (s === 'city' && !man.carried) { const way = far.city.way; if (way === 'station') void below.current(); else if (way === 'ferry') void travel('ferry') }
       const high = s === 'dawn' && far.dawn.top
       if (high !== wasTop) { wasTop = high; setOnTop(high) }
       if (s === 'court') {

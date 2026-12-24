@@ -6,6 +6,7 @@ import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { Cars } from './city/cars'
 import { Drive } from './city/drive'
 import { Truck } from './city/splat'
+import { GANGWAY, gates, inStairs, PIER, STAIRS, sunk } from './city/gate'
 import { CardTable, TABLE } from './city/table'
 import { hang, type Hook } from './city/neon'
 import { Boats } from './city/boats'
@@ -114,7 +115,7 @@ export class City {
     this.north = new Blocks(e.renderer, '/city/north', true)
     this.floor = new Pavement(this.blocks, '/city')
     shine.uMirror = e.mirrorTex
-    this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z), out: (x, z) => this.inside(x, z), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z) }
+    this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z), out: (x, z) => this.inside(x, z), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z), under: (cx, cz, x, z) => (inStairs(x, z) ? this.level(cx, cz) + 1.35 : 0.35) }
     this.root.add(this.round, this.sun, this.lamp)
   }
   private at(x: number, z: number) {
@@ -122,12 +123,28 @@ export class City {
     return i < 0 || j < 0 || i >= N || j >= M ? 0x8000 : this.walk[j * N + i]
   }
   /** The ground's height, smooth between dots. */
-  level(x: number, z: number) {
+  level(x: number, z: number): number {
+    if (inStairs(x, z)) return this.level(STAIRS.x, STAIRS.z + 0.6) - sunk(z)
     const u = (x - FIELD.x) * 2 - 0.5, v = (z - FIELD.z) * 2 - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j
     const h = (a: number, b: number) => (this.at(FIELD.x + (a + 0.5) / 2, FIELD.z + (b + 0.5) / 2) & 0x7fff) / 200 - 5
     const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1), here = h(Math.floor(u + 0.5), Math.floor(v + 0.5))
     // across a wall's foot the four dots do not belong to one floor
     return Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.7 ? here : (a * (1 - f) + b * f) * (1 - g) + (c * (1 - f) + d * f) * g
+  }
+  /** Which way on he has walked into: the station's stairs or the ferry's gangway. */
+  get way() {
+    const p = this.who; if (!p) return ''
+    return inStairs(p.x, p.z) && p.z < STAIRS.z - STAIRS.run * 0.56 ? 'station' : Math.hypot(p.x - GANGWAY.x, p.z - GANGWAY.z) < 1.9 ? 'ferry' : ''
+  }
+  private set(x: number, z: number, shut: boolean, y?: number) { const i = Math.floor((z - FIELD.z) * 2) * N + Math.floor((x - FIELD.x) * 2), h = y === undefined ? this.walk[i] & 0x7fff : Math.round((y + 5) * 200); this.walk[i] = h | (shut ? 0x8000 : 0) }
+  /** Walls round the station's stairs, posts by the ferry, and a clear way down from the deck to the square. */
+  private ways() {
+    const { x, z, half, run } = STAIRS
+    for (let b = z - run - 0.5; b < z + 0.4; b += 0.25) for (let a = -half - 0.75; a <= half + 0.75; a += 0.25) this.set(x + a, b, Math.abs(a) > half - 0.2 || b < z - run + 0.2)
+    for (const d of [-1.9, 1.9]) this.set(PIER.x + d * Math.cos(PIER.turn), PIER.z - d * Math.sin(PIER.turn), true)
+    // the steps up to the deck came out of the scan full of railings
+    const up = [[115.2, 4.15], [117.2, 4.3], [121.3, 6.4], [123, 6.5], [127.5, 9.1], [129.5, 9.1]]
+    for (let b = 115.25; b < 129.5; b += 0.25) { const j = up.findIndex((q) => q[0] > b), [a0, h0] = up[j - 1], [a1, h1] = up[j]; for (let a = -0.6; a <= 0.6; a += 0.25) this.set(-201.2 + (b - 117) * 0.236 + a, b, false, h0 + ((h1 - h0) * (b - a0)) / (a1 - a0)) }
   }
   /** where a car fits: the road and a strip of the pavement, as far north as the streets are built */
   road(x: number, z: number) {
@@ -258,6 +275,7 @@ export class City {
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi)
     this.root.add(hang(this.hooks()))
     this.truck = new Truck(unzip, this.e.floor); this.truck.root.position.set(116, this.level(116, 68), 68); this.truck.root.rotation.y = 0.5; this.truck.root.updateMatrixWorld(); this.root.add(this.truck.root)
+    this.root.add(gates((x, z) => this.level(x, z))); this.ways()
     // nobody walks through it
     for (let a = -3.6; a <= 3.6; a += 0.25) for (let b = -1.4; b <= 1.4; b += 0.25) { const c = Math.cos(0.5), s = Math.sin(0.5), i = Math.floor((116 + a * c + b * s - FIELD.x) * 2), j = Math.floor((68 - a * s + b * c - FIELD.z) * 2); this.walk[j * N + i] |= 0x8000 }
     this.table = new CardTable(this.level(TABLE.x, TABLE.z)); this.root.add(this.table.root)

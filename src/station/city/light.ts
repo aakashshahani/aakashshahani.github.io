@@ -49,7 +49,7 @@ export const DAYLIGHT = `
   // lamps and shop windows near the ground, from a picture of the light in the streets
   vec3 lamps( vec3 p, vec3 n ) {
     vec2 u = ( p.xz + n.xz * 1.6 - AREA.xy ) / AREA.zw; if ( u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ) return vec3( 0.0 ); vec4 l = textureLod( uLamp, u, 0.0 );
-    float h = p.y - l.a * 64.0; return l.rgb * l.rgb * vec3( 0.92, 1.02, 1.30 ) * exp( -max( h - 3.0, 0.0 ) * 0.17 ) * smoothstep( -8.0, -1.0, h ) * smoothstep( 0.12, 0.6, uDusk ) * 3.2;
+    float h = p.y - l.a * 64.0; return l.rgb * l.rgb * vec3( 0.92, 1.02, 1.30 ) * exp( -max( h - 3.0, 0.0 ) * 0.17 ) * smoothstep( -8.0, -1.0, h ) * smoothstep( 0.12, 0.6, uDusk ) * 3.2 * ( 1.0 - 0.78 * max( -n.y, 0.0 ) );
   }
   vec3 light( vec3 p, vec3 n ) {
     float o = open( p, n ); vec3 s = sunlight() * max( dot( n, uSun ), 0.0 ) * sunny( p, n );
