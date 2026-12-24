@@ -23,7 +23,7 @@ import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
 import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
-import { Chatter, SHOT, SOLD, TREAT, type Line } from './chatter'
+import { Chatter, SHOT, SOLD, TREAT, type Line, YELL } from './chatter'
 import { COUNTER, STOPS as STANDS } from './stands'
 import { TOUR, along, type Shot } from './tour'
 import './station.css'
@@ -1070,22 +1070,26 @@ export default function StationHome() {
       e.pose(() => w.man.shot())
       to('harbour')
     }
+    let calmer = 0 // one of them saying it is enough for a while
     const chat = (w: World, dt: number) => {
       const { man } = w, r = w.e.room_, car = r === 'platform' && man.pos.z < -0.3
       if (speaker && (until -= dt) < 0) { speaker = null; setTalk(null) }
       if (speaker && bubble.current) {
-        const v = new THREE.Vector3(speaker.x, (car ? 1.6 : 1.9) + (w.far?.spots[r as Far]?.people.height?.(speaker.x, speaker.z) ?? 0), speaker.z).project(e.camera), el = bubble.current
+        const v = new THREE.Vector3(speaker.x, (car ? 1.6 : 1.9) + ((r === 'city' ? w.far.city.others?.height(speaker) : null) ?? w.far?.spots[r as Far]?.people.height?.(speaker.x, speaker.z) ?? 0), speaker.z).project(e.camera), el = bubble.current
         // no words in the air from somebody out of the picture, or so near the lens that they have faded out of it
         const gone = man.on && Math.hypot(speaker.x - e.camera.position.x, speaker.z - e.camera.position.z) < 1.5
         el.style.visibility = gone || v.z > 1 || Math.abs(v.x) > 1.1 ? 'hidden' : ''
         const half = el.offsetWidth / 2 + 14
         el.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, ((v.x + 1) / 2) * innerWidth)).toFixed(1)}px, ${Math.max(el.offsetHeight + (Math.abs(v.x) > 0.3 ? 76 : 14), ((1 - v.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`
       }
-      if (!man.on) return
+      // from behind the wheel he hears only what people think of his driving
+      const crowd = r === 'city' ? w.far.city.others : null, cross = crowd?.yell
+      if (crowd && cross) { crowd.yell = null; if (!speaker && w.far.city.taxi.driven && performance.now() > calmer) { calmer = performance.now() + 9000; const l = YELL.filter((q) => q.woman === cross.woman); say(l[Math.floor(Math.random() * l.length)], cross) } }
+      if (!man.on || (r === 'city' && w.far.city.riding)) return
       const abroad = w.far?.spots[r as Far]
       const all = abroad ? abroad.people.all : r === 'harbour' ? w.out?.all : r === 'hall' ? w.in_?.all : car ? w.crowd?.people.map((who) => ({ who })) : w.extras?.people.all
       if (!all) return
-      const got = chatter.step(dt, { x: man.pos.x, z: man.pos.z, running: man.speed > 2.2 }, all.map(({ who }) => ({ who, pos: who.move.pos, woman: who.woman })), r !== 'platform' ? r : car ? 'car' : 'stop', w.plat?.station?.id ?? '')
+      const got = chatter.step(dt, { x: man.pos.x, z: man.pos.z, running: man.speed > 2.2 }, [...all.map(({ who }) => ({ who: who as { file: string }, pos: who.move.pos as { x: number; z: number }, woman: who.woman })), ...(crowd?.close(man.pos.x, man.pos.z) ?? [])], r !== 'platform' ? r : car ? 'car' : 'stop', w.plat?.station?.id ?? '', r === 'city' && w.far.city.pour > 0)
       if (!got) return
       say(got.line, got.by.pos)
     }

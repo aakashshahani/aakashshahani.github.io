@@ -13,7 +13,7 @@ const DYES: [number, number, number, number][] = [[1, 1, 1, 0], [0.62, 0.8, 1, 2
 
 export interface Town { free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
 interface Kind { held: THREE.Matrix4[]; bones: THREE.DataTexture; meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; clear: THREE.InstancedBufferAttribute; stride: number; size: number }
-interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; dye: number; to: number; from: number; side: number; shy: number; clear: number; tall: number; trip?: Trip }
+interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; dye: number; to: number; from: number; side: number; shy: number; clear: number; tall: number; trip?: Trip; scare: number; flee: number; file: string; woman: boolean }
 
 /** One pair of steps of this body, as a picture: a row for each moment, three dots for each bone. */
 function steps(p: Person, pace: number) {
@@ -79,6 +79,13 @@ export class Strollers {
   private nodes: [number, number][] = []
   private ways: number[][] = []
   private pool: number[] = []
+  private women: boolean[] = []
+  /** somebody has just jumped out of the way of his taxi; whoever says what they think of that takes it */
+  yell: Stroller | null = null
+  private was = new THREE.Vector3()
+  /** those near enough for him to hear, to be asked for something to say */
+  close(x: number, z: number) { return this.all.filter((w) => w.clear > 0.9 && Math.abs(w.x - x) < 3 && Math.abs(w.z - z) < 3).map((w) => ({ who: w, pos: w, woman: w.woman })) }
+  height(w: { x: number; z: number }) { return this.all.includes(w as Stroller) ? (w as Stroller).y : null }
   private town: Town
   private shadow: THREE.InstancedMesh
   private seed = 5
@@ -89,7 +96,7 @@ export class Strollers {
   /** a little at a time, so that the picture goes on moving meanwhile */
   static async make(crowd: Crowd, town: Town, count: number, box: [number, number, number, number], rest: () => Promise<unknown>) {
     const s = new Strollers(town, count)
-    for (let i = 0; i < 8; i++) { s.kinds.push(s.kind(crowd.people[i].twin(0), Math.ceil(count / 8))); await rest() }
+    for (let i = 0; i < 8; i++) { s.women.push(crowd.people[i].woman); s.kinds.push(s.kind(crowd.people[i].twin(0), Math.ceil(count / 8))); await rest() }
     await s.net(box, rest); s.fill(count)
     return s
   }
@@ -110,7 +117,7 @@ export class Strollers {
     const room = this.ways.map((w, i) => (w.length ? i : -1)).filter((i) => i >= 0)
     for (let i = 0; i < count && room.length; i++) {
       const from = room[Math.floor(this.r() * room.length)], to = this.ways[from][Math.floor(this.r() * this.ways[from].length)], k = this.r(), a = this.nodes[from], b = this.nodes[to]
-      this.all.push({ kind: i % 8, x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, y: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), pace: 1.12 + this.r() * 0.36, phase: this.r(), dye: Math.floor(this.r() * DYES.length), to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: 0.95 + this.r() * 0.09 })
+      this.all.push({ kind: i % 8, x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, y: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), pace: 1.12 + this.r() * 0.36, phase: this.r(), dye: Math.floor(this.r() * DYES.length), to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: 0.95 + this.r() * 0.09, scare: 0, flee: 0, file: 'p', woman: this.women[i % 8] })
     }
     for (const s of this.all) s.y = this.town.level(s.x, s.z)
   }
@@ -189,6 +196,10 @@ export class Strollers {
     fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     this.fresh = this.last.distanceTo(cam.position) > 30; this.last.copy(cam.position)
     const n = this.kinds.map(() => 0), wet = sky.uRain.value; let shadows = 0, dry = 0, who = 0; this.busy = false
+    // which way his taxi is going, and how fast
+    let sp = 0, vx = 0, vz = 0
+    if (him && wide > 1 && dt > 0) { vx = him.x - this.was.x; vz = him.z - this.was.z; const l = Math.hypot(vx, vz); sp = l < 4 ? l / dt : 0; if (l > 0) { vx /= l; vz /= l } }
+    if (him) this.was.copy(him)
     for (const w of this.all) {
       // most have one with them, and put it up when it gets serious; each at a different moment
       const mine = (who++ * 0.618) % 1, up_ = mine < 0.78 ? THREE.MathUtils.smoothstep(wet, 0.12 + mine * 0.7, 0.3 + mine * 0.7) : 0
@@ -200,8 +211,17 @@ export class Strollers {
       const trip = w.trip, b = trip ? trip.path[trip.i] : this.nodes[w.to], a = trip ? trip.path[trip.i - 1] : this.nodes[w.from]
       if (trip && trip.i > 1 && trip.secs < 32) this.busy = true
       if (dt > 0) {
-        // along the line, a little to its left, and round him if he is in the way
         const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, on = (w.x - a[0]) * ux + (w.z - a[1]) * uz
+        if (sp > 2.5) {
+          const rx = w.x - him!.x, rz = w.z - him!.z, far = rx * vx + rz * vz, by = rx * vz - rz * vx
+          if (far > -1 && far < 2.5 + sp * 1.1 && Math.abs(by) < 2.7) { if (w.scare <= 0) { const s = by < 0 ? -1 : 1; w.flee = Math.atan2(vz * s, -vx * s); this.yell = w } w.scare = 0.75 }
+        }
+        if (w.scare > 0) { // out of the way, whichever side is nearer, as long as there is ground to run on
+          w.scare -= dt; const turn = Math.atan2(Math.sin(w.flee - w.heading), Math.cos(w.flee - w.heading)); w.heading += THREE.MathUtils.clamp(turn, -11 * dt, 11 * dt)
+          const v = 4.4 * dt, go = (a: number) => { const x = w.x + Math.sin(a) * v, z = w.z + Math.cos(a) * v; if (!this.town.free(x, z) || Math.abs(this.town.level(x, z) - w.y) > 0.6) return false; w.x = x; w.z = z; w.flee = a; return true }; w.phase = (w.phase + (v * 0.72) / (k.stride * w.tall)) % 1
+          void (go(w.flee) || go(w.flee + 0.8) || go(w.flee - 0.8) || go(w.flee + Math.PI))
+        } else {
+        // along the line, a little to its left, and round him if he is in the way
         let shy = 0
         if (him) { const hx = him.x - w.x, hz = him.z - w.z, near = Math.hypot(hx, hz), ahead = hx * ux + hz * uz; if (near < 4 && ahead > -0.4) shy = (hx * uz - hz * ux > 0 ? -1 : 1) * 1.7 * (1 - near / 4) }
         w.shy += (shy - w.shy) * Math.min(1, dt * 4)
@@ -209,6 +229,7 @@ export class Strollers {
         const want = Math.atan2(gx - w.x, gz - w.z), turn = Math.atan2(Math.sin(want - w.heading), Math.cos(want - w.heading)); w.heading += THREE.MathUtils.clamp(turn, -2.4 * dt, 2.4 * dt)
         const v = (trip ? Math.max(w.pace, 1.4) + 0.5 : w.pace) * (0.45 + 0.55 * Math.max(0, Math.cos(turn))) * dt
         w.x += Math.sin(w.heading) * v; w.z += Math.cos(w.heading) * v; w.phase = (w.phase + v / (k.stride * w.tall)) % 1
+        }
         if (him && Math.abs(him.y - w.y) < 3) { const hx = w.x - him.x, hz = w.z - him.z, l = Math.hypot(hx, hz) || 1; if (l < wide) { w.x += (hx / l) * (wide - l); w.z += (hz / l) * (wide - l) } } // nobody walks through him, or through his taxi
         w.y += (this.town.level(w.x, w.z) - w.y) * Math.min(1, dt * 12)
         if (trip) {

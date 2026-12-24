@@ -1,7 +1,7 @@
 /** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
 
 type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city'
-export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string }
+export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string; wet?: boolean }
 
 export const CHATTER: Line[] = [
   { id: 'dragon', yue: '嘩，條龍好靚呀！', en: 'Wow, look at that dragon!', woman: true, where: ['harbour'] },
@@ -30,6 +30,9 @@ export const CHATTER: Line[] = [
   { id: 'wok-hei', yue: '好有鑊氣呀！', en: 'Now that is a hot wok!', woman: true, where: ['market'] },
   { id: 'win', yue: '食糊！', en: 'Mahjong! I win!', woman: true, where: ['market'] },
   { id: 'goldfish', yue: '啲金魚好靚呀！', en: 'The goldfish are so pretty!', woman: true, where: ['market'] },
+  { id: 'raining', yue: '落雨喇，快啲行啦！', en: 'It\u2019s raining. Walk faster!', woman: true, where: ['city'], wet: true },
+  { id: 'share', yue: '一齊擔遮啦！', en: 'Let\u2019s share the umbrella!', woman: true, where: ['city'], wet: true },
+  { id: 'pouring', yue: '嘩，落好大雨呀！', en: 'Wow, it\u2019s pouring!', woman: false, where: ['city'], wet: true },
   // the two friends, in English
   { id: 'sunrise', yue: '嘩，日出呀！', en: 'Wow, the sunrise!', woman: true, where: ['dawn'] },
   { id: 'pal-steps', by: 'f1', yue: '', en: 'Two hundred and sixty-eight steps. Whose idea was this?', woman: false, where: ['dawn'] },
@@ -73,6 +76,14 @@ export const SHOT: Record<'in' | 'three' | 'run' | 'out', Line> = {
   out: { id: 'pal-out', yue: '', en: 'Nobody saw that. Go again.', woman: false, where: [] },
 }
 
+/** What people think of his driving. */
+export const YELL: Line[] = [
+  { id: 'careful', yue: '小心呀！', en: 'Watch out!', woman: true, where: [] },
+  { id: 'slow-down', yue: '喂！使唔使咁快呀？', en: 'Hey! Do you have to go so fast?', woman: true, where: [] },
+  { id: 'can-drive', yue: '喂！你識唔識揸車㗎？', en: 'Hey! Do you even know how to drive?', woman: false, where: [] },
+  { id: 'mind-car', yue: '睇車呀！', en: 'Mind that car!', woman: false, where: [] },
+]
+
 /** What a stall says when he orders. */
 export const SOLD: Record<string, Line> = {
   waffle: { id: 'hot-waffle', yue: '新鮮熱辣雞蛋仔！', en: 'Egg waffles, fresh and hot!', woman: false, where: [] },
@@ -92,7 +103,7 @@ export class Chatter {
   /** lines that no longer make sense */
   done = new Set<string>()
 
-  step(dt: number, him: Body & { running: boolean }, people: { who: { file: string }; pos: Body; woman: boolean }[], where: Where, stop: string) {
+  step(dt: number, him: Body & { running: boolean }, people: { who: { file: string }; pos: Body; woman: boolean }[], where: Where, stop: string, wet = false) {
     this.now += dt
     if ((this.quiet -= dt) > 0) return null
     let best: (typeof people)[number] | null = null, near = 2.3
@@ -101,11 +112,11 @@ export class Chatter {
       if (d < near && this.now - (this.spoke.get(p.who) ?? -99) > 24) { near = d; best = p }
     }
     if (!best) return null
-    const fits = CHATTER.filter((l) => !this.done.has(l.id) && (l.by ? l.by === best.who.file : !best.who.file.startsWith('f') && l.woman === best.woman) && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop))
+    const fits = CHATTER.filter((l) => !this.done.has(l.id) && (l.by ? l.by === best.who.file : !best.who.file.startsWith('f') && l.woman === best.woman) && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop) && (!l.wet || wet))
     if (!fits.length) return null
     const fresh = fits.filter((l) => !this.said.includes(l.id))
     const pool = fresh.length ? fresh : fits.filter((l) => l.id !== this.said.at(-1))
-    const line = pool.find((l) => l.running || l.at) ?? pool[Math.floor(Math.random() * pool.length)]
+    const line = pool.find((l) => l.running || l.at || l.wet) ?? pool[Math.floor(Math.random() * pool.length)]
     if (!line) return null
     if (!fresh.length) this.said = this.said.filter((id) => !fits.some((l) => l.id === id))
     this.said.push(line.id)
