@@ -128,7 +128,7 @@ const VERT = `attribute vec2 shade; attribute vec4 where; attribute vec4 made; u
 const FRAG = `uniform sampler2D map; uniform float uPalm; varying vec3 w, n; varying vec2 u, s; varying float dice; ${NOISE} ${DAYLIGHT}
   void main() {
     vec3 a, N = normalize( n ); float leaf = abs( s.y - 1.0 ) < 0.5 ? 0.0 : 1.0;
-    if ( leaf < 0.5 ) { a = mix( vec3( 0.13, 0.105, 0.08 ), vec3( 0.20, 0.18, 0.15 ), uPalm ) * ( 0.6 + 0.8 * ns( vec2( u.x * 14.0, w.y * ( uPalm > 0.5 ? 9.0 : 3.0 ) ) ) ); if ( uPalm > 0.5 && u.y > 0.86 ) a = vec3( 0.10, 0.16, 0.06 ); }
+    if ( leaf < 0.5 ) { a = mix( vec3( 0.13, 0.105, 0.08 ), vec3( 0.20, 0.18, 0.15 ), uPalm ) * ( 0.6 + 0.8 * ( 0.45 * ns( vec2( u.x * 26.0, w.y * ( uPalm > 0.5 ? 16.0 : 5.0 ) ) ) + 0.35 * ns( vec2( u.x * 70.0, w.y * 30.0 ) ) + 0.2 * ns( vec2( u.x * 160.0, w.y * 90.0 ) ) ) ); if ( uPalm > 0.5 && u.y > 0.86 ) a = vec3( 0.10, 0.16, 0.06 ); }
     else {
       vec4 q = texture2D( map, u ); vec2 d = fwidth( u ) * 512.0; float lod = max( 0.0, log2( max( d.x, d.y ) ) ), k = q.a * ( 1.0 + lod * 0.22 ); k = clamp( ( k - 0.42 ) / max( fwidth( k ), 0.08 ) + 0.5, 0.0, 1.0 ); if ( k < 0.06 ) discard;
       a = q.rgb * mix( vec3( 0.46, 0.50, 0.50 ), vec3( 0.72, 0.64, 0.56 ), dice ); gl_FragColor.a = k;

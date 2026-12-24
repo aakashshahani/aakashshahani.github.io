@@ -70,6 +70,7 @@ export class Cars {
   private flags = {} as Record<K, THREE.InstancedBufferAttribute>
   private glow!: THREE.InstancedMesh
   private pool!: THREE.InstancedMesh
+  private shade!: THREE.InstancedMesh
   private clock = 0
   /** true while people may cross */
   walk = false
@@ -102,6 +103,9 @@ export class Cars {
         : 'varying vec2 q; varying vec4 k; attribute vec4 tint; void main() { q = uv * 2.0 - 1.0; k = tint; mat4 M = modelMatrix * instanceMatrix; vec4 m = M * vec4( 0.0, 0.0, 0.0, 1.0 ); vec3 ahead = normalize( vec3( M * vec4( 1.0, 0.0, 0.0, 0.0 ) ) ); k.rgb *= smoothstep( 0.0, 0.5, dot( ahead, normalize( cameraPosition - m.xyz ) ) ); vec4 v = viewMatrix * m; v.xy += ( uv - 0.5 ) * length( vec3( M[0] ) ); v.z += 0.25; gl_Position = projectionMatrix * v; }' })
       const t = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('tint', t); const q = add(g, m, n); q.renderOrder = 7; return q
     }
+    // the dark underneath
+    const sg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+    c.shade = add(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 q; void main() { q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 q; void main() { vec2 a = smoothstep( vec2( 1.0 ), vec2( 0.62, 0.5 ), abs( q ) ); gl_FragColor = vec4( 0.0, 0.0, 0.0, a.x * a.y * 0.82 ); }' }), c.cars.length); c.shade.renderOrder = 1
     c.glow = lit(c.cars.length * 4, false); c.pool = lit(c.cars.length * 2, true)
     c.cars.forEach((_, i) => {
       const a = c.glow.geometry.attributes.tint as THREE.InstancedBufferAttribute, b = c.pool.geometry.attributes.tint as THREE.InstancedBufferAttribute
@@ -139,10 +143,11 @@ export class Cars {
       sp.axles.forEach((x, k) => [-1, 1].forEach((side, q) => { N.makeRotationZ(-c.s / sp.r); if (side < 0) N.premultiply(new THREE.Matrix4().makeRotationY(Math.PI)); N.setPosition(x, sp.r, side * sp.track); this.wheels[c.kind].setMatrixAt((c.i * sp.axles.length + k) * 2 + q, N.premultiply(M)) }))
       const h = sp.long / 2
       for (let k = 0; k < 4; k++) { const f = k < 2, s = k % 2 ? 1 : -1, l = f ? sp.lamp : sp.tail, z = f ? 1.5 : 0.7 + 0.5 * c.brake; N.makeScale(f ? z : -z, z, z).setPosition(f ? h : -h, l[1], s * l[0]); this.glow.setMatrixAt(j * 4 + k, N.premultiply(M)) }
+      N.makeScale(sp.long * 1.12, 1, sp.track * 2 + 1.1).setPosition(0, 0.035, 0); this.shade.setMatrixAt(j, N.premultiply(M))
       N.makeScale(11, 1, 5).setPosition(h + 4.4, 0.05, 0); this.pool.setMatrixAt(j * 2, N.premultiply(M)); N.makeScale(4, 1, 3.4).setPosition(-h - 1, 0.06, 0); this.pool.setMatrixAt(j * 2 + 1, N.premultiply(M))
     })
     for (const k of ['bus', 'minibus', 'taxi'] as K[]) { this.body[k].instanceMatrix.needsUpdate = this.glass[k].instanceMatrix.needsUpdate = this.wheels[k].instanceMatrix.needsUpdate = this.flags[k].needsUpdate = true }
-    this.glow.instanceMatrix.needsUpdate = this.pool.instanceMatrix.needsUpdate = true
+    this.shade.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = this.pool.instanceMatrix.needsUpdate = true
   }
   private ahead(c: Car, q: THREE.Vector3) { const a = new THREE.Vector3(), b = new THREE.Vector3(); this.paths[c.lane].at(c.s, a); this.paths[c.lane].at(c.s + 1, b); return (q.x - a.x) * (b.x - a.x) + (q.z - a.z) * (b.z - a.z) > 0 }
 }
