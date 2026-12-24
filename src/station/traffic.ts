@@ -37,7 +37,7 @@ const ROWS = 6
 const PLATES = ['HX 4182', 'LK 739', 'NB 2605', 'KU 8814', 'PS 517', 'RT 3096']
 const ROUTES = ['104', '26', '72A', '15C', '8X', '113']
 
-function words() {
+export function words() {
   return sign(AW, AH, (c, w, h) => {
     c.fillStyle = '#000'; c.fillRect(0, 0, w, h)
     c.fillStyle = '#fff'; c.fillRect(0, 0, 16, 16)
@@ -451,7 +451,7 @@ const flares = (k: Kit, xs: number[], r: number, z: number, y: number, p: Paint)
   }
 }
 
-const BUS_AXLES = [3.35, -2.05, -3.36]
+export const BUS_AXLES = [3.35, -2.05, -3.36]
 function bus(): Built {
   const k = new Kit(), g = new Kit()
   const sk = new Skin({ xf: (y) => 6 - 0.1 * ease((1.3 - y) / 1.2) - 0.42 * clamp((y - 2.7) / 1.6) ** 1.5, xr: () => -6, b: (y) => 1.25 - 0.05 * clamp((y - 2.2) / 2) ** 2, rf: 0.42, rr: 0.16, bow: 0.2, bowr: 0.05, y0: 1.2 })
@@ -543,7 +543,7 @@ function bus(): Built {
 
 // ---------------------------------------------------------------- the light bus
 
-const MINI_AXLES = [2.32, -1.6]
+export const MINI_AXLES = [2.32, -1.6]
 function minibus(): Built {
   const k = new Kit(), g = new Kit()
   const sk = new Skin({ xf: (y) => 3.5 - 0.06 * ease((0.7 - y) / 0.4) - 0.62 * clamp((y - 1.1) / 1.3) ** 1.25, xr: (y) => -3.5 + 0.1 * clamp((y - 1.2) / 1.2), b: (y) => 1.03 - 0.09 * clamp((y - 1.2) / 1.2) ** 1.5 - 0.02 * clamp((0.7 - y) / 0.4), rf: 0.34, rr: 0.18, bow: 0.16, bowr: 0.05, y0: 1.0 })
@@ -602,7 +602,7 @@ function minibus(): Built {
 
 // ---------------------------------------------------------------- the taxi
 
-const TAXI_AXLES = [1.5, -1.285]
+export const TAXI_AXLES = [1.5, -1.285]
 /** A Crown Comfort: 4.695 m by 1.695 m, upright and square, as they have been for thirty years. */
 function taxi(): Built {
   const k = new Kit(), g = new Kit()
@@ -879,6 +879,9 @@ interface Car {
   object: THREE.Object3D
 }
 
+/** one wheel for a kind of vehicle, for traffic elsewhere */
+export const wheelOf = (kind: Kind, r: number, w: number) => wheel(new Kit(), r, w, kind === 'taxi' ? 'car' : kind === 'tram' ? 'rail' : 'heavy').build()
+
 export class Traffic {
   root = new THREE.Group()
   near: { kind: Kind; x: number; z: number; speed: number; distance: number }[] = []
@@ -927,9 +930,9 @@ export class Traffic {
   private rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296 }
 
   /** The four models take a moment each. */
-  static async models() {
+  static async models(kinds = KINDS) {
     const all: Partial<Record<Kind, Built>> = {}, make = { tram, bus, minibus, taxi }
-    for (const k of KINDS) { all[k] = make[k](); await breath() }
+    for (const k of kinds) { all[k] = make[k](); await breath() }
     return all as Record<Kind, Built>
   }
   constructor(make: Record<Kind, Built>) {
