@@ -92,7 +92,7 @@ export class Market {
     const her = model('goddess')
     let since = performance.now()
     const run = async (all: (() => void)[]) => { for (const j of all) { j(); if (performance.now() - since > 12) { await breath(); since = performance.now() } } }
-    await run([() => this.houses(1), () => this.houses(-1), () => this.overhead(), () => this.waffles(), () => this.steamers(), () => this.tea(), () => this.fish(), () => this.wok(), () => this.mahjong(), () => this.fruit(), () => this.temple(), () => this.coils(), () => this.odds()])
+    await run([() => this.houses(1), () => this.houses(-1), () => this.overhead(), () => this.waffles(), () => this.steamers(), () => this.tea(), () => this.fish(), () => this.wok(), () => this.mahjong(), () => this.fruit(), () => this.temple(), () => this.coils(), () => this.odds(), () => this.farEnd()])
     const g0 = (await her).rotateY(-Math.PI / 2).scale(1.12, 1.12, 1.12).translate(18.93, 0.46 + 1.0, 0), part = g0.getAttribute('part'), paint = ['#b5181c', '#c42420', '#e8b04a', '#e9bd98', '#14100e', '#f0bc4c', '#f3e6c4', '#7a1a12'].map((x, i) => hue(x, i === 4 ? 0.5 : 0.85))
     this.solid.shape(g0, (i) => { const k = part.getX(i); return [paint[k], k === 2 || k === 5 ? GOLDEN : 0] })
     let c!: C
@@ -473,13 +473,41 @@ export class Market {
     }
   }
 
+  /** A T-shirt on its hanger, edge on to the rail: body, sloping shoulders, two short sleeves. */
+  private shirt(x: number, y: number, z: number, c: Three, k: number) {
+    const at = (dz: number, dy: number): Three => [x + dz * 0.12 + (k - 0.5) * 0.05 * -dy, y + dy, z + dz], n: Three = [-0.98, 0, 0.2], l = 0.72 + k * 0.1, w = 0.21 + k * 0.03
+    const piece = (a: Three, b: Three, d: Three, e: Three) => this.solid.quad(a, b, d, e, n, c, CLOTH, k)
+    piece(at(-w, -l), at(w, -l), at(w - 0.01, -0.16), at(0.01 - w, -0.16)); piece(at(0.01 - w, -0.16), at(w - 0.01, -0.16), at(0.075, -0.075), at(-0.075, -0.075))
+    for (const s of [-1, 1]) piece(at(s * (w - 0.01), -0.33), at(s * (w + 0.11), -0.32), at(s * (w + 0.10), -0.22), at(s * (w - 0.03), -0.14))
+    this.solid.rod(at(0, -0.09), at(0, 0.02), 0.004, hue('#b8bcc0', 0.7), 3, METAL)
+  }
+  /** Where the lane comes out: the street it crosses, a lit shop and flats above it. And the price list on the side of the tea stall. */
+  private farEnd() {
+    const B = this.solid, r = dice(77), x = -50, Q = (y0: number, y1: number, z0: number, z1: number, out: number, c: Three, kind: number, low?: Three) => B.quad([x + out, y0, z1], [x + out, y0, z0], [x + out, y1, z0], [x + out, y1, z1], [1, 0, 0], c, kind, 2, 0, 0, undefined, low)
+    Q(0, 24, -9, 9, 0, hue('#7c7468', 0.62), TILES)
+    for (let f = 0; f < 6; f++) for (let i = 0; i < 7; i++) { const z = -7.8 + i * 2.6, y = 5.0 + f * 3.0, on = r() < 0.5, warm = r() < 0.7; Q(y - 0.8, y + 0.8, z - 0.8, z + 0.8, 0.04, hue('#4a4844', 0.5), METAL); Q(y - 0.7, y + 0.7, z - 0.7, z + 0.7, 0.08, on ? hue(warm ? '#ffbe72' : '#bcdcff', 0.4 + r() * 0.4) : hue('#141a20', 0.6), on ? LAMP : METAL, on ? hue(warm ? '#c8742c' : '#5a86b8', 0.3) : undefined); B.box(x + 0.12, y, z, 0.05, 1.4, 0.06, hue('#5a5a56', 0.4)); if (r() < 0.4) B.box(x + 0.35, y - 1.15, z + 0.2, 0.5, 0.5, 0.8, hue('#b8b4a4', 0.5), COOLER, 1.6) }
+    // the shop: shelves behind glass, a lit band over it, and its neighbours shut
+    Q(0, 2.7, -3.4, 1.8, 0.05, hue('#fff0d2', 0.85), LAMP, hue('#c89a62', 0.45)); for (const y of [0.55, 1.0, 1.45, 1.9]) for (let i = 0; i < 20; i++) Q(y, y + 0.18 + r() * 0.16, -3.3 + i * 0.25, -3.09 + i * 0.25, 0.08, hue(['#8c2a22', '#b08a3a', '#2f5a48', '#33507a', '#8a7a62'][Math.floor(r() * 5)], 0.5), LAMP)
+    for (const z of [-3.4, -0.8, 0.5, 1.8]) B.box(x + 0.14, 1.35, z, 0.08, 2.7, 0.08, hue('#3a3c3e', 0.5), METAL)
+    B.box(x + 0.5, 3.15, -0.8, 1.0, 0.7, 5.6, hue('#1a1210'), METAL); Q(2.9, 3.4, -3.5, 1.9, 1.02, hue('#2fae7a', 0.8), LAMP)
+    for (const z of [-6.4, 5.2]) Q(0, 2.8, z - 2.3, z + 2.3, 0.05, hue('#4a5a5e', 0.8), SHUTTER)
+    B.box(x + 1.5, 6.6, 3.4, 2.8, 1.5, 0.16, hue('#1a1210'), METAL); this.face('mahjong', x + 1.6, 6.6, 3.0, 2.6, 1.3, 'x', 1, 2, 1.1)
+    B.box(x + 1.5, 0.07, 0, 3.0, 0.14, 18, hue('#8a8680', 0.5), PLASTER, 1) // the pavement over there
+    this.shine(x + 2.2, 1.8, -0.8, '#ffe2b0', 2.2, 9); this.shine(x + 2, 5.6, 3.2, '#ff7a90', 1.0, 7); this.shine(x + 3.5, 4.5, 0, '#ffd09a', 1.6, 12)
+    this.bulbs.push({ at: [x + 0.8, 1.8, -0.8], r: 4.5, c: hue('#ffd9a0', 0.4) }, { at: [x + 1.8, 6.6, 3.0], r: 3.0, c: hue('#ff7aa0', 0.4) })
+    // the tea stall's side wall is the first thing on the left as he comes in
+    const side = -9.43
+    B.box(side - 0.03, 1.66, -3.42, 0.06, 1.46, 1.18, hue('#3a2a1c', 0.6), METAL); this.face('menu', side - 0.075, 1.66, -3.42, 1.08, 1.35, 'x', -1, 1, 1.15)
+    B.box(side - 0.16, 2.54, -3.42, 0.05, 0.05, 1.15, hue('#9a9a96', 0.4)); B.box(side - 0.16, 2.5, -3.42, 0.035, 0.035, 1.05, hue('#fff0d8', 7), LAMP); this.shine(side - 0.8, 2.1, -3.6, '#fff0d8', 1.5, 5); this.bulbs.push({ at: [side - 0.18, 2.5, -3.42], r: 0.7, c: hue('#fff0d8', 0.5) })
+  }
+
   /** What fills the gaps between stalls. */
   private odds() {
     const B = this.solid, r = this.r
     for (const [x, z] of [[-10.4, 3.9], [-9.9, 4.3], [-16.0, -3.6], [-10.6, -3.9], [-4.6, -3.7], [-4.2, -4.2], [5.25, 4.2], [10.6, 3.7]]) for (let k = 0; k < 2 + Math.floor(r() * 3); k++) B.box(x + r() * 0.08, 0.19 + k * 0.37, z, 0.52, 0.36, 0.42, hue(['#a3835a', '#8a6a42', '#c8bfa8', '#4a6a8a'][Math.floor(r() * 4)], 0.75), CARTON, r() * 5)
     // a rail of shirts, and a table of small things for sale
     B.rod([-15.6, 1.75, -3.3], [-12.4, 1.75, -3.3], 0.016, hue('#9a9ea0', 0.7), 5, METAL); for (const x of [-15.6, -12.4]) B.rod([x, 0, -3.3], [x, 1.75, -3.3], 0.016, hue('#9a9ea0', 0.7), 5, METAL)
-    for (let i = 0; i < 17; i++) { const x = -15.4 + i * 0.175, c = hue(['#c8281e', '#e8e2d2', '#2a5aa8', '#e0a030', '#2a8a5a', '#d85a8a', '#222428'][Math.floor(r() * 7)], 0.8); B.quad([x, 0.95, -3.55], [x + 0.03, 0.95, -3.05], [x + 0.03, 1.72, -3.05], [x, 1.72, -3.55], [0.95, 0, 0.2], c, CLOTH, r()) }
+    for (let i = 0; i < 17; i++) { const x = -15.4 + i * 0.175, c = hue(['#9c2c26', '#c4beae', '#2f4a78', '#b88a3a', '#3a6e54', '#a65a78', '#26282c'][Math.floor(r() * 7)], 0.7); this.shirt(x, 1.75, -3.3, c, r()) }
     this.canopy(-15.8, -12.2, -1, 4.8, 2.72, 2.75, '#2a7a4a'); this.tubeLamp(-14, 2.24, -3.3, 2.2); this.shine(-14, 1.9, -2.9, '#fff0dc', 1.7, 6)
     B.box(-2.4, 0.42, -3.5, 3.4, 0.84, 0.9, hue('#a81e2e', 0.8), CLOTH, 0.3); this.canopy(-4.2, -0.6, -1, 4.8, 2.72, 2.75, '#c87a1e'); this.tubeLamp(-2.4, 2.24, -3.3, 2.2, '#ffe8c4'); this.shine(-2.4, 1.8, -2.9, '#ffe2b4', 1.7, 6)
     for (let i = 0; i < 46; i++) { const x = -3.95 + (i % 16) * 0.206, z = -3.12 - Math.floor(i / 16) * 0.25, c = hue(['#e8b030', '#c8281e', '#2a8a6a', '#3a6ac8', '#e8e2d2', '#8a3aa8'][Math.floor(r() * 6)], 0.85), k = Math.floor(r() * 3); if (k === 0) this.ball(x, 0.9, z, 0.05, c, 8, METAL); else if (k === 1) this.turn(x, 0.85, z, [[0.045, 0], [0.06, 0.05], [0.02, 0.13], [0.03, 0.17]], c, 9, METAL); else B.box(x, 0.88, z, 0.1, 0.07, 0.08, c, GOLDEN) }

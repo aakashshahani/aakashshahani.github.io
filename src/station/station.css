@@ -20,6 +20,8 @@
 .st-exit li > *:hover { background: #26324a; }
 .st-exit .sign i { font-style: normal; }
 .st[data-stage='train'] .st-exit .sign i { display: none; }
+/* in the corner, clear of the top line of the page showing on the screen */
+@media (min-width: 900px) { .st[data-stage='train'] .st-exit { top: 0; right: 0; } .st[data-stage='train'] .st-exit .sign { height: 34px; font-size: 16px; } .st[data-stage='train'] .st-exit .sign b { width: 34px; height: 34px; font-size: 20px; } }
 .st-quick { position: absolute; top: 18px; left: clamp(18px, 4vw, 64px); z-index: 30; height: 42px; padding: 0 16px; border: 0; background: rgb(6 8 12 / .72); color: #fff !important; font-size: 17px !important; font-weight: 600 !important; }
 .st-quick:hover { background: #26324a; }
 .st-quick.two { top: 68px; }
@@ -421,3 +423,5 @@
   .st[data-stage='city']:has(.st-shop) .st-acts button:not(.keep) { display: none; }
   .st[data-stage='city'] .st-shop:not(.st-card) { bottom: 122px; }
 }
+/* three buttons in one row on a phone, clear of the edge */
+@media (max-width: 599px) { .st[data-stage='market'] .st-acts { left: 16px; gap: 6px; } .st[data-stage='market'] .st-acts button { padding: 12px 11px; } }
