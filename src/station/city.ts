@@ -4,6 +4,7 @@ import type { Ground } from './people'
 import { Blocks } from './city/blocks'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { Cars } from './city/cars'
+import { Boats } from './city/boats'
 import { Shows } from './city/shows'
 import { lampPosts } from './city/street'
 import { Plants, type Plant } from './city/plants'
@@ -64,8 +65,9 @@ export class City {
   plants!: Plants
   cars!: Cars
   shows = new Shows()
+  boats = new Boats(SEA)
   north: Blocks
-  start = { x: -168, z: 146, heading: Math.PI }
+  start = { x: -187, z: 166, heading: -0.62 }
   ground: Ground
   private e: Engine
   /** how high the ground is and, in the top bit, whether something stands there: half a metre to a dot */
@@ -109,6 +111,8 @@ export class City {
     for (let r = 1; r < 8; r++) for (let a = 0; a < 8; a++) if (!(this.at(x + Math.cos(a * 0.785) * r * 0.5, z + Math.sin(a * 0.785) * r * 0.5) & 0x8000)) return r * 0.5
     return 4
   }
+  /** how far out he can go here before the railing by the water */
+  rail(x: number) { for (let z = 195; z > 60; z -= 0.5) if (!(this.at(x, z) & 0x8000)) return z; return 60 }
   /** the free spot closest to this one */
   near(x: number, z: number): [number, number] {
     for (let r = 0; r < 40; r++) for (let a = 0; a < 6.28; a += 0.4) { const u = x + Math.cos(a) * r * 0.5, v = z + Math.sin(a) * r * 0.5; if ([[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([i, j]) => !(this.at(u + i, v + j) & 0x8000))) return [u, v] }
@@ -132,7 +136,10 @@ export class City {
     const tall = new THREE.DataTexture(h, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType)
     const lamp = new THREE.DataTexture(l, FIELD.w, FIELD.d)
     // the ground's own height, and what it is made of
-    const y = rows(g, FIELD.w, FIELD.d), hy = new Uint16Array(y.length); for (let i = 0; i < y.length; i++) hy[i] = THREE.DataUtils.toHalfFloat(y[i] / 200 - 5)
+    const y = rows(g, FIELD.w, FIELD.d), hy = new Uint16Array(y.length)
+    // the square by the clock tower is level: what rises there in the scan are the brims of its pools
+    const flat = (a: Uint16Array, w: number, k: number) => { const top = (4.3 + 5) * 200; for (let z = 92; z < 178; z += 1 / k) for (let x = -198; x < -100; x += 1 / k) { const i = Math.floor((z - FIELD.z) * k) * w + Math.floor((x - FIELD.x) * k), v = a[i] & 0x7fff; if (v > top && v < top + 200) a[i] = (a[i] & 0x8000) | top } }
+    flat(this.walk, N, 2); flat(y, FIELD.w, 1); for (let i = 0; i < y.length; i++) hy[i] = THREE.DataUtils.toHalfFloat(y[i] / 200 - 5)
     const height = new THREE.DataTexture(hy, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType); height.magFilter = height.minFilter = THREE.LinearFilter; height.needsUpdate = true
     const mw = MASK.w * 4, md = MASK.d * 4, n = mw * md, px = new Uint8Array(n * 4)
     for (let c = 0; c < 3; c++) for (let j = 0; j < md; j++) for (let i = 0, v = 0; i < mw; i++) { const q = j * mw + i; v = (v + k[c * n + q]) & 255; px[q * 4 + c] = v }
@@ -183,7 +190,7 @@ export class City {
     this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root)
     this.shows.build((x, z) => this.near(x, z))
     this.cars = await Cars.make((x, z) => this.level(x, z))
-    this.root.add(this.isle.root, this.north.root, this.cars.root)
+    this.root.add(this.isle.root, this.north.root, this.cars.root, this.boats.root)
     const all = [this.blocks, this.isle, this.north]
     await Promise.all(all.map((b) => b.open()))
     await Promise.all(all.map((b) => b.outline()))
@@ -218,5 +225,5 @@ export class City {
     this.e.level = shine.uLevel.value = this.level(p.x, p.z)
     shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
   }
-  step(dt: number) { const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(Math.min(dt, 0.1), this.who); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
+  step(dt: number) { const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
 }
