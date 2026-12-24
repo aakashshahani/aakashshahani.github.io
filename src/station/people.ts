@@ -676,6 +676,8 @@ export class Passers {
   root = new THREE.Group()
   mats: THREE.MeshStandardMaterial[] = []
   all: Passer[] = []
+  /** how high the ground is, where it is not flat */
+  height: ((x: number, z: number) => number) | null = null
 
   constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean; friend?: boolean; rain?: string; has?: 'waffle' | 'tea' | 'dimsum' }[]) {
     plans.forEach((q, n) => {
@@ -760,6 +762,7 @@ export class Passers {
       m.steer(dt, aim, want, 0.8)
       m.pos.x += Math.sin(m.heading) * m.speed * dt
       m.pos.z += Math.cos(m.heading) * m.speed * dt
+      if (this.height) { const y = this.height(m.pos.x, m.pos.z); m.pos.y = Math.abs(y - m.pos.y) > 1.5 ? y : m.pos.y + (y - m.pos.y) * Math.min(1, dt * 12) }
       if (p.friend) m.face.smile = p.lens || away < 4.5 ? 1 : 0.3
       m.gaze = p.lens ?? (away < 2.6 ? man.head : null)
       m.animate(dt || 0.01)
