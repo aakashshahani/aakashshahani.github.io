@@ -267,11 +267,11 @@ export class Floor {
     // the carpet, and the step up to the back row
     this.band(8.0, 0.004, 9.95, 0.004, hue('#8c1414', 0.62), CARPET); this.band(9.95, 0.004, 9.95, 0.36, teak, WOOD, 0, DOOR, T - DOOR); this.band(9.93, 0.36, 10.0, 0.36, brass, BRASS, 0, DOOR, T - DOOR); this.band(10.0, 0.36, R, 0.36, hue('#8c1414', 0.62), CARPET, 0, DOOR, T - DOOR); this.band(9.95, 0.004, R + 0.1, 0.004, hue('#8c1414', 0.62), CARPET, 0, -DOOR, DOOR, 16)
     for (const s of [-1, 1]) { const [x0, z0] = at(s * DOOR, 9.95), [x1, z1] = at(s * DOOR, R); B.quad([x0, 0, z0], [x1, 0, z1], [x1, 0.36, z1], [x0, 0.36, z0], [-s, 0, 0], teak, WOOD); B.rod([x0, 0.36, z0], [x0, 1.3, z0], 0.02, brass, 8, BRASS); B.rod([x0, 1.3, z0], [x1, 1.3, z1], 0.02, brass, 8, BRASS) }
-    // the board over the pit, on four rods
-    const r = 2.1, lo = 2.95, hi = 4.5, n = 120
-    for (let i = 0; i < n; i++) { const a = (i / n) * T, b = ((i + 1) / n) * T, [x0, z0] = at(a, r), [x1, z1] = at(b, r), k = 7.5 / 120; B.quad([x0, lo, z0], [x1, lo, z1], [x1, hi, z1], [x0, hi, z0], [Math.sin(a), 0, Math.cos(a)], [0, 0, 0], SCREEN, 2, 0, 0, [(i * 120) / n + 15 * 0 + k * 0, 7.5, ((i + 1) * 120) / n, 0]) }
+    // the board over the pit, on four rods; one of its four faces looks at the way in, and all of it is in the first view
+    const r = 1.92, lo = 2.9, hi = 4.12, n = 120
+    for (let i = 0; i < n; i++) { const a = (i / n) * T, b = ((i + 1) / n) * T, [x0, z0] = at(a, r), [x1, z1] = at(b, r); B.quad([x0, lo, z0], [x1, lo, z1], [x1, hi, z1], [x0, hi, z0], [Math.sin(a), 0, Math.cos(a)], [0, 0, 0], SCREEN, 2, 0, 0, [i + 15, 7.5, i + 16, 0]) }
     for (const y of [lo, hi]) for (let i = 0; i < 64; i++) { const [x0, z0] = at((i / 64) * T, r + 0.03), [x1, z1] = at(((i + 1) / 64) * T, r + 0.03); B.rod([x0, y, z0], [x1, y, z1], 0.05, brass, 6, BRASS) }
-    { const [y] = [lo]; for (let i = 0; i < 48; i++) { const [x0, z0] = at((i / 48) * T, r), [x1, z1] = at(((i + 1) / 48) * T, r); B.quad([0, y + 0.02, 0], [x0, y + 0.02, z0], [x1, y + 0.02, z1], [0, y + 0.02, 0], [0, -1, 0], hue('#14201e', 0.8), PLAIN) } }
+    { const [y] = [lo]; for (let i = 0; i < 48; i++) { const [x0, z0] = at((i / 48) * T, r), [x1, z1] = at(((i + 1) / 48) * T, r); B.quad([0, y + 0.02, 0], [x0, y + 0.02, z0], [x1, y + 0.02, z1], [0, y + 0.02, 0], [0, -1, 0], hue('#6a5638', 0.6), PLAIN); const [x2, z2] = at((i / 48) * T, 1.3), [x3, z3] = at(((i + 1) / 48) * T, 1.3), [x4, z4] = at(((i + 1) / 48) * T, 1.38), [x5, z5] = at((i / 48) * T, 1.38); B.quad([x2, y + 0.005, z2], [x3, y + 0.005, z3], [x4, y + 0.005, z4], [x5, y + 0.005, z5], [0, -1, 0], [1.6, 1.25, 0.8], GLOW) } }
     for (let i = 0; i < 4; i++) { const [x, z] = at((i / 4) * T + 0.785, r - 0.2); B.rod([x, hi, z], [x, H + 1.1, z], 0.02, brass, 6, BRASS) }
   }
 
