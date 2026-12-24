@@ -143,6 +143,7 @@ export class Heli {
       else {
         const hard = Math.hypot(this.vx, this.vz)
         if (free(x, this.z)) { this.x = x; this.vz *= -0.2 } else if (free(this.x, z)) { this.z = z; this.vx *= -0.2 } else { this.vx *= -0.3; this.vz *= -0.3 }
+        if (go && !on('shift') && this.round(x, z) < this.y + 16) this.vy = Math.max(this.vy, 6) // over a tree or a lamp it climbs by itself
         const lost = hard - Math.hypot(this.vx, this.vz), wall = x > WEST && x < EAST && z > NORTH && z < SOUTH
         if (wall && lost > 5) { this.knock = Math.min(1, lost / 25); this.onKnock?.(this.knock) }
       }

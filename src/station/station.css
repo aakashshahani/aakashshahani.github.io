@@ -348,3 +348,4 @@
 .st-chart p { margin: 12px 0 0; color: #fff; font-size: 16px; font-weight: 600; text-align: center; text-shadow: 0 1px 4px #000; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .st:has(.st-chart) .st-dial { left: calc(clamp(16px, 4vw, 56px) + 192px); }
 @media (max-width: 819px), (max-height: 519px) { .st-chart { display: none; } .st:has(.st-chart) .st-dial { left: clamp(16px, 4vw, 56px); } }
+@media (max-height: 519px) { .st[data-stage='city'] .st-acts { gap: 6px; } .st[data-stage='city'] .st-acts button { padding: 10px 11px; font-size: 14px; } }

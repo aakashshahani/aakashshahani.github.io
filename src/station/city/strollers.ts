@@ -126,12 +126,13 @@ export class Strollers {
   }
   get size() { return [this.nodes.length, this.ways.filter((w) => w.length).length, this.all.length] }
 
-  private again(w: Stroller, eye: THREE.Vector3, fr: THREE.Frustum, ball: THREE.Sphere) {
+  private again(w: Stroller, eye: THREE.Vector3, fr: THREE.Frustum, ball: THREE.Sphere, him: THREE.Vector3 | null) {
     for (let i = 0; i < 24; i++) {
       const n = this.pool[Math.floor(this.r() * this.pool.length)]; if (n === undefined) return
       const [x, z] = this.nodes[n], d = Math.hypot(x - eye.x, z - eye.z); if (d > 76 || d < 7 || (d > 45 && this.r() < 0.55)) continue
+      if (him && Math.hypot(x - him.x, z - him.z) < 6.5) continue
       if (this.all.some((o) => Math.abs(o.x - x) < 2.2 && Math.abs(o.z - z) < 2.2)) continue
-      const y = this.town.level(x, z); if (Math.abs(y - eye.y) > 30) continue
+      const y = this.town.level(x, z); if (Math.abs(y - eye.y) > 60) continue
       ball.center.set(x, y + 0.9, z); const seen = fr.intersectsSphere(ball); if (seen && d < 38 && !this.fresh) continue
       w.from = n; w.to = this.ways[n][Math.floor(this.r() * this.ways[n].length)]; const [bx, bz] = this.nodes[w.to]
       w.x = x; w.z = z; w.y = y; w.heading = Math.atan2(bx - x, bz - z); w.clear = this.fresh ? 1 : 0; w.shy = 0; return
@@ -156,14 +157,14 @@ export class Strollers {
       const k = this.kinds[w.kind]
       { // the crowd stays where it is seen: whoever is far behind turns up again somewhere ahead
         const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z)
-        if (d > 78) { ball.center.set(w.x, w.y + 0.9, w.z); if (d > 125 || !fr.intersectsSphere(ball)) this.again(w, cam.position, fr, ball) }
+        if (d > 78) { ball.center.set(w.x, w.y + 0.9, w.z); if (d > 125 || !fr.intersectsSphere(ball)) this.again(w, cam.position, fr, ball, him) }
       }
       const b = this.nodes[w.to], a = this.nodes[w.from]
       if (dt > 0) {
         // along the line, a little to its left, and round him if he is in the way
         const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, on = (w.x - a[0]) * ux + (w.z - a[1]) * uz
         let shy = 0
-        if (him) { const hx = him.x - w.x, hz = him.z - w.z, near = Math.hypot(hx, hz), ahead = hx * ux + hz * uz; if (near < 2.6 && ahead > -0.4) shy = (hx * uz - hz * ux > 0 ? -1 : 1) * 1.35 * (1 - near / 2.6) }
+        if (him) { const hx = him.x - w.x, hz = him.z - w.z, near = Math.hypot(hx, hz), ahead = hx * ux + hz * uz; if (near < 4 && ahead > -0.4) shy = (hx * uz - hz * ux > 0 ? -1 : 1) * 1.7 * (1 - near / 4) }
         w.shy += (shy - w.shy) * Math.min(1, dt * 4)
         const off = Math.min(w.side, 0.5) + w.shy, t = Math.min(l, on + 1.6), gx = a[0] + ux * t + uz * off, gz = a[1] + uz * t - ux * off
         const want = Math.atan2(gx - w.x, gz - w.z), turn = Math.atan2(Math.sin(want - w.heading), Math.cos(want - w.heading)); w.heading += THREE.MathUtils.clamp(turn, -2.4 * dt, 2.4 * dt)
