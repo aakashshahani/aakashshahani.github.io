@@ -158,7 +158,7 @@ export class Harbour {
     this.sea(e)
     this.boats()
     this.shore(e)
-    this.root.add(this.drones.points, this.drones.lamp)
+    this.root.add(this.drones.points, this.drones.lamp, this.shells.lamp) // every lamp is there from the start: one more later on and all the shaders are built again
     this.root.visible = false
     e.scene.add(this.root)
   }
@@ -583,7 +583,7 @@ export class Harbour {
   street = new Street()
   private neon!: Neon
   /** For whoever has stamped all six stations. */
-  fireworks() { if (!this.shells.points.parent) this.root.add(this.shells.points, this.shells.lamp); this.shells.start() }
+  fireworks() { if (!this.shells.points.parent) this.root.add(this.shells.points); this.shells.start() }
 
   step(dt: number, camera: THREE.Vector3) {
     this.root.updateMatrixWorld()

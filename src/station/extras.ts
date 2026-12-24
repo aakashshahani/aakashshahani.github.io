@@ -20,7 +20,9 @@ const lit = (map: THREE.Texture | null, k = 1) => new THREE.MeshBasicMaterial({ 
 const flat = (color: string, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k * SIGN) })
 
 /** Does a frame of this film reach the graphics card as anything but black? */
+let proven = false // once it has worked in this browser there is no need to ask again: the answer takes the graphics card a tenth of a second
 export function shows(r: THREE.WebGLRenderer, v: HTMLVideoElement) {
+  if (proven) return true
   const gl = r.getContext() as WebGL2RenderingContext, id = gl.createTexture(), fb = gl.createFramebuffer(), px = new Uint8Array(4)
   let light = 0
   r.state.bindTexture(gl.TEXTURE_2D, id)
@@ -35,7 +37,7 @@ export function shows(r: THREE.WebGLRenderer, v: HTMLVideoElement) {
   r.state.unbindTexture()
   gl.deleteFramebuffer(fb)
   gl.deleteTexture(id)
-  return light > 60
+  return (proven = light > 60)
 }
 
 export class Extras {

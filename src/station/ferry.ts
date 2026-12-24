@@ -565,9 +565,10 @@ export class Ferry {
     harbour.traverse((o) => { if (o instanceof THREE.PointLight && o.visible) all.push(o) })
     for (const [i, l] of all.slice(0, 3).entries()) {
       this.lent.push({ l, from: l.parent!, at: l.position.clone(), c: l.color.clone(), k: l.intensity, far: l.distance })
-      this.deck.add(l)
+      this.root.parent!.add(l) // not on the deck: that is left out of the water's mirror, and with fewer lamps every shader would be built again
       l.color.set('#ffdcb8'); l.intensity = 2.1; l.distance = 10
       l.position.set((i - 1) * LAMP.x, LAMP.y - 0.1, 0)
+      this.deck.localToWorld(l.position)
     }
   }
   /** Tied up: everything back where it was. */

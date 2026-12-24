@@ -347,7 +347,8 @@ export class Abroad {
     this.harbour.root.rotation.y = 0
     this.e.level = 0
   }
-  private show(v: boolean) { const d = this.harbour.drones; d.points.visible = d.lamp.visible = v }
+  // the drones' lamp stays, dark: with another number of lamps every shader would be built again
+  private show(v: boolean) { const d = this.harbour.drones; d.points.visible = v; d.lamp.color.setScalar(v ? 1 : 0); if (v) d.lamp.color.set('#ffae4a') }
   private shift() {
     this.ferry.offset(this.across, this.harbour.root.position)
     this.harbour.root.rotation.y = this.ferry.turn(this.across)
