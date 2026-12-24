@@ -211,7 +211,7 @@ const ground = (t: object, far: THREE.Texture, near: THREE.Texture, mirror: obje
       vec2 a = ( w.xz - uF.xy ) / uF.zw, b = ( w.xz - uN.xy ) / uN.zw;
       vec3 m = texture2D( uFar, vec2( a.x, 1.0 - a.y ) ).rgb, k = texture2D( uNear, vec2( b.x, 1.0 - b.y ) ).rgb;
       vec2 e = min( b, 1.0 - b ); m = mix( m, k, smoothstep( 0.0, 0.05, min( e.x, e.y ) ) );
-      float alt = w.y + ${SEA.toFixed(1)}, d = length( w - cameraPosition ), land = smoothstep( 0.35, 0.65, m.b ); vec2 om = onMap( w.xz ); land *= 1.0 - uReal * step( 0.5, texture2D( uUnder, om ).g ) * step( abs( om.x - 0.5 ), 0.5 ) * step( abs( om.y - 0.5 ), 0.5 ); vec3 c = vec3( 0.0 );
+      float alt = w.y + ${SEA.toFixed(1)}, d = length( w - cameraPosition ), land = smoothstep( 0.35, 0.65, m.b ); vec2 om = onMap( w.xz ); vec2 gm = texture2D( uUnder, om ).rg; m.rg *= 1.0 - uReal * step( 0.5, gm.g ); land *= 1.0 - uReal * step( 0.5, gm.g ) * step( gm.r, 0.047 ) * step( abs( om.x - 0.5 ), 0.5 ) * step( abs( om.y - 0.5 ), 0.5 ); vec3 c = vec3( 0.0 );
       if ( land > 0.0 ) {
         float grow = smoothstep( 150.0, 215.0, alt ), leaf = n( w.xz * 0.16 ) * 0.6 + n( w.xz * 0.5 ) * 0.4;
         vec3 wood = vec3( 0.0065, 0.0085, 0.0070 ) * ( 0.35 + 1.4 * leaf * leaf ) + vec3( 0.020, 0.012, 0.006 ) * exp( -max( 0.0, alt - 120.0 ) / 60.0 );
@@ -312,7 +312,7 @@ export class Peak {
   /** all that lies far below, with the sea at its y = 0 */
   city = new THREE.Group()
   ground: Ground = {
-    edges: [-9, 9, -2.8, 3.5], camera: [-9.2, 9.2, -3.0, 6.2], back: 3.0, roof: 4.2,
+    edges: [-9, 9, -2.8, 3.5], camera: [-9.2, 9.2, -3.0, 6.2], back: 3.2, roof: 4.2, over: 0.62,
     blocks: [[-4.0, -3.2, -3.0, -2.35], [4.6, 5.4, -3.0, -2.35], [-2.0, 0.2, 3.1, 4.2], [7.85, 8.25, -3.0, -2.5], [-5.4, -5.0, 3.3, 4.2]],
     height: () => 0,
   }
@@ -635,7 +635,7 @@ export class Peak {
     for (let j = 0; j < R; j++) {
       if (j % 24 === 23) await breath()
       const d = 2.2 * Math.pow(11600 / 2.2, j / (R - 1))
-      for (let i = 0; i <= A; i++) { const a = (i / A) * Math.PI * 2, x = Math.sin(a) * d, z = -Math.cos(a) * d; pos.set([x, real?.has(x, z) ? 0 : lift(x, z), z], (j * (A + 1) + i) * 3) }
+      for (let i = 0; i <= A; i++) { const a = (i / A) * Math.PI * 2, x = Math.sin(a) * d, z = -Math.cos(a) * d; pos.set([x, real?.has(x, z) ? (real.height(x, z) > 12 ? real.height(x, z) - 9 : 0) : lift(x, z), z], (j * (A + 1) + i) * 3) }
     }
     for (let j = 0; j < R - 1; j++) for (let i = 0; i < A; i++) { const o = j * (A + 1) + i; idx.push(o, o + A + 1, o + 1, o + 1, o + A + 1, o + A + 2) }
     const g = new THREE.BufferGeometry()

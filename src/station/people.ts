@@ -354,6 +354,7 @@ export interface Ground {
   back: number // how far behind him the camera follows
   height?: (x: number, z: number) => number
   roof: number
+  over?: number // how much higher than usual the camera hangs, to see past a railing
   /** keeps the camera out of walls that change with where he is: takes and gives x, z and the highest it may go */
   lens?: (cx: number, cz: number, x: number, z: number) => [number, number, number]
   under?: (cx: number, cz: number, x: number, z: number) => number // the lowest the camera may be: over the steps behind him
@@ -636,7 +637,7 @@ export class Walker extends Person {
     }
     // with no room to swing round him, it goes over his head instead
     const tight = 1 - THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.5, b * 0.72)
-    const y = Math.min(roof, Math.max(g.under?.(cx, cz, p.x, p.z) ?? 0.35, p.y + 1.62 + this.tilt * b * 0.8 + tight * 0.34))
+    const y = Math.min(roof, Math.max(g.under?.(cx, cz, p.x, p.z) ?? 0.35, p.y + 1.62 + (g.over ?? 0) + this.tilt * b * 0.8 + tight * 0.34))
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k; this.cam.z += (cz - this.cam.z) * k
     // pressed right up against him, look past him
     this.clear.value = 0.12 + 0.88 * THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.45, 0.95)

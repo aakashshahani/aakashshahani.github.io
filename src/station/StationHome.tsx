@@ -932,7 +932,7 @@ export default function StationHome() {
       g.fillStyle = '#1b1e24'; g.textBaseline = 'middle'
       g.font = '700 46px "StationSong", serif'; g.fillText(tree ? '聖誕快樂' : '香港', M + 4, H + M * 2 + 26)
       g.font = '500 34px "StationSans", sans-serif'; g.fillText(tree ? 'Merry Christmas from Hong Kong' : 'Hong Kong', M + (tree ? 204 : 112), H + M * 2 + 28)
-      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28)
+      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28); if (stageNow.current === 'city' || stageNow.current === 'peak') { g.font = '500 17px "StationSans", sans-serif'; g.fillText('3D city data: Lands Department, HKSAR Government, CSDI Portal', c.width - M - 4, H + M * 2 + 62) }
       setPhoto(c.toDataURL('image/jpeg', 0.92))
     }
     /** A picture with the flash on them. */
@@ -1470,6 +1470,8 @@ export default function StationHome() {
   const act = useRef<(what: string) => void>(() => {})
   useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : what === 'tour' ? (calm.current || small() ? undefined : tour()) : faraway(what) ? travel(faraway(what)!, what) : ride(what, true)) }, [goIn, toMap, ride, tour, travel])
   /** Asked for before the opening is over: finish it quickly, then go. */
+  /** the pointer is on its way to the button: a head start of a second or so */
+  const early = () => { if (stageNow.current === 'harbour') void inside.current?.then(() => world.current?.far.raise('city')).catch(() => {}) }
   const want = (what: string) => {
     const e = world.current?.e, up = inside.current
     if (e && up) { e.haste = true; void up.then(() => { e.haste = false }) } // no more building at leisure
@@ -1615,10 +1617,11 @@ export default function StationHome() {
       )}
       {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
         <div className="st-go">
-          {stage === 'harbour' && <button className="map" onClick={() => void travel('city')}>Walk into the city</button>}
+          {narrow && stage === 'harbour' && <button className="map" onClick={() => void travel('city')}>Walk into the city</button>}
           {stage === 'harbour' && <button className="map" onClick={() => void travel('ferry')}>Take the ferry</button>}
           {stage === 'hall' ? <button className="map" onClick={() => void toStreet()}>Go outside</button> : <button className="map" onClick={() => want('map')}>{asked === 'map' && stage === 'loading' ? 'One moment' : 'Straight to the map'}</button>}
-          <button onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Go to the map' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
+          <button className={narrow || stage === 'hall' ? undefined : 'map'} onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Go to the map' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
+          {!narrow && stage !== 'hall' && <button onPointerEnter={early} onFocus={early} onClick={() => want('city')}>{asked === 'city' && stage === 'loading' ? 'One moment' : 'Walk into the city'}</button>}
         </div>
       )}
       {(fir || pals) && !(van && !treated) && !photo && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current(fir)}>{fir ? 'Take a Christmas photo' : 'Take a photo together'}</button>}

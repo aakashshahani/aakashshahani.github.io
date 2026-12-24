@@ -22,4 +22,5 @@ if __name__=='__main__':
     has=g<1e8; idx=nd.distance_transform_edt(~has,return_distances=False,return_indices=True); g=g[tuple(idx)]
     m=nd.minimum_filter(g,5); m=nd.gaussian_filter(nd.maximum_filter(m,3),1.6) # lows of a street carried under its houses
     cover=nd.binary_closing(np.pad(has,6),iterations=5)[6:-6,6:-6]
+    zz,xx=np.mgrid[0:H,0:W]; cover&=np.hypot(X0+(xx+.5)*S+2386,Z0+(zz+.5)*S-2040)>240 # close to the terrace the made-up slope lies under the real one
     im=np.zeros((H,W,3),np.uint8); im[...,0]=np.clip(m,0,255); im[...,1]=nd.gaussian_filter(cover.astype(np.float32),0.8)*255; Image.fromarray(im).save(sys.argv[1],optimize=True); print(has.mean(),m.max())

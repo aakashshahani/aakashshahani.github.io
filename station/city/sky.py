@@ -88,6 +88,10 @@ if __name__=='__main__':
     print(len(fs),'files',sum(len(r[2]) for r in R),'triangles',round(time.time()-t),'s',flush=True)
     if os.environ.get('CLIP'): # leave out what the streets already have
         zc=float(os.environ['CLIP']); R=[(P,U,I[P[I][:,:,2].mean(1)<zc],im) for P,U,I,im in R]; R=[r for r in R if len(r[2])]
+    if os.environ.get('OPEN'): # on the hill itself: what stands right under the terrace, and whatever would grow into its view, is left out
+        o=np.mean(EYES,0); fall=float(os.environ['OPEN'])
+        def clear(P,I): c=P[I].mean(1); t=P[I][:,:,1].max(1); d=np.hypot(c[:,0]-o[0],c[:,2]-o[2]); return (d>300)|((d>75)&(t<o[1]-d*fall))
+        R=[(P,U,I[clear(P,I)],im) for P,U,I,im in R]; R=[r for r in R if len(r[2])]
     R=[(P,U,I[P[I][:,:,1].max(1)>2.6],im) for P,U,I,im in R]; R=[r for r in R if len(r[2])] # the scan's own sea
     k=len(R); R=[r for r in R if np.isfinite(r[0]).all() and np.isfinite(r[1]).all()]; print('left out as broken',k-len(R),flush=True)
     off=np.cumsum([0]+[len(r[0]) for r in R]); P=np.concatenate([r[0] for r in R]); I=np.concatenate([r[2]+off[i] for i,r in enumerate(R)]); lo,hi=P.min(0),P.max(0); print('box',lo.round(1),hi.round(1),flush=True)

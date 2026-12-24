@@ -78,8 +78,9 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
  * the towers. From kilometres away one cannot see lamps, only what they light. */
 const ALOFT = {
   vertex: VERT.replace('attribute float what;', 'attribute float what; uniform mat4 uHome; uniform vec3 uEye;').replace('w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition;', 'vec4 at_ = modelMatrix * vec4( position, 1.0 ); w = ( uHome * at_ ).xyz; rel = w - uEye;').replace('viewMatrix * vec4( w, 1.0 )', 'viewMatrix * at_'),
-  fragment: `uniform vec3 uEye; uniform sampler2D uUnder; uniform vec4 uMap;\n${FRAG.replace('FAR_LIGHT', '')}`.replaceAll('cameraPosition', 'uEye').replace('    gl_FragColor = vec4( air( ( c + glow )', `    float over = w.y - texture2D( uUnder, ( w.xz - uMap.xy ) / uMap.zw ).r * 255.0, leaf = smoothstep( 0.0, 0.03, a.g - max( a.r, a.b * 1.1 ) );
-    glow += ( a + 0.03 ) * vec3( 1.0, 0.52, 0.20 ) * exp( -max( over - 3.0, 0.0 ) / 13.0 ) * ( 1.0 - 0.9 * leaf ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * uDusk * 3.4;
+  // leaves: greener than red or blue, however dark. Nobody has a lamp on in a tree
+  fragment: `uniform vec3 uEye; uniform sampler2D uUnder; uniform vec4 uMap;\n${FRAG.replace('FAR_LIGHT', '').replace('    vec3 shine_ =', '    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = max( smoothstep( 1.02, 1.12, wide_.g / max( wide_.r, wide_.b * 1.15 ) ), smoothstep( 330.0, 260.0, dist ) ); a = mix( a, vec3( lum ) * vec3( 0.80, 1.0, 0.72 ), leaf * 0.6 );\n    vec3 shine_ =').replace('* smoothstep( 0.24, 0.10, lum );', '* smoothstep( 0.24, 0.10, lum ) * ( 1.0 - leaf );').replace('glow = warm * on * pane *', 'glow = ( 1.0 - leaf ) * warm * on * pane *')}`.replaceAll('cameraPosition', 'uEye').replace('    gl_FragColor = vec4( air( ( c + glow )', `    float under_ = texture2D( uUnder, ( w.xz - uMap.xy ) / uMap.zw ).r * 255.0, over = w.y - under_;
+    glow += ( a + 0.03 ) * vec3( 1.0, 0.52, 0.20 ) * exp( -max( over - 3.0, 0.0 ) / 13.0 ) * ( 1.0 - 0.93 * leaf ) * mix( 1.0, 0.12, smoothstep( 110.0, 230.0, under_ ) ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * uDusk * 3.4;
     gl_FragColor = vec4( air( ( c + glow )`),
 }
 
