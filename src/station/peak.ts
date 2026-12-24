@@ -801,7 +801,7 @@ export class Peak {
           float close = smoothstep( 60.0, 12.0, d ); leaf = mix( leaf, a * 0.25 + n( p * 5.3 ) * 0.4 + n( p * 11.0 + 3.0 ) * 0.35, close );
           if ( dot( N, V ) < 0.55 * leaf - 0.02 ) discard; // a ragged edge
           float edge = pow( 1.0 - max( 0.0, dot( N, V ) ), 2.0 );
-          vec3 c = vec3( 0.0065, 0.0095, 0.0065 ) * ( 0.25 + 1.9 * leaf * leaf ) * ( 0.45 + 0.75 * max( 0.0, N.y ) );
+          vec3 c = vec3( 0.0085, 0.0130, 0.0095 ) * ( 0.25 + 1.9 * leaf * leaf ) * ( 0.45 + 0.75 * max( 0.0, N.y ) );
           c += vec3( 0.042, 0.028, 0.019 ) * leaf * leaf * ( edge * 0.8 + 0.25 * max( 0.0, -N.z ) ) * smoothstep( 5.0, 90.0, d );
           c += vec3( 0.050, 0.036, 0.018 ) * leaf * max( 0.0, N.z * 0.5 + N.y * 0.5 ) * exp( -max( 0.0, d - 8.0 ) / 9.0 );
           gl_FragColor = vec4( c, 1.0 );
@@ -941,6 +941,25 @@ export class Peak {
       // the path, and steps up to it through the gap in the wall
       for (let i = 0; i < 5; i++) add(dull, box(1.5, 0.16, 0.42, -8.27, 0.02 + i * 0.13, 4.95 + i * 0.38), STONE, 0.8)
     }
+    // bulbs strung on poles along the wall and back to the pavilion, and lamps going up the path through the trees
+    const bulbs: Three[] = [], EAVE = 3.35
+    const string = (a: Three, b: Three, sag: number) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(4, Math.round(l / 0.42)), p = (k: number): Three => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k]
+      for (let i = 0; i < n; i++) { const u = p(i / n), v = p((i + 1) / n), d = new THREE.Vector3(v[0] - u[0], v[1] - u[1], v[2] - u[2]), m = d.length(); add(dull, new THREE.CylinderGeometry(0.006, 0.006, m, 4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2), IRON); if (i) bulbs.push([u[0], u[1] - 0.05, u[2]]) }
+    }
+    const POLES = [-6.6, -2.6, 1.4, 5.4, 9.4]
+    POLES.forEach((x, i) => { add(metal, tube(0.022, 0.03, 2.6, x, 2.1, 4.72, 10), IRON); if (i) string([POLES[i - 1], 3.36, 4.72], [x, 3.36, 4.72], 0.34) })
+    for (const [x, to] of [[-2.6, 2.2], [1.4, 3.1], [5.4, 5.1], [9.4, 6.9]]) string([x, 3.36, 4.72], [to, EAVE, 8.35], 0.22)
+    for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.2832; bulbs.push([4.4 + Math.cos(a) * 3.12, 3.18, 10.6 + Math.sin(a) * 3.12]) }
+    for (const [x, y, z] of bulbs) add(glow, new THREE.SphereGeometry(0.033, 8, 6).translate(x, y, z), '#ffc67a', 3.2)
+    const up: Three[] = [[-9.4, 9], [-13.5, 13], [-19, 16], [-24, 22], [-19, 29], [-10, 33], [0, 37], [10, 36], [19, 31], [27, 27]].map(([x, z]) => [x, Math.max(2.4, lift(x, z) - SEA + 5.6), z])
+    for (const [x, y, z] of up) add(glow, new THREE.SphereGeometry(0.16, 12, 8).translate(x, y, z), '#ffd49a', 3.4)
+    const shine = new THREE.BufferGeometry(); shine.setAttribute('position', new THREE.Float32BufferAttribute([...bulbs, ...up].flat(), 3)); shine.setAttribute('wide', new THREE.Float32BufferAttribute([...bulbs.map(() => 0.42), ...up.map(() => 3.6)], 1))
+    const warm = new THREE.Points(shine, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uSize: this.e.mirrorSize },
+      vertexShader: 'attribute float wide; uniform vec2 uSize; void main() { vec4 v = viewMatrix * vec4( position, 1.0 ); gl_PointSize = min( 300.0, wide * projectionMatrix[1][1] * uSize.y * 0.5 / -v.z ); gl_Position = projectionMatrix * v; }',
+      fragmentShader: 'void main() { float r = min( 1.0, length( gl_PointCoord - 0.5 ) * 2.0 ); gl_FragColor = vec4( vec3( 1.0, 0.58, 0.24 ) * ( 0.20 * pow( 1.0 - r, 2.5 ) ), 1.0 ); }' }))
+    warm.frustumCulled = false; warm.renderOrder = 6; this.root.add(warm)
+    for (const [x, y, z, k, d] of [[4.4, 2.9, 10.6, 16, 13], [-0.6, 3.1, 4.5, 9, 10]]) { const l = new THREE.PointLight('#ffc282', k, d, 1.7); l.position.set(x, y, z); this.root.add(l) }
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.35 })
     this.root.add(new THREE.Mesh(mergeGeometries(dull)!, paint), new THREE.Mesh(mergeGeometries(metal)!, steel), new THREE.Mesh(mergeGeometries(glow)!, new THREE.MeshBasicMaterial({ vertexColors: true })))
     // soft dark where things meet the floor
