@@ -201,17 +201,43 @@ export function rotor(ctx: AudioContext, out: AudioNode) {
 
 /** Ground for the streets further north, which the map of the harbour front does not reach: seen from the air there
  * would be water between the houses. Its heights are the ones the Peak uses. */
+/** The main roads behind the front, traced from the scan: from up here their cars are only lamps, white coming and red going. */
+const ROADS: [number, number][][] = [
+  [[98, -108], [92, -245], [84, -382], [71, -465], [55, -593], [37, -731], [28, -887]], [[-215, -100], [-235, -245], [-256, -382], [-275, -492], [-298, -612], [-325, -713]],
+  [[-112, -172], [-146, -291], [-178, -401], [-197, -474], [-201, -538]], [[463, -108], [546, -162], [656, -272], [784, -382]],
+]
+function streams(under: THREE.Texture) {
+  const cars: { road: number; at: number; v: number; lane: number; way: number }[] = [], long = ROADS.map((r) => { const s = [0]; for (let i = 1; i < r.length; i++) s.push(s[i - 1] + Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1])); return s })
+  let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  ROADS.forEach((_, road) => { const l = long[road].at(-1)!, wide = road === 3 ? 3 : 2; for (const way of [1, -1]) for (let q = 0; q < l; q += 9 + rnd() * 26) cars.push({ road, at: q, v: 9 + rnd() * 3, lane: 2.6 + Math.floor(rnd() * wide) * 3.2, way }) })
+  const pos = new THREE.BufferAttribute(new Float32Array(cars.length * 3), 3), dir = new THREE.BufferAttribute(new Float32Array(cars.length * 2), 2), g = new THREE.BufferGeometry()
+  g.setAttribute('position', pos.setUsage(THREE.DynamicDrawUsage)); g.setAttribute('dir', dir.setUsage(THREE.DynamicDrawUsage))
+  const p = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { ...sky, uUnder: { value: under } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute vec2 dir; uniform sampler2D uUnder; uniform float uDusk; varying vec3 c; void main() { vec3 p = position; p.y = max( texture2D( uUnder, ( p.xz - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ) ).r * 255.0, 3.4 ) + 1.6; vec3 e = cameraPosition - p; float d = length( e ), to = dot( normalize( e.xz ), dir ); c = mix( vec3( 1.0, 0.05, 0.02 ) * 2.2, vec3( 1.0, 0.88, 0.68 ) * 3.0, smoothstep( -0.05, 0.12, to ) ) * smoothstep( 0.05, 0.5, uDusk ) * exp( -d / 1500.0 ) * smoothstep( 30.0, 90.0, d ); gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 ); gl_Position.z -= 0.0004 * gl_Position.w; gl_PointSize = clamp( 4400.0 / d, 3.0, 34.0 ); }',
+    fragmentShader: 'varying vec3 c; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( c * ( exp( -r * r * 16.0 ) + 0.14 * exp( -r * r * 2.5 ) ) * step( r, 1.0 ), 1.0 ); }' }))
+  p.frustumCulled = false; p.renderOrder = 5; let was = performance.now()
+  p.onBeforeRender = () => {
+    const now = performance.now(), dt = Math.min((now - was) / 1000, 0.1); was = now
+    cars.forEach((q, n) => {
+      const r = ROADS[q.road], s = long[q.road], l = s.at(-1)!; q.at = (q.at + q.v * dt) % l; const a = q.way > 0 ? q.at : l - q.at; let i = 1; while (i < s.length - 1 && s[i] < a) i++
+      const k = (a - s[i - 1]) / (s[i] - s[i - 1]), dx = ((r[i][0] - r[i - 1][0]) / (s[i] - s[i - 1])) * q.way, dz = ((r[i][1] - r[i - 1][1]) / (s[i] - s[i - 1])) * q.way
+      pos.setXYZ(n, r[i - 1][0] + (r[i][0] - r[i - 1][0]) * k + dz * q.lane, 0, r[i - 1][1] + (r[i][1] - r[i - 1][1]) * k - dx * q.lane); dir.setXY(n, dx, dz)
+    })
+    pos.needsUpdate = dir.needsUpdate = true
+  }
+  return p
+}
 export async function hinterland() {
   const u = await new THREE.TextureLoader().loadAsync('/city/peak/under.png'); u.flipY = false; u.generateMipmaps = false; u.minFilter = THREE.LinearFilter; u.needsUpdate = true
   const land = (x: number, z: number, w: number, d: number) => { const g = new THREE.PlaneGeometry(w, d, w / 15, d / 15).rotateX(-Math.PI / 2).translate(x + w / 2, 0, z + d / 2); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g }
   const g = mergeGeometries([land(-560, -1357, 1500, 1248), land(-2745, 690, 4500, 1650)])!
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky, uUnder: { value: u } },
-    vertexShader: 'uniform sampler2D uUnder; varying vec3 w; varying float on; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); vec2 k = texture2D( uUnder, ( q.xz - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ) ).rg; on = k.g; q.y = max( k.r * 255.0, 3.4 ) - 0.6; w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }',
+    vertexShader: 'uniform sampler2D uUnder; varying vec3 w; varying float on; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); vec2 k = texture2D( uUnder, ( q.xz - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ) ).rg; on = k.g; q.y = max( k.r * 255.0 - 1.7, 2.4 ); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }',
     fragmentShader: `varying vec3 w; varying float on; ${NOISE} ${DAYLIGHT} void main() { if ( on < 0.4 ) discard; float n = ns( w.xz * 0.35 ) * 0.5 + ns( w.xz * 1.7 ) * 0.5, night = smoothstep( 0.12, 0.6, uDusk ), wood = smoothstep( 16.0, 34.0, w.y + 9.0 * ( ns( w.xz * 0.03 ) - 0.5 ) );
       vec3 a = mix( vec3( 0.075, 0.072, 0.075 ) * ( 0.7 + 0.6 * n ), vec3( 0.016, 0.026, 0.012 ) * ( 0.35 + 1.3 * ns( w.xz * 0.11 ) * ( 0.6 + 0.8 * n ) ), wood );
       // streets, a lamp every thirty metres; from high up only their light
       vec2 g = mat2( 0.985, 0.174, -0.174, 0.985 ) * w.xz + 46.0 * vec2( ns( w.zx * 0.006 ), ns( w.xz * 0.005 ) ), s = abs( fract( g / vec2( 47.0, 78.0 ) ) - 0.5 ) * vec2( 47.0, 78.0 ), px = fwidth( g ); float wide = 3.6, far = smoothstep( 250.0, 900.0, distance( w, cameraPosition ) ), run = max( smoothstep( wide + px.x, wide - px.x, s.x ), smoothstep( wide + px.y, wide - px.y, s.y ) ); run = mix( run, 0.16, far );
       vec2 lamp = s.x < s.y ? vec2( s.x, ( fract( g.y / 30.0 ) - 0.5 ) * 30.0 ) : vec2( ( fract( g.x / 30.0 ) - 0.5 ) * 30.0, s.y ); float pool = mix( exp( -dot( lamp, lamp ) / 70.0 ), 0.32, smoothstep( 2.0, 9.0, max( px.x, px.y ) ) );
       vec3 o = a * heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.8 + vec3( 1.0, 0.60, 0.30 ) * night * ( 1.0 - wood ) * ( 0.012 + run * ( 0.03 + 0.30 * pool ) * ( 0.4 + 1.2 * ns( w.xz * 0.011 ) ) ); gl_FragColor = vec4( air( o, w ), 1.0 ); }` }))
-  m.frustumCulled = false; return m
+  m.frustumCulled = false; m.add(streams(u)); return m
 }

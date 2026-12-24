@@ -84,7 +84,7 @@ const ALOFT = {
     gl_FragColor = vec4( air( ( c + glow )`),
 }
 
-const ACROSS = FRAG.replace('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( a + 0.04 ) * vec3( 1.0, 0.56, 0.24 ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( w.z < 300.0 ? 1.5 + 1.6 * step( 0.9, abs( n.y ) ) * smoothstep( 9.0, 6.0, w.y ) : 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
+const ACROSS = FRAG.replace('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( mix( a, vec3( lum ), w.z < 300.0 ? 0.6 : 0.0 ) + 0.04 ) * ( w.z < 300.0 ? vec3( 1.0, 0.66, 0.36 ) : vec3( 1.0, 0.56, 0.24 ) ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( w.z < 300.0 ? ( 1.5 + 1.6 * step( 0.9, abs( n.y ) ) * smoothstep( 9.0, 6.0, w.y ) ) * mix( 1.0, 0.26, smoothstep( 0.45, 1.0, uDusk ) ) : 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
 
 /** Nearby, the hills between the towers: the scan has their trees as a crumpled sheet, so it is given leaves, and no windows. */
 const STREET = ACROSS.replace('    vec3 shine_ =', `    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = 0.0;
