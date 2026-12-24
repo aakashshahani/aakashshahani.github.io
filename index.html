@@ -70,7 +70,7 @@
       (function () {
         var links = function () { var n = document.querySelector('#front nav'); if (n) n.hidden = false }
         addEventListener('vite:preloadError', function () {
-          try { if (!sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); location.reload(); return } } catch (e) {}
+          try { if (navigator.onLine !== false && !sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); location.reload(); return } } catch (e) {}
           links()
         })
         addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') links() }, true)
