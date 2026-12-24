@@ -141,6 +141,11 @@ export function Passage({ n }: { n: number }) {
 }
 
 /** Everything on one page, for people in a hurry and for browsers without 3D. */
+/** A picture of the project running. The link beside it says the same, so this one is only for the mouse. */
+const Glimpse = ({ id, href }: { id: string; href: string }) => (
+  <a className="glimpse" href={href} tabIndex={-1} aria-hidden="true" {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}><img src={`/station/live/small/${id}.webp`} alt="" width={560} height={315} loading="lazy" /></a>
+)
+
 export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; onClose?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   // once, on opening; and the keyboard goes back to where it was
@@ -166,6 +171,10 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
           {experience.map((x) => <p key={x.role}><b>{x.role}</b> {x.org} <span>{x.period}</span></p>)}
           <p><b>{education.degree}</b> {education.school} <span>{education.period}</span></p>
         </section>
+        <section className="skills" aria-labelledby="st-skills">
+          <h2 id="st-skills">Skills</h2>
+          <dl>{skills.map((g) => <div key={g.group}><dt>{g.group}</dt><dd>{g.items.join(', ')}</dd></div>)}</dl>
+        </section>
         <h2 className="built">Projects</h2>
         {Object.values(LINES).map((l) => (
           <section key={l.id} style={paint(l.color)} className="line" aria-label={l.en}>
@@ -180,8 +189,10 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
                     <p className="st-links">
                       {onRide && <button onClick={() => onRide(s.id)}>See it in the station</button>}
                       {p.demo && <Out href={p.demo}>Open it</Out>}
+                      {p.repo && <Out href={p.repo}>Code</Out>}
                       <a href={`/work/${s.id}`}>How it works</a>
                     </p>
+                    <Glimpse id={p.id} href={p.demo ?? `/work/${p.id}`} />
                   </li>
                 )
               })}
@@ -191,7 +202,18 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
         <h2>More projects</h2>
         <ul className="more">
           {projects.filter((p) => !STATIONS.some((s) => s.id === p.id)).map((p) => (
-            <li key={p.id}><h3>{p.name}</h3><p>{p.tagline}{onRide && SHOPS.includes(p.id) && <> <button onClick={() => onRide(p.id)}>See it on the street</button></>} {p.demo && <Out href={p.demo}>Open it</Out>} <a href={`/work/${p.id}`}>How it works</a></p></li>
+            <li key={p.id}>
+              <h3>{p.name}</h3>
+              <p>{p.tagline}</p>
+              {SHOPS.includes(p.id) && <p className="fig"><b>{p.metrics[0].value}</b> {PLAIN[p.metrics[0].label] ?? p.metrics[0].label}</p>}
+              <p className="st-links">
+                {onRide && SHOPS.includes(p.id) && <button onClick={() => onRide(p.id)}>See it on the street</button>}
+                {p.demo && <Out href={p.demo}>Open it</Out>}
+                {p.repo && <Out href={p.repo}>Code</Out>}
+                <a href={`/work/${p.id}`}>How it works</a>
+              </p>
+              {SHOPS.includes(p.id) && <Glimpse id={p.id} href={p.demo ?? `/work/${p.id}`} />}
+            </li>
           ))}
         </ul>
       </div>
