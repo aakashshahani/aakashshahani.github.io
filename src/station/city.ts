@@ -241,9 +241,13 @@ export class City {
   }
   private async maps() {
     const json = (f: string) => fetch(`/city/${f}`).then((r) => r.json())
-    const [w, t, l, g, k, posts, quay, trees, tiles] = await Promise.all([unzip('walk.gz'), unzip('tall.gz'), unzip('lamp.gz'), unzip('ground.gz'), unzip('mask.gz'), json('lamps.json'), json('quay.json'), json('trees.json'), json('tiles.json')])
-    this.walk = rows(w, N, M); this.high = rows(t, FIELD.w, FIELD.d); this.posts = posts
+    const [w, t, l, g, k, lamps_, quay, trees, tiles] = await Promise.all([unzip('walk.gz'), unzip('tall.gz'), unzip('lamp.gz'), unzip('ground.gz'), unzip('mask.gz'), json('lamps.json'), json('quay.json'), json('trees.json'), json('tiles.json')])
+    this.walk = rows(w, N, M); this.high = rows(t, FIELD.w, FIELD.d)
     for (const p of PADS) for (let b = -10; b <= 10; b++) for (let a = -10; a <= 10; a++) if (a * a + b * b < 106) this.high[Math.floor(p.z + b - FIELD.z) * FIELD.w + Math.floor(p.x + a - FIELD.x)] = Math.round(p.y * 50)
+    // the terraces of the old police headquarters stand on a hill the scan has only the skin of: nobody goes in under it
+    const under = (x: number, z: number) => x > -193 && x < -108 && z > -113 && z < -44 && this.tall(x, z) - this.level(x, z) > 4.3
+    for (let z = -113; z < -44; z += 0.5) for (let x = -193; x < -108; x += 0.5) if (under(x + 0.25, z + 0.25)) this.walk[Math.floor((z - FIELD.z) * 2) * N + Math.floor((x - FIELD.x) * 2)] |= 0x8000
+    const posts = this.posts = (lamps_ as typeof this.posts).filter((p) => !under(p[0], p[2]))
     const h = new Uint16Array(this.high.length); for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(this.high[i] / 50 / FIELD.high)
     const tall = new THREE.DataTexture(h, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType)
     const lamp = new THREE.DataTexture(l, FIELD.w, FIELD.d)

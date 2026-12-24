@@ -76,7 +76,10 @@ export const SHOP_GLSL = `
   const float STYLE[16] = float[16]( ${KINDS.map((k) => k.toFixed(1)).join(', ')} );
   // a: the photographed colour. Gives the new colour and, in glow, the light that comes from inside. side is the way along the wall, to the right
   void shopfront( vec3 w, vec3 E, vec2 side, float dist, float dice, inout vec3 n, inout vec3 a, inout vec3 glow, inout float glassy ) {
-    float wide = 3.6, s = dot( w.xz, side ); vec2 id = vec2( floor( s / wide ), dice );
+    float wide = 3.6, s = dot( w.xz, side );
+    // the old police headquarters keeps its own arches and stone, as photographed; the walls curve there, and no shop would fit
+    if ( w.x > -186.0 && w.x < -106.0 && w.z > -96.0 && w.z < -28.0 ) { a *= 1.0 - 0.34 * uDusk * smoothstep( 62.0, 38.0, dist ); return; }
+    vec2 id = vec2( floor( s / wide ), dice );
     // each shop stands level, on the ground at its own middle
     float base = ground_( vec3( w.x, 0.0, w.z ) + vec3( side.x, 0.0, side.y ) * ( ( id.x + 0.5 ) * wide - s ), n ), h = w.y - base; if ( h < -0.6 || h > 4.4 ) return;
     float k = smoothstep( 62.0, 44.0, dist ); float x = s - id.x * wide, kind = h2( id + 1.0 ), px = max( dist * 0.0011, 0.001 ); int trade = int( mod( id.x * 5.0 + floor( h2( vec2( id.y, 13.0 ) ) * 16.0 ), 16.0 ) ); 
