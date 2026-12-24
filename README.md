@@ -2,17 +2,39 @@
 
 [![ci](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml)
 
-My portfolio, live at [aakashshahani.github.io](https://aakashshahani.github.io): a 3D night Earth with
-my route from Hong Kong to Tampa on the globe and each project in orbit around it. Every project also has
-its own page, with a live demo where one exists.
+My portfolio, live at [aakashshahani.github.io](https://aakashshahani.github.io): a night out in Hong
+Kong that runs in the browser. You walk from the harbour into a subway station and take the train to each
+project, where a recording of it plays on the big screen. The street, the night market, the tea café, the
+ferry, the races, the Peak, the basketball court and the Big Buddha are all there to walk around.
 
-Built with **React, Vite, TypeScript, Tailwind CSS and Three.js** (through React Three Fiber).
+![The harbour at night, with the skyline of Hong Kong Island](public/og.jpg)
+
+- **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) goes through all of it in under a minute
+  and a half, and "Resume and contact" is on every screen.
+- **Keys:** W A S D or the arrows to walk, drag to look around, Esc for the map.
+
+Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier version, a globe, is still at
+[`/globe`](https://aakashshahani.github.io/globe).
 
 ## Structure
 
-- `src/world/`: the globe, the journey and the project shapes
-- `src/views/`: the home view and the project pages
+- `src/station/`: the city. `StationHome.tsx` decides where you are, `engine.ts` draws it, and each place has
+  its own file (`night.ts`, `market.ts`, `peak.ts` and so on). `tour.ts` is the list of the tour's shots.
+- `station/`: the scripts that make the files the city is built from
+- `src/world/`: the globe
+- `src/views/`: the project pages
 - `src/live/`: the live tiles on the project pages
+
+### How it is made
+
+- The station is modelled and its light worked out ahead of time in Blender (`station/hall.py`,
+  `station/bay.py`, `station/light.py`), so the page only has to show it.
+- Everything outside the station is built by the page itself from code: buildings, signs, trams, boats,
+  weather, fireworks. The surface textures come from `station/textures.py`.
+- The people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars (MIT licence),
+  reworked in `station/people.py`.
+- The voices are made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both
+  Apache 2.0) by `station/voices.py`. Every other sound is made by the browser as you hear it (`src/station/sound.ts`).
 
 All content lives in a single file: [`src/data/content.ts`](src/data/content.ts).
 Edit it once and the whole site updates.
@@ -66,7 +88,9 @@ also checks that ScholarLens' database answers and that every project link works
 
 ## Accessibility & performance
 
-- WebP screenshots, self-contained assets, semantic HTML + Open Graph tags.
+- Places are built only when they are needed, and the picture gets simpler by itself when a computer struggles.
+- With reduced motion switched on, the camera cuts instead of flying.
+- "Resume and contact" also opens every project as a plain list, for a phone or a screen reader.
 
 ---
 
