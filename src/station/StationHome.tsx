@@ -605,14 +605,25 @@ export default function StationHome() {
     to('tour')
     touring.current = true
     const { e, man } = w, far = TOUR.map((s) => s.room).filter((r, i, all): r is Far => r in FAR && all.indexOf(r) === i)
-    // the places further on go up while the first ones are showing
-    void inside.current?.then(async () => { for (const r of far) { if (!touring.current) return; await w.far.raise(r).catch(() => {}) } })
+    // the places further on go up while the first ones are showing: the city, which is large, beside all the others
+    const gone = new Set<string>(), bring = async (l: Far[]) => { for (const r of l) { if (!touring.current) return; await w.far.raise(r).catch(() => { gone.add(r) }) } }
+    void inside.current?.then(() => { void bring(['city']); void bring(far.filter((r) => r !== 'city')) })
+    const ready = (r: Shot['room']) => (r in FAR ? !!w.far.spots[r as Far] : r === 'harbour' || !!up.current)
     let was = 'harbour', here = 'harbour'
     const stop = () => { const c = w.far.city; if (!c) return; if (c.riding) w.far.unboard(); man.keys.clear(); man.carried = null; c.calm(); c.table.playing = false }
-    const list = [...TOUR]
-    for (let s; (s = list.shift());) {
-      // the city is large: while it is still on its way, the places after it go first
-      if (s.room === 'city' && was !== 'city' && !w.far.spots.city && list.some((q) => q.room === 'peak')) { const all = [s, ...list], town = all.filter((q) => q.room === 'city'), rest = all.filter((q) => q.room !== 'city'), i = rest.findIndex((q) => q.room === 'peak'); list.splice(0, list.length, ...rest.slice(0, i), ...town, ...rest.slice(i)); s = list.shift()! }
+    let list = [...TOUR]
+    /** The next shot: from the first place on the list that is up, the last one kept for the end. Until there is one, the shot before it stays on. */
+    const next = async () => {
+      for (let held = 0; touring.current; held += 0.15) {
+        list = list.filter((q) => !gone.has(q.room))
+        if (!list.length) return
+        const end = list[list.length - 1].room, i = list.findIndex((q) => ready(q.room) && (q.room !== end || list[0].room === end))
+        if (i >= 0) { const r = list[i].room; list = [...list.filter((q) => q.room === r), ...list.filter((q) => q.room !== r)]; return list.shift() }
+        if (held > 12 && ready(end)) list = list.filter((q) => q.room === end) // too slow a line for the rest
+        await wait(0.15)
+      }
+    }
+    for (let s: Shot | undefined; (s = await next());) {
       if (!touring.current) break
       let k = 0, there = true
       const view = along(s), set = async () => {
@@ -640,7 +651,7 @@ export default function StationHome() {
         if (c) {
           stop(); c.dusk(s.dusk ?? c.hour); c.still = false
           if (s.act === 'taxi') { Object.assign(c.taxi, { x: -152, z: 21.2, a: Math.PI, vx: -5, vz: 0, steer: 0 }); w.far.board(); man.keys.add('w'); see = man.carried }
-          else if (s.act === 'heli') { w.far.fly(); Object.assign(c.heli, { x: -60, z: 250, y: 74, a: -2.45, vx: -26, vz: 22 }); man.keys.add('w'); const from = man.carried!; see = () => { man.orbit = -1.25 + k * 1.1; return from() } }
+          else if (s.act === 'heli') { w.far.fly(); const [x, z, y, a, o0, o1, t0, t1] = s.fly!; Object.assign(c.heli, { x, z, y, a, vx: 40 * Math.cos(a), vz: -40 * Math.sin(a) }); man.keys.add('w'); const from = man.carried!; see = () => { man.orbit = o0 + (o1 - o0) * k; man.tilt = t0 + (t1 - t0) * k; return from() } }
           else if (s.act === 'flood') { c.tide = 4.2; see = () => c.overlook(5 + k * 13, 0, 0) }
           else if (s.act === 'table') { await c.table.open(); c.table.deal(2); c.table.playing = true; for (let i = 0; i < 110; i++) c.table.step(0.05); see = () => c.table.shot(0.5 - k * 0.7, 0.06) }
           else if (s.act === 'truck') see = () => c.truck.shot(k * 9, 0.4, 0)
