@@ -39,7 +39,7 @@ export const TOUR: Shot[] = [
   { room: 'hall', secs: 4.2, him: [0.35, 9.2, Math.PI], walk: [[0, 4.6]], pace: 1.35, path: [shot(-2.6, 2.7, 13.2, 0.4, 1.7, -4, 50), shot(-1.0, 2.1, 10.4, 0.2, 1.7, -8, 48)] },
   { room: 'platform', stop: 'tickforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(0.9, 2.15, 2.05, 0.2, 1.75, 5.1, 60), shot(0.2, 2.1, 1.8, 0.02, 1.75, 5.1, 56)] },
   { room: 'city', secs: 5.2, dusk: 0.42, him: [-187, 166, -0.62], say: ['A real city', 'from Hong Kong\u2019s open 3D map'], path: [shot(-330, 46, 262, -120, 16, 60, 50), shot(-262, 30, 246, -100, 20, 40, 50), shot(-214, 20, 214, -80, 22, 20, 52)] },
-  { room: 'city', secs: 4.2, dusk: 0.42, him: [-189, 168.6, -0.9], walk: [[-182, 176]], pace: 1.3, path: [shot(-185.8, 10.35, 170.6, -189, 10.62, 168.7, 44), shot(-181.6, 10.55, 175.0, -185, 10.66, 172.8, 42)] },
+  { room: 'city', secs: 4.2, dusk: 0.42, him: [-189, 168.6, 0.76], walk: [[-182, 176]], pace: 1.3, path: [shot(-185.8, 10.35, 170.6, -189, 10.62, 168.7, 44), shot(-181.6, 10.55, 175.0, -185, 10.66, 172.8, 42)] },
   { room: 'city', secs: 5.6, dusk: 0.62, act: 'taxi', say: made('urbanflow'), path: none },
   { room: 'city', secs: 5.6, dusk: 0.5, act: 'flood', say: made('highwater'), path: none },
   { room: 'city', secs: 5, dusk: 0.85, act: 'table', say: made('pokersim'), path: none },
