@@ -3,6 +3,7 @@ import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
 import { STOPS } from './stands'
+import { model } from './model'
 import { Lion } from './lion'
 import { AWNING, BAMBOO, Bag, CARTON, CLOTH, COOLER, FLAT_V, GOLDEN, GOODS, Glow, LAMP, LIGHT, METAL, NOISE, PLASTER, SANS, SEEN, SHUTTER, SIGN_V, SOLID_F, SOLID_V, TILES, WET, WHITE_TILE, breath, dice, frame, hue, put, ring, tube, words, type C, type Cell, type Three } from './night'
 
@@ -86,9 +87,12 @@ export class Market {
   }
 
   async build() {
+    const her = model('goddess')
     let since = performance.now()
     const run = async (all: (() => void)[]) => { for (const j of all) { j(); if (performance.now() - since > 12) { await breath(); since = performance.now() } } }
     await run([() => this.houses(1), () => this.houses(-1), () => this.overhead(), () => this.waffles(), () => this.steamers(), () => this.tea(), () => this.fish(), () => this.wok(), () => this.mahjong(), () => this.temple(), () => this.coils(), () => this.odds()])
+    const g0 = (await her).rotateY(-Math.PI / 2).scale(1.12, 1.12, 1.12).translate(18.93, 0.46 + 1.0, 0), part = g0.getAttribute('part'), paint = ['#b5181c', '#c42420', '#e8b04a', '#e9bd98', '#14100e', '#f0bc4c', '#f3e6c4', '#7a1a12'].map((x, i) => hue(x, i === 4 ? 0.5 : 0.85))
+    this.solid.shape(g0, (i) => { const k = part.getX(i); return [paint[k], k === 2 || k === 5 ? GOLDEN : 0] })
     let c!: C
     const art = sign(ART.w, ART.h, (q) => { c = q; q.fillStyle = '#000'; q.fillRect(0, 0, ART.w, ART.h) })
     await run(Object.values(CELLS).map(({ at, draw }) => () => { c.save(); c.beginPath(); c.rect(...at); c.clip(); c.translate(at[0], at[1]); draw(c, at[2], at[3]); c.restore() }))
@@ -398,8 +402,8 @@ export class Market {
     for (const s of [-1, 1]) B.quad([X, y0, s * 2.4], [19.6, y0, s * 2.4], [19.6, 4, s * 2.4], [X, 4, s * 2.4], [0, 0, -s], hue('#7a2014', 0.8), PLASTER, 3)
     B.quad([X, 3.9, -2.4], [19.6, 3.9, -2.4], [19.6, 3.9, 2.4], [X, 3.9, 2.4], [0, -1, 0], hue('#3a1a10', 0.7)); B.box(18.2, y0 - 0.05, 0, 3, 0.1, 5, stone, PLASTER, 3)
     B.box(18.8, y0 + 0.5, 0, 0.8, 1.0, 2.6, hue('#b01a14', 0.9)); for (let i = 0; i < 9; i++) B.box(18.38, y0 + 0.72, -1.1 + i * 0.275, 0.03, 0.4, 0.16, gold, GOLDEN)
-    this.turn(19.0, y0 + 1.0, 0, [[0.34, 0], [0.42, 0.25], [0.3, 0.7], [0.2, 0.86]], gold, 16, GOLDEN); this.ball(19.0, y0 + 2.0, 0, 0.17, hue('#e8b890', 0.9), 12); this.turn(19.0, y0 + 2.08, 0, [[0.2, 0], [0.24, 0.12], [0.1, 0.26]], gold, 12, GOLDEN) // the goddess in her crown
-    B.box(19.4, y0 + 1.9, 0, 0.06, 2.2, 1.7, gold, GOLDEN)
+    for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.2832, r0 = 0.34, r1 = i % 2 ? 0.78 : 0.62, y = y0 + 2.12; B.rod([19.34, y + Math.sin(a) * r0, Math.cos(a) * r0], [19.34, y + Math.sin(a) * r1, Math.cos(a) * r1], 0.017, gold, 5, GOLDEN, 0, 0.007) } // light, in carved gold, behind the goddess
+    B.box(19.42, y0 + 1.9, 0, 0.06, 2.3, 1.9, hue('#5e0f10', 0.8), PLASTER, 2); for (const s of [-1, 1]) B.box(19.38, y0 + 1.9, s * 0.95, 0.09, 2.3, 0.07, gold, GOLDEN); B.box(19.38, y0 + 3.03, 0, 0.09, 0.07, 1.97, gold, GOLDEN)
     for (let i = 0; i < 8; i++) { const z = -1.15 + i * 0.33; B.rod([18.55, y0 + 1.0, z], [18.55, y0 + 1.2, z], 0.022, hue('#d8241c'), 6); this.ball(18.55, y0 + 1.23, z, 0.022, hue('#ffc060', 9), 5, LAMP, 1.6); this.bulbs.push({ at: [18.55, y0 + 1.23, z], r: 0.35, c: hue('#ffa040', 0.9) }) }
     this.shine(18.2, 2.0, 0, '#ffa24a', 3.4, 6); this.shine(16.0, 2.6, 0, '#ffb060', 1.6, 6); for (const s of [-1, 1]) this.shine(14.2, 2.6, s * 2.8, '#ff6a3a', 1.0, 6); this.shine(13.6, 5.2, 0, '#ffd0a0', 1.4, 7); for (const s of [-1, 1]) this.shine(13.4, 5.6, s * 3, '#ffd0a0', 1.0, 6)
     // the bronze burner in front, sticks smoking in it

@@ -99,6 +99,16 @@ export class Bag {
       this.m += 6
     }
   }
+  /** A finished shape, put somewhere, each point with a colour and a kind. */
+  shape(g: THREE.BufferGeometry, look: (i: number) => [Three, number], glow = 1) {
+    const p = g.getAttribute('position'), n = g.getAttribute('normal'), idx = g.index!
+    this.room(p.count, idx.count)
+    while ((this.v + p.count) * 3 > this.p.length || this.m + idx.count > this.i.length) this.room(p.count, idx.count)
+    const o = this.v
+    for (let i = 0; i < p.count; i++) { const [c, kind] = look(i); this.put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), c, 0, 0, kind, 0, glow, 0) }
+    for (let i = 0; i < idx.count; i++) this.i[this.m + i] = o + idx.getX(i)
+    this.m += idx.count
+  }
   mesh(m: THREE.Material) {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, this.v * 3), 3))
