@@ -214,6 +214,13 @@
 }
 
 /* walking about on a platform: what you can do, and the ticket you are filling with stamps */
+.st-cards { position: absolute; left: 50%; bottom: 14px; z-index: 20; display: flex; gap: clamp(7px, .8vw, 14px); transform: translateX(-50%); animation: st-in .35s ease-out; }
+.st-cards button { position: relative; width: clamp(104px, min(12.6vw, 21vh), 250px); aspect-ratio: 360 / 224; padding: 0; border: 3px solid #f4f1e8; border-radius: 3px; overflow: hidden; background: #14203a; box-shadow: 0 6px 16px rgb(0 0 0 / .45); cursor: pointer; transition: transform .16s ease-out, border-color .16s; }
+.st-cards button:hover, .st-cards button:focus-visible { transform: translateY(-6px) scale(1.04); border-color: var(--amber, #ffc15a); z-index: 1; }
+.st-cards img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.st-cards span { position: absolute; inset: auto 0 0; padding: 22px 9px 6px; background: linear-gradient(#0000, rgb(4 6 12 / .88)); color: #fff !important; font-size: clamp(13px, 1.25vw, 19px); font-weight: 600; line-height: 1.15; text-align: left; }
+.st-cards small { display: block; color: #ffd48a; font-size: .82em; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .st-cards, .st-cards button { animation: none; transition: none; } }
 .st-acts { position: absolute; right: clamp(16px, 4vw, 44px); bottom: 34px; z-index: 20; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .st-acts button { padding: 14px 20px; border: 0; border-radius: 4px; background: #2a3550; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
 .st-acts button:hover { background: #384668; }

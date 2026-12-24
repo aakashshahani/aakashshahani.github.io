@@ -787,7 +787,7 @@ export default function StationHome() {
         const v = new THREE.Vector3(speaker.x, car ? 1.6 : 1.9, speaker.z).project(e.camera), el = bubble.current
         el.style.visibility = v.z > 1 || Math.abs(v.x) > 1.1 ? 'hidden' : ''
         const half = el.offsetWidth / 2 + 14
-        el.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, ((v.x + 1) / 2) * innerWidth)).toFixed(1)}px, ${Math.max(90, ((1 - v.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`
+        el.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, ((v.x + 1) / 2) * innerWidth)).toFixed(1)}px, ${Math.max(el.offsetHeight + (Math.abs(v.x) > 0.3 ? 76 : 14), ((1 - v.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`
       }
       if (!man.on) return
       const abroad = w.far?.spots[r as Far]
@@ -1303,7 +1303,7 @@ export default function StationHome() {
         />
       )}
       {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void (faraway(id) ? travel(faraway(id)!) : ride(id))} />}
-      {stage === 'map' && !narrow && <div className="st-acts"><button onClick={() => void travel('ferry')}>Star Ferry</button><button onClick={() => void travel('peak')}>The Peak</button><button onClick={() => void travel('market')}>Night market</button><button onClick={() => void travel('court')}>Basketball court</button><button onClick={() => void travel('dawn')}>Big Buddha</button><button onClick={() => void travel('races')}>Horse racing</button><button className="main" onClick={() => void travel('night')}>Neon street: four more projects</button></div>}
+      {stage === 'map' && !narrow && <Cards onPick={(where) => void travel(where)} />}
       {stage === 'ferry' && tale >= 0 && <Passage n={tale} />}
       {stage === 'ferry' && <button className="st-skip" onClick={() => void travel('night')}>Go ashore</button>}
       {stage === 'night' && shop && <Shop key={shop} id={shop} />}
@@ -1414,6 +1414,16 @@ export default function StationHome() {
 }
 /** The way people go through the hall. The last few places are behind the map wall, out of sight. */
 const ROUND: Stop[] = [[3.4, 13.2], [3.5, 8.4], [1.76, 4.9], [1.76, 0.9], [3.6, -3.5], [4.3, -9.4], [4.3, -11.5], [-4.3, -11.5], [-4.3, -8.2], [-3.4, -2.5], [-1.76, 0.8], [-1.76, 4.6], [-3.9, 8.0], [-3.6, 12.6], [0, 13.7]]
+
+/** The rest of the city, as picture postcards along the bottom of the map. Every picture is a view from in there. */
+const CARDS: [Far, string, string][] = [['night', 'Neon street', 'Four more projects'], ['market', 'Night market', ''], ['races', 'Horse racing', ''], ['ferry', 'Star Ferry', ''], ['dawn', 'Big Buddha', ''], ['court', 'Basketball', ''], ['peak', 'The Peak', '']]
+function Cards({ onPick }: { onPick: (where: Far) => void }) {
+  return (
+    <nav className="st-cards" aria-label="Places to visit">
+      {CARDS.map(([where, name, more]) => <button key={where} onClick={() => onPick(where)}><img src={`/station/cards/${where}.webp`} alt="" width={360} height={224} /><span>{name}{more && <small>{more}</small>}</span></button>)}
+    </nav>
+  )
+}
 
 /** The ticket the stations stamp. All six bring fireworks to the harbour. */
 function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
