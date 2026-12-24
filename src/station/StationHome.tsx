@@ -513,7 +513,7 @@ export default function StationHome() {
           man.carry('')
           if (s.him) man.put(...s.him, ground)
         } else if (s.him) man.put(...s.him, man.ground)
-        man.root.visible = true
+        man.root.visible = man.filmed = true
         if (s.room === 'races') w.far.races.late(4.4)
         if (s.room === 'peak') { w.far.peak.show(); for (let i = 0; i < 45; i++) w.far.peak.step(0.08, man.pos) } // some are up already
         here = s.room
@@ -540,7 +540,7 @@ export default function StationHome() {
       }, () => !touring.current)
     }
     const whole = touring.current
-    touring.current = false
+    touring.current = man.filmed = false
     setLine(null)
     if (w.extras) w.extras.watched = false
     if (here === 'platform') { void toMap(); return }

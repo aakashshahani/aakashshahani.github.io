@@ -345,6 +345,8 @@ export class Walker extends Person {
   private was = 0
   private bored = 6
   private glance = 0
+  /** being filmed: no looking about, whoever is watching may be standing to one side */
+  filmed = false
   private side = 0
   private aside = new THREE.Vector3()
   private wide = 0
@@ -454,14 +456,14 @@ export class Walker extends Person {
     m.animate(Math.min(0.1, dt * hurry))
     // he looks where the visitor looks, so the camera sees the back of his head; standing about, a glance
     // to one side now and then, never so far that his face shows
-    if ((this.glance -= dt) < 0 || m.speed > 0.05) this.side = 0
-    if (m.speed > 0.05) this.bored = 6 + Math.random() * 6
+    if ((this.glance -= dt) < 0 || m.speed > 0.05 || this.filmed) this.side = 0
+    if (m.speed > 0.05 || this.filmed) this.bored = 6 + Math.random() * 6
     else if ((this.bored -= dt) < 0) {
       this.side = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.24)
       this.glance = 1.8 + Math.random() * 1.6
       this.bored = 8 + Math.random() * 8
     }
-    if (this.on || this.side) {
+    if ((this.on && !this.filmed) || this.side) {
       // measured from his heading, and held at the shoulder: a head asked to look right behind would face front
       const a = this.heading + THREE.MathUtils.clamp(turnTo(this.heading, this.view + this.orbit), -1.05, 1.05) + this.side
       m.gaze = this.aside.set(this.pos.x + Math.sin(a) * 8, this.pos.y + 1.7, this.pos.z + Math.cos(a) * 8)

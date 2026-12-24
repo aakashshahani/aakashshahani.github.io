@@ -29,7 +29,7 @@ export const TOUR: Shot[] = [
   { room: 'platform', stop: 'highwater', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(-0.9, 2.1, 1.75, -0.05, 1.75, 5.1, 56), shot(0.3, 2.1, 1.75, 0.05, 1.75, 5.1, 56)] },
   { room: 'platform', stop: 'splatforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(0.5, 2.1, 1.7, 0, 1.75, 5.1, 58), shot(0.1, 2.05, 2.1, 0, 1.75, 5.1, 56)] },
   { room: 'night', secs: 5, him: [-9, 8.3, Math.PI / 2], walk: [[4, 8.4]], pace: 1.4, path: [shot(-27, 5.6, 1.6, 0, 3.2, 5.4, 46), shot(-17, 3.0, 4.2, 6, 2.6, 6.2, 48)] },
-  { room: 'night', secs: 7, him: [-13.6, 8.5, Math.PI / 2], walk: [[1.5, 8.5]], pace: 1.75, say: ['Four more projects', 'in the shop windows'], path: [shot(-19.4, 2.0, 6.7, -12.5, 2.4, 9.4, 50), shot(-4.4, 2.1, 6.7, 3.0, 2.4, 9.4, 50)] },
+  { room: 'night', secs: 7, him: [-13.6, 8.5, Math.PI / 2], walk: [[1.5, 8.5]], pace: 1.75, say: ['Four more projects', 'in the shop windows'], path: [shot(-19.4, 2.75, 7.55, -12.5, 2.5, 9.2, 52), shot(-4.4, 2.6, 7.5, 3.0, 2.35, 9.2, 52)] },
   { room: 'market', secs: 5.5, him: [-15.2, 0.1, Math.PI / 2], walk: [[-4.5, 0.2]], pace: 1.4, path: [shot(-19.6, 2.3, -0.5, -4, 1.9, 0.3, 50), shot(-9.6, 1.9, -0.7, 6, 1.8, 0.4, 48)] },
   { room: 'cafe', secs: 4.5, him: [-2.4, 0, Math.PI / 2], walk: [[0.9, -0.1]], pace: 0.9, say: ['Skills', 'are on the menu'], path: [shot(-5.0, 1.75, -0.35, 3, 1.75, 0.1, 48), shot(-3.0, 1.75, 0.45, 6, 2.0, 0, 44)] },
   { room: 'court', secs: 5, him: [1.1, -3.4, Math.PI], path: [shot(4.2, 0.9, 2.4, 0.2, 2.6, -8, 50), shot(2.8, 1.7, 0.6, 0, 2.7, -8, 48)] },
