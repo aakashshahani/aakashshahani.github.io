@@ -37,6 +37,7 @@
 .st-photo div { display: flex; gap: 10px; justify-content: center; margin-top: 18px; transform: rotate(1.4deg); }
 .st-photo a, .st-photo button { display: grid; place-items: center; height: 48px; padding: 0 22px; border: 0; border-radius: 4px; background: #ffc152 !important; color: #14171d !important; font-size: 18px !important; font-weight: 700 !important; }
 .st-photo button { background: #2c3950 !important; color: #fff !important; }
+.st:has(.st-photo) :is(.st-go, .st-who, .st-keys, .st-quick, .st-talk, .st-tag) { visibility: hidden; }
 @keyframes st-photo { from { opacity: 0; transform: translate(-50%, -44%) rotate(2deg); } }
 @keyframes st-flash { from { opacity: .95; } }
 @media (prefers-reduced-motion: reduce) { .st-photo, .st-photo::before { animation: none; } }

@@ -201,7 +201,7 @@ export default function StationHome() {
   const [pals, setPals] = useState(false)
   const [fir, setFir] = useState(false) // by the Christmas tree
   const [photo, setPhoto] = useState('')
-  const postcard = useRef<() => void>(() => {})
+  const postcard = useRef(async () => {})
   const snap = useRef(async (_tree?: boolean) => {})
   /** which button was pressed before there was anything to walk into */
   const [asked, setAsked] = useState('')
@@ -840,35 +840,58 @@ export default function StationHome() {
       g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28)
       setPhoto(c.toDataURL('image/jpeg', 0.92))
     }
-    postcard.current = () => { if (!['ferry', 'peak', 'dawn'].includes(stageNow.current)) return; sound.shutter(); develop() }
-    /** The three of them at the railing with the city behind, or in front of the tree; he looks at the view, as ever. */
+    /** A picture with the flash on them. */
+    const flash = (mats: THREE.MeshStandardMaterial[], take: () => void) => {
+      const lit = [...new Set(mats)], was = lit.map((m) => m.envMapIntensity)
+      for (const m of lit) m.envMapIntensity *= 1.6
+      take()
+      lit.forEach((m, i) => { m.envMapIntensity = was[i] })
+    }
+    let posing = false
+    /** He turns round to the camera, with the view behind him. */
+    postcard.current = async () => {
+      const w = world.current, s = stageNow.current
+      if (posing || !w || !['ferry', 'peak', 'dawn'].includes(s)) return
+      posing = true
+      w.man.stop()
+      w.man.toward = w.man.view + w.man.orbit + Math.PI - 0.2
+      await wait(1.7)
+      posing = false
+      if (stageNow.current !== s) return
+      sound.shutter()
+      flash(w.man.mats, () => develop())
+    }
+    /** The three of them at the railing with the city behind, or in front of the tree. */
     snap.current = async (tree = false) => {
       const w = world.current, pals = w?.out?.all.filter((q) => q.friend)
       if (!w || !pals?.length || stageNow.current !== 'harbour') return
       sound.tap()
       to('moving')
-      const face = tree ? 0 : Math.PI - 0.62, dx = Math.sin(face), dz = Math.cos(face), x = tree ? FIR.x : 0, z = tree ? 4.7 : -1.45, back = tree ? 6 : 3.3
+      const face = tree ? 0 : Math.PI - 0.62, dx = Math.sin(face), dz = Math.cos(face), x = tree ? FIR.x : 0, z = tree ? 2.3 : -1.45, back = tree ? 3.7 : 3.3
       const lens = new THREE.Vector3(x - dx * back, 1.55, z - dz * back)
       await cut(() => {
         speaker = null
         setTalk(null)
-        w.man.put(x, z, face, QUAY)
+        w.man.put(x, z, face + Math.PI, QUAY)
+        w.man.view = face // and from the front it stays
+        w.man.toward = face + Math.PI
         pals.forEach((q, i) => {
-          const s = i ? -0.82 : 0.82, m = q.who.move
+          const s = (i ? -1 : 1) * (tree ? 0.74 : 0.82), m = q.who.move
           m.pos.set(x - dz * s, 0, z + dx * s)
           m.speed = 0
           m.heading = Math.atan2(lens.x - m.pos.x, lens.z - m.pos.z)
           Object.assign(q, { still: true, treat: undefined, met: true, next: 9, left: 0, i: 0, stops: [[m.pos.x, m.pos.z, 'stand', 0, m.heading]], lens })
         })
-        e.pose(tree ? { p: [lens.x, 1.2, lens.z], t: [x, 3.15, FIR.z], fov: 50 } : { p: [lens.x, 1.55, lens.z], t: [x + dx * 6, 2.05, z + dz * 6], fov: 47 })
+        e.pose(tree ? { p: [lens.x, 1.25, lens.z], t: [x, 2.9, FIR.z], fov: 53 } : { p: [lens.x, 1.55, lens.z], t: [x + dx * 6, 2.05, z + dz * 6], fov: 47 })
       })
       pals.forEach((q) => q.who.move.gesture('wave', true))
       await wait(1.5)
       sound.shutter()
-      const lit = [...new Set(pals.flatMap((q) => q.who.mats))], was = lit.map((m) => m.envMapIntensity)
-      for (const m of lit) m.envMapIntensity *= 1.9 // the flash
-      develop(tree)
-      lit.forEach((m, i) => { m.envMapIntensity = was[i] })
+      // nobody strolls through the picture
+      const [mx, mz] = [(lens.x + x) / 2, (lens.z + z) / 2], by = w.out!.all.filter((q) => !q.friend && q.who.root.visible && Math.hypot(q.who.move.pos.x - mx, q.who.move.pos.z - mz) < back * 0.62)
+      for (const q of by) q.who.root.visible = false
+      flash([...w.man.mats, ...pals.flatMap((q) => q.who.mats)], () => develop(tree))
+      for (const q of by) q.who.root.visible = true
       await wait(0.5)
       pals.forEach((q) => { q.lens = undefined })
       e.pose(() => w.man.shot())
@@ -900,7 +923,7 @@ export default function StationHome() {
       if (hatch !== atVan) { atVan = hatch; setVan(hatch) }
       const near = s === 'harbour' && !!w.out?.all.some((q) => q.friend && q.still && Math.hypot(p.x - q.who.move.pos.x, p.z - q.who.move.pos.z) < 2.6)
       if (near !== byPals) { byPals = near; setPals(near) }
-      const under = s === 'harbour' && Math.hypot(p.x - FIR.x, p.z - 5) < 2.4 && christmas()
+      const under = s === 'harbour' && Math.hypot(p.x - FIR.x, p.z - 4) < 2.9 && christmas()
       if (under !== byFir) { byFir = under; setFir(under) }
       if (s === 'hall') {
         const lane = Math.round(p.x / 0.88) + 2
@@ -1492,7 +1515,7 @@ export default function StationHome() {
       {(fir || pals) && !(van && !treated) && !photo && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current(fir)}>{fir ? 'Take a Christmas photo' : 'Take a photo together'}</button>}
       {photo && (
         <div className="st-photo" role="dialog" aria-label="Your photo" onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setPhoto('') } }}>
-          <img src={photo} alt={stage === 'dawn' ? 'He stands below the Big Buddha at sunrise' : stage === 'peak' ? 'He looks down on Hong Kong at night from the Peak' : stage === 'ferry' ? 'He looks out at the harbour from the deck of a ferry' : fir ? 'He looks up at a Christmas tree on the waterfront; his two friends either side of him wave at the camera' : 'He looks out at the harbour at night; his two friends either side of him wave at the camera'} />
+          <img src={photo} alt={stage === 'dawn' ? 'He smiles at the camera, the Big Buddha at sunrise behind him' : stage === 'peak' ? 'He smiles at the camera on the Peak, Hong Kong at night below him' : stage === 'ferry' ? 'He smiles at the camera on the deck of a ferry, the harbour behind him' : fir ? 'He stands before a Christmas tree on the waterfront; his two friends either side of him wave at the camera' : 'He stands at the railing, the harbour at night behind him; his two friends either side of him wave at the camera'} />
           <div><a href={photo} download="hong-kong.jpg">Save the photo</a><button autoFocus onClick={() => setPhoto('')}>Close</button></div>
         </div>
       )}
