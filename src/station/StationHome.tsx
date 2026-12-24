@@ -474,7 +474,7 @@ export default function StationHome() {
         e.show(where)
         e.places[where]!.add(man.root)
         man.root.visible = true
-        e.wear(man.mats, spot.room)
+        e.wear([...man.mats, ...(man.brolly?.mats ?? [])], spot.room)
         far.alight()
         const at = (where === 'night' && (door() || (from === 'market' && { x: 24, z: 8.4, heading: -Math.PI / 2 }))) || (what === 'stairs' && far.city.stairs) || (where === 'market' && from === 'court' && { x: 7.4, z: 1.3, heading: -Math.PI / 2 }) || spot.start
         if (!(['night', 'market', 'cafe'].includes(from) && ['night', 'market', 'cafe'].includes(where))) man.carry('') // what he bought goes with him along the street
