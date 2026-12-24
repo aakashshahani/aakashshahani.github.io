@@ -1,3 +1,4 @@
+import { SHOP_GLSL, shopSigns } from './shops'
 import * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -14,13 +15,16 @@ interface Entry { id: string; o: [number, number]; s: number; p: number; lo: num
 interface Look { meshes: THREE.Mesh[]; maps: THREE.Texture[] }
 const SY = 560 / 65535, OY = 40
 
-const VERT = `attribute float what; varying vec3 w; varying vec2 u; flat varying float kind; flat varying float dice;
-  void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; u = uv; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying float kind; flat varying float dice; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${FAMOUS}
+const VERT = `attribute float what; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice;
+  void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${FAMOUS} ${SHOP_GLSL}
   void main() {
-    vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( w ), dFdy( w ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
+    vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
+    // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
+    float turn_ = floor( atan( n.x, n.z ) * 64.0 + 0.5 ) / 64.0; vec2 along = vec2( cos( turn_ ), -sin( turn_ ) );
     vec3 a = texture2D( map, u ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), dist = distance( w, cameraPosition );
     if ( kind == 4.0 ) n = normalize( n + vec3( 0.0, 0.7, 0.0 ) );
+    if ( dist < 60.0 ) lum = mix( dot( textureLod( map, u, 2.0 ).rgb, vec3( 0.3, 0.59, 0.11 ) ), lum, smoothstep( 20.0, 60.0, dist ) ); // grain in the picture must not cut holes in the windows
     a = mix( vec3( lum ), a, 1.12 ); // the photographs were taken through haze
     // close to, the picture from the air is a blur. Its colour stays; floors get paving and walls the grain of concrete
     float near = kind == 8.0 ? 0.0 : smoothstep( 26.0, 5.0, dist );
@@ -43,8 +47,12 @@ const FRAG = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varyin
       }
       vec3 r = reflect( -E, n ); a = vec3( 0.34, 0.35, 0.36 ); gl_FragColor = vec4( air( a * light( w, n ) + heaven( vec3( r.x, abs( r.y ), r.z ) ) * 0.14, w ), 1.0 ); return;
     }
+    // museum walls are clad in small tiles
+    if ( kind == 7.0 && abs( n.y ) < 0.6 && dist < 30.0 ) { vec2 q = vec2( dot( w.xz, along ), w.y ) / vec2( 0.24, 0.12 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); vec2 f = fract( q ), px = fwidth( q ); float j = 1.0 - smoothstep( 0.03, 0.06 + px.x, min( f.x, 1.0 - f.x ) ) * smoothstep( 0.06, 0.12 + px.y, min( f.y, 1.0 - f.y ) ); a *= mix( 1.0, ( 0.90 + 0.2 * h2( mod( floor( q ), 512.0 ) ) ) * ( 1.0 - 0.38 * j ), smoothstep( 30.0, 14.0, dist ) * smoothstep( 1.2, 0.4, max( px.x, px.y ) ) ); }
+    vec3 shine_ = vec3( 0.0 ); float glassy = -1.0; if ( kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0 ) shopfront( w, E, along, dist, dice, n, a, shine_, glassy );
     vec3 c = a * light( w, n ), glow = vec3( 0.0 );
-    if ( ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) ) {
+    if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_ + heaven( vec3( r.x, abs( r.y ), r.z ) ) * f * glassy * ( 0.25 + 0.75 * sky_ ); }
+    if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) ) {
       // windows: whatever is dark in the photograph is glass. It mirrors the sky, and after sunset some of it is lit from inside
       vec3 around = textureLod( map, u, 5.0 ).rgb; float ar = dot( around, vec3( 0.3, 0.59, 0.11 ) ), glass = max( smoothstep( 0.03, 0.12, ar - lum ), smoothstep( 0.10, 0.04, ar ) ) * smoothstep( 0.24, 0.10, lum ); vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 );
       float away = tall( w.xz + r.xz * 30.0, 4.0 ), clear = smoothstep( away + 6.0, away - 14.0, w.y + r.y * 30.0 ); clear = 1.0 - clear;
@@ -96,7 +104,7 @@ export class Blocks {
       MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
       const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Uint16Array(v.buffer), 6)
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, map: { value: map } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, map: { value: map }, uBoards: { value: shopSigns() } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }))
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
       meshes.push(m); maps.push(map)
     }))

@@ -8,7 +8,7 @@ ROOT = Path(__file__).parent.parent
 OUT = ROOT / "public" / "station" / "fonts"
 OUT.mkdir(parents=True, exist_ok=True)
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36"}
-src = "".join(p.read_text(encoding="utf8") for p in (ROOT / "src" / "station").glob("*.ts*"))
+src = "".join(p.read_text(encoding="utf8") for p in (ROOT / "src" / "station").rglob("*.ts*"))
 cjk = "".join(sorted({c for c in src if "\u3000" <= c <= "\u9fff" or "\uff00" <= c <= "\uffef"}))
 latin = "".join(chr(c) for c in range(32, 127)) + "·×–’“”°→←↑↓±é−"
 
