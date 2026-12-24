@@ -94,18 +94,22 @@ export class Abroad {
     await Promise.all(night.shops.map(async (s) => { const m = s.screen.material as THREE.MeshBasicMaterial; m.map = await poster(s.id); m.color.setScalar(1); m.needsUpdate = true }))
     const lane = (z: number, from: number, to: number): Stop[] => [[from, z], [to, z]]
     const people = new Passers(this.crowd, [
-      { who: 0, pace: 1.32, stops: [...lane(7.5, -19, 24), [24.6, 9.0], [18.3, 9.1, 'look', 8, 0], [-5.7, 9.1, 'look', 7, 0], [-19, 8.7]] },
-      { who: 5, pace: 1.38, stops: [[25, 8.6], [6.4, 9.1, 'look', 9, 0], [-19.4, 8.3], [-19, 7.6], [24, 7.9]] },
-      { who: 1, pace: 1.3, stops: [[-14, 7.8], [12, 7.4], [11.2, 7.15, 'text', 12, Math.PI], [25, 8.0], [-17.6, 9.1, 'look', 8, 0]] },
-      { who: 4, pace: 1.34, stops: [[10, 8.3], [-20, 7.7], [-19.5, 8.6], [-8.6, 9.0, 'text', 10, 0.3], [23, 8.8]] },
+      { who: 0, pace: 1.32, stops: [...lane(7.5, -19, 24), [24.6, 9.0], [18.3, 9.1, 'look', 8, 0], [-5.7, 9.1, 'look', 7, 0], [-19, 8.7]], rain: '#8a1f24' },
+      { who: 5, pace: 1.38, stops: [[25, 8.6], [6.4, 9.1, 'look', 9, 0], [-19.4, 8.3], [-19, 7.6], [24, 7.9]], rain: '#1c2436' },
+      { who: 1, pace: 1.3, stops: [[-14, 7.8], [12, 7.4], [11.2, 7.15, 'text', 12, Math.PI], [25, 8.0], [-17.6, 9.1, 'look', 8, 0]], rain: '#1f4d46' },
+      { who: 4, pace: 1.34, stops: [[10, 8.3], [-20, 7.7], [-19.5, 8.6], [-8.6, 9.0, 'text', 10, 0.3], [23, 8.8]], rain: '#c79a2e' },
       { who: 6, stops: [[13.4, 7.2, 'stand', 0, Math.PI + 0.2]], rest: 'ftext', phone: true },
-      { who: 7, stops: [[14.3, 7.25, 'stand', 0, Math.PI - 0.6]], rest: 'talk', does: ['excited'] },
-      { who: 2, stops: [[-11.6, 9.3, 'stand', 0, Math.PI + 0.5]], rest: 'ftalk', does: ['flaugh'] },
+      { who: 7, stops: [[14.3, 7.25, 'stand', 0, Math.PI - 0.6]], rest: 'talk', does: ['excited'], rain: '#20242c' },
+      { who: 2, stops: [[-11.6, 9.3, 'stand', 0, Math.PI + 0.5]], rest: 'ftalk', does: ['flaugh'], rain: '#7a4a78' },
       { who: 3, stops: [[-12.3, 8.7, 'stand', 0, 0.9]], rest: 'listen', does: ['talk'] },
       { who: 8, stops: [[0.6, 9.2, 'stand', 0, -Math.PI / 2 - 0.4]], rest: 'listen', does: ['talk', 'look'], friend: true },
       { who: 9, stops: [[-0.4, 8.95, 'stand', 0, Math.PI / 2 - 0.2]], rest: 'talk', does: ['excited'], friend: true },
     ])
-    return this.open('night', night.root, { ground: night.ground, start: night.start, room: room(2, 2.3, 7.4), people })
+    const own = this.man.shelter() // his is clear, so that the signs shine through
+    const spot = await this.open('night', night.root, { ground: night.ground, start: night.start, room: room(2, 2.3, 7.4), people })
+    e.wear(own, spot.room)
+    this.man.brolly!.root.visible = false
+    return spot
   }
 
   private async boat() {
@@ -142,8 +146,15 @@ export class Abroad {
       sit(8, 5, 'sit', ['think', 'yawn'], true), sit(9, 7, 'sit2', ['think'], true),
       { who: 4, stops: [[10.5, -3.42, 'stand', 0, 0]], rest: 'fidle' }, // on the drum
       { who: 3, pace: 1.2, stops: [[-17, 0.9], [-3.4, 1.7, 'look', 9, 0], [8.0, 1.5], [11.0, 1.5, 'look', 8, Math.PI / 2], [-5, -1.0], [-13.6, -1.6, 'look', 7, Math.PI]] },
+      // the crowd: some with something hot in one hand, some only looking
+      { who: 7, pace: 1.0, stops: [[-15, -0.7], [4.4, -0.5], [5.2, -0.3, 'look', 10, 1.9], [9.6, 1.3], [-1.2, 1.9, 'look', 9, 0], [-14, 1.0]], has: 'waffle' },
+      { who: 2, pace: 1.0, stops: [[9.4, 0.4], [-9.2, 0.3], [-15.5, -0.4, 'text', 11, 1.4], [-9.5, -1.0], [2.4, 0.3], [10.4, 1.8, 'look', 9, 1.6]] },
+      { who: 1, pace: 1.12, stops: [[2, 0.9], [12, 0.8], [11.8, -1.3, 'look', 9, -1.7], [0, -0.9], [-16, -1.1], [-16.2, 0.4]] },
+      { who: 6, stops: [[-11.5, 2.15, 'stand', 0, 0.35]], rest: 'fidle', does: ['ftalk'], has: 'waffle' },
+      { who: 0, stops: [[-5.9, -2.1, 'stand', 0, Math.PI - 0.3]], rest: 'idle', does: ['look'], has: 'tea' },
+      { who: 4, stops: [[5.3, -0.35, 'stand', 0, 1.95]], rest: 'flisten', does: ['flaugh'] },
     ])
-    const drummer = people.all[people.all.length - 2]
+    const drummer = people.all[10]
     this.strokes = (dt) => drummer.who.drumming(SKIN, dt)
     return this.open('market', m.root, { ground: m.ground, start: m.start, room: room(-2, 2.2, 0), people })
   }
@@ -344,6 +355,7 @@ export class Abroad {
     if (this.paused) return
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
+    if (man.brolly) { const up = r === 'night' && !this.seat; man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
     if (man.mats[0].envMapIntensity !== (r === 'dawn' ? 0.7 : 1.75)) this.gleam(r === 'dawn' ? 0.7 : 1.75)
     if (r === 'night') {
       this.night.signal = this.traffic.signal
@@ -398,6 +410,6 @@ export class Abroad {
     }
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+  hush() { if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)

@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { Engine, Pose } from './engine'
 import { loadMoves, Mover, turnTo } from './moves'
+import { Umbrella } from './umbrella'
 
 /** The man in black, who walks through all of this, and the passengers in the train. */
 
@@ -187,6 +188,13 @@ export class Person {
     p.rotation.set(...PHONE.r)
     hand.add(p)
     return this
+  }
+  brolly: Umbrella | null = null
+  /** Put up an umbrella: of a colour, or clear. */
+  shelter(colour?: string) {
+    this.brolly = new Umbrella(this.clear, colour)
+    this.root.add(this.brolly.root)
+    return this.brolly.mats
   }
   private cornet: THREE.Object3D | null = null
   /** A soft ice cream in the right hand, kept upright. */
@@ -609,7 +617,7 @@ export class Passers {
   mats: THREE.MeshStandardMaterial[] = []
   all: Passer[] = []
 
-  constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean; friend?: boolean }[]) {
+  constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean; friend?: boolean; rain?: string; has?: 'waffle' | 'tea' | 'dimsum' }[]) {
     plans.forEach((q, n) => {
       const nth = copies.get(q.who) ?? 0
       copies.set(q.who, nth + 1)
@@ -617,6 +625,8 @@ export class Passers {
       who.root.add(shade(0.95, 0.95))
       this.root.add(who.root)
       this.mats.push(...who.mats)
+      if (q.rain) this.mats.push(...who.shelter(q.rain))
+      if (q.has) who.carry(q.has)
       const [x, z, , , face] = q.stops[0]
       const still = q.stops.length === 1
       const p: Passer = { who, stops: q.stops, i: 1 % q.stops.length, left: 0, pace: q.pace ?? 1.3, still, does: q.does ?? [], next: 2 + n * 2.3, friend: !!q.friend, met: false }
@@ -694,6 +704,7 @@ export class Passers {
       m.gaze = p.lens ?? (away < 2.6 ? man.head : null)
       m.animate(dt || 0.01)
       p.who.place()
+      p.who.brolly?.hold(p.who)
       p.who.yield(dt, man, true)
     }
     man.others = all.map((p) => p.who.move.pos)

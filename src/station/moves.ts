@@ -120,6 +120,8 @@ export class Mover {
   private onceLeft = 0
   private calm = 1
   private phase = Math.random()
+  /** how far through a pair of steps they are */
+  get stride() { return this.phase }
   private neck: THREE.Object3D | undefined
   private head: THREE.Object3D | undefined
   private shoulders: THREE.Object3D[] = []
