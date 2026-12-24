@@ -73,7 +73,7 @@ export function mapSvg({ here, live = false, still = false, visited = new Set<st
 <rect width="${MAP_W}" height="104" fill="#16202e"/>
 <text x="48" y="66" font-family="StationSong,serif" font-weight="700" font-size="46" fill="#fff">路綫圖</text>
 <text x="206" y="64" font-family="StationSans,sans-serif" font-weight="600" font-size="37" fill="#fff">System map</text>
-<text x="${MAP_W - 48}" y="64" text-anchor="end" font-family="StationSans,sans-serif" font-weight="400" font-size="29" fill="#cbd5e1">Pick a stop</text>
+<text x="452" y="64" font-family="StationSans,sans-serif" font-weight="400" font-size="29" fill="#cbd5e1">Pick a stop</text>
 ${lines}${trains}
 ${badge('tsuenwan', 860, 160)}${badge('island', 1560, 895)}
 ${passed}${stops}${work}</svg>`
