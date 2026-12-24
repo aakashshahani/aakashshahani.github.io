@@ -117,5 +117,13 @@ export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats
       void main() { vec4 a = texture2D( map, q ); if ( a.a < 0.42 ) discard; gl_FragColor = vec4( air( seen( a ) * k, w ), 1.0 ); }`,
   }))
   m.frustumCulled = false
+  // where their feet meet the ground
+  const f = new THREE.InstancedBufferGeometry()
+  f.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); f.setAttribute('at', g.getAttribute('at')); f.setAttribute('who', g.getAttribute('who')); f.instanceCount = seats.length
+  const shade = new THREE.Mesh(f, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    vertexShader: 'attribute vec4 at, who; varying vec2 q; void main() { float pose = mod( who.y, 10.0 ), on = pose == 1.0 || pose == 2.0 ? 1.0 : 0.0; q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( at.xyz + vec3( position.x * 0.42, 0.012, position.z * 0.32 ) * on, 1.0 ); }',
+    fragmentShader: 'varying vec2 q; void main() { float r = length( q ); gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.62 * pow( max( 0.0, 1.0 - r ), 1.4 ) ); }' }))
+  shade.frustumCulled = false; shade.renderOrder = 1
+  m.add(shade)
   return m
 }

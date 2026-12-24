@@ -220,7 +220,7 @@ export class Abroad {
   }
 
   private async summit() {
-    const { Dawn, rise } = await import('./dawn')
+    const { Dawn, rise, COMMON } = await import('./dawn'), TOP = 9
     const d = this.dawn = new Dawn(this.e)
     await d.build()
     const people = new Passers(this.crowd, [
@@ -231,6 +231,11 @@ export class Abroad {
       { who: 6, stops: [[8.4, -22.6, 'stand', 0, 2.2]], rest: 'ftext', phone: true },
     ])
     for (const p of people.all) { p.who.move.pos.y = rise(p.who.move.pos.z); p.who.place() }
+    // others who came up early: at the balustrade, and going round the terraces under him
+    const { gallery } = await import('./gallery'), early: Parameters<typeof gallery>[2] = []
+    for (const [x, z, front] of [[-11.6, -15.2, 0], [-11.0, -15.6, 0], [-11.7, -20.4, 0], [-10.9, -26.5, 1], [-11.6, -27, 1], [11.5, -16.4, 0], [11.0, -21.3, 1], [11.7, -21.8, 0], [11.4, -27.4, 0]]) early.push({ x, y: TOP, z, sit: false, light: 0.8, front: !!front })
+    for (const [i, a] of [-0.95, -0.72, -0.68, -0.4, -0.22, 0.2, 0.25, 0.47, 0.75, 0.98].entries()) { const up = i % 3 === 1 ? 2 : 1, r = up === 2 ? 15.6 : 18.9; early.push({ x: Math.sin(a) * r, y: TOP + up * 1.9, z: -52 + Math.cos(a) * r, sit: false, light: 0.8, front: i % 4 === 0 }) }
+    d.root.add(await gallery(this.e.renderer, this.crowd, early, { ...d.box, cheer: { value: 0 } }, `${COMMON.replace('vec3 air(', 'vec3 mist(')} vec3 air( vec3 c, vec3 p ) { return mist( c * ( fill( vec3( 0.0, 0.3, 0.95 ) ) * 1.5 + sun() * 0.30 + vec3( 1.0, 0.62, 0.28 ) * dark() * 0.10 ), p ); }`))
     d.hour(0.75) // what shines in a leather jacket is the sky at sunrise
     const spot = await this.open('dawn', d.root, { ground: d.ground, start: d.start, room: room(0, 11, -16), people })
     d.hour(0.1)
@@ -294,6 +299,9 @@ export class Abroad {
       { who: 4, stops: [[-10.2, -2.35, 'stand', 0, Math.PI - 0.3]], rest: 'fidle', does: ['flook', 'fhair'] },
       { who: 5, pace: 1.2, stops: [[11, 0.9], [-4, 1.1], [-11, 0.6, 'look', 9, Math.PI], [6, 1.3]] },
     ])
+    // more of them in the pavilion, who came up by the path
+    const { gallery } = await import('./gallery')
+    p.root.add(await gallery(this.e.renderer, this.crowd, [[3.0, 9.3], [3.55, 9.05], [4.9, 8.95], [5.9, 9.6], [5.5, 11.4], [3.3, 11.6]].map(([x, z], i) => ({ x, y: 0.5, z, sit: false, light: 0.34 - (z - 9) * 0.05, front: i % 3 === 0 })), { t: { value: 0 }, cheer: { value: 0 } }, 'vec3 air( vec3 c, vec3 p ) { return c * vec3( 1.0, 0.82, 0.58 ); }'))
     return this.open('peak', p.root, { ground: p.ground, start: p.start, room: room(0, 1.8, 0), people })
   }
 
