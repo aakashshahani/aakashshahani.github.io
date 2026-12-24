@@ -367,3 +367,6 @@
   .st[data-stage='city'] .st-shop .act { margin-top: 10px; padding: 9px 16px 10px; font-size: 16px; }
   .st[data-stage='city']:has(.st-shop) .st-acts { max-width: calc(92vw - 392px); }
 }
+/* while he drives or flies by thumb: the card between the two pairs of buttons, and upright there is no room for the meter */
+@media (max-height: 519px) { .st[data-stage='city']:has(.st-pad) .st-shop { left: 184px; bottom: 30px; width: min(400px, calc(100vw - 368px)); } }
+@media (max-width: 819px) and (min-height: 520px) { .st:has(.st-pad) .st-fare { display: none; } }
