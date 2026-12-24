@@ -60,6 +60,28 @@ const SOLID = `varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; f
     gl_FragColor = vec4( air( a * g + ( sky( R ) + sun() * 2.0 * pow( max( dot( R, S ), 0.0 ), 60.0 ) * k.z ) * fr * gloss, w ), 1.0 );
   }`
 
+/** The burners: dark old bronze, a band of squared spirals (the thunder pattern) under the rim, roundels on the
+ * belly and petals below. What stands out is rubbed bright, what lies deep has gone green. */
+const URN = `varying vec3 w; varying vec3 n; ${COMMON}
+  const int KEY[7] = int[7]( 127, 65, 93, 85, 85, 81, 95 );
+  void main() {
+    vec3 N = normalize( n ), E = normalize( cameraPosition - w ); if ( dot( N, E ) < 0.0 ) N = -N;
+    vec2 c = w.xz - vec2( sign( w.x ) * 5.8, -20.0 ); float h = w.y - ${TOP.toFixed(2)}, r = length( c ), a = atan( c.x, c.y ) / 6.28318 + 0.5, up_ = 0.35, seen = 1.0 - smoothstep( 14.0, 40.0, distance( w, cameraPosition ) );
+    if ( r > 0.55 && h > 0.76 && h < 1.70 && abs( N.y ) < 0.95 ) {
+      if ( h > 1.47 && h < 1.67 ) { vec2 g = vec2( a * 30.0 * 8.0, ( h - 1.47 ) / 0.20 * 7.0 ); ivec2 i = ivec2( mod( g.x, 8.0 ), g.y ); up_ = i.x > 6 ? 0.0 : float( ( KEY[ clamp( i.y, 0, 6 ) ] >> ( 6 - i.x ) ) & 1 ); }
+      else if ( h > 1.06 && h < 1.42 ) { vec2 g = vec2( ( fract( a * 10.0 ) - 0.5 ) * 0.68, h - 1.24 ); float d = length( g ), t_ = atan( g.y, g.x ); up_ = d < 0.155 ? smoothstep( -0.25, 0.25, sin( d * 95.0 - t_ * 2.0 ) ) * step( 0.028, d ) + step( d, 0.022 ) : 0.30; up_ = mix( up_, 1.0, smoothstep( 0.012, 0.006, abs( d - 0.160 ) ) ); }
+      else if ( h < 1.03 ) { vec2 g = vec2( abs( fract( a * 20.0 ) - 0.5 ) * 2.0, ( h - 0.76 ) / 0.27 ); float e = g.y - 0.92 * sqrt( max( 0.0, 1.0 - g.x * g.x ) ); up_ = 0.25 + 0.75 * smoothstep( 0.10, 0.03, abs( e + 0.05 ) ) + 0.35 * step( e, -0.30 ); }
+      if ( abs( h - 1.445 ) < 0.012 || abs( h - 1.045 ) < 0.010 || abs( h - 1.685 ) < 0.012 ) up_ = 1.0;
+      up_ = mix( 0.4, up_, seen );
+    } else if ( h > 1.76 && h < 1.92 ) up_ = 0.85;
+    float age = smoothstep( 0.35, 0.70, fb( vec2( a * 26.0, h * 3.0 ) ) );
+    vec3 deep = mix( vec3( 0.016, 0.017, 0.013 ), vec3( 0.030, 0.052, 0.042 ), age ), high = mix( vec3( 0.112, 0.074, 0.036 ), vec3( 0.070, 0.056, 0.034 ), age );
+    vec3 base = mix( deep, high, up_ ); base *= 0.55 + 0.45 * smoothstep( 0.0, 0.5, h );
+    vec3 H = normalize( S + E ), R = reflect( -E, N ); float l = max( dot( N, S ), 0.0 ), sp = pow( max( dot( N, H ), 0.0 ), 38.0 ), fr = pow( 1.0 - max( dot( N, E ), 0.0 ), 4.0 );
+    vec3 g = base * ( fill( N ) * 1.25 + sun() * l * 0.95 ) + base * 5.0 * sp * sun() * l * up_ + sky( R ) * ( base * 1.6 + 0.10 * fr ) * ( 0.35 + 0.65 * up_ );
+    gl_FragColor = vec4( air( g, w ), 1.0 );
+  }`
+
 const BRONZE = `varying vec3 w; varying vec3 n; ${COMMON}
   void main() {
     vec3 N = normalize( n ), E = normalize( cameraPosition - w ), R = reflect( -E, N ), o = w - vec3( ${SEAT.map((v) => v.toFixed(1)).join(', ')} );
@@ -171,6 +193,7 @@ export class Dawn {
   private sticks(B: Bag) {
     for (const x of [-5.8, 5.8]) {
       const top = TOP + 1.78, ash = hue('#8f8a82', 0.6)
+      B.box(x, TOP + 0.08, -20, 2.9, 0.16, 2.9, hue('#a8a298', 0.55), MARBLE, 0, 0.8); B.box(x, TOP + 0.2, -20, 2.4, 0.12, 2.4, hue('#b4aea2', 0.55), MARBLE, 0, 0.8)
       for (let k = 0; k < 18; k++) { const p = (j: number): Three => [x + Math.sin((j / 18) * 6.2832) * 0.96, top, -20 + Math.cos((j / 18) * 6.2832) * 0.96]; B.quad(p(k), p(k + 1), [x, top + 0.05, -20], [x, top + 0.05, -20], [0, 1, 0], ash, PLAIN, 0, 0.6) }
       for (let i = 0; i < 46; i++) {
         const big = i < 5, a = this.r() * 6.2832, d = (big ? 0.35 : 0.8) * Math.sqrt(this.r()), l = big ? 1.0 + this.r() * 0.5 : 0.32 + this.r() * 0.3, w = big ? 0.028 : 0.006, at: Three = [x + Math.sin(a) * d, top, -20 + Math.cos(a) * d], lean = (this.r() - 0.5) * 0.16, end: Three = [at[0] + lean * l, top + l, at[2] + (this.r() - 0.5) * 0.16 * l]
@@ -288,10 +311,10 @@ export class Dawn {
   /** Two bronze burners on the terrace, and the smoke going up from them. */
   private incense() {
     const pos: number[] = [], nor: number[] = []
-    for (const x of [-5.8, 5.8]) for (const g of [new THREE.LatheGeometry([...new THREE.SplineCurve([[0.05, 0.75], [0.45, 0.765], [0.82, 0.88], [1.05, 1.12], [1.11, 1.36], [1.04, 1.58], [0.98, 1.71]].map(([a, b]) => new THREE.Vector2(a, b))).getPoints(22), ...[[1.03, 1.77], [1.14, 1.80], [1.17, 1.85], [1.15, 1.90], [0.97, 1.90], [0.93, 1.85], [0.9, 1.6], [0.05, 1.55]].map(([a, b]) => new THREE.Vector2(a, b))], 64), ...[0.5, 2.6, 4.7].map((a) => new THREE.CylinderGeometry(0.14, 0.2, 1.0, 20).translate(Math.sin(a) * 0.68, 0.5, Math.cos(a) * 0.68)), ...[-1, 1].map((s) => new THREE.TorusGeometry(0.26, 0.055, 12, 36).rotateY(Math.PI / 2).translate(s * 1.12, 2.08, 0)), new THREE.BoxGeometry(2.6, 0.3, 2.6).translate(0, 0.0, 0)]) {
+    for (const x of [-5.8, 5.8]) for (const g of [new THREE.LatheGeometry([...new THREE.SplineCurve([[0.05, 0.75], [0.45, 0.765], [0.82, 0.88], [1.05, 1.12], [1.11, 1.36], [1.04, 1.58], [0.98, 1.71]].map(([a, b]) => new THREE.Vector2(a, b))).getPoints(22), ...[[1.03, 1.77], [1.14, 1.80], [1.17, 1.85], [1.15, 1.90], [0.97, 1.90], [0.93, 1.85], [0.9, 1.6], [0.05, 1.55]].map(([a, b]) => new THREE.Vector2(a, b))], 64), ...[0.5, 2.6, 4.7].map((a) => new THREE.CylinderGeometry(0.14, 0.2, 1.0, 20).translate(Math.sin(a) * 0.68, 0.5, Math.cos(a) * 0.68)), ...[-1, 1].map((s) => new THREE.TorusGeometry(0.26, 0.055, 12, 36).rotateY(Math.PI / 2).translate(s * 1.12, 2.08, 0))]) {
       const q = (g.index ? g.toNonIndexed() : g).translate(x, TOP, -20); pos.push(...(q.getAttribute('position').array as Float32Array)); nor.push(...(q.getAttribute('normal').array as Float32Array))
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); this.put(new THREE.Mesh(g, LOTUS(this.box)))
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); this.put(new THREE.Mesh(g, LOTUS(this.box, URN)))
     const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); q.setAttribute('from', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: 36 }, (_, i) => [i % 2 ? 5.8 : -5.8, i / 36, this.r()]).flat()), 3)); q.instanceCount = 36
     const m = this.put(new THREE.Mesh(q, new THREE.ShaderMaterial({ uniforms: this.box, transparent: true, depthWrite: false,
       vertexShader: `attribute vec3 from; varying vec2 q; varying float a; varying vec3 w; uniform float t; void main() { float k = fract( from.y + t * 0.085 ); q = position.xy; a = smoothstep( 0.0, 0.12, k ) * ( 1.0 - k ) * ( 1.0 - k ); vec3 p = vec3( from.x + 0.9 * k * k * 1.6 + 0.25 * sin( k * 9.0 + from.z * 6.0 ) * k, ${TOP + 1.8} + k * 4.6, -20.0 + 0.3 * ( from.z - 0.5 ) ); w = p; vec4 v = viewMatrix * vec4( p, 1.0 ); v.xy += position.xy * ( 0.16 + 0.95 * k ); gl_Position = projectionMatrix * v; }`,
@@ -318,4 +341,4 @@ export class Dawn {
   }
 }
 /** Cast bronze, for what is not the statue itself. */
-const LOTUS = (u: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; varying vec3 n; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: BRONZE })
+const LOTUS = (u: Record<string, THREE.IUniform>, fragmentShader = BRONZE) => new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; varying vec3 n; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader })
