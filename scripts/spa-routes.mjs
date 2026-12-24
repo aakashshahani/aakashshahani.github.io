@@ -11,5 +11,6 @@ mkdirSync('dist/work', { recursive: true })
 // the harbour picture is for the front page only
 const page = readFileSync('dist/index.html', 'utf8').replace(/\s*<link rel="preload" as="image"[^>]*>/, '').replace(/\s*<!-- the harbour[\s\S]*?<\/script>/, '')
 for (const id of ids) writeFileSync(`dist/work/${id}.html`, page)
+writeFileSync('dist/globe.html', page) // the earlier version of the site
 copyFileSync('dist/index.html', 'dist/404.html')
 console.log(`project pages: ${ids.join(', ')}`)
