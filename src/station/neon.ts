@@ -103,6 +103,10 @@ let drawn: THREE.Texture | null = null
 /** all the neon signs on one sheet, black where there is no light */
 export const neonSheet = () => (drawn ??= sign(2048, 1024, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 2048, 1024); for (const s of SIGNS) { c.save(); c.beginPath(); c.rect(...s.at); c.clip(); c.translate(s.at[0], s.at[1]); s.draw(c); c.restore() } }))
 
+let hung: THREE.Texture | null = null
+/** four pictures to be hung on towers in bulbs: the season's, or the city's own */
+export const bulbSheet = () => (hung ??= sign(1024, 1024, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 1024); (christmas() ? CHRISTMAS : ALWAYS).forEach((d, i) => { c.save(); c.translate((i % 2) * 512, Math.floor(i / 2) * 512); d(c); c.restore() }) }))
+
 /** Neon over the shops and pictures in bulbs on the towers behind them. */
 export class Neon {
   root = new THREE.Group()
@@ -136,7 +140,7 @@ export class Neon {
     }))
     this.root.add(neon)
 
-    const art = sign(1024, 1024, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 1024); (christmas() ? CHRISTMAS : ALWAYS).forEach((d, i) => { c.save(); c.translate((i % 2) * 512, Math.floor(i / 2) * 512); d(c); c.restore() }) })
+    const art = bulbSheet()
     const bulbs = towers.map(({ x, z }, i) => {
       const p = new THREE.PlaneGeometry(15, 15)
       p.setAttribute('one', new THREE.BufferAttribute(new Float32Array(4).fill(i % 4), 1))

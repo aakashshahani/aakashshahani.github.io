@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { projects } from '../../data/content'
 import { STATIONS } from '../data'
+import { bulbSheet } from '../neon'
 import { sky } from './light'
 
 /** After dark the big blank walls by the harbour carry light shows, as they do in the real city. Here each one is a
@@ -12,6 +13,7 @@ export const show = {
   uDir: { value: Array.from({ length: SHOWS }, () => new THREE.Vector4()) },
   uFilm: { value: Array.from({ length: SHOWS }, () => null as THREE.Texture | null) },
   uName: { value: null as THREE.Texture | null },
+  uBulbs: { value: null as THREE.Texture | null },
 }
 /** `w` wide and `h` high, thrown at `at` from the direction `from`; `spot` is where to stand for it. */
 interface Screen { id: string; at: [number, number, number]; from: [number, number, number]; w: number; deep: number; spot: [number, number]; face: number }
@@ -41,6 +43,26 @@ export const SHOW_GLSL = `
     return c * smoothstep( 0.12, 0.42, uDusk );
   }`
 
+/** Pictures in bulbs on the fronts that face the water, as the hotels there hang them every winter: middle, size, which picture.
+ * All of these walls look south, so a picture is simply laid on in x and y. */
+const HUNG: [number, number, number, number][] = [[-76, 37, 33, 0], [248, 36, 27, 1], [281, 36, 27, 2], [314, 34, 25, 3]]
+export const BULB_GLSL = `
+  uniform sampler2D uBulbs;
+  vec3 bulbs( vec3 w, vec3 n ) {
+    if ( uDusk < 0.2 || n.z < 0.35 || w.z < 128.0 || w.z > 172.0 ) return vec3( 0.0 );
+    vec4 b[ ${HUNG.length} ]; ${HUNG.map((h, i) => `b[ ${i} ] = vec4( ${h.map((v) => v.toFixed(1)).join(', ')} );`).join(' ')}
+    for ( int i = 0; i < ${HUNG.length}; i++ ) {
+      vec2 u = ( w.xy - b[ i ].xy ) / b[ i ].z + 0.5; if ( u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ) continue;
+      const float N = 72.0; vec2 g = u * N, c = ( floor( g ) + 0.5 ) / N, f = fract( g ) - 0.5; vec2 at = vec2( mod( b[ i ].w, 2.0 ), 1.0 - floor( b[ i ].w / 2.0 ) ) * 0.5;
+      vec3 k = textureLod( uBulbs, at + c * 0.5, 1.5 ).rgb; float px = length( w - cameraPosition ) * 0.0011 * N / b[ i ].z;
+      float bulb = mix( smoothstep( 0.36 + px, 0.30 - px * 0.6, length( f ) ) * 2.3, 0.75, smoothstep( 0.3, 0.9, px ) );
+      // drawn from the ground up, held, and drawn again
+      float s = fract( t / 24.0 + b[ i ].w * 0.23 ), up = smoothstep( 0.0, 0.03, s * 6.0 - u.y ) * ( 1.0 - smoothstep( 0.97, 1.0, s ) );
+      return ( k * k * bulb * ( 0.82 + 0.18 * sin( t * 3.1 + h2( floor( g ) ) * 6.28 ) ) + k * 0.10 ) * up * 1.9 * smoothstep( 0.2, 0.5, uDusk );
+    }
+    return vec3( 0.0 );
+  }`
+
 export interface Sight { id: string; x: number; z: number; face: number; at: THREE.Vector3; w: number }
 
 export class Shows {
@@ -62,7 +84,7 @@ export class Shows {
       this.films.push({ id: s.id, v: null, still, at })
       const [x0, z0] = near(...s.spot); this.sights.push({ id: s.id, x: x0, z: z0, face: s.face, at, w: s.w })
     })
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 8; show.uName.value = t
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 8; show.uName.value = t; show.uBulbs.value = bulbSheet()
   }
   private tick = 0
   /** Only the two nearest films run; the others hold a frame. */

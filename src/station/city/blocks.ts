@@ -6,7 +6,7 @@ import { DAYLIGHT, NOISE, sky } from './light'
 import { shine } from './ground'
 import { Walls } from './walls'
 import { levelled } from './pads'
-import { show, SHOW_GLSL } from './shows'
+import { show, BULB_GLSL, SHOW_GLSL } from './shows'
 import { FAMOUS } from './famous'
 
 /** The streets themselves: real buildings, bridges, trees and ground, from the Lands Department's open 3D map of
@@ -20,7 +20,7 @@ const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; faces = wall; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${FAMOUS} ${SHOP_GLSL}
+const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
@@ -96,7 +96,7 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4
     if ( kind == 6.0 ) glow += a * vec3( 1.0, 0.70, 0.40 ) * smoothstep( 0.1, 0.6, uDusk ) * ( 0.35 + 1.5 * exp( -max( w.y - 5.0, 0.0 ) * 0.05 ) ) * ( 0.7 + 0.3 * abs( n.x ) );
     vec4 film_ = kind == 7.0 || kind == 9.0 ? shows( w, n ) : vec4( 0.0 );
     if ( kind == 7.0 ) glow += a * vec3( 0.95, 0.62, 0.42 ) * smoothstep( 0.1, 0.6, uDusk ) * 0.42 * exp( -max( w.y - 6.0, 0.0 ) * 0.055 ) * ( 1.0 - abs( n.y ) );
-    gl_FragColor = vec4( air( ( c + glow ) * ( 1.0 - 0.82 * film_.a ) + film_.rgb * 1.35, w ), 1.0 );
+    gl_FragColor = vec4( air( ( c + glow ) * ( 1.0 - 0.82 * film_.a ) + film_.rgb * 1.35 + ( kind == 4.0 || kind == 8.0 ? vec3( 0.0 ) : bulbs( w, n ) ), w ), 1.0 );
   }`
 
 /** Seen from the Peak: the camera and the city do not share a frame there, and light rises from the streets between
