@@ -527,6 +527,18 @@ export class Walker extends Person {
     this.body.rotation.set(this.pitch, 0, this.bank)
   }
 
+  private bend = 1
+  /** Straight into a pillar: round it, by whichever side is less of a turn. */
+  private skirt(a: number, by: number, ok: (x: number, z: number) => boolean) {
+    const p = this.pos
+    for (let t = 0.3; t < 1.5; t += 0.2) for (const s of [this.bend, -this.bend]) {
+      const x = Math.sin(a + t * s), z = Math.cos(a + t * s)
+      if (!ok(p.x + x * by, p.z + z * by) || !ok(p.x + x * 0.4, p.z + z * 0.4)) continue
+      p.x += x * by; p.z += z * by; this.bend = s
+      return true
+    }
+    return false
+  }
   /** Move, sliding along whatever is in the way. */
   private go(by: number) {
     if (by <= 0) return
@@ -542,7 +554,7 @@ export class Walker extends Person {
     if (guided || ok(nx, nz)) { p.x = nx; p.z = nz }
     else if (ok(nx, p.z)) p.x = nx
     else if (ok(p.x, nz)) p.z = nz
-    else { this.move.speed *= 0.8; if (this.path.length) this.stop() }
+    else if (!this.skirt(a, by, ok)) { this.move.speed *= 0.8; if (this.path.length) this.stop() }
     // sent somewhere he cannot get to, he stands at the rail rather than walking on the spot
     if (this.careful && this.path.length && Math.hypot(p.x - x0, p.z - z0) < by * 0.2) this.stop()
   }
