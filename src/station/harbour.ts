@@ -99,6 +99,9 @@ const rooms = (w: number, h: number, shop: boolean) => new THREE.ShaderMaterial(
       float m = min( t.x, min( t.y, t.z ) ); vec3 p = o + dir * m;
       vec3 warm = mix( vec3( 1.0, 0.70, 0.40 ), vec3( 1.0, 0.88, 0.72 ), b );
       vec3 paint = mix( vec3( 0.62, 0.50, 0.40 ), vec3( 0.72, 0.68, 0.62 ), k );
+      // every shop has colours of its own
+      float own = h( vec2( floor( c.x / 2.0 ) + 3.0, 7.7 ) ) * 6.0; vec3 brand = own < 1.0 ? vec3( 0.62, 0.08, 0.10 ) : own < 2.0 ? vec3( 0.05, 0.40, 0.42 ) : own < 3.0 ? vec3( 0.10, 0.15, 0.36 ) : own < 4.0 ? vec3( 0.82, 0.42, 0.46 ) : own < 5.0 ? vec3( 0.07, 0.34, 0.16 ) : vec3( 0.80, 0.50, 0.12 );
+      if ( shop > 0.5 ) paint = mix( paint, brand, 0.62 );
       vec3 q = paint; float lamp = 0.35 + 0.65 * smoothstep( 0.0, cell.y, p.y );
       if ( m == t.y ) q = dir.y > 0.0 ? vec3( 0.9 ) + 1.6 * step( length( fract( p.xz / 1.4 ) - 0.5 ), 0.10 ) : vec3( 0.30, 0.22, 0.16 );
       else if ( m == t.z ) {
@@ -108,6 +111,14 @@ const rooms = (w: number, h: number, shop: boolean) => new THREE.ShaderMaterial(
       } else { float spot = 0.5 + 0.5 * cos( p.z * 4.2 ); q *= 0.30 + 0.75 * spot * smoothstep( 0.2, 1.0, p.y / cell.y ); q *= 1.0 - 0.45 * step( 0.5, shop ) * step( p.y, 2.4 ) * step( 0.25, fract( p.z / 1.1 ) ); }
       float on = shop > 0.5 ? mix( 0.10, 1.0, step( 0.22, a ) ) : step( 0.72, a );
       vec3 lit = q * warm * lamp * ( shop > 0.5 ? 0.54 : 0.42 ) * ( 0.45 + 0.75 * k ) * on;
+      if ( shop > 0.5 ) { // figures in the window, dressed for the season
+        vec2 s = o.xy + dir.xy * ( 1.1 / dir.z ); float i = floor( s.x / 1.55 ), x = s.x - ( i + 0.5 ) * 1.55 - 0.2 * ( h( vec2( i, c.x ) ) - 0.5 ), y = s.y - 0.95, wear = h( vec2( i + 5.0, c.x * 3.0 ) );
+        float skirt = step( 0.45, h( vec2( i + 2.0, c.x ) ) ), wide = y < 0.85 ? mix( abs( abs( x ) - 0.10 ) < 0.075 ? 1.0 : 0.0, 1.0, skirt * step( 0.35, y ) ) * ( 0.17 + skirt * 0.14 * smoothstep( 0.9, 0.35, y ) ) : y < 1.45 ? 0.17 + 0.07 * smoothstep( 0.95, 1.38, y ) : y < 1.52 ? 0.05 : 0.0;
+        float body = step( abs( x ), wide ) * step( 0.0, y ), head = step( length( vec2( x, ( y - 1.64 ) * 0.8 ) ), 0.115 ), here = step( 0.42, h( vec2( i + 9.0, c.x * 2.0 ) ) ) * step( 0.0, s.x ) * step( s.x, cell.x ) * step( f.y, 0.98 );
+        vec3 cloth = ( wear < 0.2 ? vec3( 0.10, 0.12, 0.20 ) : wear < 0.4 ? vec3( 0.42, 0.27, 0.14 ) : wear < 0.6 ? vec3( 0.07, 0.065, 0.06 ) : wear < 0.8 ? vec3( 0.40, 0.05, 0.06 ) : vec3( 0.55, 0.50, 0.42 ) ) * ( y < 0.85 && skirt < 0.5 ? 0.45 : 1.0 );
+        lit = mix( lit, ( head > 0.5 ? vec3( 0.20, 0.155, 0.12 ) : cloth ) * ( 0.62 + 0.38 * smoothstep( -0.2, 0.2, x ) ) * 0.70 * on, max( body, head ) * here );
+        lit = mix( lit, vec3( 0.20, 0.17, 0.14 ) * on, step( s.y, 0.95 ) * step( 0.90, s.y ) ); if ( s.y < 0.90 ) lit = brand * 0.16 * on;
+      }
       // curtains part drawn, glowing
       if ( shop < 0.5 ) { float drawn = b * 0.62; float cu = step( f.x, drawn ) + step( 1.0 - drawn, f.x ) * step( 0.4, k ); lit = mix( lit, warm * vec3( 0.19, 0.155, 0.12 ) * ( 0.75 + 0.25 * sin( f.x * 120.0 ) ) * on, clamp( cu, 0.0, 1.0 ) ); }
       // glass: a little of the sky, and the lamps outside
@@ -118,6 +129,8 @@ const rooms = (w: number, h: number, shop: boolean) => new THREE.ShaderMaterial(
       float bar = shop > 0.5 ? smoothstep( 0.008, 0.012, abs( f.x - 0.5 ) ) : 1.0;
       vec3 stone = mix( vec3( 0.044, 0.037, 0.031 ), vec3( 0.026, 0.024, 0.024 ), step( 0.5, h( vec2( id, 1.0 ) ) ) ) * ( 0.5 + 1.8 * exp( -w.y / 22.0 ) );
       stone *= 0.85 + 0.3 * h( floor( at * vec2( 0.8, 1.6 ) ) );
+      if ( shop > 0.5 && f.y > 0.80 ) { // a lit band over each one, in its colour
+        in_ = vec2( smoothstep( 0.02 - px.x, 0.02 + px.x, f.x ) * smoothstep( 0.02 - px.x, 0.02 + px.x, 1.0 - f.x ), smoothstep( 0.825 - px.y, 0.825 + px.y, f.y ) * smoothstep( 0.965 + px.y, 0.965 - px.y, f.y ) ); bar = 1.0; lit = mix( vec3( dot( brand, vec3( 0.33 ) ) ), brand, 0.8 ) * ( 0.22 + 0.34 * smoothstep( 0.81, 0.97, f.y ) ) * on; }
       gl_FragColor = vec4( mix( stone, lit, in_.x * in_.y * bar ), 1.0 );
     }`,
 })

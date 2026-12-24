@@ -15,6 +15,8 @@ export class Street {
   root = new THREE.Group()
   private face: THREE.CanvasTexture
   private hands = 0
+  private t = { value: 0 }
+  private tall = { value: 1 }
   private phrase = 0
   private rest = 0
 
@@ -80,16 +82,19 @@ export class Street {
     const spots = [-24.5, -13.5, -2.5, 19.5, 30.5, 41.5, 52.5, 63.5]
     const bark = new THREE.MeshStandardMaterial({ color: '#4b3c2e', roughness: 0.95 })
     const wood: THREE.BufferGeometry[] = []
-    const LEAVES = 1100
+    const LEAVES = 1100, HEDGE = 5200, bulbs: number[] = [] // x, y, z and when each one twinkles
+    const bulb = (x: number, y: number, z: number) => bulbs.push(x, y, z, r())
     const card = new THREE.BufferGeometry()
     card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.5, 0.16, 0.07, 1, 0, 0, 0.5, -0.16, 0.07], 3))
     card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3))
     card.setIndex([0, 2, 1, 0, 3, 2])
-    const leaves = new THREE.InstancedMesh(card, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.8 }), spots.length * LEAVES)
+    const leaves = new THREE.InstancedMesh(card, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.8, emissive: '#160d03' }), spots.length * LEAVES + HEDGE)
     const o = new THREE.Object3D(), tint = new THREE.Color()
     spots.forEach((x, t) => {
       const z = 9.2 + r() * 0.5, h = 2.7 + r() * 0.5
       wood.push(new THREE.CylinderGeometry(0.1, 0.17, h, 9).translate(x, h / 2, z))
+      // wound with lights, as the trees here are every December: up the trunk, and through the leaves
+      for (let i = 0; i < 84; i++) { const k = i / 84, a = k * 6.2832 * 11, d = 0.195 - 0.07 * k; bulb(x + Math.cos(a) * d, 0.25 + k * (h - 0.3), z + Math.sin(a) * d) }
       const heads: [number, number, number, number][] = []
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * 6.28 + r(), out = i ? 0.75 + r() * 0.65 : 0, up = h + 0.7 + r() * 1.1 + (i ? 0 : 0.9)
@@ -97,6 +102,7 @@ export class Street {
         const from = new THREE.Vector3(x, h - 0.15, z), to = new THREE.Vector3(...(heads[i].slice(0, 3) as [number, number, number])), len = from.distanceTo(to)
         wood.push(new THREE.CylinderGeometry(0.022, 0.06, len, 6).translate(0, len / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize())).translate(from.x, from.y, from.z))
       }
+      for (let i = 0; i < 150; i++) { const [hx, hy, hz, size] = heads[i % 6], a = r() * 6.2832, y = r() * 2 - 1, k = Math.sqrt(1 - y * y), d = size * (0.80 + 0.3 * r()); bulb(hx + Math.cos(a) * k * d, hy + y * d * 0.72, hz + Math.sin(a) * k * d) }
       for (let i = 0; i < LEAVES; i++) {
         const [hx, hy, hz, size] = heads[i % 6], a = r() * 6.28, y = r() * 2 - 1, d = size * (0.55 + 0.5 * r()), k = Math.sqrt(1 - y * y)
         o.position.set(hx + Math.cos(a) * k * d, hy + y * d * 0.72, hz + Math.sin(a) * k * d)
@@ -107,6 +113,24 @@ export class Street {
         leaves.setColorAt(t * LEAVES + i, tint.setHSL(0.26 + r() * 0.06, 0.38, 0.08 + r() * 0.08))
       }
     })
+    // the hedge behind: leaves over the top and down the near side, and a net of lights on it
+    for (let i = 0; i < HEDGE; i++) {
+      const x = -34 + r() * 102, top = r() < 0.42
+      o.position.set(x, top ? 0.74 + r() * 0.07 : 0.06 + r() * 0.72, top ? 9.36 + r() * 0.9 : 9.35 - r() * 0.05)
+      o.rotation.set(top ? -1.2 + r() * 0.8 : r() * 1.4 - 0.7, r() * 6.28, r() * 1.8 - 0.6); o.scale.setScalar(0.11 + r() * 0.10); o.updateMatrix()
+      leaves.setMatrixAt(spots.length * LEAVES + i, o.matrix); leaves.setColorAt(spots.length * LEAVES + i, tint.setHSL(0.27 + r() * 0.06, 0.42, 0.07 + r() * 0.08))
+    }
+    for (let x = -34; x < 68; x += 0.3) bulb(x, 0.42 + 0.30 * Math.sin(x * 5.236), 9.29)
+    const net = new THREE.BufferGeometry(); net.setAttribute('position', new THREE.Float32BufferAttribute(bulbs.filter((_, i) => i % 4 < 3), 3)); net.setAttribute('one', new THREE.Float32BufferAttribute(bulbs.filter((_, i) => i % 4 === 3), 1))
+    const lights = new THREE.Points(net, new THREE.ShaderMaterial({
+      uniforms: { t: this.t, tall: this.tall }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute float one; uniform float t, tall; varying float a; void main() { vec4 v = modelViewMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * v; float s = 0.19 * projectionMatrix[1][1] * tall * 0.5 / -v.z;
+        a = ( 0.72 + 0.28 * sin( t * ( 0.7 + one * 1.9 ) + one * 60.0 ) ) * min( 1.0, s * s / 6.25 ); gl_PointSize = clamp( s, 2.5, 90.0 ); }`,
+      fragmentShader: 'varying float a; void main() { float d = min( 1.0, length( gl_PointCoord - 0.5 ) * 2.0 ); gl_FragColor = vec4( a * ( vec3( 1.0, 0.86, 0.60 ) * 1.9 * smoothstep( 0.24, 0.12, d ) + vec3( 1.0, 0.56, 0.22 ) * 0.24 * pow( 1.0 - d, 2.2 ) ), 1.0 ); }',
+    }))
+    lights.frustumCulled = false; lights.renderOrder = 4
+    lights.onBeforeRender = (q) => { const to = q.getRenderTarget(); this.tall.value = to ? to.height : q.domElement.height }
+    this.root.add(lights)
     leaves.computeBoundingSphere()
     this.root.add(new THREE.Mesh(mergeGeometries(wood)!, bark), leaves)
     // benches under them: granite ends, slats
@@ -199,6 +223,7 @@ export class Street {
   }
 
   step(dt: number, x: number, z: number) {
+    this.t.value += dt
     if ((this.hands += dt) > 20) { this.hands = 0; this.clock((this.face.image as HTMLCanvasElement).getContext('2d')!); this.face.needsUpdate = true }
     // the van plays its tune to whoever comes near, a phrase at a time, louder the nearer
     if ((this.rest -= dt) > 0) return
