@@ -43,7 +43,12 @@ export function shade(w: number, d: number) {
   return m
 }
 
+const DYES: [number, number, number, number][] = [[1, 1, 1, 0], [0.62, 0.8, 1, 2.2], [1, 0.74, 0.56, -1.9], [0.62, 0.86, 0.7, 0.9]]
+/** how many of each passenger are about already */
+const copies = new Map<number, number>()
+
 export class Person {
+  size = 1
   root = new THREE.Group()
   /** holds the body at the height that puts its soles on the ground */
   body = new THREE.Group()
@@ -67,9 +72,14 @@ export class Person {
     })
     return this.dress(gltf.scene.children[0])
   }
-  /** Another of the same person, for another room, lit by that room. */
-  twin() {
+  /** Clothes of another colour: how each colour is tinted, and how far round the colour wheel it goes. */
+  dye = { value: new THREE.Vector4(1, 1, 1, 0) }
+  /** Another of the same person, for another room, lit by that room. Every further one is a little taller
+   * or shorter and has other clothes on, so that nobody meets the same passer-by twice. */
+  twin(n = 0) {
     const who = new Person()
+    who.dye.value.set(...DYES[n % DYES.length])
+    who.size = [1, 0.975, 1.03, 0.99][n % 4]
     who.woman = this.woman
     who.file = this.file
     const body = clone(this.body.children[0])
@@ -91,15 +101,25 @@ export class Person {
     for (const m of this.mats) {
       m.onBeforeCompile = (s) => {
         s.uniforms.clear = this.clear
+        s.uniforms.dye = this.dye
         s.uniforms.head = { value: m.name.endsWith('body') ? 0 : 1 }
         s.uniforms.strip = { value: m.name.endsWith('opacity') ? 1 : 0 } // locks of hair, thin as paper: modelled inside out here and there: lit by the side you see
         s.uniforms.cloth = { value: m.metalnessMap ? 0 : 1 } // his leather has its own finish painted on
-        s.fragmentShader = 'uniform float clear, head, cloth, strip;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
+        s.fragmentShader = 'uniform float clear, head, cloth, strip; uniform vec4 dye;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
           .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
           float seen = clamp( vColor.r, 0.05, 1.0 ); // between points it can run past either end
+          if ( head < 0.5 && dye.w != 0.0 ) {
+            float most = max( bare.r, 0.001 ), least = min( bare.g, bare.b ), hue = ( bare.g - bare.b ) / max( bare.r - bare.b, 0.001 );
+            float arm = step( bare.g, bare.r ) * smoothstep( 0.34, 0.46, ( most - least ) / most ) * smoothstep( 0.08, 0.16, hue ) * ( 1.0 - smoothstep( 0.5, 0.62, hue ) ) * smoothstep( 0.02, 0.05, bare.r ); // bare skin stays as it is
+            vec3 k = vec3( 0.57735 );
+            vec3 other = max( bare * cos( dye.w ) + cross( k, bare ) * sin( dye.w ) + k * dot( k, bare ) * ( 1.0 - cos( dye.w ) ), 0.0 );
+            other = mix( vec3( dot( other, vec3( 0.3, 0.59, 0.11 ) ) ), other, 0.58 ) * dye.rgb;
+            bare = mix( other, bare, arm );
+          }
           float tone = dot( bare, vec3( 0.3, 0.59, 0.11 ) );
           float skin = head * smoothstep( 0.1, 0.3, ( bare.r - bare.b ) / max( bare.r, 0.01 ) ) * smoothstep( 0.05, 0.16, tone );
           float hair = head * ( 1.0 - smoothstep( 0.03, 0.1, tone ) );
+          if ( abs( dye.w ) > 0.01 && dye.w < 2.0 ) bare *= mix( vec3( 1.0 ), dye.w < 0.0 ? vec3( 3.0, 1.75, 1.15 ) : vec3( 1.7, 1.2, 1.0 ), hair ); // hair dyed brown
           diffuseColor.rgb = bare * mix( vec3( seen ), pow( vec3( seen ), vec3( 0.55, 0.9, 1.0 ) ), skin ); // light goes a little way through skin and comes back red
           roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52, skin );`)
           .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
@@ -132,8 +152,10 @@ export class Person {
   private dress(rig: THREE.Object3D) {
     this.melt()
     this.body.add(rig)
+    this.root.scale.setScalar(this.size)
     this.root.add(this.body)
     this.move = new Mover(rig, this.woman)
+    this.move.size = this.size
     this.stand()
     return this
   }
@@ -589,7 +611,9 @@ export class Passers {
 
   constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean; friend?: boolean }[]) {
     plans.forEach((q, n) => {
-      const who = crowd.people[q.who].twin()
+      const nth = copies.get(q.who) ?? 0
+      copies.set(q.who, nth + 1)
+      const who = crowd.people[q.who].twin(q.friend || q.who > 7 ? 0 : nth) // friends keep their own clothes
       who.root.add(shade(0.95, 0.95))
       this.root.add(who.root)
       this.mats.push(...who.mats)

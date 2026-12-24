@@ -108,6 +108,8 @@ export class Mover {
   pos = new THREE.Vector3()
   heading = 0
   speed = 0
+  /** against the body the walks were recorded on: longer legs take longer steps */
+  size = 1
   /** how fast they are turning, radians a second */
   spin = 0
   private body: THREE.Object3D
@@ -197,7 +199,7 @@ export class Mover {
 
   /** Legs and arms for this much time at the present speed. */
   animate(dt: number) {
-    const v = this.speed, legs = this.legs
+    const v = this.speed / this.size, legs = this.legs
     const go = THREE.MathUtils.smoothstep(v, 0.03, 0.55)
     // between which two recordings does this speed fall?
     let stride = 0
