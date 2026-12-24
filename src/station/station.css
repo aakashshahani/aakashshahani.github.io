@@ -288,7 +288,7 @@
 .st-shop .go button { padding: 0; border: 0; background: none !important; color: var(--lamp, #ffc15a) !important; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* the sea, raised by hand */
 .st-flood h2 { font-size: 44px; font-variant-numeric: tabular-nums; } .st-flood h2 small { font-size: 18px; font-weight: 500; }
-.st-flood .note { font-size: 15px; color: #cfd6e2; }
+.st-shop .note { font-size: 15px; color: #cfd6e2; }
 .st-flood input { appearance: none; width: 100%; height: 34px; margin: 8px 0 2px; background: linear-gradient(90deg, #5fb4ff var(--at), #39465f var(--at)) center / 100% 8px no-repeat; cursor: pointer; }
 .st-flood input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; border: 4px solid #5fb4ff; border-radius: 50%; background: #fff; }
 .st-flood input:focus-visible { outline: none; } .st-flood input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #ffc15a; }

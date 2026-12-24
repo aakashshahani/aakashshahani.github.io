@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { education, experience, profile, projects, resumes, skills } from '../data/content'
 import { LINES, LOT, MOST, SHOPS, STATIONS, type Station } from './data'
 import type { Market } from './tickforge/market'
+import type { Moment } from './city/hand'
 import { COUNTER } from './stands'
 import { PLAIN } from '../data/plain'
 import { Show } from './Show'
@@ -69,6 +70,30 @@ export function Flood({ tide, under, onTide, onDone }: { tide: number; under: nu
       <p className="fig" aria-live="polite"><b>{Math.round(under * 100)}%</b> of this waterfront is under water</p>
       <p className="note">Hurricane Helene pushed the sea up {HELENE} m at St. Petersburg, Florida, in 2024. highwater computed 1.72 m. Here the water only fills to one level; highwater works out how it flows.</p>
       <p className="go"><button onClick={() => onTide(HELENE)}>Set to Helene</button><button onClick={onDone}>Back to the street</button></p>
+    </section>
+  )
+}
+
+/** The card table on the waterfront: what is happening in the hand. */
+export function Table({ m, n, of, seed, onNext, onDone }: { m: Moment | null; n: number; of: number; seed: number; onNext: () => void; onDone: () => void }) {
+  return (
+    <section className="st-shop" aria-label="A recorded hand of poker">
+      <h2 aria-live="polite">{m?.say ?? 'A new hand'}</h2>
+      <p className="fig">{m?.end ? <>End of the hand</> : <><b>{m ? m.pot + m.bets.reduce((a, b) => a + b, 0) : 0}</b> in the pot</>}</p>
+      <p className="note">Hand {n + 1} of {of}, played by three PokerSim bots and recorded with seed {seed}. The record only shows the winner's cards.</p>
+      <p className="go"><button onClick={onNext}>Next hand</button><button onClick={onDone}>Back to the waterfront</button></p>
+    </section>
+  )
+}
+/** The truck on the square: every splat of it, drawn smaller or at its full size. */
+export function Splats({ size, count, onSize, onDone }: { size: number; count: number; onSize: (k: number) => void; onDone: () => void }) {
+  return (
+    <section className="st-shop st-flood" aria-label="The truck's splats">
+      <h2>{count ? count.toLocaleString('en-US') : 'Loading'} <small>splats</small></h2>
+      <input type="range" min={2} max={100} step={1} value={Math.round(size * 100)} aria-label="Size of each splat, in percent" onChange={(ev) => onSize(Number(ev.target.value) / 100)} style={{ '--at': `${((size * 100 - 2) / 98) * 100}%` } as CSSProperties} />
+      <p className="fig"><b>{Math.round(size * 100)}%</b> of their trained size</p>
+      <p className="note">splatforge learned this truck from 219 photos in 121 minutes on a laptop GPU. The photos are from the Tanks and Temples dataset; here the truck is cut out of its scene.</p>
+      <p className="go"><button onClick={onDone}>Back to the square</button></p>
     </section>
   )
 }

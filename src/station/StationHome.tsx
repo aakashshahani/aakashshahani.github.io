@@ -16,7 +16,8 @@ import { christmas } from './neon'
 import { FIR } from './street'
 import { mapSvg } from './map'
 import { newYork } from './city/meter'
-import { Caption, Desk, Directory, Hello, Flood, Menu, Passage, RaceCard, Screen, Shop, Stall, type Fortune } from './Panels'
+import type { Moment } from './city/hand'
+import { Caption, Desk, Directory, Hello, Flood, Menu, Passage, RaceCard, Screen, Shop, Splats, Stall, Table, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
@@ -510,8 +511,8 @@ export default function StationHome() {
     const w = world.current, c = w?.far.city
     if (!w || !c || stageNow.current !== 'city') return
     sound.tap()
-    setDriving(false); setTide(-1)
-    await cut(() => { if (c.hour < 0.5) { c.dusk(0.62); setHour('dusk') } w.e.show('city'); w.far.beside(id); w.e.pose(() => w.man.shot()) })
+    setDriving(false); setTide(-1); setClose('')
+    await cut(() => { w.far.unboard(); if (c.hour < 0.5) { c.dusk(0.62); setHour('dusk') } w.e.show('city'); w.far.beside(id); w.e.pose(() => w.man.shot()) })
   }, [cut])
 
   const drive = useCallback(async () => {
@@ -519,7 +520,7 @@ export default function StationHome() {
     if (!w?.far.city || stageNow.current !== 'city') return
     sound.tap()
     if (w.far.city.taxi.driven) { w.far.unboard(); w.e.pose(() => w.man.shot()); setDriving(false); return }
-    setTide(-1)
+    setTide(-1); setClose('')
     await cut(() => { w.e.show('city'); w.far.unboard(); w.far.board(); w.e.pose(() => w.man.shot()) })
     sound.doorChime()
     setDriving(true)
@@ -528,13 +529,32 @@ export default function StationHome() {
   /** Raise the sea over the streets, seen from above; anything below nought brings him back down. */
   const raise = useCallback((m: number) => {
     const f = world.current?.far; if (!f?.city) return
-    if (m < 0) f.aloft(false)
-    else { if (!world.current!.man.carried) f.aloft(true); f.city.tide = m }
+    const { man } = world.current!
+    if (m < 0) f.aloft(null)
+    else { if (!man.carried) f.aloft((t) => f.city.overlook(t, man.orbit, man.tilt)); f.city.tide = m }
     setTide(m)
   }, [])
-  const deed: Record<string, [string, () => void]> = { highwater: ['Raise the harbour', () => { sound.tap(); raise(0) }] }
+  /** Up close to the card table or the truck, and back. */
+  const [close, setClose] = useState<'' | 'table' | 'truck'>('')
+  const [move, setMove] = useState<Moment | null>(null)
+  const [grain, setGrain] = useState(1)
+  const lean = useCallback(async (to: '' | 'table' | 'truck') => {
+    const w = world.current, f = w?.far; if (!w || !f?.city) return
+    const { man } = w, { table, truck } = f.city
+    sound.tap(); setClose(to); setGrain(1)
+    if (!to) { f.aloft(null, 1.6); return }
+    if (to === 'truck') { f.aloft((t) => truck.shot(t, man.orbit, man.tilt), 2.4); return }
+    await table.open().catch(() => {})
+    if (!table.hands.length) { setClose(''); return }
+    table.onMoment = setMove; if (table.hand < 0) table.deal(1)
+    table.playing = true; f.aloft(() => table.shot(man.orbit, man.tilt), 1.8)
+  }, [])
+  const deed: Record<string, [string, () => void]> = {
+    highwater: ['Raise the harbour', () => { sound.tap(); raise(0) }], pokersim: ['Watch a hand', () => void lean('table')], splatforge: ['See the splats', () => void lean('truck')],
+    urbanflow: ['Drive a taxi', () => void drive()], tickforge: ['Go to the trading floor', () => void travel('floor')],
+  }
 
-  useEffect(() => { if (stage !== 'city') { setDriving(false); setTide(-1) } }, [stage])
+  useEffect(() => { if (stage !== 'city') { setDriving(false); setTide(-1); setClose('') } }, [stage])
   // the meter in the taxi counts New York's pickups instead of money
   const fare = useRef<HTMLElement>(null)
   const [ny, setNy] = useState(newYork)
@@ -1512,8 +1532,10 @@ export default function StationHome() {
       )}
       {stage === 'cafe' && stall === COUNTER.id && <Menu />}
       {stage === 'cafe' && <div className="st-acts"><button onClick={() => void travel('night')}>Neon street</button><button onClick={() => void travel('market')}>Night market</button>{stall === COUNTER.id && <button className="main" onClick={() => ask(COUNTER.id)}>{COUNTER.act}</button>}</div>}
-      {stage === 'city' && shop && tide < 0 && <Shop key={shop} id={shop} act={driving ? undefined : deed[shop]?.[0]} onAct={deed[shop]?.[1]} />}
+      {stage === 'city' && shop && tide < 0 && !close && <Shop key={shop} id={shop} act={driving ? undefined : deed[shop]?.[0]} onAct={deed[shop]?.[1]} />}
       {stage === 'city' && tide >= 0 && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
+      {stage === 'city' && close === 'table' && <Table m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}
+      {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {stage === 'city' && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}

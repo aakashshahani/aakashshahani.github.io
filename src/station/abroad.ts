@@ -18,6 +18,7 @@ import type { Races } from './races'
 import type { Cafe } from './cafe'
 import type { Floor } from './floor'
 import type { City } from './city'
+import type { Pose } from './engine'
 import { STOPS } from './stands'
 import { poster } from './signs'
 import * as sound from './sound'
@@ -302,7 +303,8 @@ export class Abroad {
   }
   /** The real streets by the harbour. */
   private async quarter() {
-    const { City } = await import('./city')
+    const { City } = await import('./city'), { SEATS, TABLE, out } = await import('./city/table')
+    const player = (who: number, i: number, does: string[]) => { const { a, r } = SEATS[i], [x, z] = out(Math.sin(a) * r, Math.cos(a) * r); return { who, stops: [[x, z, 'stand', 0, a + Math.PI + TABLE.turn]] as Stop[], rest: 'sit', does } }
     const m = this.city = new City(this.e)
     m.who = this.man.pos
     await m.build()
@@ -313,6 +315,7 @@ export class Abroad {
       { who: 5, pace: 1.36, stops: on([[-172, 126], [-160, 150], [-140, 160], [-100, 158], [-140, 157, 'text', 9, 0.2], [-168, 140]]) },
       { who: 1, pace: 1.3, stops: on([[-205, 60], [-190, 90], [-180, 122], [-150, 158, 'look', 9, 0], [-178, 126], [-196, 84]]) },
       { who: 4, pace: 1.32, stops: on([[-186, 100], [-172, 132], [-130, 166, 'text', 10, 0.3], [-170, 138]]) },
+      player(3, 0, ['think', 'scratch']), player(0, 1, ['think']), player(5, 2, ['think', 'scratch']),
       { who: 3, pace: 1.4, stops: on([[100, 6], [104, 40], [106, 80], [112, 120], [100, 60]]) },
       { who: 6, stops: on([[-150, 160, 'stand', 0, 0.1]]), rest: 'ftext', phone: true },
       { who: 7, stops: on([[-176, 121, 'stand', 0, 2.4]]), rest: 'talk', does: ['excited', 'look'] },
@@ -321,6 +324,7 @@ export class Abroad {
       { who: 9, stops: on([[-163.6, 151.8, 'stand', 0, -1.6]]), rest: 'talk', does: ['yawn', 'look'], friend: true },
     ])
     people.height = (x, z) => m.level(x, z)
+    m.table.onCard = () => sound.card(); m.table.onChips = () => sound.chips()
     // and along the railing, looking across
     const { DAYLIGHT, NOISE, sky: box } = await import('./city/light'), { gallery } = await import('./gallery'), rail: { x: number; y: number; z: number; sit: boolean; light: number }[] = []
     for (let i = 0, x = -196; x < 330; i++, x += [1.1, 7, 0.9, 1, 12, 5, 0.8, 9][i % 8]) { const [u, v] = m.near(x, m.rail(x) - 0.7 - ((i * 0.618) % 1) * 1.6); if (m.level(u, v) > 3.4) rail.push({ x: u, y: m.level(u, v), z: v, sit: false, light: 1 }) }
@@ -461,18 +465,21 @@ export class Abroad {
   /** Up over the harbour, from where it can be raised. */
   private high = 0
   private up_ = false
-  aloft(on: boolean) {
-    const { man, city } = this
-    if (!on) { city.tide = 0; this.up_ = false; return }
+  aloft(view: ((secs: number) => Pose) | null, away = 3.6) {
+    const { man } = this
+    this.away = away
+    if (!view) { this.city.tide = 0; this.city.table.playing = false; this.city.truck.size(1); this.up_ = false; return }
     this.unboard()
-    const q = man.shot(), from = { p: [...q.p], t: [...q.t], fov: q.fov } as typeof q, t0 = performance.now(); this.high = 0; this.up_ = true
+    const q = man.shot(), from = { p: [...q.p], t: [...q.t], fov: q.fov ?? 50 }, t0 = performance.now(); this.high = 0; this.up_ = true
     man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.watch = null
-    man.carried = () => city.overlook(this.high, (performance.now() - t0) / 1000, man.orbit, man.tilt, from)
+    const mix = (a: number[], b: number[], e: number) => a.map((v, i) => v + (b[i] - v) * e) as [number, number, number]
+    man.carried = () => { const to = view((performance.now() - t0) / 1000), k = this.high, e = k * k * (3 - 2 * k); return { p: mix(from.p, to.p, e), t: mix(from.t, to.t, e), fov: from.fov + ((to.fov ?? 50) - from.fov) * e } }
   }
+  private away = 3.6
   private hover(dt: number) {
     const { man, city } = this
     if (this.up_ || this.high) {
-      this.high = THREE.MathUtils.clamp(this.high + (this.up_ ? dt : -dt) / 3.6, 0, 1)
+      this.high = THREE.MathUtils.clamp(this.high + (this.up_ ? dt : -dt) / this.away, 0, 1)
       if (!this.up_ && !this.high) { man.carried = null; man.root.visible = true }
     }
     // whoever the water would reach has gone indoors
@@ -485,7 +492,7 @@ export class Abroad {
   private dry = true
   unboard() {
     const { man } = this; if (!man.carried) return
-    if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); man.carried = null; man.root.visible = true; return }
+    if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); this.city.table.playing = false; this.city.truck.size(1); man.carried = null; man.root.visible = true; return }
     const { taxi } = this.city, s = Math.sin(taxi.a), c = Math.cos(taxi.a)
     man.carried = null; taxi.leave(); man.root.visible = true
     const [x, z] = this.city.near(taxi.x - s * 2.3, taxi.z - c * 2.3); man.put(x, z, Math.atan2(c, -s), this.city.ground)

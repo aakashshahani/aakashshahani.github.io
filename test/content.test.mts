@@ -64,3 +64,18 @@ test('the tour shows real projects, and is short enough to sit through', () => {
   const secs = [...src.matchAll(/secs: ([\d.]+)/g)].reduce((n, m) => n + Number(m[1]), 0)
   assert.ok(secs > 40 && secs < 90, `${secs} s`)
 })
+
+test('the recorded poker hands play out to the payoffs in the record', async () => {
+  const { moments } = await import('../src/station/city/hand.ts')
+  const hands = JSON.parse(readFileSync(new URL('../public/demos/pokersim/hands.json', import.meta.url), 'utf8'))
+  assert.equal(hands.length, 17)
+  for (const h of hands) {
+    const all = moments(h), chips = h.stacks.reduce((a: number, b: number) => a + b, 0), last = all.at(-1)!
+    for (const m of all) assert.equal(m.pot + [...m.stacks, ...m.bets].reduce((a, b) => a + b, 0), chips, `seed ${h.seed}: ${m.say}`)
+    assert.equal(last.board, h.board.length)
+    assert.deepEqual(last.stacks.map((n: number, i: number) => n - h.stacks[i]), h.payoffs)
+    // before the pot is paid out, everybody else has lost exactly what the record says
+    const won = h.payoffs.findIndex((p: number) => p > 0), before = all.at(-2)!
+    if (!before.bets.some((b) => b)) h.payoffs.forEach((p: number, i: number) => { if (i !== won) assert.equal(before.stacks[i] - h.stacks[i], p, `seed ${h.seed}`) })
+  }
+})

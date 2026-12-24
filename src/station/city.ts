@@ -6,6 +6,7 @@ import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { Cars } from './city/cars'
 import { Drive } from './city/drive'
 import { Truck } from './city/splat'
+import { CardTable, TABLE } from './city/table'
 import { hang, type Hook } from './city/neon'
 import { Boats } from './city/boats'
 import { Shows } from './city/shows'
@@ -105,6 +106,7 @@ export class City {
   posts: [number, number, number, number][] = []
   stand!: Posts
   truck!: Truck
+  table!: CardTable
   constructor(e: Engine) {
     this.e = e
     this.blocks = new Blocks(e.renderer, '/city')
@@ -258,6 +260,8 @@ export class City {
     this.truck = new Truck(unzip, this.e.floor); this.truck.root.position.set(116, this.level(116, 68), 68); this.truck.root.rotation.y = 0.5; this.truck.root.updateMatrixWorld(); this.root.add(this.truck.root)
     // nobody walks through it
     for (let a = -3.6; a <= 3.6; a += 0.25) for (let b = -1.4; b <= 1.4; b += 0.25) { const c = Math.cos(0.5), s = Math.sin(0.5), i = Math.floor((116 + a * c + b * s - FIELD.x) * 2), j = Math.floor((68 - a * s + b * c - FIELD.z) * 2); this.walk[j * N + i] |= 0x8000 }
+    this.table = new CardTable(this.level(TABLE.x, TABLE.z)); this.root.add(this.table.root)
+    for (let a = -1.7; a <= 1.7; a += 0.25) for (let b = -1.7; b <= 1.7; b += 0.25) if (a * a + b * b < 2.9) this.walk[Math.floor((TABLE.z + b - FIELD.z) * 2) * N + Math.floor((TABLE.x + a - FIELD.x) * 2)] |= 0x8000
     this.root.add(this.isle.root, this.north.root, this.cars.root, this.boats.root)
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
@@ -305,13 +309,11 @@ export class City {
   get sea_() { return SEA + this.up }
   /** the streets are under water, so nobody drives */
   get drowned() { return SEA + this.up > 4.1 }
-  /** Over the square by the dome and slowly round the corner to where the road runs out along the harbour, and back;
-   * `k` runs from where the visitor stands, 0, to up there, 1. */
-  overlook(k: number, time: number, orbit: number, tilt: number, from: Pose): Pose {
-    const u = this.still ? 0 : 0.5 - 0.5 * Math.cos(Math.max(0, time - 6) * 0.075), e = k * k * (3 - 2 * k)
+  /** Over the square by the dome and slowly round the corner to where the road runs out along the harbour, and back. */
+  overlook(time: number, orbit: number, tilt: number): Pose {
+    const u = this.still ? 0 : 0.5 - 0.5 * Math.cos(Math.max(0, time - 6) * 0.075)
     PATH.at.getPoint(u, V); PATH.to.getPoint(u, W); W.sub(V).applyAxisAngle(UP, -orbit).add(V)
-    const mix = (q: number[], w: number[]) => q.map((v, i) => v + (w[i] - v) * e) as [number, number, number], p = mix(from.p, [V.x, V.y + tilt * 30, V.z])
-    return { p, t: mix(from.t, W.toArray()), fov: (from.fov ?? 50) + (56 - (from.fov ?? 50)) * e }
+    return { p: [V.x, V.y + tilt * 30, V.z], t: W.toArray(), fov: 56 }
   }
   still = false
   /** whom to light */
@@ -321,5 +323,5 @@ export class City {
     this.e.level = shine.uLevel.value = Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
     shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
   }
-  step(dt: number) { this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
+  step(dt: number) { this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
 }

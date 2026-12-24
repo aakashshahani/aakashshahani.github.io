@@ -9,12 +9,12 @@ import { sky } from './light'
 
 const WIDE = 1536
 const VERT = `
-  uniform highp sampler2D uData; uniform vec2 uPix; uniform vec3 uLit; in float idx; out vec2 q; out vec4 c;
+  uniform highp sampler2D uData; uniform vec2 uPix; uniform vec3 uLit; uniform float uSize; in float idx; out vec2 q; out vec4 c;
   vec4 at( int i ) { return texelFetch( uData, ivec2( i % ${WIDE}, i / ${WIDE} ), 0 ); }
   void main() {
     int i = int( idx ) * 3; vec4 a = at( i ), b = at( i + 1 ), d = at( i + 2 ); gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
     vec4 v = modelViewMatrix * vec4( a.xyz, 1.0 ); if ( v.z > -0.12 ) return;
-    mat3 S = mat3( a.w, b.x, b.y, b.x, b.z, b.w, b.y, b.w, d.x ), W = mat3( modelViewMatrix ), V = W * S * transpose( W );
+    mat3 S = mat3( a.w, b.x, b.y, b.x, b.z, b.w, b.y, b.w, d.x ), W = mat3( modelViewMatrix ), V = W * S * transpose( W ) * uSize;
     // the ellipsoid as an ellipse on the picture, in pixels
     vec2 f = vec2( projectionMatrix[0][0], projectionMatrix[1][1] ) * uPix * 0.5; float z = -v.z; vec3 jx = vec3( f.x / z, 0.0, f.x * v.x / ( z * z ) ), jy = vec3( 0.0, f.y / z, f.y * v.y / ( z * z ) );
     float xx = dot( jx, V * jx ) + 0.25, xy = dot( jx, V * jy ), yy = dot( jy, V * jy ) + 0.25, m = ( xx + yy ) * 0.5, r = sqrt( max( ( xx - yy ) * ( xx - yy ) * 0.25 + xy * xy, 0.0 ) );
@@ -39,7 +39,14 @@ export class Truck {
   private busy = false
   private from = new THREE.Vector3(9, 9, 9)
   private asked = false
-  private uni = { uData: { value: null as THREE.Texture | null }, uPix: { value: new THREE.Vector2() }, uLit: { value: new THREE.Vector3(1, 1, 1) } }
+  private uni = { uData: { value: null as THREE.Texture | null }, uPix: { value: new THREE.Vector2() }, uLit: { value: new THREE.Vector3(1, 1, 1) }, uSize: { value: 1 } }
+  /** how large each splat is drawn, 1 being the size it was trained to */
+  size(k: number) { this.uni.uSize.value = k * k }
+  /** round it, slowly */
+  shot(time: number, orbit: number, tilt: number) {
+    const o = this.root.position, a = 0.75 + time * 0.07 + orbit, r = 6.9
+    return { p: [o.x + Math.sin(a) * r, o.y + 2.0 + tilt * 4, o.z + Math.cos(a) * r] as [number, number, number], t: [o.x, o.y + 0.95, o.z] as [number, number, number], fov: 50 }
+  }
   private get: (f: string) => Promise<Uint8Array>
   private floor: THREE.Object3D[]
   constructor(get: (f: string) => Promise<Uint8Array>, floor: THREE.Object3D[]) {
