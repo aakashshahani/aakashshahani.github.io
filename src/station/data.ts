@@ -53,6 +53,12 @@ export const after = (s: Station) => STATIONS[(STATIONS.indexOf(s) + 1) % STATIO
 /** What a sign calls the place the next train goes. */
 export const bound = (s: Station) => s.bound ?? after(s).project
 
+/** Stops with a place of their own upstairs, built out of the project. */
+export const WORLDS: Record<string, { far: 'floor'; act: string }> = { tickforge: { far: 'floor', act: 'Walk onto the trading floor' } }
+
+/** On the trading floor: shares in one order, and the most a visitor may hold or owe. */
+export const LOT = 100, MOST = 1000
+
 /** Projects without a stop: each has a shop window on the neon street. */
 export const SHOPS = ['tradepulse', 'fraudguard', 'newsrec', 'jobhunt']
 
