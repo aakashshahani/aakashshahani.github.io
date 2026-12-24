@@ -261,7 +261,7 @@ export class Person {
     aim(fore, hand, to)
     return hand
   }
-  carry(what: 'waffle' | 'tea' | 'dimsum' | 'bun' | '') {
+  carry(what: 'waffle' | 'tea' | 'dimsum' | 'bun' | 'fruit' | '') {
     const hand = this.body.getObjectByName('Bip01_R_Hand')
     if (!hand) return
     this.cornet?.removeFromParent()
@@ -274,6 +274,10 @@ export class Person {
     } else if (what === 'bun') { // in a paper bag folded down, the butter showing
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(6.4, 5.2, 7, 18, 1, true).translate(0, -2, 0), Object.assign(mat('#efe6d2', 0.9), { side: THREE.DoubleSide })), new THREE.Mesh(new THREE.SphereGeometry(6, 18, 10, 0, 7, 1.5, 1.7).scale(1, 0.7, 1).translate(0, 1.5, 0), mat('#d8923e', 0.6)), new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.3, 8).translate(0, 2.4, 0), mat('#ffe27a', 0.4)), new THREE.Mesh(new THREE.SphereGeometry(6.2, 20, 10, 0, 6.3, 0, 1.6).scale(1, 0.72, 1).translate(0, 3, 0), mat('#e8a63c', 0.55)))
       for (const q of [-3, -1, 1, 3]) for (const w of [0, 1]) g.add(new THREE.Mesh(new THREE.TorusGeometry(Math.sqrt(38.4 - q * q), 0.2, 5, 18, Math.PI).rotateY(w ? Math.PI / 2 : 0).scale(1, 0.72, 1).translate(w ? q : 0, 3.05, w ? 0 : q), mat('#a85c18', 0.8)))
+    } else if (what === 'fruit') { // cut mango heaped in a paper cup, with a stick to eat it
+      const dice = new THREE.BoxGeometry(2.9, 2.9, 2.9), ripe = [mat('#eaa000', 0.35), mat('#f2b010', 0.35)]
+      for (let i = 0; i < 22; i++) { const j = i < 12 ? 0 : i < 19 ? 1 : 2, a = i * 2.4, r = [5.2, 3.6, 1.2][j] * (i % 3 ? 1 : 0.55), b = new THREE.Mesh(dice, ripe[i % 2]); b.position.set(Math.cos(a) * r, 4.6 + j * 2.1, Math.sin(a) * r); b.rotation.set(i * 1.3, i * 2.1, i * 0.7); g.add(b) }
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(6.8, 5, 12, 20, 1, true).translate(0, -1.4, 0), Object.assign(mat('#f3efe4', 0.8), { side: THREE.DoubleSide })), new THREE.Mesh(new THREE.CylinderGeometry(6.2, 5.8, 2.4, 20, 1, true).translate(0, -1.4, 0), mat('#1d7a3a', 0.7)), new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 12, 6).rotateZ(-0.35).translate(3, 11, 0), mat('#e2c48e', 0.9)))
     } else if (what === 'dimsum') {
       const cane = Object.assign(mat('#c8964e', 0.8), { side: THREE.DoubleSide })
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 6, 24, 1, true), cane), new THREE.Mesh(new THREE.CylinderGeometry(8.8, 8.8, 0.8, 24).translate(0, -1, 0), mat('#e8d6ac', 0.9)))
