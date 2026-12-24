@@ -792,7 +792,9 @@ export default function StationHome() {
       if (speaker && (until -= dt) < 0) { speaker = null; setTalk(null) }
       if (speaker && bubble.current) {
         const v = new THREE.Vector3(speaker.x, car ? 1.6 : 1.9, speaker.z).project(e.camera), el = bubble.current
-        el.style.visibility = v.z > 1 || Math.abs(v.x) > 1.1 ? 'hidden' : ''
+        // no words in the air from somebody out of the picture, or so near the lens that they have faded out of it
+        const gone = man.on && Math.hypot(speaker.x - e.camera.position.x, speaker.z - e.camera.position.z) < 1.5
+        el.style.visibility = gone || v.z > 1 || Math.abs(v.x) > 1.1 ? 'hidden' : ''
         const half = el.offsetWidth / 2 + 14
         el.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, ((v.x + 1) / 2) * innerWidth)).toFixed(1)}px, ${Math.max(el.offsetHeight + (Math.abs(v.x) > 0.3 ? 76 : 14), ((1 - v.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`
       }

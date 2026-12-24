@@ -142,7 +142,7 @@ export class Person {
       const c = him.lens, p = this.move.pos, h = him.pos
       const lx = h.x - c.x, lz = h.z - c.z, l = Math.hypot(lx, lz) || 1, x = p.x - c.x, z = p.z - c.z
       const along = (x * lx + z * lz) / l, off = Math.abs(x * lz - z * lx) / l
-      if (Math.hypot(x, z) < 0.95) to = 0
+      if (Math.hypot(x, z) < 1.5) to = 0 // a face this near would fill the picture
       else if (along > 0 && along < l - 0.3 && off < 0.42) to = 0.22
     }
     const c = this.clear
