@@ -52,3 +52,15 @@ test('every stop holds a real project and is on the map', () => {
     assert.match(data, new RegExp(`project: '${name}', what: '[^']{8,34}'`), `${id} does not say what it is`)
   }
 })
+
+test('the tour shows real projects, and is short enough to sit through', () => {
+  const src = read('src/station/tour.ts')
+  const stops = [...src.matchAll(/stop: '([a-z]+)'/g)].map((m) => m[1])
+  assert.ok(stops.length > 0)
+  for (const id of stops) {
+    assert.ok(projects.some((p) => p.id === id), id)
+    assert.ok(exists(`public/station/live/${id}.mp4`), `${id} has no film`)
+  }
+  const secs = [...src.matchAll(/secs: ([\d.]+)/g)].reduce((n, m) => n + Number(m[1]), 0)
+  assert.ok(secs > 40 && secs < 90, `${secs} s`)
+})
