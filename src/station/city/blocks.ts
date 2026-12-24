@@ -59,19 +59,31 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
       c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * ( glass * ( 0.16 + f ) + 0.02 ) * clear; c += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear;
       vec2 side = normalize( vec2( -n.z, n.x ) ); vec2 g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ); float k = h2( id + dice * 1.7 ), whole = h2( vec2( id.y, dice ) );
       float on = step( k, 0.30 + 0.25 * step( 0.86, whole ) ) * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ); vec2 px = fwidth( g ); float blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) );
-      float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); on = mix( on, 0.34 * smoothstep( 0.2, 0.7, uDusk ), blur );
+      float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), some = h2( floor( g / many ) + dice * 3.1 ); on = mix( on, 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ), blur ); // too small to tell apart: here a bright handful, there a dark one
       // behind the glass: a ceiling lamp, darker below, and in many a curtain drawn part of the way
       float h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * smoothstep( 0.0, 0.04, h5 * 0.8 - abs( q.x - 0.5 ) * 1.4 + 0.1 ); float room = mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + k * 40.0, q.y * 4.0 + id.y ) ) ); room = mix( room, 0.62, drawn * 0.7 ); pane *= mix( room, 0.8, blur );
       vec3 warm = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) );
       if ( kind < 0.5 || kind > 7.5 ) glow = warm * on * pane * mix( glass, 0.45 * smoothstep( 0.42, 0.12, ar ), blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
       if ( kind == 8.0 ) glow += famous( w, n, side ) * smoothstep( 0.15, 0.55, uDusk );
     }
+    if ( kind == 8.0 ) { c *= 1.0 - 0.45 * smoothstep( 0.4, 1.0, uDusk ); FAR_LIGHT }
     // the clock tower stands in floodlight, brightest at the foot
     if ( kind == 6.0 ) glow += a * vec3( 1.0, 0.70, 0.40 ) * smoothstep( 0.1, 0.6, uDusk ) * ( 0.35 + 1.5 * exp( -max( w.y - 5.0, 0.0 ) * 0.05 ) ) * ( 0.7 + 0.3 * abs( n.x ) );
     vec4 film_ = kind == 7.0 || kind == 9.0 ? shows( w, n ) : vec4( 0.0 );
     if ( kind == 7.0 ) glow += a * vec3( 0.95, 0.62, 0.42 ) * smoothstep( 0.1, 0.6, uDusk ) * 0.42 * exp( -max( w.y - 6.0, 0.0 ) * 0.055 ) * ( 1.0 - abs( n.y ) );
     gl_FragColor = vec4( air( ( c + glow ) * ( 1.0 - 0.82 * film_.a ) + film_.rgb * 1.35, w ), 1.0 );
   }`
+
+/** Seen from the Peak: the camera and the city do not share a frame there, and light rises from the streets between
+ * the towers. From kilometres away one cannot see lamps, only what they light. */
+const ALOFT = {
+  vertex: VERT.replace('attribute float what;', 'attribute float what; uniform mat4 uHome; uniform vec3 uEye;').replace('w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition;', 'vec4 at_ = modelMatrix * vec4( position, 1.0 ); w = ( uHome * at_ ).xyz; rel = w - uEye;').replace('viewMatrix * vec4( w, 1.0 )', 'viewMatrix * at_'),
+  fragment: `uniform vec3 uEye; uniform sampler2D uUnder; uniform vec4 uMap;\n${FRAG.replace('FAR_LIGHT', '')}`.replaceAll('cameraPosition', 'uEye').replace('    gl_FragColor = vec4( air( ( c + glow )', `    float over = w.y - texture2D( uUnder, ( w.xz - uMap.xy ) / uMap.zw ).r * 255.0, leaf = smoothstep( 0.0, 0.03, a.g - max( a.r, a.b * 1.1 ) );
+    glow += ( a + 0.03 ) * vec3( 1.0, 0.52, 0.20 ) * exp( -max( over - 3.0, 0.0 ) / 13.0 ) * ( 1.0 - 0.9 * leaf ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * uDusk * 3.4;
+    gl_FragColor = vec4( air( ( c + glow )`),
+}
+
+const ACROSS = FRAG.replace('FAR_LIGHT', 'glow += ( a + 0.04 ) * vec3( 1.0, 0.56, 0.24 ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * 3.0;')
 
 export class Blocks {
   root = new THREE.Group()
@@ -84,7 +96,9 @@ export class Blocks {
   private from: string
   private going = 0
   private shared = { ...sky, ...show }
-  constructor(renderer: THREE.WebGLRenderer, from: string, single = false) {
+  private aloft = false
+  constructor(renderer: THREE.WebGLRenderer, from: string, single = false, aloft?: Record<string, THREE.IUniform>) {
+    if (aloft) { this.aloft = true; this.shared = { ...this.shared, ...aloft } }
     this.from = from
     this.single = single
     this.ktx = Blocks.ktx ??= new KTX2Loader().setTranscoderPath('/station/basis/').setWorkerLimit(3).detectSupport(renderer)
@@ -104,7 +118,7 @@ export class Blocks {
       MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
       const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Uint16Array(v.buffer), 6)
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, map: { value: map }, uBoards: { value: shopSigns() } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: this.aloft ? ALOFT.vertex : VERT, fragmentShader: this.aloft ? ALOFT.fragment : ACROSS, side: THREE.DoubleSide }))
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
       meshes.push(m); maps.push(map)
     }))

@@ -59,4 +59,4 @@ export const DAYLIGHT = `
   }
   // (a value that is not a number would be spread into squares by the glow, so none leaves here)
   // distance: the air takes on the colour of the sky low down
-  vec3 air( vec3 c, vec3 p ) { vec3 v = p - cameraPosition; float d = length( v ); v /= d; vec3 far = heaven( normalize( vec3( v.x, 0.03, v.z ) ) ); vec3 o = mix( c, far * mix( 0.92, 1.0, uDusk ), ( 1.0 - exp( -pow( d / 4200.0, 1.25 ) ) ) * exp( -max( p.y, 0.0 ) * 0.0012 ) ); return o.r + o.g + o.b < 1.0e4 ? o : vec3( 0.0 ); }`
+  vec3 air( vec3 c, vec3 p ) { vec3 v = p - cameraPosition; float d = length( v ); v /= d; vec3 far = heaven( normalize( vec3( v.x, 0.03, v.z ) ) ); vec3 o = mix( c, far * mix( 0.92, 0.58, smoothstep( 0.4, 1.0, uDusk ) ), ( 1.0 - exp( -pow( d / 4200.0, 1.25 ) ) ) * exp( -max( p.y, 0.0 ) * 0.0012 ) ); return o.r + o.g + o.b < 1.0e4 ? o : vec3( 0.0 ); }`
