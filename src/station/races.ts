@@ -166,7 +166,7 @@ export class Races {
     const horse = model('horse') // under way while the course goes up
     const B = new Bag(), jobs = [() => this.turf(), () => this.rails(B), () => this.apron(B), () => this.stand(B), () => this.masts(B), () => this.trees(B), () => this.put(B.mesh(new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: V, fragmentShader: SOLID, side: THREE.DoubleSide }))), () => this.city(), () => this.sky(), () => this.big()]
     for (const j of jobs) { j(); await breath() }
-    this.put(await gallery(this.e.renderer, crowd, this.seats, this.box, COMMON.replace('uniform float t;', '')))
+    this.put(await gallery(this.e.renderer, crowd, this.seats, this.box, COMMON))
     this.runners(await horse)
     this.move(0)
   }

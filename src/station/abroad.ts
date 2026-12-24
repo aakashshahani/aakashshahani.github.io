@@ -93,6 +93,9 @@ export class Abroad {
       if (g && e.room_ === 'night') bell(g.ctx, g.room, this.seat ? 0.8 : 0.9 / (1 + (far / 7) ** 2))
     }
     this.crossing = CROSSING
+    // shopkeepers, and people under the awnings across the road
+    const { gallery } = await import('./gallery'), across = [-25.4, -22.1, -19.7, -13.9, -12.6, -9.8, -5.1, -1.7, 2.2, 5.3, 9.6, 12.4, 13.3, 18.2, 21.5, 24.9].map((x, i) => ({ x, y: UP, z: -9.75 + (i % 3) * 0.3, sit: false, light: 0.2 + (i % 4) * 0.05, front: true }))
+    night.root.add(await gallery(e.renderer, this.crowd, [...night.keepers, ...across], { ...night.box, cheer: { value: 0 } }, LIGHT))
     await Promise.all(night.shops.map(async (s) => { const m = s.screen.material as THREE.MeshBasicMaterial; m.map = await poster(s.id); m.color.setScalar(1); m.needsUpdate = true }))
     const lane = (z: number, from: number, to: number): Stop[] => [[from, z], [to, z]]
     const people = new Passers(this.crowd, [

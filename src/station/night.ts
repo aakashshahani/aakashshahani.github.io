@@ -518,15 +518,15 @@ const BOARDS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => v
   herbs: { at: [768, 0, 256, 1024], glow: '#d9ffe4', draw: tall('#eefaf0', '#0b7a3e', '中醫診所', '#0b7a3e') }, // Chinese medicine clinic
   cafe: { at: [1024, 0, 1024, 256], glow: '#ff4a2e', draw: wide('#d3161c', '#fff6d8', '茶餐廳', 'RESTAURANT', 150) },
   drugs: { at: [1024, 256, 1024, 256], glow: '#eafff0', draw: wide('#f6fbf4', '#0a8a45', '藥房', 'DISPENSARY', 158, '#0a8a45') },
-  watch: { at: [1024, 512, 1024, 256], glow: '#ffcf56', draw: wide('#1a1410', '#ffcf56', '鐘錶珠寶', 'WATCHES  JEWELLERY', 140, '#ffcf56') },
-  teeth: { at: [1024, 768, 1024, 256], glow: '#d8ecff', draw: wide('#eef6fb', '#1560b8', '牙科診所', 'DENTAL CLINIC', 146) },
-  hair: { at: [0, 1024, 512, 256], glow: '#ff6fc0', draw: wide('#e0257f', '#fff', '髮型屋', 'HAIR SALON', 136) },
-  wash: { at: [512, 1024, 512, 256], glow: '#7fd0ff', draw: wide('#1c74c9', '#fff', '洗衣', 'LAUNDRY', 146) },
-  bread: { at: [1024, 1024, 512, 256], glow: '#ffcf7a', draw: wide('#ffd88a', '#7a3a10', '麵包西餅', 'BAKERY', 112) },
+  watch: { at: [1024, 512, 1024, 256], glow: '#ffcf56', draw: wide('#1a1410', '#ffcf56', '辦館', 'WINES  SPIRITS', 158, '#ffcf56') },
+  teeth: { at: [1024, 768, 1024, 256], glow: '#d8ecff', draw: wide('#eef6fb', '#1560b8', '書局', 'BOOKSHOP', 158) },
+  hair: { at: [0, 1024, 512, 256], glow: '#ff6fc0', draw: wide('#e0257f', '#fff', '涼茶', 'HERBAL TEA', 146) },
+  wash: { at: [512, 1024, 512, 256], glow: '#7fd0ff', draw: wide('#1c74c9', '#fff', '雜貨', 'GENERAL STORE', 146) },
+  bread: { at: [1024, 1024, 512, 256], glow: '#ffcf7a', draw: wide('#ffd88a', '#7a3a10', '燒臘', 'ROAST MEATS', 146) },
   class: { at: [1536, 1024, 512, 256], glow: '#fff36a', draw: wide('#ffe92e', '#1b3fa8', '補習', 'TUITION', 146) },
-  pool: { at: [0, 1280, 512, 256], glow: '#4dff9a', draw: wide('#0c7a48', '#f7ffe0', '桌球', 'SNOOKER', 146) },
+  pool: { at: [0, 1280, 512, 256], glow: '#4dff9a', draw: wide('#0c7a48', '#f7ffe0', '士多', 'CORNER STORE', 146) },
   tools: { at: [512, 1280, 512, 256], glow: '#fff0d0', draw: wide('#f3e6c8', '#a3171b', '五金', 'HARDWARE', 146, '#a3171b') },
-  sweet: { at: [1024, 1280, 512, 256], glow: '#ffd9c0', draw: wide('#fff0e4', '#c23a55', '糖水', 'DESSERTS', 146) },
+  sweet: { at: [1024, 1280, 512, 256], glow: '#ffd9c0', draw: wide('#fff0e4', '#c23a55', '麵家', 'NOODLES', 146) },
   paper: { at: [1536, 1280, 512, 256], glow: '#c8f4ff', draw: wide('#d9f3fb', '#1b4f7a', '文具', 'STATIONERY', 146) },
 }
 
@@ -847,6 +847,7 @@ export class Night {
         // a counter or tables out to the line of the front, with things on it
         const cw = Math.min(q - l - 0.9, 3.2), cc = l + cw / 2 + 0.1
         this.b(s, cc, 0.55, -0.55, cw, 0.86, 0.6, cafe ? hue('#8a2a22') : hue('#a09a8c'), ROOM, 0, power * 0.7); this.b(s, cc, 1.0, -0.55, cw + 0.06, 0.05, 0.68, hue('#c0bcb0'), ROOM, 0, power)
+        if (!far) for (const k of w > 4.4 ? [-0.28, 0.3] : [0.05]) this.keepers.push({ x: cc + k * cw, y: UP, z: s * (FRONT + 1.2), sit: false, light: 0.42 * power, front: true })
         if (cafe) this.kitchen(s, cc, cw, power)
         else for (let i = 0; i < 11; i++) { // jars, tins and small packets by the till
           const px = cc - cw / 2 + 0.2 + (i * (cw - 0.4)) / 10, pz = s * (FRONT + 0.5 + (r() - 0.5) * 0.24), col = hue(['#8a2018', '#b08a2a', '#b8b09a', '#2a5a34', '#24446e', '#6a3a1c'][Math.floor(r() * 6)], 0.8), tall_ = 0.1 + r() * 0.14
@@ -857,7 +858,7 @@ export class Night {
       }
       // over most of them, a lit box with the shop's trade
       if (u !== 'stairs' && r() < 0.86) {
-        const small = ['hair', 'wash', 'bread', 'class', 'pool', 'tools', 'sweet', 'paper'], long = ['drugs', 'watch', 'teeth'], long_ = w > 4.4 && !shop, id = u === 'cafe' ? (long_ ? 'cafe' : ['sweet', 'bread'][this.turn++ % 2]) : long_ && r() < 0.6 ? long[Math.floor(r() * 3)] : small[(this.turn += 3) % 8]
+        const small = ['hair', 'wash', 'pool', 'tools', 'paper', 'wash', 'hair', 'pool'], long = ['drugs', 'watch', 'teeth'], long_ = w > 4.4 && !shop, id = u === 'cafe' ? (long_ ? 'cafe' : ['sweet', 'bread'][this.turn++ % 2]) : long_ && r() < 0.6 ? long[Math.floor(r() * 3)] : small[(this.turn += 3) % 8]
         const at = BOARDS[id].at, fw = Math.min(w - 0.35, long_ ? 4.4 : 2.1), fh = (fw * at[3]) / at[2], d = 0.24, y = shop ? 2.95 + fh / 2 : 3.05 + fh / 2 + (r() < 0.5 ? 0.1 : 0), on = u !== 'shutter'
         this.b(s, c, y, 0.12, fw + 0.1, fh + 0.1, 0.24, hue('#2a2826'), METAL)
         this.face(this.lit, id, c, y, s * (FRONT - d - 0.012), fw, fh, -s, 'z', [0, on ? 1.15 : 0.12, 0, on && r() < 0.12 ? 1 : 0])
@@ -866,6 +867,8 @@ export class Night {
     })
   }
   /** The front of a small restaurant: roast ducks and pork on hooks, steam from the noodle pots. */
+  /** where somebody stands serving, or waits out of the rain across the road */
+  keepers: { x: number; y: number; z: number; sit: boolean; light: number; front: boolean }[] = []
   private kitchen(s: number, x: number, w: number, k: number) {
     const B = this.at(x), z = s * (FRONT + 0.42)
     B.rod([x - w / 2, 2.12, z], [x + w / 2, 2.12, z], 0.014, hue('#c8ccd0'), 4, ROOM, 0)

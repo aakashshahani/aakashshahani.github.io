@@ -48,8 +48,9 @@ async function shoot(renderer: THREE.WebGLRenderer, crowd: Crowd) {
   return rt.texture
 }
 
-/** Seats: where each one is (their feet, or the floor under the chair), whether they sit, and how much light falls there. */
-export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats: { x: number; y: number; z: number; sit: boolean; light: number }[], box: { t: THREE.IUniform; cheer: THREE.IUniform }, air: string) {
+/** Seats: where each one is (their feet, or the floor under the chair), whether they sit, and how much
+ * light falls there. Whoever is `front` is only ever seen from the front, such as a shopkeeper. */
+export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats: { x: number; y: number; z: number; sit: boolean; light: number; front?: boolean }[], box: Record<string, THREE.IUniform>, air: string) {
   const map = await (sheet ??= shoot(renderer, crowd).catch((err) => { sheet = null; throw err }))
   const at = new Float32Array(seats.length * 4), who = new Float32Array(seats.length * 4)
   let s = 11
@@ -60,7 +61,7 @@ export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats
     let c = Math.floor(r() * COLS); if (c === last) c = (c + 3) % COLS
     last = c
     at.set([q.x, q.y, q.z, 0.95 + r() * 0.1], i * 4)
-    who.set([c, q.sit ? (r() < 0.5 ? 0 : 3) : r() < 0.6 ? 1 : 2, r(), q.light * (0.8 + r() * 0.35)], i * 4)
+    who.set([c, (q.sit ? (r() < 0.5 ? 0 : 3) : r() < 0.6 ? 1 : 2) + (q.front ? 10 : 0), r(), q.light * (0.8 + r() * 0.35)], i * 4)
   })
   const g = new THREE.InstancedBufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3))
@@ -69,8 +70,8 @@ export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats
     uniforms: { ...box, map: { value: map } },
     vertexShader: `attribute vec4 at; attribute vec4 who; uniform float t, cheer; varying vec2 q; varying vec3 w; varying float k;
       void main() {
-        vec2 d = normalize( cameraPosition.xz - at.xz ); float row = ( who.y == 1.0 || who.y == 2.0 ) && d.y > 0.0 ? ${BACK}.0 : who.y; w = at.xyz + vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} * at.w + vec3( 0.0, position.y * ${TALL} * at.w, 0.0 );
-        if ( who.y == 1.0 || who.y == 2.0 ) w.y += cheer * 0.16 * step( 0.35, who.z ) * abs( sin( t * 6.5 + who.z * 40.0 ) ); // on their feet at the finish
+        vec2 d = normalize( cameraPosition.xz - at.xz ); float pose = mod( who.y, 10.0 ), row = who.y < 9.0 && ( pose == 1.0 || pose == 2.0 ) && d.y > 0.0 ? ${BACK}.0 : pose; w = at.xyz + vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} * at.w + vec3( 0.0, position.y * ${TALL} * at.w, 0.0 );
+        if ( pose == 1.0 || pose == 2.0 ) w.y += cheer * 0.16 * step( 0.35, who.z ) * abs( sin( t * 6.5 + who.z * 40.0 ) ); // on their feet at the finish
         q = ( vec2( who.x + 0.5 + position.x * ( who.z < 0.5 ? 0.97 : -0.97 ), row + position.y * 0.985 ) ) / vec2( ${COLS}.0, ${ROWS.length}.0 ); k = who.w;
         gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
       }`,
