@@ -81,7 +81,7 @@ export class Umbrella {
     this.hand.y += (1.17 + sway) * k
     const hand = who.reach(0, this.hand)
     if (hand) hand.getWorldPosition(this.hand).addScaledVector(ahead, 0.055)
-    this.tip.copy(m.pos).addScaledVector(side, 0.05).addScaledVector(ahead, 0.02 + 0.03 * m.speed).setY(this.hand.y + 0.9).sub(this.hand).normalize()
+    this.tip.copy(m.pos).addScaledVector(side, 0.05).addScaledVector(ahead, 0.2 + 0.03 * m.speed).setY(this.hand.y + 0.9).sub(this.hand).normalize()
     // where it is, as the body it hangs from sees it
     who.root.updateMatrixWorld()
     who.root.worldToLocal(this.hand)
