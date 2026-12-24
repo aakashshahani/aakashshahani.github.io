@@ -31,7 +31,7 @@ const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet
     vec2 s = w.xz / vec2( 0.6, 0.3 ); s.x += 0.5 * mod( floor( s.y ), 2.0 ); vec2 f = abs( fract( s ) - 0.5 ), fw = fwidth( s ) + 0.012; float joint = max( smoothstep( 0.5 - fw.x * 1.2, 0.5, f.x ), smoothstep( 0.5 - fw.y * 1.6, 0.5, f.y ) ) * near;
     stone *= ( 1.0 - joint * 0.34 ) * ( 1.0 + near * 0.14 * ( h2( floor( s ) ) - 0.5 ) );
     float paint = smoothstep( 0.03, 0.10, dot( a - soft, vec3( 0.4, 0.5, 0.1 ) ) ); vec3 tar = mix( mix( calm, vec3( dot( calm, vec3( 0.33 ) ) ) * vec3( 0.92, 0.95, 1.0 ), 0.75 ) * 0.72, a * 1.15, paint ) * ( 1.0 + near * ( ( g4 - 0.5 ) * 0.75 + ( g1 - 0.5 ) * 0.4 ) ) + near * vec3( 0.05 ) * step( 0.93, g4 ) * 0.5;
-    vec3 lawn = mix( a, vec3( 0.075, 0.13, 0.035 ), 0.35 ) * ( 0.72 + 0.6 * mix( 0.5, g2 * 0.5 + g4 * 0.5, near ) );
+    vec3 lawn = mix( a, vec3( 0.075, 0.13, 0.035 ), 0.35 + 0.61 * smoothstep( 0.02, -0.005, a.g - max( a.r, a.b ) ) ) * ( 0.72 + 0.6 * mix( 0.5, g2 * 0.5 + g4 * 0.5, near ) );
     vec3 c = mix( mix( stone, lawn, grass ), tar, road );
     // the kerb: a pale stone edge along every road, and the gutter's shade beside it
     float kerb = smoothstep( -0.26, -0.22, k.r ) * smoothstep( 0.03, -0.01, k.r ) * step( abs( k.r ), 3.0 ); c = mix( c, vec3( 0.30, 0.28, 0.26 ) * ( 0.85 + 0.3 * g1 ), kerb * 0.8 ); c *= 1.0 - 0.45 * smoothstep( 0.0, 0.05, k.r ) * smoothstep( 0.4, 0.05, k.r );

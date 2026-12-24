@@ -72,15 +72,16 @@ export const SHOP_GLSL = `
     }
     return c;
   }
+  const int DEAR[8] = int[8]( 3, 7, 9, 11, 8, 3, 2, 10 ); // the smarter streets: jewels, clothes, watches; never two alike side by side
   const float STYLE[16] = float[16]( ${KINDS.map((k) => k.toFixed(1)).join(', ')} );
   // a: the photographed colour. Gives the new colour and, in glow, the light that comes from inside. side is the way along the wall, to the right
   void shopfront( vec3 w, vec3 E, vec2 side, float dist, float dice, inout vec3 n, inout vec3 a, inout vec3 glow, inout float glassy ) {
     float wide = 3.6, s = dot( w.xz, side ); vec2 id = vec2( floor( s / wide ), dice );
     // each shop stands level, on the ground at its own middle
     float base = ground_( vec3( w.x, 0.0, w.z ) + vec3( side.x, 0.0, side.y ) * ( ( id.x + 0.5 ) * wide - s ), n ), h = w.y - base; if ( h < -0.6 || h > 4.4 ) return;
-    float k = smoothstep( 62.0, 44.0, dist ); float x = s - id.x * wide, kind = h2( id + 1.0 ), px = max( dist * 0.0011, 0.001 ); int trade = int( floor( h2( id + 13.0 ) * 15.99 ) ); 
+    float k = smoothstep( 62.0, 44.0, dist ); float x = s - id.x * wide, kind = h2( id + 1.0 ), px = max( dist * 0.0011, 0.001 ); int trade = int( mod( id.x * 5.0 + floor( h2( vec2( id.y, 13.0 ) ) * 16.0 ), 16.0 ) ); 
     // the grand hotel and the malls along the western road have jewellers, watches and clothes
-    if ( w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || h2( vec2( dice, 9.0 ) ) < 0.3 ) { float u = h2( id + 43.0 ); trade = u < 0.3 ? 3 : u < 0.55 ? 9 : u < 0.8 ? 7 : u < 0.92 ? 8 : 2; } float style = STYLE[ trade ];
+    if ( w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || h2( vec2( dice, 9.0 ) ) < 0.3 ) trade = DEAR[ int( mod( id.x * 3.0 + floor( h2( vec2( id.y, 43.0 ) ) * 8.0 ), 8.0 ) ) ]; float style = STYLE[ trade ];
     vec3 stone = mix( vec3( 0.34, 0.30, 0.26 ), vec3( 0.20, 0.20, 0.21 ), step( 0.5, h2( vec2( dice, 3.0 ) ) ) ); vec2 slab = fract( vec2( s, h ) / vec2( 0.9, 0.6 ) ); stone *= 1.0 - 0.35 * step( min( slab.x * 0.9, slab.y * 0.6 ), 0.006 + px * 0.4 ); stone *= 0.92 + 0.16 * grit( mod( vec2( s, h ), 16.0 ) * 60.0 );
     vec3 c = stone, g = vec3( 0.0 ); float gl = 0.04, in_ = min( x - 0.22, wide - 0.22 - x ), night = 0.22 + 0.78 * smoothstep( 0.05, 0.6, uDusk );
     if ( h > 3.12 && h < 3.96 && in_ > -0.12 ) { // the board over the shop

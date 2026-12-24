@@ -1,6 +1,6 @@
 """ground.py <outdir>: the ground of the harbour front on its own. Colour in tiles of 125 m (2048 dots), with the shadows
 of the day of the scan lifted out; its height without lamp posts, bins and people; and what is road, land and grass.
-After `maps`, run kerbs.py on mask.gz."""
+After `maps`, run kerbs.py on mask.gz, then beds.py on the folder."""
 import os,sys,time,gzip,json,subprocess,numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image
