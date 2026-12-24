@@ -182,6 +182,8 @@ export default function StationHome() {
   const [flying, setFlying] = useState(false)
   /** the walls in the city seen so far, and whether all of them just have been */
   const [walls, setWalls] = useState<string[]>([])
+  /** between two shots of the tour: the last picture stays */
+  const held = useRef(false)
   const seenNow = useRef(walls); useEffect(() => { seenNow.current = walls }, [walls])
   const job = useRef<HTMLElement>(null)
   const [done, setDone] = useState(false)
@@ -280,15 +282,18 @@ export default function StationHome() {
   }
   /** The first pictures of a new place take longest: draw them behind the curtain. */
   const drawn = async () => { const e = world.current?.e; await e?.rest(); await e?.rest() }
-  const cut = useCallback(async (change: () => void | Promise<void>) => {
-    setDark(true)
-    await wait(0.38)
+  /** Through black; or straight, as in a film: the last picture stays until the first of the next one is drawn. */
+  const cut = useCallback(async (change: () => void | Promise<void>, straight = false) => {
+    if (straight) held.current = true
+    else { setDark(true); await wait(0.38) }
     const far = world.current?.far
     far?.land() // the harbour goes back where it belongs
     far?.hush()
     try { await change() } catch (err) { console.error(err); to('flat') } // a file that never came: everything is on the list
     if (world.current?.far) world.current.far.paused = false
     ambience()
+    held.current = false
+    if (straight) return
     await drawn()
     setDark(false)
   }, [to])
@@ -669,7 +674,7 @@ export default function StationHome() {
       }
       const put = async () => { try { await set() } catch (err) { console.error(err); there = false } } // a place that would not load is left out
       setLine(null)
-      if (s.room === was && s.room !== 'platform' && s.room !== 'city') await put(); else await cut(put)
+      if (s.room === was && s.room !== 'platform' && s.room !== 'city') await put(); else await cut(put, was !== 'harbour')
       if (!there) continue
       was = s.room
       setCredit(REAL.includes(s.room))
@@ -871,7 +876,7 @@ export default function StationHome() {
       const dt = Math.min(0.05, (t - last) / 1000 || 0.016)
       const real = t - last
       last = t
-      if (document.hidden) return
+      if (document.hidden || held.current) return
       // standing still in the train or at the map, leave the graphics card to the project
       const s = stageNow.current
       const still = !e.settling && !roamNow.current && s === 'map'
