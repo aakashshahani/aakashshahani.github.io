@@ -14,7 +14,10 @@ export const sky = {
 
 export const NOISE = `
   float h2( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
-  float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h2( i ), h2( i + vec2( 1, 0 ) ), f.x ), mix( h2( i + vec2( 0, 1 ) ), h2( i + vec2( 1, 1 ) ), f.x ), f.y ); }`
+  float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h2( i ), h2( i + vec2( 1, 0 ) ), f.x ), mix( h2( i + vec2( 0, 1 ) ), h2( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+  // for the finest grain: whole numbers all the way, or far from the origin a weave shows
+  float bit( ivec2 i ) { uvec2 q = uvec2( i + 4096 ) * uvec2( 1597334677U, 3812015801U ); uint n = ( q.x ^ q.y ) * 1597334677U; return float( n >> 8 ) / 16777215.0; }
+  float grit( vec2 p ) { ivec2 i = ivec2( floor( p ) ); vec2 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( bit( i ), bit( i + ivec2( 1, 0 ) ), f.x ), mix( bit( i + ivec2( 0, 1 ) ), bit( i + ivec2( 1, 1 ) ), f.x ), f.y ); }`
 
 export const DAYLIGHT = `
   uniform float t, uDusk; uniform vec3 uSun; uniform sampler2D uTall, uLamp;

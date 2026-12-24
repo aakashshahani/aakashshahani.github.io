@@ -22,9 +22,9 @@ const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet
     vec2 e = vec2( 1.0, 0.0 ); vec2 G = ( w.xz - vec2( ${FIELD.x}.0, ${FIELD.z}.0 ) ) / vec2( ${FIELD.w}.0, ${FIELD.d}.0 ); vec2 px = 1.0 / vec2( ${FIELD.w}.0, ${FIELD.d}.0 );
     vec3 n = normalize( vec3( textureLod( uGround, G - e.xy * px, 0.0 ).r - textureLod( uGround, G + e.xy * px, 0.0 ).r, 2.0, textureLod( uGround, G - e.yx * px, 0.0 ).r - textureLod( uGround, G + e.yx * px, 0.0 ).r ) );
     // grain
-    float g1 = ns( w.xz * 55.0 ), g2 = ns( w.xz * 23.0 + 7.0 ), g3 = ns( w.xz * 1.3 ), g4 = ns( w.xz * 160.0 ); float rough = 0.0;
+    vec2 wg = mod( w.xz, 16.0 ); float g1 = grit( wg * 55.0 ), g2 = grit( wg * 23.0 + 7.0 ), g3 = ns( w.xz * 1.3 ), g4 = grit( wg * 160.0 ); float rough = 0.0;
     vec3 soft = textureLod( map, u, 5.0 ).rgb, calm = mix( a, soft, 0.62 * near ); // close to, the picture from the air is a blur: keep its colour, add the grain
-    vec3 stone = calm * ( 1.0 + near * ( ( g1 - 0.5 ) * 0.30 + ( g4 - 0.5 ) * 0.34 ) ); 
+    vec3 stone = mix( calm, vec3( dot( calm, vec3( 0.3, 0.55, 0.15 ) ) ) * vec3( 1.06, 1.0, 0.92 ), 0.6 * near ) * ( 1.0 + near * ( ( g1 - 0.5 ) * 0.30 + ( g4 - 0.5 ) * 0.34 ) ); 
     // slabs: the joints of the paving, 60 cm by 30, seen close
     vec2 s = w.xz / vec2( 0.6, 0.3 ); s.x += 0.5 * mod( floor( s.y ), 2.0 ); vec2 f = abs( fract( s ) - 0.5 ), fw = fwidth( s ) + 0.012; float joint = max( smoothstep( 0.5 - fw.x * 1.2, 0.5, f.x ), smoothstep( 0.5 - fw.y * 1.6, 0.5, f.y ) ) * near;
     stone *= ( 1.0 - joint * 0.34 ) * ( 1.0 + near * 0.14 * ( h2( floor( s ) ) - 0.5 ) );
