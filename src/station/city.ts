@@ -19,6 +19,7 @@ import type { Fares } from './city/fares'
 import { Heli, hinterland } from './city/heli'
 import { Rain } from './city/rain'
 import { Tyres } from './city/tyres'
+import { PADS, pads } from './city/pads'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
@@ -242,6 +243,7 @@ export class City {
     const json = (f: string) => fetch(`/city/${f}`).then((r) => r.json())
     const [w, t, l, g, k, posts, quay, trees, tiles] = await Promise.all([unzip('walk.gz'), unzip('tall.gz'), unzip('lamp.gz'), unzip('ground.gz'), unzip('mask.gz'), json('lamps.json'), json('quay.json'), json('trees.json'), json('tiles.json')])
     this.walk = rows(w, N, M); this.high = rows(t, FIELD.w, FIELD.d); this.posts = posts
+    for (const p of PADS) for (let b = -10; b <= 10; b++) for (let a = -10; a <= 10; a++) if (a * a + b * b < 106) this.high[Math.floor(p.z + b - FIELD.z) * FIELD.w + Math.floor(p.x + a - FIELD.x)] = Math.round(p.y * 50)
     const h = new Uint16Array(this.high.length); for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(this.high[i] / 50 / FIELD.high)
     const tall = new THREE.DataTexture(h, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType)
     const lamp = new THREE.DataTexture(l, FIELD.w, FIELD.d)
@@ -307,7 +309,7 @@ export class City {
     this.shows.build((x, z) => this.near(x, z))
     this.taxi = new Drive({ fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi)
-    this.heli = new Heli({ top: (x, z) => this.tall(x, z), level: (x, z) => this.level(x, z) }); this.root.add(this.heli.root, this.heli.under); this.e.floor.push(this.heli.under)
+    this.heli = new Heli({ top: (x, z) => this.tall(x, z), level: (x, z) => this.level(x, z) }); this.root.add(this.heli.root, this.heli.under); this.e.floor.push(this.heli.under); const land = pads(); this.root.add(land); this.e.floor.push(land)
     void hinterland(this.land).then((g) => { this.root.add(g); this.e.floor.push(g) }).catch(() => {})
     this.root.add(hang(this.hooks()))
     this.truck = new Truck(unzip, this.e.floor); this.truck.root.position.set(116, this.level(116, 68), 68); this.truck.root.rotation.y = 0.5; this.truck.root.updateMatrixWorld(); this.root.add(this.truck.root)

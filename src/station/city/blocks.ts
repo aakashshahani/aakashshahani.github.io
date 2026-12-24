@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { DAYLIGHT, NOISE, sky } from './light'
 import { shine } from './ground'
 import { Walls } from './walls'
+import { levelled } from './pads'
 import { show, SHOW_GLSL } from './shows'
 import { FAMOUS } from './famous'
 
@@ -153,6 +154,7 @@ export class Blocks {
       const v = new Uint8Array(p.nv * 12), i = new Uint8Array(p.ni * 4)
       MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
       const all = new Uint16Array(v.buffer), g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(all, 6)
+      if (!this.aloft && !this.single && e.hi[1] > 119) for (let k = 0; k < all.length; k += 6) { const y = all[k + 1] * SY - OY, to = y > 119 ? levelled(e.o[0] + all[k] * e.s, y, e.o[1] + all[k + 2] * e.s) : y; if (to !== y) all[k + 1] = Math.round((to + OY) / SY) }
       if (!far && !this.aloft && !this.single) g.setAttribute('wall', new THREE.BufferAttribute(this.walls.read(all, 6, new Uint32Array(i.buffer), e.s, SY, e.o[0], e.o[1]), 1))
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: this.aloft ? ALOFT.vertex : VERT, fragmentShader: this.aloft ? ALOFT.fragment : STREET, side: THREE.DoubleSide }))
