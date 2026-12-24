@@ -14,13 +14,14 @@ import type { Market } from './market'
 import type { Court } from './court'
 import type { Dawn } from './dawn'
 import type { Races } from './races'
+import type { Cafe } from './cafe'
 import { STOPS } from './stands'
 import { poster } from './signs'
 import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races'
+export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -38,6 +39,7 @@ export class Abroad {
   court!: Court
   dawn!: Dawn
   races!: Races
+  cafe!: Cafe
   spots: Partial<Record<Far, Spot>> = {}
   private coming: Partial<Record<Far, Promise<Spot>>> = {}
   private e: Engine
@@ -50,7 +52,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -242,6 +244,20 @@ export class Abroad {
     ])
     return this.open('races', m.root, { ground: m.ground, start: m.start, room: room(0, 3, 0), people })
   }
+  private async tables() {
+    const { Cafe } = await import('./cafe')
+    const m = this.cafe = new Cafe(this.e)
+    await m.build()
+    const sit = (who: number, i: number, rest: string, does: string[], friend = false) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does, friend } }
+    const people = new Passers(this.crowd, [
+      { who: 0, stops: [[5.25, 0.45, 'stand', 0, -Math.PI / 2]], rest: 'idle', does: ['look', 'talk'] }, // behind the counter
+      { who: 3, stops: [[6.55, -0.9, 'stand', 0, Math.PI / 2]], rest: 'text', does: [] },
+      sit(8, 12, 'sit', ['think', 'yawn'], true), sit(9, 13, 'sit2', ['think'], true),
+      sit(2, 4, 'fsit', ['flook', 'fhair']), sit(7, 5, 'sit', ['think', 'scratch']),
+      sit(6, 9, 'fsit', ['flook', 'fthink']), sit(5, 1, 'fidget', ['think']), sit(4, 7, 'fsit', ['fthink']),
+    ])
+    return this.open('cafe', m.root, { ground: m.ground, start: m.start, room: room(-1, 1.7, 0), people })
+  }
   private rung = 0
   private turned = false
   /** Under a blue sky his black clothes would shine blue. */
@@ -356,7 +372,8 @@ export class Abroad {
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
     if (man.brolly) { const up = r === 'night' && !this.seat; man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
-    if (man.mats[0].envMapIntensity !== (r === 'dawn' ? 0.7 : 1.75)) this.gleam(r === 'dawn' ? 0.7 : 1.75)
+    const shine = r === 'dawn' ? 0.7 : r === 'cafe' ? 0.55 : 1.75
+    if (man.mats[0].envMapIntensity !== shine) this.gleam(shine)
     if (r === 'night') {
       this.night.signal = this.traffic.signal
       this.night.step(dt, cam)
@@ -398,6 +415,11 @@ export class Abroad {
       if (man.settled > 1.2) man.tilt += ((Math.cos(man.view) < -0.6 ? -0.17 - 0.09 * this.dawn.up : 0) - man.tilt) * Math.min(1, dt * 0.8)
       // the bell in the monastery below: once when he sets out, and again from time to time
       if ((this.rung -= dt) < 0) { this.rung = 26; sound.bell() }
+    }
+    else if (r === 'cafe') {
+      this.cafe.step(dt, this.calm)
+      this.stall = man.pos.x > 0.4 ? 'bun' : ''
+      sound.bazaar(true, 0)
     }
     else if (r === 'market') {
       this.market.step(dt, cam)

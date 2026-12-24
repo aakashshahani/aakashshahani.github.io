@@ -7,7 +7,7 @@ const BAY = 6
 const BAYS = 11 // platform bays, the middle one is where you stand
 const CARS = 9 // train bays
 
-export type Place = 'harbour' | 'hall' | 'platform' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races'
+export type Place = 'harbour' | 'hall' | 'platform' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe'
 /** under the sky: things are far away, and there is no ceiling */
 export const open = (p: Place) => p !== 'hall' && p !== 'platform'
 export interface Pose {

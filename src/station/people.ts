@@ -255,7 +255,7 @@ export class Person {
     aim(fore, hand, to)
     return hand
   }
-  carry(what: 'waffle' | 'tea' | 'dimsum' | '') {
+  carry(what: 'waffle' | 'tea' | 'dimsum' | 'bun' | '') {
     const hand = this.body.getObjectByName('Bip01_R_Hand')
     if (!hand) return
     this.cornet?.removeFromParent()
@@ -264,6 +264,9 @@ export class Person {
     const g = new THREE.Group(), mat = (c: string, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: c, emissiveIntensity: 0.12 })
     if (what === 'tea') {
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.0, 13, 18), mat('#b06a34', 0.25)), new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.3, 1.6, 18).translate(0, 7, 0), mat('#efece4', 0.4)), new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 12, 8).rotateZ(0.12).translate(0.6, 11, 0), mat('#d8302a', 0.4)))
+    } else if (what === 'bun') { // in a paper bag folded down, the butter showing
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(6.4, 5.2, 7, 18, 1, true).translate(0, -2, 0), Object.assign(mat('#efe6d2', 0.9), { side: THREE.DoubleSide })), new THREE.Mesh(new THREE.SphereGeometry(6, 18, 10, 0, 7, 1.5, 1.7).scale(1, 0.7, 1).translate(0, 1.5, 0), mat('#d8923e', 0.6)), new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.3, 8).translate(0, 2.4, 0), mat('#ffe27a', 0.4)), new THREE.Mesh(new THREE.SphereGeometry(6.2, 20, 10, 0, 6.3, 0, 1.6).scale(1, 0.72, 1).translate(0, 3, 0), mat('#e8a63c', 0.55)))
+      for (const q of [-3, -1, 1, 3]) for (const w of [0, 1]) g.add(new THREE.Mesh(new THREE.TorusGeometry(Math.sqrt(38.4 - q * q), 0.2, 5, 18, Math.PI).rotateY(w ? Math.PI / 2 : 0).scale(1, 0.72, 1).translate(w ? q : 0, 3.05, w ? 0 : q), mat('#a85c18', 0.8)))
     } else if (what === 'dimsum') {
       const cane = Object.assign(mat('#c8964e', 0.8), { side: THREE.DoubleSide })
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 6, 24, 1, true), cane), new THREE.Mesh(new THREE.CylinderGeometry(8.8, 8.8, 0.8, 24).translate(0, -1, 0), mat('#e8d6ac', 0.9)))

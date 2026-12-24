@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { education, experience, profile, projects, resumes } from '../data/content'
+import { education, experience, profile, projects, resumes, skills } from '../data/content'
 import { LINES, SHOPS, STATIONS, type Station } from './data'
+import { COUNTER } from './stands'
 import { PLAIN } from '../data/plain'
 import { Show } from './Show'
 
@@ -78,6 +79,15 @@ export type Fortune = { n: number; id: string }
 const DIGITS = '〇一二三四五六七八九'
 const inWords = (n: number) => (n > 9 ? `${n > 19 ? DIGITS[Math.floor(n / 10)] : ''}十${n % 10 ? DIGITS[n % 10] : ''}` : DIGITS[n])
 /** A stall in the market; at the temple, the stick that fell out, which answers with a number from one of the projects. */
+/** The menu in the tea café, for reading: the same five sets as over the counter. */
+export function Menu() {
+  return (
+    <section className="st-shop st-menu" aria-label={COUNTER.en}>
+      <h2><span lang="zh-Hant">{COUNTER.zh}</span> {COUNTER.en}</h2>
+      <dl>{skills.map((g, i) => <div key={g.group}><dt>{'ABCDE'[i]} {g.group}</dt><dd>{g.items.join(', ')}</dd></div>)}</dl>
+    </section>
+  )
+}
 export function Stall({ s, stick }: { s: { zh: string; en: string; note: string }; stick: Fortune | null }) {
   const p = stick && projects.find((x) => x.id === stick.id)
   if (!p) return <section className="st-shop" aria-label={s.en}><h2><span lang="zh-Hant">{s.zh}</span> {s.en}</h2><p>{s.note}</p></section>
