@@ -26,6 +26,8 @@ const CELLS: Record<string, { at: Cell; draw: Draw }> = {
   temple: { at: [1536, 640, 256, 704], draw: paper('#5a0d10', (c, w, h) => { [...'天后廟'].forEach((ch, i) => put(c, ch, w / 2, 134 + i * 218, 178, '#ffd76a')); void h }, '#d9a441') },
   menu: { at: [1536, 0, 512, 640], draw: paper('#f6efd8', (c, w) => { put(c, '餐牌', w / 2, 66, 78, '#b3141a'); for (const [i, [a, b]] of [['熱奶茶', '$20'], ['凍檸茶', '$22'], ['菠蘿油', '$15'], ['蛋撻', '$9'], ['西多士', '$26']].entries()) { put(c, a, w * 0.36, 178 + i * 96, 74, '#26201a'); put(c, b, w * 0.82, 178 + i * 96, 62, '#b3141a', SANS) } }, '#b3141a') },
   dimsum: { at: [0, 1520, 768, 256], draw: paper('#b3141a', (c, w, h) => { put(c, '點心', w * 0.32, h * 0.42, 164, '#ffe08a'); put(c, 'DIM SUM', w * 0.32, h * 0.85, 48, '#fdf6dc', SANS); for (let i = 0; i < 3; i++) { const x = w * 0.77 + (i - 1) * 62, y = h * 0.45 + (i === 1 ? -34 : 22); c.fillStyle = '#c89a52'; c.beginPath(); c.arc(x, y, 50, 0, 7); c.fill(); c.fillStyle = '#f7ecd0'; c.beginPath(); c.arc(x, y, 41, 0, 7); c.fill(); for (let k = 0; k < 3; k++) { const a = k * 2.09 + i; c.fillStyle = i === 1 ? '#f3c02c' : '#ffd9cf'; c.beginPath(); c.arc(x + Math.cos(a) * 18, y + Math.sin(a) * 18, 14, 0, 7); c.fill() } } }, '#ffd23c') },
+  fruit: { at: [768, 1520, 768, 256], draw: paper('#f4f1e6', (c, w, h) => { put(c, '生果', w * 0.33, h * 0.42, 164, '#1d7a3a'); put(c, 'FRUIT', w * 0.33, h * 0.86, 46, '#c81e1e', SANS); for (const [x, y, r, k] of [[0.70, 0.60, 48, '#f08a1a'], [0.86, 0.60, 48, '#f0b020'], [0.78, 0.33, 48, '#d8202a']] as const) { c.fillStyle = k; c.beginPath(); c.arc(w * x, h * y, r, 0, 7); c.fill(); c.fillStyle = '#2a7a3a'; c.beginPath(); c.ellipse(w * x + 12, h * y - r, 20, 8, -0.5, 0, 7); c.fill() } }, '#1d7a3a') },
+  ...Object.fromEntries(['十蚊三個', '好甜', '靚', '廿蚊一斤'].map((s, i) => [`tag${i}`, { at: [1552 + (i % 2) * 240, 1360 + (i >> 1) * 150, 224, 134] as Cell, draw: paper(i % 2 ? '#ffe14a' : '#fdfaf0', (c: C, w: number, h: number) => put(c, s, w / 2, h / 2 + 4, Math.min(100, (w * 0.86) / s.length), '#c81e1e'), '#c81e1e') }])),
   left: { at: [1792, 640, 128, 704], draw: strip('國泰民安') },
   right: { at: [1920, 640, 128, 704], draw: strip('風調雨順') },
   ...Object.fromEntries(['炒蜆', '煲仔飯', '乾炒牛河', '椒鹽魷魚', '避風塘炒蟹'].map((s, i) => [`dish${i}`, { at: [512 + i * 128, 832, 128, 512] as Cell, draw: paper(i % 2 ? '#f7d23a' : '#f4f1e6', (c: C, w: number, h: number) => [...s].forEach((ch, j) => put(c, ch, w / 2, 24 + ((h - 48) / 5) * (j + 0.5) + ((5 - s.length) * (h - 48)) / 10, 82, '#b3141a'))) }])),
@@ -90,7 +92,7 @@ export class Market {
     const her = model('goddess')
     let since = performance.now()
     const run = async (all: (() => void)[]) => { for (const j of all) { j(); if (performance.now() - since > 12) { await breath(); since = performance.now() } } }
-    await run([() => this.houses(1), () => this.houses(-1), () => this.overhead(), () => this.waffles(), () => this.steamers(), () => this.tea(), () => this.fish(), () => this.wok(), () => this.mahjong(), () => this.temple(), () => this.coils(), () => this.odds()])
+    await run([() => this.houses(1), () => this.houses(-1), () => this.overhead(), () => this.waffles(), () => this.steamers(), () => this.tea(), () => this.fish(), () => this.wok(), () => this.mahjong(), () => this.fruit(), () => this.temple(), () => this.coils(), () => this.odds()])
     const g0 = (await her).rotateY(-Math.PI / 2).scale(1.12, 1.12, 1.12).translate(18.93, 0.46 + 1.0, 0), part = g0.getAttribute('part'), paint = ['#b5181c', '#c42420', '#e8b04a', '#e9bd98', '#14100e', '#f0bc4c', '#f3e6c4', '#7a1a12'].map((x, i) => hue(x, i === 4 ? 0.5 : 0.85))
     this.solid.shape(g0, (i) => { const k = part.getX(i); return [paint[k], k === 2 || k === 5 ? GOLDEN : 0] })
     let c!: C
@@ -344,6 +346,44 @@ export class Market {
     this.seats.push({ x, z, face: Math.atan2(tx - x, tz - z) })
   }
 
+  // -------------------------------------------------------------- fruit
+  /** Boxes of fruit on steps, under the red plastic lampshades that every market in the city uses. */
+  private fruit() {
+    const B = this.solid, r = this.r, round = (a: number, h: number, b: number, q: number, c: Three, sides = 9, tall = 1) => B.shape(new THREE.SphereGeometry(q, sides, Math.ceil(sides * 0.7)).scale(1, tall, 1).translate(a, h, b), () => [c, 0]), x = 2.8, wood = hue('#8a6238', 0.7)
+    type Kind = { c: string[]; r: number; tall?: number; big?: boolean }
+    const orange: Kind = { c: ['#f07a10', '#f58a1c', '#e86c0c'], r: 0.043 }, apple: Kind = { c: ['#b81a1e', '#c8302a', '#d84a2a'], r: 0.043 }, pear: Kind = { c: ['#c8c83a', '#a8c040'], r: 0.044, tall: 1.2 }, mango: Kind = { c: ['#f0a818', '#f4b82a', '#e89420'], r: 0.05, tall: 0.72 }
+    const dragon: Kind = { c: ['#d81a6a', '#e02a78', '#c01458'], r: 0.062, tall: 1.25 }, lychee: Kind = { c: ['#a82028', '#b83a34', '#8a1a22'], r: 0.024 }, grape: Kind = { c: ['#3a1440', '#4a1a50', '#2a0e34'], r: 0.02, tall: 1.1 }, lime: Kind = { c: ['#4a8a1e', '#5a9a28'], r: 0.034 }
+    const rows: Kind[][] = [[orange, dragon, apple, mango, lychee], [mango, lime, orange, grape, pear], [apple, pear, dragon, orange, mango], [grape, orange, lime, apple, dragon]]
+    rows.forEach((row, j) => {
+      const z = 3.0 + j * 0.36, y = 0.60 + j * 0.17
+      B.box(x, y / 2, z + 0.02, 3.7, y, 0.36, wood, CARTON, j); B.box(x, y + 0.045, z - 0.165, 3.74, 0.09, 0.02, wood, CARTON, j + 4)
+      row.forEach((q, i) => {
+        const x0 = x - 1.85 + i * 0.74; B.box(x0, y + 0.045, z, 0.02, 0.09, 0.35, wood, CARTON, i)
+        // a pyramid: every layer sits in the hollows of the one below
+        const step = q.r * 2.02, n = Math.floor(0.70 / step), m = Math.floor(0.32 / step), tall = q.tall ?? 1
+        for (let k = 0; k < (q.r < 0.03 ? 3 : 2) + (j % 2 && i % 2 ? 1 : 0); k++) for (let a = k; a < n - k * 0.4; a++) for (let b = 0; b < m - k * 0.5; b++) if (k || r() < 0.98) {
+          const c = hue(q.c[Math.floor(r() * q.c.length)], 0.62 + r() * 0.14), u = x0 + 0.04 + q.r + (a - k * 0.5) * step + (r() - 0.5) * 0.006, v = z - 0.15 + q.r + (b + k * 0.5) * step, h = y + 0.012 + q.r * tall + k * q.r * tall * 1.5
+          round(u, h, v, q.r, c, q.r < 0.03 ? 6 : 9, tall)
+          if (q === dragon) for (let f = 0; f < 5; f++) { const g = f * 1.257 + r(); B.rod([u + Math.cos(g) * q.r * 0.8, h + q.r * 0.1, v + Math.sin(g) * q.r * 0.8], [u + Math.cos(g) * q.r * 1.35, h + q.r * 1.0, v + Math.sin(g) * q.r * 1.35], 0.011, hue('#7aa83a', 0.8), 3, 0, 0, 0.002) }
+          else if (q.r > 0.04 && q !== mango) B.rod([u, h + q.r * tall * 0.9, v], [u + 0.004, h + q.r * tall + 0.014, v], 0.003, hue('#4a3418', 0.6), 3)
+        }
+        if ((i + j) % 2 === 0) { const a = x0 + 0.40, h = y + 0.27; B.rod([a, y, z - 0.13], [a, h, z - 0.13], 0.004, hue('#d8d0b8', 0.6), 3); this.face(`tag${(i + j * 2) % 4}`, a, h + 0.03, z - 0.136, 0.2, 0.12, 'z', -1, 1, 0.9) }
+      })
+    })
+    // melons on the ground in front, one cut open; durians at the end; bananas on hooks
+    for (let i = 0; i < 9; i++) { const a = x - 1.6 + i * 0.31, h = i % 3 === 1 ? 0.15 : 0.14; round(a, h, 2.62 + (i % 2) * 0.05, h, hue(i % 2 ? '#1f5a24' : '#2f6e2c', 0.75), 18, 0.95) }
+    { const a = x + 1.35, z = 2.6; B.box(a, 0.10, z, 0.62, 0.2, 0.36, wood, CARTON, 2); for (const e of [-1, 1]) { this.turn(a + e * 0.15, 0.2, z, [[0.06, 0], [0.12, 0.06], [0.135, 0.13]], hue('#2a5e26', 0.7), 16); this.disc(a + e * 0.15, 0.331, z, 0.133, hue('#e8e4c0', 0.8), 16); this.disc(a + e * 0.15, 0.333, z, 0.118, hue('#d8202a', 0.95), 16); for (let k = 0; k < 9; k++) { const g = k * 2.4, d = 0.03 * Math.sqrt(k); this.ball(a + e * 0.15 + Math.cos(g) * d, 0.334, z + Math.sin(g) * d, 0.006, hue('#1a0e0a', 0.6), 4) } } }
+    for (let i = 0; i < 5; i++) { const a = x - 1.5 + i * 0.26, y = 1.32 + (i % 2) * 0.03, z = 4.42; round(a, y, z, 0.13, hue('#7a8a2e', 0.7), 12, 1.15); for (let k = 0; k < 44; k++) { const v = 1 - (k + 0.5) / 22, s = Math.sqrt(Math.max(0, 1 - v * v)), g = k * 2.4, p = (m: number): Three => [a + Math.cos(g) * s * m, y + v * m * 1.15, z + Math.sin(g) * s * m]; B.rod(p(0.118), p(0.158), 0.02, hue('#94a03a', 0.75), 4, 0, 0, 0.002) } }
+    B.box(x, 0.6, 4.46, 3.7, 1.2, 0.4, wood, CARTON, 9); B.rod([x - 1.8, 2.12, 3.0], [x + 1.8, 2.12, 3.0], 0.012, hue('#9a9ea0', 0.7), 5, METAL)
+    for (const a of [-1.55, -0.35, 0.8, 1.6]) for (let k = 0; k < 8; k++) { const g = -1.2 + k * 0.343, c = hue(['#f0c81e', '#e8b81a'][k % 2], 0.85), p = (t: number, d: number): Three => [x + a + Math.sin(g) * d * 0.75, 2.06 - t, 3.0 - 0.03 + Math.cos(g) * 0.05 - d * 0.35]; B.rod(p(0, 0.015), p(0.08, 0.075), 0.010, c, 6, 0, 0, 0.018); B.rod(p(0.08, 0.075), p(0.19, 0.125), 0.018, c, 6, 0, 0, 0.017); B.rod(p(0.19, 0.125), p(0.25, 0.165), 0.017, c, 6, 0, 0, 0.005) }
+    // the lamps
+    for (const a of [-1.35, -0.45, 0.45, 1.35]) { const y = 1.92, z = 3.62; B.rod([x + a, y + 0.26, z], [x + a, 2.72, z], 0.006, hue('#1a1a1a'), 3); this.turn(x + a, y, z, [[0.21, 0], [0.19, 0.07], [0.10, 0.19], [0.05, 0.22], [0.045, 0.27]], hue('#d00c06', 0.95), 20, LAMP); this.bulb(x + a, y + 0.03, z, 1.15, '#ffd9a0'); this.shine(x + a, 1.65, z - 0.15, '#ffe0c0', 0.62, 4.5) }
+    this.canopy(x - 1.98, x + 1.98, 1, 4.8, 2.72, 2.85, '#1f7a42')
+    this.face('fruit', x, 3.28, 2.95, 2.7, 0.9, 'z', -1, 0, 1.0); B.box(x, 3.28, 3.03, 2.8, 1.0, 0.12, hue('#123a20'), METAL)
+    // weighed by hand
+    B.rod([x + 1.72, 2.1, 3.2], [x + 1.72, 1.78, 3.2], 0.004, hue('#1a1a1a'), 3); this.turn(x + 1.72, 1.6, 3.2, [[0.10, 0.05], [0.105, 0.18], [0.03, 0.2]], hue('#c8302a', 0.8), 14, METAL); this.turn(x + 1.72, 1.36, 3.2, [[0.05, 0], [0.13, 0.03]], hue('#b8bcc0', 0.7), 16, METAL)
+  }
+
   // -------------------------------------------------------------- mahjong
   private mahjong() {
     const B = this.solid, x = 7.6, z = 3.95, y = 0.75, ivory = hue('#f0ead8', 0.85), jade = hue('#1f8a5a', 0.8)
@@ -436,7 +476,7 @@ export class Market {
   /** What fills the gaps between stalls. */
   private odds() {
     const B = this.solid, r = this.r
-    for (const [x, z] of [[-10.4, 3.9], [-9.9, 4.3], [-16.0, -3.6], [-10.6, -3.9], [-4.6, -3.7], [-4.2, -4.2], [0.9, 3.8], [10.6, 3.7]]) for (let k = 0; k < 2 + Math.floor(r() * 3); k++) B.box(x + r() * 0.08, 0.19 + k * 0.37, z, 0.52, 0.36, 0.42, hue(['#a3835a', '#8a6a42', '#c8bfa8', '#4a6a8a'][Math.floor(r() * 4)], 0.75), CARTON, r() * 5)
+    for (const [x, z] of [[-10.4, 3.9], [-9.9, 4.3], [-16.0, -3.6], [-10.6, -3.9], [-4.6, -3.7], [-4.2, -4.2], [5.25, 4.2], [10.6, 3.7]]) for (let k = 0; k < 2 + Math.floor(r() * 3); k++) B.box(x + r() * 0.08, 0.19 + k * 0.37, z, 0.52, 0.36, 0.42, hue(['#a3835a', '#8a6a42', '#c8bfa8', '#4a6a8a'][Math.floor(r() * 4)], 0.75), CARTON, r() * 5)
     // a rail of shirts, and a table of small things for sale
     B.rod([-15.6, 1.75, -3.3], [-12.4, 1.75, -3.3], 0.016, hue('#9a9ea0', 0.7), 5, METAL); for (const x of [-15.6, -12.4]) B.rod([x, 0, -3.3], [x, 1.75, -3.3], 0.016, hue('#9a9ea0', 0.7), 5, METAL)
     for (let i = 0; i < 17; i++) { const x = -15.4 + i * 0.175, c = hue(['#c8281e', '#e8e2d2', '#2a5aa8', '#e0a030', '#2a8a5a', '#d85a8a', '#222428'][Math.floor(r() * 7)], 0.8); B.quad([x, 0.95, -3.55], [x + 0.03, 0.95, -3.05], [x + 0.03, 1.72, -3.05], [x, 1.72, -3.55], [0.95, 0, 0.2], c, CLOTH, r()) }

@@ -155,6 +155,7 @@ export class Abroad {
       { who: 6, stops: [[-11.5, 2.15, 'stand', 0, 0.35]], rest: 'fidle', does: ['ftalk'], has: 'waffle' },
       { who: 1, stops: [[-5.9, -2.1, 'stand', 0, Math.PI - 0.3]], rest: 'idle', does: ['look'], has: 'tea' },
       { who: 4, stops: [[5.3, -0.35, 'stand', 0, 1.95]], rest: 'flisten', does: ['flaugh'] },
+      { who: 1, stops: [[3.15, 4.95, 'stand', 0, Math.PI + 0.1]], rest: 'talk', does: ['look'] }, // selling fruit
     ])
     const drummer = people.all[10]
     this.strokes = (dt) => drummer.who.drumming(SKIN, dt)
