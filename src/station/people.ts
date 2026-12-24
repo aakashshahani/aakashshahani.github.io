@@ -550,6 +550,9 @@ export class Walker extends Person {
   /** The camera is on a loose string: it trails him and swings round behind him, unless it is being turned by hand. */
   private camera(dt: number, hurry: number) {
     this.settled += dt
+    if (this.watch) this.seen.copy(this.watch.at)
+    const look = this.watch && this.speed < 0.1 && this.settled > 0.8 ? 1 : 0
+    this.seeing = THREE.MathUtils.clamp(this.seeing + (look ? dt / 1.7 : -dt / 0.8), 0, 1)
     let t = turnTo(this.view + this.orbit, this.heading)
     if (Math.abs(t) > 2 && t * this.swing < 0) t += Math.sign(this.swing) * Math.PI * 2 // half way round: keep going the same way
     // walked towards the camera, he comes to it and it waits
@@ -572,9 +575,24 @@ export class Walker extends Person {
   cam = new THREE.Vector3()
   get lens() { return this.cam }
   private mark = new THREE.Vector3()
+  /** something big to look at while he stands: the camera steps back and takes it in */
+  watch: { at: THREE.Vector3; w: number } | null = null
+  private seeing = 0
+  private seen = new THREE.Vector3()
+  private back = new THREE.Vector3()
   /** Over his shoulder. */
   shot(): Pose {
-    return { p: this.cam.toArray(), t: this.mark.toArray(), fov: 50 + 7 * this.wide }
+    const k = this.seeing * this.seeing * (3 - 2 * this.seeing)
+    if (k < 0.001) return { p: this.cam.toArray(), t: this.mark.toArray(), fov: 50 + 7 * this.wide }
+    // a little to one side of him and low, so that he stands at the edge of the picture
+    const a = Math.atan2(this.seen.x - this.pos.x, this.seen.z - this.pos.z), g = this.ground
+    let cx = this.pos.x - Math.sin(a) * 4.4 + Math.cos(a) * 0.55, cz = this.pos.z - Math.cos(a) * 4.4 - Math.sin(a) * 0.55
+    if (g.lens) [cx, cz] = g.lens(cx, cz, this.pos.x, this.pos.z)
+    const b = this.back.set(cx, this.pos.y + 1.3, cz)
+    const p = this.cam.clone().lerp(b, k), t = this.mark.clone(), far = this.seen.distanceTo(p)
+    // the point looked at goes out as the camera turns, so nothing swings
+    t.sub(this.cam).setLength(far).add(this.cam).lerp(new THREE.Vector3(this.seen.x, this.seen.y - far * 0.10, this.seen.z), k)
+    return { p: p.toArray(), t: t.toArray(), fov: THREE.MathUtils.lerp(50 + 7 * this.wide, 58, k) }
   }
   private film(k: number) {
     const a = this.view + this.orbit, g = this.ground
