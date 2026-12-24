@@ -7,7 +7,7 @@ const SONG = '"StationSong", serif'
 const RED = '#ff3b30', GREEN = '#2dff9a', BLUE = '#3aa0ff', PINK = '#ff4fa3', GOLD = '#ffb52e', WHITE = '#ffe9cf'
 
 /** A bent glass tube: a wide glow, the gas, and a pale core. */
-function tube(c: C, color: string, draw: (c: C) => void, w = 7) {
+export function tube(c: C, color: string, draw: (c: C) => void, w = 7) {
   c.lineJoin = c.lineCap = 'round'
   c.strokeStyle = color
   c.save(); c.shadowColor = color; c.shadowBlur = 26; c.globalAlpha = 0.85; c.lineWidth = w; draw(c); c.stroke(); c.restore()
@@ -15,7 +15,7 @@ function tube(c: C, color: string, draw: (c: C) => void, w = 7) {
 }
 const poly = (...p: [number, number][]) => (c: C) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))) }
 const ring = (x: number, y: number, r: number, a = 0, b = Math.PI * 2) => (c: C) => { c.beginPath(); c.arc(x, y, r, a, b) }
-const frame = (x: number, y: number, w: number, h: number, r = 18) => (c: C) => { c.beginPath(); c.roundRect(x, y, w, h, r) }
+export const frame = (x: number, y: number, w: number, h: number, r = 18) => (c: C) => { c.beginPath(); c.roundRect(x, y, w, h, r) }
 const curve = (d: string) => (c: C) => {
   c.beginPath()
   for (const [, k, n] of d.matchAll(/([MQCL])([^MQCL]*)/g)) {
@@ -35,7 +35,7 @@ function words(c: C, s: string, x: number, y: number, size: number, color: strin
 }
 
 /** The signs: where each is on the sheet, how it is drawn, and where along the arcade it hangs. */
-const SIGNS: { at: [number, number, number, number]; x: number; y: number; draw: (c: C) => void }[] = [
+export const SIGNS: { at: [number, number, number, number]; x: number; y: number; draw: (c: C) => void }[] = [
   { at: [0, 0, 256, 768], x: -7.4, y: 6.9, draw: (c) => { tube(c, GREEN, frame(20, 20, 216, 728)); tube(c, GOLD, frame(38, 38, 180, 692), 4); words(c, '茶餐廳', 128, 190, 170, RED, true) } }, // tea restaurant
   { at: [256, 0, 512, 512], x: 0.4, y: 7.1, draw: (c) => { // roast meats, with the goose
     tube(c, GOLD, curve('M120,150 Q96,96 140,74 Q176,64 178,104 Q176,150 208,176 Q300,150 384,190 Q430,176 452,150 Q440,232 376,262 Q300,300 214,268 Q160,236 164,170 Q160,140 120,150'))
@@ -99,6 +99,10 @@ const ALWAYS: ((c: C) => void)[] = [
 /** In Hong Kong's own calendar: December, and the first days of the new year. */
 export const christmas = (now = new Date()) => { const [d, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', day: 'numeric', month: 'numeric' }).format(now).split('/').map(Number); return m === 12 || (m === 1 && d < 3) }
 
+let drawn: THREE.Texture | null = null
+/** all the neon signs on one sheet, black where there is no light */
+export const neonSheet = () => (drawn ??= sign(2048, 1024, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 2048, 1024); for (const s of SIGNS) { c.save(); c.beginPath(); c.rect(...s.at); c.clip(); c.translate(s.at[0], s.at[1]); s.draw(c); c.restore() } }))
+
 /** Neon over the shops and pictures in bulbs on the towers behind them. */
 export class Neon {
   root = new THREE.Group()
@@ -106,7 +110,7 @@ export class Neon {
 
   constructor(towers: { x: number; z: number }[]) {
     const W = 2048, H = 1024, M = 0.0095
-    const sheet = sign(W, H, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); for (const s of SIGNS) { c.save(); c.beginPath(); c.rect(...s.at); c.clip(); c.translate(s.at[0], s.at[1]); s.draw(c); c.restore() } })
+    const sheet = neonSheet()
     const glow: THREE.BufferGeometry[] = [], boards: THREE.BufferGeometry[] = []
     SIGNS.forEach((s, i) => {
       const [x, y, w, h] = s.at, a = w * M, b = h * M

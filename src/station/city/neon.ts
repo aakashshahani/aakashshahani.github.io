@@ -1,0 +1,51 @@
+import * as THREE from 'three'
+import { frame, neonSheet, SIGNS, tube } from '../neon'
+import { sign } from '../signs'
+import { DAYLIGHT, NOISE, sky } from './light'
+
+/** Neon that hangs out over the road on iron arms, as it did over every street here. Some of it is this site's own. */
+
+const OWN: [string, string, string][] = [['tickforge', '#3aa0ff', '#ffb52e'], ['PokerSim', '#2dff9a', '#ff3b30'], ['UrbanFlow', '#ffb52e', '#ff4fa3'], ['splatforge', '#ff4fa3', '#3aa0ff'], ['ScholarLens', '#b48cff', '#2dff9a'], ['highwater', '#3ad7ff', '#ffe9cf']]
+const names = () => sign(1024, 1024, (c) => {
+  c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 1024)
+  OWN.forEach(([s, ink, edge], i) => {
+    c.save(); c.translate(i * 170, 0); tube(c, edge, frame(14, 14, 142, 996, 26), 6)
+    c.translate(85, 512); c.rotate(Math.PI / 2); c.font = '700 118px "StationSans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
+    c.shadowColor = ink; c.shadowBlur = 22; c.strokeStyle = ink; c.lineWidth = 7; c.strokeText(s, 0, 4, 900); c.shadowBlur = 0; c.globalAlpha = 0.3; c.fillStyle = ink; c.fillText(s, 0, 4, 900); c.globalAlpha = 0.8; c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeText(s, 0, 4, 900); c.restore()
+  })
+})
+/** x, z: where the wall is; nx, nz: the way out from it over the road */
+export interface Hook { x: number; y: number; z: number; nx: number; nz: number; top: number }
+
+export function hang(hooks: Hook[]) {
+  const root = new THREE.Group(), lit: [number[], number[], number[], number[]][] = [[[], [], [], []], [[], [], [], []]], iron: number[] = []
+  const tri = (p: THREE.Vector3[]) => { for (const k of [0, 1, 2, 0, 2, 3]) iron.push(...p[k].toArray()) }
+  let own = 0, other = 0
+  hooks.forEach((h, i) => {
+    const mine = i % 3 === 1, s = SIGNS[other % SIGNS.length], q = own % OWN.length
+    let r: [number, number, number, number], tall: number
+    if (mine) { r = [(q * 170) / 1024, 0, 170 / 1024, 1]; tall = 13; own++ } else { r = [s.at[0] / 2048, s.at[1] / 1024, s.at[2] / 2048, s.at[3] / 1024]; tall = s.at[3] * 0.0135 * (s.at[2] < 300 ? 1.15 : 1); other++ }
+    const wide = mine ? 2.16 : tall * (s.at[2] / s.at[3]), y = h.y + 5.8 + (h.top > 24 ? (i % 2) * 7.5 : 0) + ((i * 0.618) % 1) * 2.2, a = 0.7, b = a + wide, g = lit[mine ? 1 : 0]
+    const at = (o: number, up: number, side: number) => new THREE.Vector3(h.x + h.nx * o - h.nz * side, up, h.z + h.nz * o + h.nx * side)
+    for (const side of [-1, 1]) {
+      const l = side > 0 ? a : b, e = side > 0 ? b : a, p = [at(l, y, side * 0.13), at(e, y, side * 0.13), at(e, y + tall, side * 0.13), at(l, y + tall, side * 0.13)], v0 = 1 - r[1] - r[3], v1 = 1 - r[1]
+      const uv = [[r[0], v0], [r[0] + r[2], v0], [r[0] + r[2], v1], [r[0], v1]]
+      for (const k of [0, 1, 2, 0, 2, 3]) { g[0].push(...p[k].toArray()); g[1].push(...uv[k]); g[2].push(i); g[3].push(h.nz * side * -1, 0, h.nx * side) }
+      tri([at(a, y, side * 0.1), at(b, y, side * 0.1), at(b, y + tall, side * 0.1), at(a, y + tall, side * 0.1)])
+    }
+    for (const up of [0.15, 0.85]) for (const [u, v] of [[0.05, 0], [0, 0.05]]) tri([at(-0.2, y + tall * up - u, -v), at(b, y + tall * up - u, -v), at(b, y + tall * up + u, v), at(-0.2, y + tall * up + u, v)])
+  })
+  const flat = new THREE.BufferGeometry(); flat.setAttribute('position', new THREE.Float32BufferAttribute(iron, 3))
+  const back = new THREE.Mesh(flat, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...sky }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w; ${NOISE} ${DAYLIGHT} void main() { vec3 n = normalize( cross( dFdx( w ), dFdy( w ) ) ); if ( dot( n, cameraPosition - w ) < 0.0 ) n = -n; gl_FragColor = vec4( air( vec3( 0.035, 0.04, 0.045 ) * light( w, n ), w ), 1.0 ); }` }))
+  back.frustumCulled = false; root.add(back)
+  lit.forEach(([p, uv, one], k) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('one', new THREE.Float32BufferAttribute(one, 1))
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: k ? names() : neonSheet() }, t: sky.t, uDusk: sky.uDusk },
+      vertexShader: 'attribute float one; varying vec2 u; flat varying float i; varying float far; void main() { u = uv; i = one; vec4 v = modelViewMatrix * vec4( position, 1.0 ); far = -v.z; gl_Position = projectionMatrix * v; }',
+      fragmentShader: `uniform sampler2D map; uniform float t, uDusk; varying vec2 u; flat varying float i; varying float far;
+        void main() { float on = 0.94 + 0.06 * sin( t * 9.0 + i * 2.1 ); if ( mod( i, 7.0 ) == 3.0 ) { float s = fract( t / 11.0 + i * 0.13 ); on *= 1.0 - 0.8 * step( 0.90, s ) * step( 0.45, fract( sin( floor( t * 16.0 ) ) * 437.5 ) ); }
+          gl_FragColor = vec4( texture2D( map, u ).rgb * on * mix( 0.35, 1.7, smoothstep( 0.05, 0.6, uDusk ) ) * exp( -far / 900.0 ), 1.0 ); }` }))
+    m.frustumCulled = false; m.renderOrder = 5; root.add(m)
+  })
+  return root
+}
