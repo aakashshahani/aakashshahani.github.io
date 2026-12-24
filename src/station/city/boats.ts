@@ -124,7 +124,7 @@ export class Boats {
     add(ferry, between([-352, 262], [-1130, 905], 165, 22, 14), 85, 12, 0.012)
     add(ferry, between([-352, 262], [-1130, 905], 165, 22, 206), 85, 12, 0.012)
     add(ferry, between([-330, 292], [190, 1190], 170, 26, 96), 85, 12, 0.012)
-    add(J, (t) => [430 - (((t + 118) * 2.6) % 1250), 292 + 26 * Math.sin(t * 0.013)], 34, 6, 0.03)
+    add(J, (t) => { const a = (t + 249) * 0.00416; return [-195 + 625 * Math.cos(a), 292 + 26 * Math.sin(a)] }, 34, 6, 0.03) // out and back, for ever
     this.step()
   }
   step() {
