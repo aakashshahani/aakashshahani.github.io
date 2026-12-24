@@ -15,7 +15,8 @@ export const rise = (z: number) => {
   const run = FOOT - HEAD - REST, k = z > MID ? (FOOT - z) / run : z > MID - REST ? (FOOT - MID) / run : (FOOT - z - REST) / run
   return Math.max(0, Math.min(1, k)) * TOP
 }
-const STONE = 0, MARBLE = 1, GRASS = 2, PLAIN = 3
+const STONE = 0, MARBLE = 1, GRASS = 2, PLAIN = 3, GLOW = 4
+const LAMPS = 3.8 // metres between the lamps set low in the balustrade
 const AZ = -0.62 // which way the sun comes up, from straight ahead
 
 const COMMON = `
@@ -30,6 +31,8 @@ const COMMON = `
     vec3 c = mix( hor, mid, smoothstep( 0.0, 0.20, y ) ); c = mix( c, zen, smoothstep( 0.08, 0.66, y ) );
     float a = max( dot( v, S ), 0.0 ); return c + vec3( 1.0, 0.50, 0.20 ) * ( 0.42 * pow( a, 14.0 ) + 0.75 * pow( a, 130.0 ) ) * ( 0.22 + 0.78 * up );
   }
+  // the lamps are on until the sun is up
+  float dark() { return 1.0 - smoothstep( 0.22, 0.72, up ); }
   vec3 sun() { return mix( vec3( 0.16, 0.055, 0.030 ), vec3( 2.05, 1.16, 0.60 ), up ); }
   vec3 fill( vec3 N ) { return mix( mix( vec3( 0.055, 0.052, 0.090 ), vec3( 0.32, 0.26, 0.27 ), up ), mix( vec3( 0.060, 0.080, 0.165 ), vec3( 0.250, 0.310, 0.430 ), up ), 0.5 + 0.5 * N.y ); }
   // mist: a little with distance, and all of it down where the clouds are
@@ -49,6 +52,10 @@ const SOLID = `varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; f
     } else if ( kind == ${MARBLE} ) { a *= 0.86 + 0.2 * fb( q * 1.7 ) - 0.12 * smoothstep( 0.5, 0.8, ns( vec2( q.x * 5.0, q.y * 0.7 ) ) ); gloss = 0.3; }
     else if ( kind == ${GRASS} ) { float g = fb( w.xz * 0.35 ), h = ns( w.xz * 9.0 ) * near; a = mix( a, a * vec3( 1.7, 1.35, 0.7 ), smoothstep( 0.35, 0.7, g ) ) * ( 0.6 + 0.5 * g + 0.35 * h ); }
     float l = dot( N, S ); vec3 g = fill( N ) + sun() * max( kind == ${GRASS} ? l * 0.7 + 0.2 : l, 0.0 ) * k.z;
+    if ( kind == ${GLOW} ) { gl_FragColor = vec4( air( c * ( 0.12 + dark() ), w ), 1.0 ); return; }
+    float night = dark(); if ( night > 0.0 && w.z < ${(29).toFixed(1)} && w.z > ${(HEAD).toFixed(1)} && abs( w.x ) < 6.0 ) { // each lamp lies a hand above the step beside it
+      for ( int i = -1; i < 2; i++ ) for ( int s = -1; s < 2; s += 2 ) { float z = ( floor( w.z / ${LAMPS.toFixed(1)} + 0.5 ) + float( i ) ) * ${LAMPS.toFixed(1)}; vec3 D = vec3( float( s ) * 4.22 - w.x, 0.30 + ( w.z - z ) * 0.29 * step( w.z, ${FOOT.toFixed(1)} ), z - w.z ); float r = dot( D, D );
+        if ( z < ${(FOOT + 1).toFixed(1)} ) g += vec3( 1.0, 0.62, 0.28 ) * night * 1.5 * max( dot( N, normalize( D ) ) * 0.8 + 0.2, 0.0 ) / ( 0.30 + r * 1.15 ) * exp( -r * 0.05 ); } }
     float fr = 0.03 + 0.6 * pow( 1.0 - max( dot( N, E ), 0.0 ), 5.0 ); vec3 R = reflect( -E, N );
     gl_FragColor = vec4( air( a * g + ( sky( R ) + sun() * 2.0 * pow( max( dot( R, S ), 0.0 ), 60.0 ) * k.z ) * fr * gloss, w ), 1.0 );
   }`
@@ -66,6 +73,9 @@ const BRONZE = `varying vec3 w; varying vec3 n; ${COMMON}
     vec3 env = R.y > 0.0 ? sky( R ) : mix( sky( vec3( R.x, 0.02, R.z ) ), vec3( 0.10, 0.10, 0.12 ) * ( 0.3 + up ), 0.6 );
     g += env * mix( base * 2.0, vec3( 0.55, 0.46, 0.36 ), fr * 0.5 ) * hid * mix( 0.62, 0.30, age );
     g += sun() * 0.16 * pow( 1.0 - max( dot( N, E ), 0.0 ), 3.0 ) * smoothstep( -0.35, 0.35, dot( N, S ) ); // the edge that catches the light
+    // floodlights on the terrace, looking up at him from either side
+    for ( int s = -1; s < 2; s += 2 ) { vec3 D = vec3( float( s ) * 15.0, -12.5, 25.0 ) - o; float r = length( D ); D /= r; float lamp = dark() * 0.92 * max( dot( N, D ), 0.0 ) * exp( -max( o.y, 0.0 ) / 30.0 );
+      g += ( base * vec3( 3.0, 2.05, 1.10 ) + vec3( 0.50, 0.33, 0.15 ) * pow( max( dot( N, normalize( D + E ) ), 0.0 ), 22.0 ) * 0.8 ) * lamp; }
     gl_FragColor = vec4( air( g, w ), 1.0 );
   }`
 
@@ -120,6 +130,7 @@ export class Dawn {
     for (const s of [-1, 1]) {
       const p = (z: number): Three => [s * 4.35, rise(z), z]
       for (let z = FOOT + 1; z > HEAD; z -= 1.9) this.rail(B, p(z), p(Math.max(HEAD, z - 1.9)))
+      for (let i = Math.ceil(HEAD / LAMPS); i * LAMPS < FOOT + 1; i++) { const z = i * LAMPS, y = rise(z) + 0.24; B.box(s * 4.27, y + 0.06, z, 0.05, 0.16, 0.5, hue('#8a8478', 0.5), PLAIN); B.box(s * 4.24, y + 0.06, z, 0.03, 0.09, 0.42, [3.2, 2.0, 0.95], GLOW) }
       B.quad([s * 4.1, -1, FOOT + 1], [s * 4.1, -1, HEAD], [s * 4.1, TOP, HEAD], [s * 4.1, 0.1, FOOT + 1], [-s, 0, 0], hue('#8f897e', 0.5), STONE, 0, 0.3)
       for (let x = 4.35; x < 12.6; x += 2.05) this.rail(B, [s * x, TOP, HEAD], [s * (x + 2.05), TOP, HEAD])
       for (let z = HEAD; z > -30; z -= 2.05) this.rail(B, [s * 12.55, TOP, z], [s * 12.55, TOP, z - 2.05])
@@ -189,8 +200,12 @@ export class Dawn {
     this.put(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.box,
       vertexShader: `attribute vec3 spot, size; varying vec3 w; varying vec3 k; varying float s; void main() { float a = cos( size.z ), b = sin( size.z ); vec3 p = vec3( position.x * a + position.z * b, position.y, position.z * a - position.x * b ); p *= 1.0 + 0.17 * sin( position.x * 6.0 + size.z ) * sin( position.y * 7.0 ) + 0.10 * sin( position.z * 11.0 + size.z * 3.0 ); k = p; s = size.z; w = p * size.xyx + spot; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`,
       fragmentShader: `varying vec3 w; varying vec3 k; varying float s; ${COMMON}
-        void main() { vec3 K = normalize( k ), f = abs( K ), E = normalize( cameraPosition - w ); vec2 q = f.y > f.x && f.y > f.z ? w.xz : f.x > f.z ? w.zy : w.xy; float d = distance( w, cameraPosition ), near = smoothstep( 45.0, 10.0, d );
-          float a = ns( q * 3.1 ), b = ns( q * 8.0 + 5.0 ), l = a * 0.55 + b * 0.45; l = mix( l, a * 0.3 + b * 0.35 + ns( q * 21.0 ) * 0.35, near ); if ( dot( K, E ) < 0.62 * l - 0.08 ) discard;
+        float h3( vec3 p ) { p = fract( p * 0.3183 + vec3( 0.11, 0.17, 0.13 ) ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+        float n3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f *= f * ( 3.0 - 2.0 * f ); return mix( mix( mix( h3( i ), h3( i + vec3( 1, 0, 0 ) ), f.x ), mix( h3( i + vec3( 0, 1, 0 ) ), h3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h3( i + vec3( 0, 0, 1 ) ), h3( i + vec3( 1, 0, 1 ) ), f.x ), mix( h3( i + vec3( 0, 1, 1 ) ), h3( i + vec3( 1 ) ), f.x ), f.y ), f.z ); }
+        // leaves: each little cell holds one, turned its own way
+        vec2 leaf( vec3 p ) { vec3 i = floor( p ), f = fract( p ) - 0.5; float a = h3( i + 3.0 ) * 6.28, b = h3( i + 11.0 ) * 6.28; vec3 d = vec3( cos( a ) * cos( b ), sin( b ), sin( a ) * cos( b ) ); f -= 0.24 * ( vec3( h3( i + 5.0 ), h3( i + 7.0 ), h3( i + 9.0 ) ) - 0.5 ); float m = dot( f, d ); return vec2( smoothstep( 0.40, 0.26, length( f - d * m * 0.45 ) ), h3( i ) ); }
+        void main() { vec3 K = normalize( k ), f = abs( K ), E = normalize( cameraPosition - w ); vec2 q = f.y > f.x && f.y > f.z ? w.xz : f.x > f.z ? w.zy : w.xy; float d = distance( w, cameraPosition ), near = smoothstep( 75.0, 18.0, d );
+          float a = n3( w * 1.7 ), b = n3( w * 4.6 + 5.0 ), l = a * 0.55 + b * 0.45; if ( near > 0.0 ) { vec2 p = leaf( w * 9.0 ), r = leaf( w * 14.0 + 4.0 ); l = mix( l, clamp( a * 0.35 + b * 0.20 + 0.45 * max( p.x * ( 0.35 + 0.65 * p.y ), r.x * ( 0.25 + 0.6 * r.y ) ), 0.0, 1.0 ), near ); } if ( dot( K, E ) < 0.62 * l - 0.08 ) discard;
           vec3 N = normalize( K + 1.1 * vec3( a - 0.5, b - 0.5, l - 0.5 ) ), c = mix( vec3( 0.030, 0.058, 0.020 ), vec3( 0.088, 0.112, 0.030 ), fract( s * 7.0 ) * 0.7 ) * ( 0.35 + 1.5 * l * l + 0.4 * K.y );
           float thru = pow( max( dot( -E, S ), 0.0 ), 3.0 ); gl_FragColor = vec4( air( c * ( fill( N ) * 1.2 + sun() * ( max( dot( N, S ) * 0.8 + 0.2, 0.0 ) + thru * l * 1.2 ) ), w ), 1.0 ); }` })))
   }
