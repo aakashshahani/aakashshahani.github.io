@@ -79,9 +79,9 @@ export class Extras {
     // the wall of light across from the doors
     box(5.36, 2.36, 0.09, 0, 1.78, 5.13, this.dim)
     this.wall = lit(null, 0.9)
-    this.big = pane(5.2, 1.95, 0, 1.94, 5.08, this.wall)
+    this.big = pane(5.2, 1.95, 0, 1.63, 5.08, this.wall)
     this.name = lit(null, 0.95)
-    pane(5.2, 0.27, 0, 0.79, 5.08, this.name)
+    pane(5.2, 0.27, 0, 2.78, 5.08, this.name) // along the top, where the bins and whoever stands there do not hide it
 
     // the lift
     const { x } = LIFT, z = 3.52, deep = 5.16 - z, mid = z + deep / 2
@@ -196,8 +196,8 @@ export class Extras {
       c.fillStyle = s ? LINES[s.line].color : '#141c29'; c.fillRect(0, 0, w, h)
       if (!p) return
       c.fillStyle = '#fff'
-      c.font = '700 62px "StationSans", sans-serif'; c.fillText(p.name, 520, 74) // clear of the bins that stand before it
-      const at = 520 + c.measureText(p.name).width + 34
+      c.font = '700 62px "StationSans", sans-serif'; c.fillText(p.name, 44, 74)
+      const at = 44 + c.measureText(p.name).width + 34
       c.font = '500 44px "StationSans", sans-serif'; c.fillText(p.tagline, at, 71, w - at - 30)
     })
     this.big.visible = !!this.wall.map
