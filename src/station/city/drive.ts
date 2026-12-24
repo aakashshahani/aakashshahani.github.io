@@ -18,6 +18,9 @@ export class Drive {
   x = -152; z = 21.2; y = 4.2; a = Math.PI
   vx = 0; vz = 0; steer = 0; rolled = 0; brake = 0; roll = 0; pitch = 0
   driven = false
+  /** how much the back wheels slide, 0 to 1, and how wet the road is */
+  slip = 0
+  wet = 0
   /** a knock, for the camera and the ear, dying away */
   knock = 0
   onKnock: ((hard: number) => void) | null = null
@@ -41,7 +44,7 @@ export class Drive {
   private jam = 0
   private out: [number, number] | null = null
   take() { this.driven = true; this.fresh = true; this.look = this.a }
-  leave() { this.driven = false; this.vx = this.vz = 0; this.steer = 0 }
+  leave() { this.driven = false; this.vx = this.vz = 0; this.steer = this.slip = 0 }
 
   step(dt: number, keys: Set<string>, others: { x: number; z: number; long: number }[], thin: { x: number; z: number }[]) {
     const gas = this.driven ? Number(keys.has('w')) - Number(keys.has('s')) : 0, turn = this.driven ? Number(keys.has('a')) - Number(keys.has('d')) : 0, hand = this.driven && keys.has('hand'); this.asked = gas ? this.asked + dt : 0
@@ -53,7 +56,8 @@ export class Drive {
       else if (slow) f += gas * 11 * h
       else if (gas) f += gas * (gas > 0 ? 5.6 * (1 - Math.max(0, f) / TOP) : 3.2 * (1 - Math.min(0, f) / BACK)) * h
       f -= f * (gas ? 0.02 : 0.55) * h; if (!gas && Math.abs(f) < 0.12) f = 0
-      r *= Math.exp(-(hand ? 1.7 : 9.5) * h)
+      r *= Math.exp(-(hand ? 1.7 - 0.7 * this.wet : 9.5 - 5.2 * this.wet) * h)
+      const slides = Math.min(1, Math.max(Math.abs(r) / 3.2 - 0.22, hand ? Math.abs(f) / 7 - 0.15 : 0, slow && Math.abs(f) > 7 ? 0.5 : 0)); this.slip += (Math.max(0, slides) - this.slip) * Math.min(1, h * 14)
       // less lock at speed, and the wheel comes back by itself
       const most = 0.62 / (1 + Math.abs(f) * 0.115), aim = turn * most
       this.steer += (aim - this.steer) * Math.min(1, h * (turn ? 5.5 : 8))

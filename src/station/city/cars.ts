@@ -107,7 +107,7 @@ export class Cars {
     c.cars.push({ kind: 'taxi', i: SPEC.taxi.n - 1, lane: -1, s: 0, v: 0, brake: 0 }) // the one to drive
     const lit = (n: number, flat: boolean) => {
       const g = new THREE.PlaneGeometry(1, 1); if (flat) g.rotateX(-Math.PI / 2)
-      const m = new THREE.ShaderMaterial({ uniforms: { uDusk: sky.uDusk }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fragmentShader: GLOW, vertexShader: flat
+      const m = new THREE.ShaderMaterial({ uniforms: { uDusk: sky.uDusk }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: flat, polygonOffsetFactor: -4, polygonOffsetUnits: -40, fragmentShader: GLOW, vertexShader: flat
         ? 'varying vec2 q; varying vec4 k; attribute vec4 tint; void main() { q = uv * 2.0 - 1.0; k = tint; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4( position, 1.0 ); }'
         : 'varying vec2 q; varying vec4 k; attribute vec4 tint; void main() { q = uv * 2.0 - 1.0; k = tint; mat4 M = modelMatrix * instanceMatrix; vec4 m = M * vec4( 0.0, 0.0, 0.0, 1.0 ); vec3 ahead = normalize( vec3( M * vec4( 1.0, 0.0, 0.0, 0.0 ) ) ); k.rgb *= smoothstep( 0.0, 0.5, dot( ahead, normalize( cameraPosition - m.xyz ) ) ); vec4 v = viewMatrix * m; v.xy += ( uv - 0.5 ) * length( vec3( M[0] ) ); v.z += 0.25; gl_Position = projectionMatrix * v; }' })
       const t = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('tint', t); const q = add(g, m, n); q.renderOrder = 7; return q

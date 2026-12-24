@@ -617,6 +617,7 @@ export class Abroad {
       this.city.step(dt); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position))
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
+      sound.skid(taxi.driven ? taxi.slip : 0, sky.uRain.value)
       if (taxi.driven) sound.passing({ x: 0, speed: 3 + Math.abs(taxi.speed), distance: 2.2 }, 0)
       else if (heli.driven) sound.passing(undefined, 0)
       else sound.passing(a && { x: (a.c.x - cam.position.x) * m[0] + (a.c.z - cam.position.z) * m[2], speed: a.c.v, distance: a.d }, 0)
@@ -633,6 +634,6 @@ export class Abroad {
     }
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { this.unboard(); sound.downpour(0); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+  hush() { this.unboard(); sound.downpour(0); sound.skid(0, 0); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)

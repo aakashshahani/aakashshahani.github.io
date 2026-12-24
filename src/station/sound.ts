@@ -532,6 +532,18 @@ export function horn() {
   if (!on || !ctx) return
   for (const [f, v] of [[138, 0.05], [174, 0.035]]) tone(f, 0, 2.2, v, 'sawtooth')
 }
+/** Tyres sliding: `v` from nothing to all of it; on a wet road it is more of a hiss. */
+let squeal: { g: GainNode; f: BiquadFilterNode; h: GainNode } | null = null
+export function skid(v: number, wet: number) {
+  if (!ctx || (!squeal && v < 0.05)) return
+  if (!squeal) {
+    const g = ctx.createGain(), f = ctx.createBiquadFilter(), h = ctx.createGain(), hp = ctx.createBiquadFilter(), n = noise(true)
+    g.gain.value = h.gain.value = 0; f.type = 'bandpass'; f.Q.value = 9; f.frequency.value = 900; hp.type = 'highpass'; hp.frequency.value = 2600
+    n.connect(f).connect(g).connect(out); n.connect(hp).connect(h).connect(out); n.start(); squeal = { g, f, h }
+  }
+  const t = ctx.currentTime, k = on ? Math.max(0, v - 0.1) : 0
+  squeal.g.gain.setTargetAtTime(k * (1 - 0.8 * wet) * 0.5, t, 0.05); squeal.h.gain.setTargetAtTime(k * (0.03 + 0.09 * wet), t, 0.06); squeal.f.frequency.setTargetAtTime(780 + 420 * k, t, 0.08)
+}
 /** The car against a kerb, or another car. */
 export function bump(hard: number) {
   if (!on || !ctx) return
