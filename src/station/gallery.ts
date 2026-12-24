@@ -65,21 +65,23 @@ const pictures = (renderer: THREE.WebGLRenderer, crowd: Crowd) => sheet ??= shoo
 const READ = 'uniform sampler2D map; vec3 seen( vec4 a ) { return a.rgb * a.rgb * 2.0 / a.a; }'
 
 /** People on seats that move: one for each instance, facing its +x, with the seat at its origin. */
-export async function riders(renderer: THREE.WebGLRenderer, crowd: Crowd, n: number) {
+export async function riders(renderer: THREE.WebGLRenderer, crowd: Crowd, n: number, vests = false) {
   const map = await pictures(renderer, crowd), g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), who = new Float32Array(n * 2)
   for (let i = 0; i < n; i++) who.set([(i * 5 + (i >> 3) * 3) % COLS, (i * 0.618) % 1], i * 2)
   g.setAttribute('who', new THREE.InstancedBufferAttribute(who, 2))
   return new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
     uniforms: { map: { value: map } },
-    vertexShader: `attribute vec2 who; varying vec2 q; varying float k;
+    vertexShader: `attribute vec2 who; varying vec2 q; varying float k; varying vec2 h;
       void main() {
         vec3 o = instanceMatrix[ 3 ].xyz, x = instanceMatrix[ 0 ].xyz; float size = length( x ); vec2 f = normalize( x.xz + 1e-6 ), d = normalize( cameraPosition.xz - o.xz );
         float to = dot( f, d ), side = f.x * d.y - f.y * d.x, flip = 1.0, row = to > 0.75 ? ( who.y < 0.5 ? 0.0 : 3.0 ) : to < -0.75 ? 6.0 : 5.0; if ( row == 5.0 && side < 0.0 ) flip = -1.0;
-        vec3 w = o + size * ( vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} + vec3( 0.0, position.y * ${TALL} - 0.47, 0.0 ) );
+        vec3 w = o + size * ( vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} + vec3( 0.0, position.y * ${TALL} - 0.47, 0.0 ) ); h = position.xy * vec2( ${WIDE}, ${TALL} );
         q = vec2( who.x + 0.5 + position.x * 0.97 * flip, row + position.y * 0.985 ) / vec2( ${COLS}.0, ${ROWS.length}.0 ); k = 0.26 + 0.12 * who.y;
         gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
       }`,
-    fragmentShader: `${READ} varying vec2 q; varying float k; void main() { vec4 a = texture2D( map, q ); if ( a.a < 0.42 ) discard; gl_FragColor = vec4( seen( a ) * k * vec3( 1.0, 0.92, 0.80 ), 1.0 ); }`,
+    fragmentShader: `${READ} varying vec2 q; varying float k; varying vec2 h; void main() { vec4 a = texture2D( map, q ); if ( a.a < 0.42 ) discard; vec3 c = seen( a );
+      ${vests ? 'c = mix( c, vec3( 0.62, 0.022, 0.018 ) * ( 0.45 + 1.1 * min( dot( c, vec3( 0.33 ) ), 0.8 ) ), smoothstep( 0.175, 0.165, abs( h.x ) ) * smoothstep( 0.52, 0.54, h.y ) * smoothstep( 1.09, 1.07, h.y + 0.5 * abs( h.x ) ) );' : ''}
+      gl_FragColor = vec4( c * k * ${vests ? '1.5' : '1.0'} * vec3( 1.0, 0.92, 0.80 ), 1.0 ); }`,
   }), n)
 }
 

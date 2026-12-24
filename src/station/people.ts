@@ -117,20 +117,34 @@ export class Person {
     })
     return who.dress(body)
   }
+  /** A broker's red vest over the shirt. */
+  private vest = { value: 0 }
+  waistcoat() {
+    this.vest.value = 1
+    this.body.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !(o.material as THREE.Material).name.endsWith('body')) return
+      const p = o.geometry.getAttribute('position'), v = new THREE.Vector3(), box = new THREE.Box3()
+      for (let i = 0; i < p.count; i += 7) box.expandByPoint(v.fromBufferAttribute(p, i))
+      o.material.userData.box.value.set(box.min.y, box.max.y - box.min.y, (box.min.x + box.max.x) / 2, 0)
+    })
+  }
   /** Skin, hair and cloth each take the light their own way, and folds that see little of the room (baked into
    * the body's colour, see station/people.py) keep out its reflections too.
    * 1 is there, 0 is not: whoever is in the camera's way melts out of it, dot by dot. */
   clear = { value: 1 }
   private melt() {
     for (const m of this.mats) {
+      m.userData = { ...m.userData, box: { value: new THREE.Vector4(0, 1, 0, 0) } }
       m.onBeforeCompile = (s) => {
+        s.uniforms.vest = this.vest; s.uniforms.frame = m.userData.box
+        s.vertexShader = 'uniform vec4 frame; varying vec3 made;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n made = vec3( position.x - frame.z, position.y - frame.x, position.z ) / frame.y;')
         s.uniforms.clear = this.clear
         s.uniforms.dye = this.dye
         s.uniforms.head = { value: m.name.endsWith('body') ? 0 : 1 }
         s.uniforms.strip = { value: m.name.endsWith('opacity') ? 1 : 0 } // locks of hair, thin as paper: modelled inside out here and there: lit by the side you see
         s.uniforms.gel = { value: this.file === 'man' ? 1 : 0 } // his hair is combed back wet
         s.uniforms.cloth = { value: m.metalnessMap ? 0 : 1 } // his leather has its own finish painted on
-        s.fragmentShader = 'uniform float clear, head, cloth, strip, gel; uniform vec4 dye;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
+        s.fragmentShader = 'uniform float clear, head, cloth, strip, gel, vest; uniform vec4 dye; varying vec3 made;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
           .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
           float seen = clamp( vColor.r, 0.05, 1.0 ); // between points it can run past either end
           if ( head < 0.5 && dye.w != 0.0 ) {
@@ -140,6 +154,10 @@ export class Person {
             vec3 other = max( bare * cos( dye.w ) + cross( k, bare ) * sin( dye.w ) + k * dot( k, bare ) * ( 1.0 - cos( dye.w ) ), 0.0 );
             other = mix( vec3( dot( other, vec3( 0.3, 0.59, 0.11 ) ) ), other, 0.58 ) * dye.rgb;
             bare = mix( other, bare, arm );
+          }
+          if ( vest > 0.5 && head < 0.5 ) { // red, open at the neck, with a pale number on a patch at the back
+            float neck = made.z > 0.0 ? 0.07 * smoothstep( 0.74, 0.97, made.y ) : 0.0, on = smoothstep( 0.128, 0.122, abs( made.x ) ) * smoothstep( 0.595, 0.600, made.y ) * smoothstep( neck - 0.004, neck + 0.002, abs( made.x ) );
+            bare = mix( bare, vec3( 0.50, 0.016, 0.014 ) * ( 0.8 + 0.6 * min( dot( bare, vec3( 0.33 ) ), 0.5 ) ), on );
           }
           float tone = dot( bare, vec3( 0.3, 0.59, 0.11 ) );
           float skin = head * smoothstep( 0.1, 0.3, ( bare.r - bare.b ) / max( bare.r, 0.01 ) ) * smoothstep( 0.05, 0.16, tone );
@@ -338,6 +356,8 @@ export interface Ground {
   lens?: (cx: number, cz: number, x: number, z: number) => [number, number, number]
   /** pillars and the like, which would hide him from the camera */
   solid?: [number, number, number, number][]
+  /** how far a spot is inside something that is not a box, such as a round pit */
+  out?: (x: number, z: number) => number
   /** how far to his right the camera stands; less than nothing is his left */
   side?: number
 }
@@ -411,13 +431,13 @@ export class Walker extends Person {
   }
   free(x: number, z: number) {
     const [x0, x1, z0, z1] = this.ground.edges
-    return x > x0 && x < x1 && z > z0 && z < z1 && !this.ground.blocks.some((b) => inBox(x, z, b, 0.24))
+    return x > x0 && x < x1 && z > z0 && z < z1 && !this.ground.blocks.some((b) => inBox(x, z, b, 0.24)) && !((this.ground.out?.(x, z) ?? 0) > 0)
   }
 
   /** How far inside the furniture, or outside the room, a spot is. */
   private depth(x: number, z: number) {
     const [x0, x1, z0, z1] = this.ground.edges
-    let d = Math.max(0, x0 - x, x - x1, z0 - z, z - z1)
+    let d = Math.max(0, x0 - x, x - x1, z0 - z, z - z1, this.ground.out?.(x, z) ?? 0)
     for (const b of this.ground.blocks) if (inBox(x, z, b, 0.24)) d = Math.max(d, Math.min(x - b[0], b[1] - x, z - b[2], b[3] - z) + 0.24)
     return d
   }
