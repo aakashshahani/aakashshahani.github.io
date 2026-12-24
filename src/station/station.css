@@ -22,6 +22,7 @@
 .st[data-stage='train'] .st-exit .sign i { display: none; }
 .st-quick { position: absolute; top: 18px; left: clamp(18px, 4vw, 64px); z-index: 30; height: 42px; padding: 0 16px; border: 0; background: rgb(6 8 12 / .72); color: #fff !important; font-size: 17px !important; font-weight: 600 !important; }
 .st-quick:hover { background: #26324a; }
+.st-quick.two { top: 68px; }
 
 /* the one thing to press, and the quick way beside it */
 .st-go { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 34px; z-index: 20; display: flex; gap: 10px; }

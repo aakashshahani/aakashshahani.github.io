@@ -140,12 +140,12 @@ export function Passage({ n }: { n: number }) {
   return <p className="st-tale" key={n}><b>{what}</b>{where}<span>{when}</span></p>
 }
 
-/** Everything on one page, for people in a hurry and for browsers without 3D. */
 /** A picture of the project running. The link beside it says the same, so this one is only for the mouse. */
 const Glimpse = ({ id, href }: { id: string; href: string }) => (
   <a className="glimpse" href={href} tabIndex={-1} aria-hidden="true" {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}><img src={`/station/live/small/${id}.webp`} alt="" width={560} height={315} loading="lazy" /></a>
 )
 
+/** Everything on one page, for people in a hurry and for browsers without 3D. */
 export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; onClose?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   // once, on opening; and the keyboard goes back to where it was

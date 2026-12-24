@@ -299,6 +299,8 @@ export class Races {
     this.order = deck
     this.stage = 'race'; this.onStage?.('race'); this.onCall?.('race-off')
   }
+  /** As if they had been off for a while: so many seconds from the post. */
+  late(left: number) { this.go(); this.clock = Math.max(0, START / 17.4 + 1.3 - left); this.said = 0 }
   private run(t: number) { const v = 17.4; return t < 2.6 ? (v * t * t) / 5.2 : v * (t - 1.3) } // metres done
   private move(dt: number) {
     const done = this.run(this.clock), k = Math.min(4, (done / START) * 4), i = Math.min(3, Math.floor(k)), f = k - i, s = f * f * (3 - 2 * f), racing = this.clock > 0

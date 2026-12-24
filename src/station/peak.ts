@@ -320,6 +320,8 @@ export class Peak {
   /** a show over the harbour: soon after he gets there, and again every few minutes */
   shells: Fireworks
   private due = 7
+  /** Fireworks, now. */
+  show() { this.due = 0.4 }
   calm = false
   private e: Engine
   private time = { value: 0 }

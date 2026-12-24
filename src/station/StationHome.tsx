@@ -21,9 +21,10 @@ import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
 import { Chatter, SHOT, SOLD, TREAT, type Line } from './chatter'
 import { COUNTER, STOPS as STANDS } from './stands'
+import { TOUR, along, type Shot } from './tour'
 import './station.css'
 
-type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'flat' | Far
+type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'tour' | 'flat' | Far
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
 /** Places where he is on his own two feet. */
 const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe']
@@ -474,6 +475,76 @@ export default function StationHome() {
     if (where === 'court') { sound.hill(true); void w.man.walk([[1.1, -2.6]], 1.6) }
     if (where === 'peak') { sound.hill(true); void w.man.walk([[w.far.spots.peak!.start.x * 0.4, -2.0]], 1.35) }
   }, [built, cut, race, to])
+
+  // ---- sit back and watch
+  const touring = useRef(false)
+  const [line, setLine] = useState<Shot['say'] | null>(null)
+  const tour = useCallback(async () => {
+    const w = world.current
+    if (!w || stageNow.current !== 'harbour') return
+    to('tour')
+    touring.current = true
+    const { e, man } = w, far = TOUR.map((s) => s.room).filter((r, i, all): r is Far => r in FAR && all.indexOf(r) === i)
+    // the places further on go up while the first ones are showing
+    void inside.current?.then(async () => { for (const r of far) { if (!touring.current) return; await w.far.raise(r).catch(() => {}) } })
+    let was = 'harbour', here = 'harbour'
+    for (const s of TOUR) {
+      if (!touring.current) break
+      let k = 0, there = true
+      const view = along(s), set = async () => {
+        if (s.room !== 'harbour') await built()
+        const spot = s.room in FAR ? await w.far.raise(s.room as Far) : null
+        if (s.room === 'platform') {
+          const st = byId(s.stop!)!
+          w.between.show(null); w.plat.set(st); w.extras.set(st); w.extras.watched = true
+          e.train.position.x = 0; e.setDoors(1); e.carLight(1); e.captureAll('platform')
+        }
+        if (s.room !== was) {
+          w.between?.show(null)
+          e.show(s.room)
+          const [root, room, ground] = spot ? [e.places[s.room as Far]!, spot.room, spot.ground] : s.room === 'harbour' ? [w.harbour.root, air.current!, QUAY] : s.room === 'hall' ? [e.hall, e.hallRoom, HALL] : [e.platform, e.room, STOP]
+          root.add(man.root)
+          e.wear(man.mats, room)
+          man.carry('')
+          if (s.him) man.put(...s.him, ground)
+        } else if (s.him) man.put(...s.him, man.ground)
+        man.root.visible = true
+        if (s.room === 'races') w.far.races.late(4.4)
+        if (s.room === 'peak') { w.far.peak.show(); for (let i = 0; i < 45; i++) w.far.peak.step(0.08, man.pos) } // some are up already
+        here = s.room
+        e.look.set(0, 0); e.lean.set(0, 0)
+        e.pose(() => view(k))
+      }
+      const put = async () => { try { await set() } catch (err) { console.error(err); there = false } } // a place that would not load is left out
+      setLine(null)
+      if (s.room === was && s.room !== 'platform') await put(); else await cut(put)
+      if (!there) continue
+      was = s.room
+      if (!touring.current) break
+      const st = s.stop && byId(s.stop)
+      setLine(s.say ?? (st ? [st.project, st.what] : null))
+      if (s.room === 'night') sound.street(true)
+      if (s.room === 'market' || s.room === 'cafe') sound.bazaar(true)
+      if (s.room === 'platform') sound.doorChime()
+      if (s.walk) void man.walk(s.walk, s.pace)
+      const c = s.room === 'court' ? w.far.court : null
+      if (c) { c.press(man.pos) }
+      await during(s.secs, (q) => {
+        k = q
+        if (c && c.state === 'aim' && q > 0.2 && Math.abs(c.power - c.target) < c.room * 0.6) c.press(man.pos)
+      }, () => !touring.current)
+    }
+    const whole = touring.current
+    touring.current = false
+    setLine(null)
+    if (w.extras) w.extras.watched = false
+    if (here === 'platform') { void toMap(); return }
+    void e.go(() => man.shot(), 1.6)
+    if (here in FAR) history.replaceState(null, '', `#${FAR[here as Far].hash}`)
+    if (here === 'races') race()
+    to(here as Stage)
+    if (whole) man.stop()
+  }, [built, cut, race, to, toMap])
 
   /** Upstairs at the front of a tram, along the street and off towards the Peak. */
   const tram = useCallback(async () => {
@@ -1278,6 +1349,7 @@ export default function StationHome() {
       if (ev.key === 'Escape' && list) { setList(false); return }
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if (ev.key !== 'Escape' || list) return
+      if (stageNow.current === 'tour') { touring.current = false; return }
       if (roamNow.current && at) void watchScreen()
       else if (scopeNow.current) peer(false)
       else if (['train', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe'].includes(stageNow.current)) void toMap()
@@ -1315,6 +1387,8 @@ export default function StationHome() {
       {stage === 'map' && narrow && <LineList seen={seen} onPick={(id) => void (faraway(id) ? travel(faraway(id)!) : ride(id))} />}
       {stage === 'map' && !narrow && <Cards onPick={(where) => void travel(where)} />}
       {stage === 'ferry' && tale >= 0 && <Passage n={tale} />}
+      {stage === 'tour' && line && <p className="st-tale" key={line[0]}><b>{line[0]}</b>{line[1]}</p>}
+      {stage === 'tour' && <button className="st-skip" onClick={() => { touring.current = false }}>Stop the tour</button>}
       {stage === 'ferry' && <button className="st-skip" onClick={() => void travel('night')}>Go ashore</button>}
       {stage === 'night' && shop && <Shop key={shop} id={shop} />}
       {stage === 'night' && (
@@ -1380,6 +1454,7 @@ export default function StationHome() {
       </div>
 
       {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
+      {stage === 'harbour' && !reduced && !narrow && <button className="st-quick two" onClick={() => { sound.tap(); void tour() }}>Sit back and take the tour</button>}
 
       {((stage === 'loading' && still) || opening || stage === 'harbour') && (
         <>

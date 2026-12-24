@@ -1,0 +1,52 @@
+import * as THREE from 'three'
+import type { Pose } from './engine'
+import type { Far } from './abroad'
+
+/** The whole city in a little over a minute, for people who would rather watch than walk: a list of shots, each
+ * a way for the camera to go. He is in most of them, always seen from behind. */
+
+export interface Shot {
+  room: 'harbour' | 'hall' | 'platform' | Far
+  secs: number
+  /** the camera goes along these, evenly */
+  path: Pose[]
+  /** where he stands, and where he walks while it lasts */
+  him?: [x: number, z: number, heading: number]
+  walk?: [number, number][]
+  pace?: number
+  /** the project playing on the wall across the platform */
+  stop?: string
+  /** a line in the corner: what it is, and a few words about it */
+  say?: [string, string]
+}
+
+const shot = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, fov = 46): Pose => ({ p: [px, py, pz], t: [tx, ty, tz], fov })
+
+export const TOUR: Shot[] = [
+  { room: 'harbour', secs: 7.5, him: [0, -1.55, Math.PI - 0.62], say: ['Aakash Shahani', 'Software and ML engineer'], path: [shot(-3.4, 1.0, 1.7, 26, 9, -60, 50), shot(-2.0, 1.9, 2.0, 26, 11, -60, 48), shot(0.2, 2.5, 2.7, 26, 9, -60, 46)] },
+  { room: 'hall', secs: 4.8, him: [0.35, 9.2, Math.PI], walk: [[0, 4.6]], pace: 1.35, path: [shot(-2.6, 2.7, 13.2, 0.4, 1.7, -4, 50), shot(-1.0, 2.1, 10.4, 0.2, 1.7, -8, 48)] },
+  { room: 'platform', stop: 'tickforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(1.9, 2.15, 1.75, 0.35, 1.75, 5.1, 58), shot(0.7, 2.1, 1.75, 0.05, 1.75, 5.1, 56)] },
+  { room: 'platform', stop: 'highwater', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(-0.9, 2.1, 1.75, -0.05, 1.75, 5.1, 56), shot(0.3, 2.1, 1.75, 0.05, 1.75, 5.1, 56)] },
+  { room: 'platform', stop: 'splatforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(0.5, 2.1, 1.7, 0, 1.75, 5.1, 58), shot(0.1, 2.05, 2.1, 0, 1.75, 5.1, 56)] },
+  { room: 'night', secs: 5, him: [-9, 8.3, Math.PI / 2], walk: [[4, 8.4]], pace: 1.4, path: [shot(-27, 5.6, 1.6, 0, 3.2, 5.4, 46), shot(-17, 3.0, 4.2, 6, 2.6, 6.2, 48)] },
+  { room: 'night', secs: 7, him: [-13.6, 8.5, Math.PI / 2], walk: [[1.5, 8.5]], pace: 1.75, say: ['Four more projects', 'in the shop windows'], path: [shot(-19.4, 2.0, 6.7, -12.5, 2.4, 9.4, 50), shot(-4.4, 2.1, 6.7, 3.0, 2.4, 9.4, 50)] },
+  { room: 'market', secs: 5.5, him: [-15.2, 0.1, Math.PI / 2], walk: [[-4.5, 0.2]], pace: 1.4, path: [shot(-19.6, 2.3, -0.5, -4, 1.9, 0.3, 50), shot(-9.6, 1.9, -0.7, 6, 1.8, 0.4, 48)] },
+  { room: 'cafe', secs: 4.5, him: [-2.4, 0, Math.PI / 2], walk: [[0.9, -0.1]], pace: 0.9, say: ['Skills', 'are on the menu'], path: [shot(-5.0, 1.75, -0.35, 3, 1.75, 0.1, 48), shot(-3.0, 1.75, 0.45, 6, 2.0, 0, 44)] },
+  { room: 'court', secs: 5, him: [1.1, -3.4, Math.PI], path: [shot(4.2, 0.9, 2.4, 0.2, 2.6, -8, 50), shot(2.8, 1.7, 0.6, 0, 2.7, -8, 48)] },
+  { room: 'races', secs: 5.5, him: [1.3, -1.7, Math.PI], path: [shot(4.4, 1.9, 2.6, -6, 1.2, -14, 48), shot(2.4, 2.1, 1.4, 5, 1.2, -14, 48)] },
+  { room: 'peak', secs: 6.5, him: [0.4, -2.0, Math.PI], path: [shot(2.6, 2.3, 1.5, 0.4, 0.75, -8, 42), shot(1.3, 3.1, 0.7, 0.9, 0.1, -8, 40)] },
+  { room: 'dawn', secs: 4.8, him: [0.4, 15, Math.PI], walk: [[0.4, 8]], pace: 1.2, path: [shot(-3.2, 1.0, 29, 0, 11, -20, 50), shot(-0.6, 4.6, 21.5, 0, 14, -30, 46)] },
+  { room: 'dawn', secs: 9, him: [0.4, -14.4, Math.PI], path: [shot(-4.4, 10.3, -8.6, -4.0, 14.5, -52, 56), shot(1.2, 11.2, -8.2, -2, 15.5, -52, 54)] },
+]
+
+const A = new THREE.Vector3()
+/** Where the camera is along a shot, 0 to 1. It is never quite still, and starts and stops softly. */
+export function along(s: Shot): (k: number) => Pose {
+  const line = (of: 'p' | 't') => new THREE.CatmullRomCurve3(s.path.map((q) => new THREE.Vector3(...q[of])), false, 'centripetal')
+  const p = line('p'), t = line('t'), n = s.path.length - 1
+  return (k) => {
+    const e = 0.7 * k + 0.3 * k * k * (3 - 2 * k), i = Math.min(n - 1, Math.floor(e * n)), f = e * n - i
+    const at = p.getPoint(e, A).toArray() as Pose['p']
+    return { p: at, t: t.getPoint(e, A).toArray() as Pose['t'], fov: s.path[i].fov + (s.path[i + 1].fov - s.path[i].fov) * f }
+  }
+}
