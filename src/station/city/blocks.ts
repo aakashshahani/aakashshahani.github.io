@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DAYLIGHT, NOISE, sky } from './light'
+import { shine } from './ground'
 import { show, SHOW_GLSL } from './shows'
 import { FAMOUS } from './famous'
 
@@ -17,7 +18,7 @@ const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${FAMOUS} ${SHOP_GLSL}
+const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${FAMOUS} ${SHOP_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
@@ -53,8 +54,11 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
     vec3 c = a * light( w, n ), glow = vec3( 0.0 );
     // rain on paving, decks and roofs: darker, and it throws back the sky and the lamps
     if ( uRain > 0.01 && n.y > 0.9 && kind != 8.0 && tall( w.xz, 0.0 ) < w.y + 1.5 ) {
-      float pud = smoothstep( 0.30, 0.62, ns( w.xz * 1.3 ) * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 ); vec2 jig = vec2( ns( w.xz * 9.0 + t * 2.0 ), ns( w.zx * 9.0 - t * 2.0 ) ) - 0.5; vec3 r = reflect( -E, normalize( vec3( jig.x * 0.05, 1.0, jig.y * 0.05 ) ) ); float fr = 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 );
-      c *= 1.0 - uRain * mix( 0.30, 0.5, pud ); vec2 on_ = normalize( r.xz + 1e-4 ); vec3 glo = lamps( w + vec3( on_.x, 0.0, on_.y ) * 5.0, vec3( 0.0, 1.0, 0.0 ) ) + lamps( w + vec3( on_.x, 0.0, on_.y ) * 12.0, vec3( 0.0, 1.0, 0.0 ) ) * 0.7; c += uRain * mix( 0.35, 1.0, pud ) * fr * ( heaven( vec3( r.x, abs( r.y ), r.z ) ) * 1.4 + glo * 0.45 );
+      float pud = smoothstep( 0.30, 0.62, ns( w.xz * 1.3 ) * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 ); float fr = min( 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 ), 0.6 ), here = smoothstep( 1.6, 0.4, abs( w.y - uLevel ) );
+      c *= 1.0 - uRain * mix( 0.42, 0.66, pud ); c = mix( c, c / ( 1.0 + 1.5 * max( c.r, max( c.g, c.b ) ) ), uRain );
+      vec4 s_ = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v_ = s_.xy / s_.w * 0.5 + 0.5; v_.x = 1.0 - v_.x; v_ += ( vec2( ns( w.xz * 9.0 + t * 2.0 ), ns( w.zx * 9.0 - t * 2.0 ) ) - 0.5 ) * mix( 0.03, 0.008, pud ) / ( 1.0 + dist * 0.05 );
+      float lod_ = mix( 3.2, 0.8, pud ); vec3 m_ = textureLod( uMirror, clamp( v_, 0.002, 0.998 ), lod_ ).rgb * 0.4 + textureLod( uMirror, clamp( v_ + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod_ + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v_ - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod_ + 1.0 ).rgb * 0.3;
+      vec3 r = reflect( -E, vec3( 0.0, 1.0, 0.0 ) ); c += uRain * mix( 0.5, 0.95, pud ) * fr * mix( heaven( vec3( r.x, abs( r.y ), r.z ) ), min( m_, vec3( 5.0 ) ), here );
     }
     if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_ + heaven( vec3( r.x, abs( r.y ), r.z ) ) * f * glassy * ( 0.25 + 0.75 * sky_ ); }
     if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) ) {
@@ -146,7 +150,7 @@ export class Blocks {
       MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
       const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Uint16Array(v.buffer), 6)
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: this.aloft ? ALOFT.vertex : VERT, fragmentShader: this.aloft ? ALOFT.fragment : STREET, side: THREE.DoubleSide }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: this.aloft ? ALOFT.vertex : VERT, fragmentShader: this.aloft ? ALOFT.fragment : STREET, side: THREE.DoubleSide }))
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
       meshes.push(m); maps.push(map)
     }))

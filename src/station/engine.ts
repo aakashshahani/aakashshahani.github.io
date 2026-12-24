@@ -66,6 +66,7 @@ export class Engine {
   mirrorTex = { value: null as THREE.Texture | null }
   mirrorSize = { value: new THREE.Vector2(1, 1) }
   private mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+  private blank = new THREE.DataTexture(new Uint8Array(4), 1, 1)
   private mirrorCam = new THREE.PerspectiveCamera()
   floor: THREE.Object3D[] = []
   scale = 1
@@ -606,6 +607,8 @@ export class Engine {
     this.scene.updateMatrixWorld()
     this.scene.matrixWorldAutoUpdate = false
     this.eyes?.(m)
+    // what is in the mirror cannot look into it: no picture may be read while it is being painted
+    this.blank.needsUpdate = this.blank.version === 0; this.mirrorTex.value = this.blank
     this.renderer.setRenderTarget(this.mirror)
     this.renderer.render(this.scene, m)
     this.renderer.setRenderTarget(null)
