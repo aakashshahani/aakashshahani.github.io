@@ -1238,6 +1238,7 @@ export default function StationHome() {
         e.pose(calm.current || keen.current ? () => man.shot() : POSES.causeway)
         for (let i = 0; i < 3; i++) await e.rest() // the first few pictures take longest; draw them behind the curtain
         setDark(false)
+        if (!small()) void import('./city').then((c) => { if (alive) c.ahead(e) }).catch(() => {}) // a project's card leads there, perhaps in a few seconds
         if (!calm.current && !keen.current) {
           // the city first, as the drones lift off; then him, watching
           to('moving')

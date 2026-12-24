@@ -85,6 +85,14 @@ const rows = (b: Uint8Array, w: number, h: number) => {
   return o
 }
 
+let begun = false
+/** Start on the shader of the city's walls, which takes longest of all. It needs nothing but the lights to be as many as in the city. */
+export function ahead(e: Engine) {
+  if (begun) return
+  begun = true
+  e.ahead('city', new THREE.Group().add(new THREE.HemisphereLight(), new THREE.PointLight(), new THREE.PointLight(), new Blocks(e.renderer, '/city').sample()))
+}
+
 export class City {
   root = new THREE.Group()
   blocks: Blocks
@@ -303,7 +311,7 @@ export class City {
   /** done when the island stands across the water */
   across: Promise<void> = Promise.resolve()
   async build() {
-    const sample = new THREE.Group(); sample.add(this.round.clone(), this.sun.clone(), this.lamp.clone(), this.blocks.sample()); this.e.ahead('city', sample)
+    ahead(this.e)
     await this.maps()
     const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
     dome.frustumCulled = false; dome.renderOrder = -1
@@ -324,6 +332,7 @@ export class City {
     this.table = new CardTable(this.level(TABLE.x, TABLE.z)); this.root.add(this.table.root)
     for (let a = -1.7; a <= 1.7; a += 0.25) for (let b = -1.7; b <= 1.7; b += 0.25) if (a * a + b * b < 2.9) this.walk[Math.floor((TABLE.z + b - FIELD.z) * 2) * N + Math.floor((TABLE.x + a - FIELD.x) * 2)] |= 0x8000
     this.root.add(this.isle.root, this.west.root, this.north.root, this.cars.root, this.boats.root)
+    this.e.ahead('city', this.root) // the shaders of all this, while the pictures of the buildings come in
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
     await Promise.all([near, north].map((b) => b.then((q) => q.outline())))
