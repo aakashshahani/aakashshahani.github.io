@@ -20,8 +20,8 @@ export const shopSigns = () => (boards ??= sign(1024, 1024, (c) => {
   TRADES.forEach(([zh, en, back, ink], i) => {
     const x = (i % 2) * 512, y = (i >> 1) * 128
     c.fillStyle = back; c.fillRect(x, y, 512, 128); c.fillStyle = ink; c.textAlign = 'center'
-    c.font = '700 74px "HK Song"'; const a = c.measureText(zh).width; c.font = '600 34px "Source Sans 3"'; const b = c.measureText(en).width, l = x + 256 - (a + 26 + b) / 2
-    c.textAlign = 'left'; c.fillText(en, l + a + 26, y + 70); c.font = '700 74px "HK Song"'; c.fillText(zh, l, y + 66)
+    c.font = '700 74px "StationSong", serif'; const a = c.measureText(zh).width; c.font = '600 34px "StationSans", sans-serif'; const b = c.measureText(en).width, l = x + 256 - (a + 26 + b) / 2
+    c.textAlign = 'left'; c.fillText(en, l + a + 26, y + 70); c.font = '700 74px "StationSong", serif'; c.fillText(zh, l, y + 66)
   })
 }))
 const KINDS = TRADES.map((t) => t[4])
