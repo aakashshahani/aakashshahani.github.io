@@ -41,11 +41,11 @@ export async function panels(aloft?: Record<string, THREE.IUniform>) {
 
 /** The light show of eight in the evening: searchlights on the far shore's roofs, all following one plan. For a while
  * they fan out, then lean together, then chase one another along the shore. Only once it is dark. */
-export async function beams() {
+export async function beams(aloft?: Record<string, THREE.IUniform>) {
   const all = (await (await fetch('/city/panels.json')).json()) as number[][], roofs: number[][] = []
   for (const q of all.filter((a) => a[6] === 0).sort((a, b) => b[1] - a[1])) if (roofs.length < 26 && roofs.every((r) => Math.hypot(r[0] - q[0], r[2] - q[2]) > 70)) roofs.push(q)
   roofs.sort((a, b) => a[0] - b[0])
-  const n = roofs.length * 2, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0), new THREE.ShaderMaterial({ uniforms: { ...sky }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  const n = roofs.length * 2, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0), new THREE.ShaderMaterial({ uniforms: { t: sky.t, uDusk: aloft?.uDusk ?? sky.uDusk }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: `attribute vec2 how; uniform float t; varying vec2 u; varying vec3 tint; varying float far;
       vec3 hue_( float k ) { return clamp( abs( fract( k + vec3( 0.0, 0.667, 0.333 ) ) * 6.0 - 3.0 ) - 1.0, 0.0, 1.0 ); }
       void main() {

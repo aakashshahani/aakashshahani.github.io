@@ -41,7 +41,7 @@ export class Crossing {
     t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true
     if (!show.uName.value) new Shows().build((x, z) => [x, z]) // the projects on the walls, whoever comes first puts them there
     const c = new Crossing(e, t)
-    await Promise.all([...c.sets.map((s) => s.open().then(() => s.outline())), panels(c.look_).then((p) => { c.root.add(p) }), beams().then((b) => { c.root.add(b) })])
+    await Promise.all([...c.sets.map((s) => s.open().then(() => s.outline())), panels(c.look_).then((p) => { c.root.add(p) }), beams(c.look_).then((b) => { c.root.add(b) })])
     return c
   }
 

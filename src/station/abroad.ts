@@ -161,7 +161,11 @@ export class Abroad {
     const { gallery } = await import('./gallery'), taken = [6, 73, 62, 63].map(seat), away = ([x, z]: [number, number]) => taken.every(([a, b]) => Math.hypot(a - x, b - z) > 0.5)
     const full = f.seats.filter((s, i) => away(s) && (i * 0.618) % 1 < (s[1] < -4.5 ? 0 : 0.55)).map(([x, z], i) => ({ x, y: 0, z, sit: true, light: 0.2 + (i % 5) * 0.025 }))
     f.deck.add(await gallery(this.e.renderer, this.crowd, [...full, { x: 0.05, y: -0.34, z: -14.55, sit: false, light: 0.2, who: 7 }], { t: { value: 0 }, cheer: { value: 0 } }, 'vec3 air( vec3 c, vec3 p ) { return c * vec3( 1.0, 0.90, 0.74 ); }'))
-    return this.open('ferry', f.root, { ground: f.ground, start: f.start, room: room(-1.5, 1.8, -11.5), people })
+    // the shores are made ready with the boat, unseen, or everything would stand still for two seconds as it leaves
+    const far = this.shores?.root; if (far) { far.visible = false; f.root.add(far) }
+    const spot = await this.open('ferry', f.root, { ground: f.ground, start: f.start, room: room(-1.5, 1.8, -11.5), people })
+    if (far) { far.removeFromParent(); far.visible = true }
+    return spot
   }
 
   /** Which stall he is standing at, if any. */
