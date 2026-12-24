@@ -190,7 +190,7 @@ export class Extras {
       }
       v.addEventListener('playing', show, { once: true })
       this.film = v
-      void S.poster(s.id).then((t) => { if (this.film === v && !this.wall.map) { crop(t, 16 / 9); this.wall.map = t; this.wall.needsUpdate = this.big.visible = true } })
+      void S.poster(s.id).then((t) => { if (this.film === v && !this.wall.map) { crop(t, 16 / 9); this.wall.map = t; this.wall.needsUpdate = this.big.visible = true } }).catch(() => {})
     }
     this.name.map = S.sign(2048, 106, (c, w, h) => {
       c.fillStyle = s ? LINES[s.line].color : '#141c29'; c.fillRect(0, 0, w, h)
