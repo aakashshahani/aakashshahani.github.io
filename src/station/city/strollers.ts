@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Crowd, Person } from '../people'
 import { Umbrella, plainUmbrella } from '../umbrella'
 import { DAYLIGHT, NOISE, sky } from './light'
+import { ease } from '../engine'
 
 /** Everybody else in the streets. The passengers from the train again, but walking: each body's steps are written
  * down once, bone by bone, as a picture, and the graphics card then moves as many of them as there are, each with a
@@ -12,7 +13,8 @@ const CLOTH = ['#15171c', '#1c2436', '#15171c', '#8a1f24', '#1f4d46', '#20242c',
 const DYES: [number, number, number, number][] = [[1, 1, 1, 0], [0.62, 0.8, 1, 2.2], [1, 0.74, 0.56, -1.9], [0.62, 0.86, 0.7, 0.9], [0.9, 0.9, 0.95, 0], [0.8, 0.7, 0.75, 3.0]]
 
 export interface Town { free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
-interface Kind { held: THREE.Matrix4[]; bones: THREE.DataTexture; meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; clear: THREE.InstancedBufferAttribute; stride: number; size: number }
+interface Row { meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; clear: THREE.InstancedBufferAttribute }
+interface Kind extends Row { held: THREE.Matrix4[]; bones: THREE.DataTexture; stride: number; size: number; slim?: Row }
 interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; dye: number; to: number; from: number; side: number; shy: number; clear: number; tall: number; trip?: Trip; scare: number; flee: number; file: string; woman: boolean }
 
 /** One pair of steps of this body, as a picture: a row for each moment, three dots for each bone. */
@@ -145,6 +147,26 @@ export class Strollers {
     return k
   }
 
+  /** For a slow graphics card: the same people again with about a fifth of the shapes, for those further off. Somebody of
+   * eight thousand triangles thirty dots high costs it more than the whole street. Made the first time it is needed. */
+  private asked = false
+  private async thin() {
+    // @ts-expect-error it comes without types
+    const { MeshoptSimplifier: M } = await import('three/examples/jsm/libs/meshopt_simplifier.module.js'); await M.ready
+    for (const k of this.kinds) {
+      await new Promise(requestAnimationFrame)
+      const most = k.step.count, own = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(most * n), n), row: Row = { meshes: [], step: own(1), dye: own(4), clear: own(1) }
+      for (const m of k.meshes) {
+        const p = m.geometry.attributes.position, at = new Float32Array(p.count * 3), all = Uint32Array.from(m.geometry.index!.array); for (let i = 0; i < p.count; i++) at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3)
+        const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(m.geometry.attributes)) g.setAttribute(n, a)
+        g.setIndex(new THREE.BufferAttribute((M.simplify(all, at, 3, Math.floor(all.length / 15) * 3, 0.015, ['Permissive', 'Prune']) as [Uint32Array, number])[0], 1))
+        g.setAttribute('aStep', row.step); g.setAttribute('aDye', row.dye); g.setAttribute('aClear', row.clear)
+        const im = new THREE.InstancedMesh(g, m.material, most); im.frustumCulled = false; im.count = 0; im.visible = false; row.meshes.push(im); this.root.add(im)
+      }
+      k.slim = row
+    }
+  }
+
   /** Corners a few metres apart on open pavement, joined wherever the way between two is clear. */
   private async net([x0, x1, z0, z1]: [number, number, number, number], rest: () => Promise<unknown>) {
     let from = performance.now(); const pause = async () => { if (performance.now() - from > 7) { await rest(); from = performance.now() } }
@@ -195,7 +217,9 @@ export class Strollers {
     const { M, q, p, s, fr, ball } = this, up = THREE.Object3D.DEFAULT_UP
     fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     this.fresh = this.last.distanceTo(cam.position) > 30; this.last.copy(cam.position)
-    const n = this.kinds.map(() => 0), wet = sky.uRain.value; let shadows = 0, dry = 0, who = 0; this.busy = false
+    const most = this.all.length * [1, 0.75, 0.5, 0.3][ease.level] // fewer of them where the graphics card is slow
+    if (ease.level && !this.asked) { this.asked = true; void this.thin().catch(() => {}) }
+    const full = [1e9, 26, 20, 16][ease.level], n = this.kinds.map(() => 0), slim = [...n], wet = sky.uRain.value; let shadows = 0, dry = 0, who = 0; this.busy = false
     // which way his taxi is going, and how fast
     let sp = 0, vx = 0, vz = 0
     if (him && wide > 1 && dt > 0) { vx = him.x - this.was.x; vz = him.z - this.was.z; const l = Math.hypot(vx, vz); sp = l < 4 ? l / dt : 0; if (l > 0) { vx /= l; vz /= l } }
@@ -214,7 +238,7 @@ export class Strollers {
         const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, on = (w.x - a[0]) * ux + (w.z - a[1]) * uz
         if (sp > 2.5) {
           const rx = w.x - him!.x, rz = w.z - him!.z, far = rx * vx + rz * vz, by = rx * vz - rz * vx
-          if (far > -1 && far < 2.5 + sp * 1.1 && Math.abs(by) < 2.7) { if (w.scare <= 0) { const s = by < 0 ? -1 : 1; w.flee = Math.atan2(vz * s, -vx * s); this.yell = w } w.scare = 0.75 }
+          if (far > -1 && far < 2.5 + sp * 1.1 && Math.abs(by) < 2.7 && w.clear > 0.5) { if (w.scare <= 0) { const s = by < 0 ? -1 : 1; w.flee = Math.atan2(vz * s, -vx * s); this.yell = w } w.scare = 0.75 }
         }
         if (w.scare > 0) { // out of the way, whichever side is nearer, as long as there is ground to run on
           w.scare -= dt; const turn = Math.atan2(Math.sin(w.flee - w.heading), Math.cos(w.flee - w.heading)); w.heading += THREE.MathUtils.clamp(turn, -11 * dt, 11 * dt)
@@ -241,17 +265,17 @@ export class Strollers {
         }
       }
       const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z, (w.y + 1.4 - cam.position.y) * 1.0)
-      const to = this.away || d < 2.3 || d > FAR ? 0 : 1; w.clear += THREE.MathUtils.clamp(to - w.clear, -dt * 4, dt * 4)
+      const to = this.away || d < 2.3 || d > FAR || who > most ? 0 : 1; w.clear += THREE.MathUtils.clamp(to - w.clear, -dt * 4, dt * 4)
       ball.center.set(w.x, w.y + 0.9, w.z)
       if (w.clear < 0.03 || !fr.intersectsSphere(ball)) continue
-      const i = n[w.kind]++
-      M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, w.heading), s.setScalar(w.tall)); for (const m of k.meshes) m.setMatrixAt(i, M)
+      const row = (d > full && k.slim) || k, i = row === k ? n[w.kind]++ : slim[w.kind]++
+      M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, w.heading), s.setScalar(w.tall)); for (const m of row.meshes) m.setMatrixAt(i, M)
       const f = Math.floor(w.phase * FRAMES) % FRAMES
       if (up_ > 0.02 && w.clear > 0.5) { this.brollies.setMatrixAt(dry, M.multiply(k.held[f]).scale(s.set(0.12 + 0.88 * up_, 1, 0.12 + 0.88 * up_))); this.brollies.setColorAt(dry++, CLOTH[Math.floor(mine * 97) % CLOTH.length]) }
-      k.step.setX(i, f + (up_ > 0.02 ? FRAMES : 0)); k.dye.setXYZW(i, ...DYES[w.dye]); k.clear.setX(i, w.clear)
+      row.step.setX(i, f + (up_ > 0.02 ? FRAMES : 0)); row.dye.setXYZW(i, ...DYES[w.dye]); row.clear.setX(i, w.clear)
       if (w.clear > 0.9 && d < 90) { p.y += 0.02; this.shadow.setMatrixAt(shadows++, M.compose(p, q.identity(), s.setScalar(1))) }
     }
-    this.kinds.forEach((k, i) => { for (const m of k.meshes) { m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = true } k.step.needsUpdate = k.dye.needsUpdate = k.clear.needsUpdate = true })
+    this.kinds.forEach((k, i) => { for (const [q, c] of [[k, n[i]], [k.slim, slim[i]]] as [Row | undefined, number][]) { if (!q) continue; for (const m of q.meshes) { m.count = c; m.visible = c > 0; m.instanceMatrix.needsUpdate = true } q.step.needsUpdate = q.dye.needsUpdate = q.clear.needsUpdate = true } })
     this.brollies.count = dry; this.brollies.visible = dry > 0; this.brollies.instanceMatrix.needsUpdate = true; if (this.brollies.instanceColor) this.brollies.instanceColor.needsUpdate = true
     this.shadow.count = shadows; this.shadow.visible = shadows > 0; this.shadow.instanceMatrix.needsUpdate = true
   }
