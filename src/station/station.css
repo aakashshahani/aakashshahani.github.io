@@ -114,6 +114,10 @@
 .st[data-stage='loading'] .st-dark.still { transition-duration: 0s; }
 .st-dark img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .st-dark img.shot { filter: brightness(.38); }
+.st-dark img.ahead { animation: st-ahead .5s both; }
+@keyframes st-ahead { from { opacity: 0 } }
+.st-dark.ahead .st-load { justify-items: start; gap: 18px; }
+.st-dark.ahead .st-load span { order: -1; margin: 0 0 14px clamp(16px, 4vw, 56px); font-size: 22px; color: #fff; text-shadow: 0 1px 4px #000, 0 0 16px #0009; }
 .st-dark .st-load { position: relative; }
 .st-load b { color: #fff; margin-right: 8px; }
 .st-dark.still .st-load { position: absolute; inset: auto 0 0; }

@@ -34,7 +34,7 @@ interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Pl
 /** where the government's 3D map is on show, which asks to be named as the source */
 const REAL: string[] = ['city', 'peak', 'ferry']
 const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city']
-const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' }, city: { loading: 'Walking out to the harbour', hash: 'city' } }
+const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' }, city: { loading: 'Coming in over the harbour', hash: 'city' } }
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
@@ -175,6 +175,7 @@ export default function StationHome() {
   const [next, setNext] = useState<Station | null>(null)
   const [dark, setDark] = useState(true)
   const [late, setLate] = useState('')
+  const [ahead, setAhead] = useState<Far | null>(null) // the place that is still being built: a picture of it is shown meanwhile, which then comes to life
   /** what the places further off show on the page */
   const [shop, setShop] = useState('')
   const [hour, setHour] = useState('dusk') // out in the city
@@ -287,7 +288,7 @@ export default function StationHome() {
   /** Through black; or straight, as in a film: the last picture stays until the first of the next one is drawn. */
   const cut = useCallback(async (change: () => void | Promise<void>, straight = false) => {
     if (straight) held.current = true
-    else { setDark(true); await wait(0.38) }
+    else { setAhead(null); setDark(true); await wait(0.38) }
     const far = world.current?.far
     far?.land() // the harbour goes back where it belongs
     far?.hush()
@@ -464,7 +465,7 @@ export default function StationHome() {
       await built()
       const { e, man, far } = w
       try {
-        if (!far.spots[where]) setLate(FAR[where].loading)
+        if (!far.spots[where]) { setLate(FAR[where].loading); setAhead(where) }
         e.haste = true
         const spot = await far.raise(where)
         e.haste = false
@@ -1681,7 +1682,9 @@ export default function StationHome() {
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站</span> Next stop: {next.project}</p>}
       {next && stage === 'moving' && <button className="st-skip" onClick={() => { hurry = 12 }}>Skip the ride</button>}
 
-      <div className={`st-dark ${dark ? 'on' : ''} ${still && (stage === 'loading' || opening) ? 'still' : ''}`} aria-hidden>
+      <div className={`st-dark ${dark ? 'on' : ''} ${still && (stage === 'loading' || opening) ? 'still' : ahead ? 'still ahead' : ''}`} aria-hidden>
+        {ahead && <img className="ahead" src={`/station/wait/${ahead}.webp`} alt="" />}
+        {ahead && REAL.includes(ahead) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, CSDI Portal</p>}
         {still && (stage === 'loading' || opening) && <img src="/station/first.webp" alt="" />}
         {linked && stage === 'loading' && <img className="shot" src={`/station/live/${linked.id}.webp`} alt="" />}
         {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? late || 'Opening the station' : <><b>{linked.project}</b> {linked.what}</>}</span>}</div>}
