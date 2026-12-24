@@ -392,9 +392,14 @@ export default function StationHome() {
   useEffect(() => { below.current = toHall }, [toHall])
   // the street goes up while a project has the screen: anywhere else the work would show as a stutter
   useEffect(() => {
-    if (stage !== 'train' || roam || small()) return
-    const t = setTimeout(() => void world.current?.far?.raise('night').catch(() => {}), 3500)
-    return () => clearTimeout(t)
+    if ((stage !== 'train' && stage !== 'map') || roam || small()) return
+    let off = false
+    const t = setTimeout(async () => {
+      // at the map, where the picture hardly moves, the rest of the city as well: whichever is picked is then there at once
+      const all: Far[] = stage === 'map' ? ['night', 'market', 'races', 'peak', 'dawn', 'cafe', 'court', 'ferry'] : ['night']
+      for (const r of all) { if (off) return; await world.current?.far?.raise(r).catch(() => {}) }
+    }, stage === 'map' ? 1200 : 3500)
+    return () => { off = true; clearTimeout(t) }
   }, [stage, roam])
 
   /** To the street, the ferry or the Peak, which are put up the first time somebody goes. */
