@@ -278,7 +278,7 @@ export class Ferry {
   private long = WAY.getLength()
   start = { x: 0, z: -6.4, heading: Math.PI }
   ground: Ground = {
-    edges: [-W + 0.35, W - 0.35, -13.1, 13.1], camera: [-W + 0.25, W - 0.25, -13.5, 13.5], back: 2.9, roof: 2.12, side: 0.62,
+    edges: [-W + 0.35, W - 0.35, -13.1, 13.1], camera: [-W + 0.25, W - 0.25, -12.7, 12.7], back: 2.9, roof: 2.12, side: 0.62,
     blocks: [
       // the benches, a bank each side of the middle way, with a way through half way along
       ...[-1, 1].flatMap((s) => [-1, 1].map((q) => [Math.min(s * 0.86, s * 3.44), Math.max(s * 0.86, s * 3.44), Math.min(q * 0.42, q * 7.1), Math.max(q * 0.42, q * 7.1)] as [number, number, number, number])),
