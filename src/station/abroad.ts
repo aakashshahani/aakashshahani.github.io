@@ -381,7 +381,7 @@ export class Abroad {
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
     if (man.brolly) { const up = r === 'night' && !this.seat; man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
-    const shine = r === 'dawn' ? 0.7 : r === 'cafe' ? 0.55 : r === 'peak' ? 0.95 : 1.75
+    const shine = r === 'dawn' ? 0.5 : r === 'cafe' ? 1.1 : r === 'peak' ? 0.95 : 2.1
     if (man.mats[0].envMapIntensity !== shine) this.gleam(shine)
     if (r === 'night') {
       this.night.signal = this.traffic.signal

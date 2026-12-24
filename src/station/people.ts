@@ -128,6 +128,12 @@ export class Person {
           .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
           reflectedLight.indirectSpecular *= seen * seen * mix( 1.0, 0.25, hair );
+          if ( cloth < 0.5 && head < 0.5 && tone < 0.12 ) { // black leather and denim: warm lamps shine on them without turning them brown
+            const vec3 Y = vec3( 0.3, 0.59, 0.11 );
+            reflectedLight.indirectSpecular = 0.74 * mix( vec3( dot( reflectedLight.indirectSpecular, Y ) ), reflectedLight.indirectSpecular, 0.38 );
+            reflectedLight.directSpecular = mix( vec3( dot( reflectedLight.directSpecular, Y ) ), reflectedLight.directSpecular, 0.5 );
+            reflectedLight.indirectDiffuse = 0.8 * mix( vec3( dot( reflectedLight.indirectDiffuse, Y ) ), reflectedLight.indirectDiffuse, 0.3 );
+          }
           reflectedLight.indirectDiffuse *= 1.0 + edge * ( 0.5 * cloth * ( 1.0 - head ) + 0.25 * skin );`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           if ( clear < 0.99 && fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) >= clear ) discard;`)
