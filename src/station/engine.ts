@@ -196,6 +196,7 @@ export class Engine {
   /** places that are fetched later (see abroad.ts) */
   places: Partial<Record<Place, THREE.Object3D>> = {}
   show(which: Place) {
+    if (this.room_ === 'city' && which !== 'city') this.level = 0 // the mirror goes back to the floor
     this.room_ = which
     if (this.harbour) this.harbour.visible = which === 'harbour' || which === 'ferry' // the harbour goes by the boat
     for (const [p, root] of Object.entries(this.places)) root.visible = p === which

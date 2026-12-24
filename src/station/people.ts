@@ -446,6 +446,7 @@ export class Walker extends Person {
 
   /** Walk through these spots, one after another. Resolves on arrival; any key takes over. */
   walk(spots: [number, number][], pace = WALK, careful = false) {
+    if (this.carried) return Promise.resolve()
     this.done?.()
     this.careful = careful
     this.path = spots.map(([x, z]) => new THREE.Vector2(x, z))
@@ -462,6 +463,7 @@ export class Walker extends Person {
   get moving() { return this.speed > 0.05 }
 
   step(dt: number, hurry = 1) {
+    if (this.carried) { this.settled += dt; if (this.settled > 1.6) { this.orbit -= this.orbit * Math.min(1, dt * 2.5); this.tilt -= this.tilt * Math.min(1, dt * 2.5) } return }
     const k = this.keys, m = this.move
     const f = Number(k.has('w')) - Number(k.has('s')), r = Number(k.has('d')) - Number(k.has('a'))
     let want = 0, aim = m.heading
@@ -589,6 +591,8 @@ export class Walker extends Person {
   cam = new THREE.Vector3()
   get lens() { return this.cam }
   private mark = new THREE.Vector3()
+  /** sitting in something that has its own camera: he goes where it goes */
+  carried: (() => Pose) | null = null
   /** something big to look at while he stands: the camera steps back and takes it in */
   watch: { at: THREE.Vector3; w: number } | null = null
   private seeing = 0
@@ -596,12 +600,16 @@ export class Walker extends Person {
   private back = new THREE.Vector3()
   /** Over his shoulder. */
   shot(): Pose {
+    if (this.carried) return this.carried()
     const k = this.seeing * this.seeing * (3 - 2 * this.seeing)
     if (k < 0.001) return { p: this.cam.toArray(), t: this.mark.toArray(), fov: 50 + 7 * this.wide }
     // a little to one side of him and low, so that he stands at the edge of the picture
     const a = Math.atan2(this.seen.x - this.pos.x, this.seen.z - this.pos.z), g = this.ground
     let cx = this.pos.x - Math.sin(a) * 4.4 + Math.cos(a) * 0.55, cz = this.pos.z - Math.cos(a) * 4.4 - Math.sin(a) * 0.55
     if (g.lens) [cx, cz] = g.lens(cx, cz, this.pos.x, this.pos.z)
+    // little room behind him: further to the side, or he would stand in front of it
+    const tight = Math.max(0, 1 - Math.hypot(cx - this.pos.x, cz - this.pos.z) / 4)
+    cx += Math.cos(a) * tight * 2.4; cz -= Math.sin(a) * tight * 2.4
     const b = this.back.set(cx, this.pos.y + 1.3, cz)
     const p = this.cam.clone().lerp(b, k), t = this.mark.clone(), far = this.seen.distanceTo(p)
     // the point looked at goes out as the camera turns, so nothing swings

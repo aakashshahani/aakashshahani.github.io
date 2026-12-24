@@ -4,9 +4,10 @@ import type { Ground } from './people'
 import { Blocks } from './city/blocks'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { Cars } from './city/cars'
+import { Drive } from './city/drive'
 import { Boats } from './city/boats'
 import { Shows } from './city/shows'
-import { lampPosts } from './city/street'
+import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
 
@@ -64,6 +65,8 @@ export class City {
   floor: Pavement
   plants!: Plants
   cars!: Cars
+  taxi!: Drive
+  private lanes = new Uint8Array(0)
   shows = new Shows()
   boats = new Boats(SEA)
   north: Blocks
@@ -78,7 +81,8 @@ export class City {
   private sun = new THREE.PointLight('#ffc48a', 0, 0, 0)
   private lamp = new THREE.PointLight('#ffb56b', 0, 14, 1.6)
   private round = new THREE.HemisphereLight('#c9d2ea', '#8a7466', 1)
-  private posts: [number, number, number, number][] = []
+  posts: [number, number, number, number][] = []
+  stand!: Posts
   constructor(e: Engine) {
     this.e = e
     this.blocks = new Blocks(e.renderer, '/city')
@@ -100,6 +104,17 @@ export class City {
     const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1), here = h(Math.floor(u + 0.5), Math.floor(v + 0.5))
     // across a wall's foot the four dots do not belong to one floor
     return Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.7 ? here : (a * (1 - f) + b * f) * (1 - g) + (c * (1 - f) + d * f) * g
+  }
+  /** where a car fits: the road and a strip of the pavement, as far north as the streets are built */
+  road(x: number, z: number) {
+    if (z < -96 || this.at(x, z) & 0x8000) return false
+    if (this.paved(x, z)) return true
+    for (let a = 0; a < 6.28; a += 0.785) if (this.paved(x + Math.cos(a) * 2.4, z + Math.sin(a) * 2.4)) return true
+    return false
+  }
+  private paved(x: number, z: number) {
+    const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4)
+    return i >= 0 && i < MASK.w * 4 && j >= 0 && j < MASK.d * 4 && this.lanes[j * MASK.w * 4 + i] > 110
   }
   tall(x: number, z: number) {
     const i = Math.floor(x - FIELD.x), j = Math.floor(z - FIELD.z)
@@ -123,7 +138,7 @@ export class City {
     const eye = this.level(x, z) + 1.7
     for (let i = 2; i <= 12; i++) {
       const u = x + ((cx - x) * i) / 12, v = z + ((cz - z) * i) / 12
-      if (!(this.at(u, v) & 0x8000) || this.tall(u, v) < eye - 0.3 || this.level(u, v) < 1.7) continue
+      if (!this.cars?.inside(u, v, this.taxi.driven) && !(i > 10 && this.posts.some(([a, , b]) => Math.abs(a - u) < 0.4 && Math.abs(b - v) < 0.4)) && (!(this.at(u, v) & 0x8000) || this.tall(u, v) < eye - 0.3 || this.level(u, v) < 1.7)) continue
       return [x + ((cx - x) * (i - 1.5)) / 12, z + ((cz - z) * (i - 1.5)) / 12, 400]
     }
     return [cx, cz, 400]
@@ -143,6 +158,7 @@ export class City {
     const height = new THREE.DataTexture(hy, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType); height.magFilter = height.minFilter = THREE.LinearFilter; height.needsUpdate = true
     const mw = MASK.w * 4, md = MASK.d * 4, n = mw * md, px = new Uint8Array(n * 4)
     for (let c = 0; c < 3; c++) for (let j = 0; j < md; j++) for (let i = 0, v = 0; i < mw; i++) { const q = j * mw + i; v = (v + k[c * n + q]) & 255; px[q * 4 + c] = v }
+    this.lanes = new Uint8Array(n); for (let i = 0; i < n; i++) this.lanes[i] = px[i * 4]
     const mask = new THREE.DataTexture(px, mw, md)
     for (const x of [tall, lamp, mask]) { x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true }
     sky.uTall.value = tall; sky.uLamp.value = lamp
@@ -155,7 +171,7 @@ export class City {
       for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; all.push({ x, z, y: this.level(x, z), h: 7.2 + ((i * 0.618) % 1) * 1.3, r: 2, palm: true }) }
     }
     this.plants = new Plants(all)
-    this.root.add(lampPosts(posts, (x, z) => { const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4); return i < 0 || j < 0 || i >= mw || j >= md ? 0 : px[(j * mw + i) * 4] }))
+    this.root.add((this.stand = new Posts(posts, (x, z) => { const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4); return i < 0 || j < 0 || i >= mw || j >= md ? 0 : px[(j * mw + i) * 4] })).root)
   }
   /** The hills of the island and of Kowloon, from their real summits. */
   private hills() {
@@ -191,7 +207,8 @@ export class City {
     sea.position.y = SEA; this.e.floor.push(sea)
     this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root)
     this.shows.build((x, z) => this.near(x, z))
-    this.cars = await Cars.make((x, z) => this.level(x, z))
+    this.taxi = new Drive({ fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
+    this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi)
     this.root.add(this.isle.root, this.north.root, this.cars.root, this.boats.root)
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
@@ -228,5 +245,5 @@ export class City {
     this.e.level = shine.uLevel.value = this.level(p.x, p.z)
     shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
   }
-  step(dt: number) { const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
+  step(dt: number) { this.stand.step(dt, this.who); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
 }

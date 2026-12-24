@@ -57,5 +57,6 @@ export const DAYLIGHT = `
     vec3 a = h * ( 0.62 + 0.38 * n.y ) * o * 1.15 + sunlight() * 0.045 * ( 1.0 - 0.6 * n.y ) * ( 0.35 + 0.65 * o );
     return s + a + lamps( p, n ) + vec3( 0.030, 0.024, 0.026 ) * smoothstep( 0.2, 0.8, uDusk ) * ( 0.75 + 0.25 * n.y ) + 0.003; // and the glow of the whole city
   }
+  // (a value that is not a number would be spread into squares by the glow, so none leaves here)
   // distance: the air takes on the colour of the sky low down
-  vec3 air( vec3 c, vec3 p ) { vec3 v = p - cameraPosition; float d = length( v ); v /= d; vec3 far = heaven( normalize( vec3( v.x, 0.03, v.z ) ) ); return mix( c, far * mix( 0.92, 1.0, uDusk ), ( 1.0 - exp( -pow( d / 4200.0, 1.25 ) ) ) * exp( -max( p.y, 0.0 ) * 0.0012 ) ); }`
+  vec3 air( vec3 c, vec3 p ) { vec3 v = p - cameraPosition; float d = length( v ); v /= d; vec3 far = heaven( normalize( vec3( v.x, 0.03, v.z ) ) ); vec3 o = mix( c, far * mix( 0.92, 1.0, uDusk ), ( 1.0 - exp( -pow( d / 4200.0, 1.25 ) ) ) * exp( -max( p.y, 0.0 ) * 0.0012 ) ); return o.r + o.g + o.b < 1.0e4 ? o : vec3( 0.0 ); }`
