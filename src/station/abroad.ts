@@ -230,7 +230,7 @@ export class Abroad {
   private async track() {
     const { Races } = await import('./races')
     const m = this.races = new Races(this.e, RUNNERS.map((r) => r.name))
-    await m.build()
+    await m.build(this.crowd)
     m.calm = this.calm
     m.onCall = (what) => { if (this.e.room_ === 'races') void sound.talk(what.startsWith('win-') ? `win-${RUNNERS[Number(what.slice(4))].id}` : what) }
     const people = new Passers(this.crowd, [

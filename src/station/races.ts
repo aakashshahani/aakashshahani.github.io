@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Engine } from './engine'
-import type { Ground } from './people'
+import type { Crowd, Ground } from './people'
+import { gallery } from './gallery'
 import { sign } from './signs'
 import { Bag, SANS, breath, dice, hue, type Three } from './night'
 import { GALLOP } from './horse'
@@ -15,7 +16,7 @@ import { SILKS } from './runners'
 const RAIL = -4, WIDE = 25, INNER = RAIL - WIDE, RIN = 82, X1 = 175, X0 = -135, CZ = INNER - RIN, LANE = 1.12
 const BEND = Math.PI * (RIN + 7), START = 560
 const COATS = ['#452616', '#21150f', '#5c3220', '#371e13', '#8f8f8d', '#4c2a18', '#191312', '#663a24', '#3f2317', '#523020']
-const STONE = 1, GLOW = 2, PAINT = 3, PERSON = 4, LEAF = 5
+const STONE = 1, GLOW = 2, PAINT = 3, LEAF = 5
 
 /** Where a horse is with d metres to go, o metres out from the inside rail, and which way it faces. */
 function spot(d: number, o: number, out: THREE.Vector4) {
@@ -36,16 +37,26 @@ const COMMON = `
   float flood( vec3 p ) { float r = ring( p.xz ); return mix( 0.50, 1.0, smoothstep( -26.0, -2.0, r ) ) * mix( 1.0, 0.16, smoothstep( ${WIDE}.0, ${WIDE}.0 + 16.0, r ) ) * smoothstep( 46.0, 8.0, p.y ); }
   vec3 lit( vec3 N, vec3 p ) { return vec3( 0.045, 0.050, 0.080 ) * ( 1.0 + 0.4 * N.y ) + flood( p ) * WARM * ( 0.62 * max( dot( N, LA ), 0.0 ) + 0.56 * max( dot( N, LB ), 0.0 ) + 0.34 * max( dot( N, LC ), 0.0 ) + 0.10 ); }
   vec3 air( vec3 c, vec3 p ) { float d = distance( p, cameraPosition ); return mix( c, vec3( 0.050, 0.055, 0.082 ), 1.0 - exp( -d * 0.00135 ) ); }`
-const V = `attribute vec3 color; attribute vec4 look; varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k; uniform float t; uniform float cheer;
-  void main() { vec3 p = position; if ( look.x == ${PERSON}.0 ) p.y += look.z * cheer * 0.16 * abs( sin( t * 6.5 + look.y * 40.0 ) ); w = p; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+const V = `attribute vec3 color; attribute vec4 look; varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k;
+  void main() { w = position; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
 const SOLID = `varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k; ${COMMON}
   void main() {
     int kind = int( k.x + 0.5 ); vec3 N = normalize( n ), E = normalize( cameraPosition - w ), a = c; if ( dot( N, E ) < 0.0 ) N = -N;
     if ( kind == ${GLOW} ) { gl_FragColor = vec4( air( c, w ), 1.0 ); return; }
     float near = smoothstep( 40.0, 6.0, distance( w, cameraPosition ) );
     if ( kind == ${STONE} ) { vec2 q = abs( N.y ) > 0.6 ? w.xz : vec2( w.x + w.z, w.y ), f = abs( fract( q / 0.6 ) - 0.5 ), px = fwidth( q / 0.6 ); if ( abs( N.y ) > 0.6 ) a *= 1.0 - 0.35 * max( smoothstep( 0.48 - px.x, 0.5, f.x ), smoothstep( 0.48 - px.y, 0.5, f.y ) ) * smoothstep( 0.8, 0.2, px.x ); a *= 0.82 + 0.2 * h1( floor( q / 0.6 ) ) + 0.2 * ( ns( q * 40.0 ) - 0.5 ) * near; }
+    if ( kind == ${STONE} && N.y > 0.6 && w.y < 0.1 ) {
+      // the paving: spilt beer, old gum, torn slips that did not win
+      float wet = smoothstep( 0.60, 0.74, ns( w.xz * 0.75 + 3.0 ) * 0.7 + ns( w.xz * 3.1 ) * 0.3 ); a *= mix( 1.0, 0.55, wet ) * ( 0.86 + 0.26 * ns( w.xz * 0.35 ) );
+      vec2 q = w.xz / 0.62, id = floor( q ), f = fract( q ) - 0.5 - 0.56 * ( vec2( h1( id ), h1( id + 5.0 ) ) - 0.5 ); float b = h1( id + 9.0 ) * 6.283; f = mat2( cos( b ), sin( b ), -sin( b ), cos( b ) ) * f * 0.62;
+      float px = fwidth( w.x ) + fwidth( w.z ), slip = step( 0.74, h1( id + 2.0 ) ) * ( 1.0 - smoothstep( 0.0, px, max( abs( f.x ) - 0.042, abs( f.y ) - 0.022 ) ) ); a = mix( a, mix( vec3( 0.50, 0.49, 0.44 ), vec3( 0.46, 0.33, 0.36 ), step( 0.6, h1( id + 4.0 ) ) ) * ( 0.8 + 0.2 * step( 0.4, fract( f.y * 160.0 ) ) ), slip * near );
+      gl_FragColor = vec4( a * lit( N, w ) + a * k.w * vec3( 1.0, 0.82, 0.60 ), 1.0 );
+      // the lamps on their strings, and what the damp patches give back of them
+      vec3 R = reflect( -E, vec3( 0.0, 1.0, 0.0 ) ); for ( int i = 0; i < 2; i++ ) { float z = i == 0 ? 1.2 : 8.6, d = w.z - z; gl_FragColor.rgb += a * vec3( 1.0, 0.66, 0.32 ) * 1.5 / ( 1.0 + d * d * 0.55 ); vec3 h = w + R * ( 3.8 / max( R.y, 0.03 ) ); gl_FragColor.rgb += vec3( 1.0, 0.66, 0.32 ) * 0.5 * wet * smoothstep( 0.9, 0.0, abs( h.z - z ) ) * ( 0.5 + 0.5 * ns( vec2( h.x * 1.3, w.z * 2.0 ) ) ) * pow( 1.0 - E.y, 2.0 ); }
+      gl_FragColor.rgb = air( gl_FragColor.rgb, w ); return;
+    }
     if ( kind == ${LEAF} ) a *= 0.45 + 1.1 * ns( w.xy * 2.6 + w.z * 1.7 );
-    vec3 g = lit( N, w ); if ( kind == ${PERSON} || k.w > 0.0 ) g += vec3( 1.0, 0.82, 0.60 ) * k.w;
+    vec3 g = lit( N, w ); if ( k.w > 0.0 ) g += vec3( 1.0, 0.82, 0.60 ) * k.w;
     float s = kind == ${PAINT} ? 0.35 * flood( w ) * pow( max( dot( N, normalize( LA + E ) ), 0.0 ), 40.0 ) : 0.0;
     gl_FragColor = vec4( air( a * g + s, w ), 1.0 );
   }`
@@ -151,10 +162,11 @@ export class Races {
 
   constructor(e: Engine, names: string[]) { this.e = e; this.names = names; this.line() }
 
-  async build() {
+  async build(crowd: Crowd) {
     const horse = model('horse') // under way while the course goes up
     const B = new Bag(), jobs = [() => this.turf(), () => this.rails(B), () => this.apron(B), () => this.stand(B), () => this.masts(B), () => this.trees(B), () => this.put(B.mesh(new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: V, fragmentShader: SOLID, side: THREE.DoubleSide }))), () => this.city(), () => this.sky(), () => this.big()]
     for (const j of jobs) { j(); await breath() }
+    this.put(await gallery(this.e.renderer, crowd, this.seats, this.box, COMMON.replace('uniform float t;', '')))
     this.runners(await horse)
     this.move(0)
   }
@@ -187,30 +199,20 @@ export class Races {
       for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832, b = ((i + 1) / 24) * 6.2832; B.quad([x, 1.1, z], [x + Math.cos(a) * 0.4, 1.1, z + Math.sin(a) * 0.4], [x + Math.cos(b) * 0.4, 1.1, z + Math.sin(b) * 0.4], [x, 1.1, z], [0, 1, 0], wood, PAINT, 0, 1, 0.12) }
       for (const [a, k] of [[0.4, 0.8], [2.5, 0.45], [4.4, 0.62]]) { const X = x + Math.cos(a) * 0.2, Z = z + Math.sin(a) * 0.2; B.rod([X, 1.1, Z], [X, 1.1 + 0.15 * k, Z], 0.034, hue('#e89a1c', 0.85), 10, PAINT, 0, 0.036, 1); B.rod([X, 1.1 + 0.15 * k, Z], [X, 1.12 + 0.15 * k, Z], 0.037, hue('#fff6e0', 0.9), 10, PAINT, 0, 0.037, 1); B.rod([X, 1.12 + 0.15 * k, Z], [X, 1.27, Z], 0.037, hue('#aab4bc', 0.4), 10, PAINT, 0, 0.039, 1) }
     }
+    // further along than anyone can walk, people two and three deep at the rail
+    for (const s of [-1, 1]) for (let row = 0; row < 3; row++) for (let x = 17.5 + row * 0.3; x < 88; x += 0.55 + this.r() * 0.7) if (this.r() < 0.92 - row * 0.28) this.seats.push({ x: s * x, y: 0.03, z: RAIL + 1.35 + row * 0.75 + this.r() * 0.25, sit: false, light: 0.62 })
     // lamps on strings, from pole to pole
     for (const z of [1.2, 8.6]) for (let x = -49.5; x < 49; x += 11) {
       if (z > 2 || Math.abs(x) > 6) B.rod([x, 0, z], [x, 4.3, z], 0.05, dark, 6, PAINT)
       for (let i = 0; i < 14; i++) { const y = (k: number) => 4.25 - Math.sin((k / 14) * Math.PI) * 0.62; B.rod([x + (i / 14) * 11, y(i), z], [x + ((i + 1) / 14) * 11, y(i + 1), z], 0.008, dark, 3, PAINT); const X = x + ((i + 0.5) / 14) * 11, Y = y(i + 0.5) - 0.09; B.rod([X, Y - 0.05, z], [X, Y + 0.05, z], 0.042, [3.4, 2.3, 1.15], 7, GLOW, 0, 0.02) }
     }
   }
-  private body(B: Bag, x: number, y: number, z: number, sit: boolean) {
-    const r = this.r, pick = ['#20242c', '#e4e0d6', '#30466e', '#7a1f28', '#3a3a3e', '#c9b48a', '#1b1c20', '#5a7a68', '#d8d8dc', '#a34a2a', '#6c7480', '#2c3a30'], c = hue(pick[Math.floor(r() * pick.length)], 0.55), low = hue(['#1c2030', '#2b2b2e', '#5a5348'][Math.floor(r() * 3)], 0.6), s = r(), skin = hue(['#c99a78', '#b88460', '#d8ae8e'][Math.floor(r() * 3)], 0.6), long = r() < 0.45, k = 0.93 + r() * 0.13, turn = (r() - 0.5) * 0.9, C = Math.cos(turn), S = Math.sin(turn)
-    const at = (a: number, b: number, d: number): Three => [x + (a * C - d * S) * k, y + b * k, z + (a * S + d * C) * k], rod = (a: Three, b: Three, r1: number, r2: number, col: Three, sides = 6) => B.rod(a, b, r1, col, sides, PERSON, s, r2, 1)
-    const hip = sit ? 0.46 : 0.9, lean = sit ? -0.06 : 0, up = !sit && r() < 0.22
-    for (const m of [-1, 1]) {
-      if (sit) { rod(at(m * 0.09, hip, 0.05), at(m * 0.1, hip + 0.02, -0.36), 0.085, 0.065, low); rod(at(m * 0.1, hip + 0.02, -0.36), at(m * 0.1, 0.02, -0.38), 0.06, 0.05, low) }
-      else rod(at(m * 0.1, 0.02, 0), at(m * 0.085, hip, 0), 0.06, 0.09, low)
-      const sh = at(m * 0.19, hip + 0.5, lean), el = up ? at(m * 0.3, hip + 0.62, -0.12) : at(m * 0.25, hip + 0.24, -0.02), ha = up ? at(m * 0.24, hip + 0.9, -0.14) : at(m * (r() < 0.5 ? 0.06 : 0.2), hip + (sit ? 0.12 : 0.3), -0.26)
-      rod(sh, el, 0.06, 0.047, c, 5); rod(el, ha, 0.045, 0.034, r() < 0.4 ? skin : c, 5)
-    }
-    rod(at(0, hip - 0.06, 0.02), at(0, hip + 0.28, lean * 0.6), 0.135, 0.13, c, 8); rod(at(0, hip + 0.28, lean * 0.6), at(0, hip + 0.5, lean), 0.13, 0.165, c, 8); rod(at(0, hip + 0.5, lean), at(0, hip + 0.57, lean), 0.165, 0.06, c, 8)
-    rod(at(0, hip + 0.55, lean), at(0, hip + 0.64, lean - 0.01), 0.048, 0.05, skin); rod(at(0, hip + 0.62, lean - 0.03), at(0, hip + 0.72, lean - 0.02), 0.058, 0.082, skin, 8); rod(at(0, hip + 0.72, lean - 0.02), at(0, hip + 0.8, lean - 0.01), 0.082, 0.076, skin, 8)
-    const hair = hue(r() < 0.12 ? '#8a8680' : '#17120f', 0.7); rod(at(0, hip + (long ? 0.52 : 0.68), lean + 0.035), at(0, hip + 0.82, lean + 0.02), long ? 0.075 : 0.082, 0.088, hair, 8); rod(at(0, hip + 0.8, lean), at(0, hip + 0.88, lean + 0.01), 0.09, 0.035, hair, 8)
-  }
   /** The stands behind him: steps full of people under a long lit roof, floor over floor of glass above. */
+  private seats: Parameters<typeof gallery>[2] = []
   private stand(B: Bag) {
     const grey = hue('#a9acb0', 0.5), dark = hue('#33373d', 0.6)
-    for (let i = 0; i < 9; i++) { const y = 0.6 + i * 0.5, z = 14 + i * 1.05; B.quad([-90, y - 0.5, z], [90, y - 0.5, z], [90, y, z], [-90, y, z], [0, 0, -1], grey, STONE, 0, 1, 0.12); B.quad([-90, y, z], [90, y, z], [90, y, z + 1.05], [-90, y, z + 1.05], [0, 1, 0], grey, STONE, 0, 1, 0.16); for (let x = -46 + this.r(); x < 46; x += 0.62 + this.r() * 0.5) if (Math.abs(((x + 200) % 18) - 9) > 0.9 && this.r() < 0.72) this.body(B, x, y, z + 0.5, this.r() < 0.5) }
+    for (let i = 0; i < 9; i++) { const y = 0.6 + i * 0.5, z = 14 + i * 1.05; B.quad([-90, y - 0.5, z], [90, y - 0.5, z], [90, y, z], [-90, y, z], [0, 0, -1], grey, STONE, 0, 1, 0.12); B.quad([-90, y, z], [90, y, z], [90, y, z + 1.05], [-90, y, z + 1.05], [0, 1, 0], grey, STONE, 0, 1, 0.16); for (let x = -84 + this.r(); x < 84; x += 0.62 + this.r() * 0.5) if (Math.abs(((x + 200) % 18) - 9) > 0.9 && this.r() < 0.8) this.seats.push({ x, y, z: z + 0.5, sit: this.r() < 0.5, light: 0.40 }) }
+
     for (let f = 0; f < 6; f++) {
       const y = 6.2 + f * 4.4, z = 23.6 - f * 0.9
       B.box(0, y, z + 5, 180, 0.5, 12, grey, STONE, 0, 1)
