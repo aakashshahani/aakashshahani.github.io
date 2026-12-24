@@ -61,7 +61,19 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
       float on = step( k, 0.30 + 0.25 * step( 0.86, whole ) ) * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ); vec2 px = fwidth( g ); float blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) );
       float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), some = h2( floor( g / many ) + dice * 3.1 ); on = mix( on, 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ), blur ); // too small to tell apart: here a bright handful, there a dark one
       // behind the glass: a ceiling lamp, darker below, and in many a curtain drawn part of the way
-      float h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * smoothstep( 0.0, 0.04, h5 * 0.8 - abs( q.x - 0.5 ) * 1.4 + 0.1 ); float room = mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + k * 40.0, q.y * 4.0 + id.y ) ) ); room = mix( room, 0.62, drawn * 0.7 ); pane *= mix( room, 0.8, blur );
+      float h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * smoothstep( 0.0, 0.04, h5 * 0.8 - abs( q.x - 0.5 ) * 1.4 + 0.1 ); float room = mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + k * 40.0, q.y * 4.0 + id.y ) ) ); room = mix( room, 0.62, drawn * 0.7 );
+      // near enough to look in: the room itself, found by following the line of sight into a box
+      float peek_ = smoothstep( 130.0, 80.0, dist ) * ( 1.0 - blur );
+      if ( peek_ > 0.0 && on > 0.0 ) {
+        vec3 at = vec3( q * vec2( 2.7, 3.3 ), 0.0 ), dir = vec3( dot( -E.xz, side ), -E.y, max( dot( E, n ), 0.03 ) ), box = vec3( 2.7, 2.95, 3.2 + 2.0 * h2( id + 51.0 ) ); at.y = min( at.y, 2.9 ); vec3 hit = ( step( vec3( 0.0 ), dir ) * box - at ) / ( dir + ( step( vec3( 0.0 ), dir ) - 0.5 ) * 1e-4 );
+        float d_ = min( hit.x, min( hit.y, hit.z ) ); vec3 p = at + dir * d_; float lamp_ = length( ( p - vec3( 1.35, 2.7, box.z * 0.5 ) ) * vec3( 1.0, 0.7, 0.8 ) ), v_ = 0.95 / ( 0.5 + lamp_ * lamp_ * 0.42 );
+        if ( d_ == hit.y ) v_ = dir.y > 0.0 ? mix( 0.8, 3.2, smoothstep( 0.34, 0.26, length( p.xz - vec2( 1.35, box.z * 0.5 ) ) ) ) : v_ * 0.45;
+        else if ( d_ == hit.z ) { float w_ = 0.5 + 1.2 * h2( id + 61.0 ), x_ = 0.3 + 0.9 * h2( id + 63.0 ); v_ *= p.x > x_ && p.x < x_ + w_ && p.y < 0.9 + 1.3 * step( 0.5, h2( id + 67.0 ) ) ? 0.34 : p.y > 1.45 && p.y < 2.05 && abs( p.x - x_ - w_ * 0.5 ) < 0.35 ? 0.6 : 1.0; }
+        else v_ *= 0.8;
+        float hang = drawn * ( 0.70 + 0.16 * sin( q.x * 95.0 ) ); v_ = mix( v_, hang, step( 0.001, drawn ) * 0.9 );
+        vec2 bar_ = smoothstep( vec2( 0.012 ) + px * 0.5, vec2( 0.018 ) + px * 1.5, abs( vec2( q.x - 0.5, q.y - 0.70 ) ) ); v_ *= mix( 0.12, 1.0, min( bar_.x, bar_.y ) ); room = mix( room, v_, peek_ );
+      }
+      pane *= mix( room, 0.8, blur );
       vec3 warm = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) );
       if ( kind < 0.5 || kind > 7.5 ) glow = warm * on * pane * mix( glass, 0.45 * smoothstep( 0.42, 0.12, ar ), blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
       if ( kind == 8.0 ) glow += famous( w, n, side ) * smoothstep( 0.15, 0.55, uDusk );
