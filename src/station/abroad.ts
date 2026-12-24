@@ -336,7 +336,7 @@ export class Abroad {
     // and a street full of people going somewhere. They are left out of the wet ground's mirror
     if (!this.calm) {
       const { Strollers } = await import('./city/strollers'), small = matchMedia('(hover: none) and (pointer: coarse)').matches
-      m.others = new Strollers(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190])
+      m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190], () => this.e.rest())
       m.root.add(m.others.root); this.e.floor.push(m.others.root); people.mats.push(...m.others.mats)
     }
     return this.open('city', m.root, { ground: m.ground, start: m.start, room: room(m.start.x, 6.2, m.start.z), people })

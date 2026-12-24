@@ -57,19 +57,26 @@ export class Strollers {
   /** nobody walks through a flood */
   away = false
 
-  constructor(crowd: Crowd, town: Town, count: number, box: [number, number, number, number]) {
+  /** a little at a time, so that the picture goes on moving meanwhile */
+  static async make(crowd: Crowd, town: Town, count: number, box: [number, number, number, number], rest: () => Promise<unknown>) {
+    const s = new Strollers(town, count)
+    for (let i = 0; i < 8; i++) { s.kinds.push(s.kind(crowd.people[i].twin(0), Math.ceil(count / 8))); await rest() }
+    await s.net(box, rest); s.fill(count)
+    return s
+  }
+  private constructor(town: Town, count: number) {
     this.town = town
-    for (let i = 0; i < 8; i++) this.kinds.push(this.kind(crowd.people[i].twin(0), Math.ceil(count / 8)))
-    this.net(box)
+    this.shadow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+      vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 p; void main() { gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.62 * exp( -dot( p, p ) / 0.055 ) * smoothstep( 0.55, 0.35, length( p ) ) ); }' }), Math.max(1, count))
+    this.shadow.frustumCulled = false; this.shadow.renderOrder = 2; this.root.add(this.shadow)
+  }
+  private fill(count: number) {
     const room = this.ways.map((w, i) => (w.length ? i : -1)).filter((i) => i >= 0)
     for (let i = 0; i < count && room.length; i++) {
       const from = room[Math.floor(this.r() * room.length)], to = this.ways[from][Math.floor(this.r() * this.ways[from].length)], k = this.r(), a = this.nodes[from], b = this.nodes[to]
       this.all.push({ kind: i % 8, x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, y: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), pace: 1.12 + this.r() * 0.36, phase: this.r(), dye: Math.floor(this.r() * DYES.length), to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: 0.95 + this.r() * 0.09 })
     }
-    for (const s of this.all) s.y = town.level(s.x, s.z)
-    this.shadow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
-      vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 p; void main() { gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.62 * exp( -dot( p, p ) / 0.055 ) * smoothstep( 0.55, 0.35, length( p ) ) ); }' }), Math.max(1, count))
-    this.shadow.frustumCulled = false; this.shadow.renderOrder = 2; this.root.add(this.shadow)
+    for (const s of this.all) s.y = this.town.level(s.x, s.z)
   }
   private r() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647 }
 
@@ -96,20 +103,21 @@ export class Strollers {
   }
 
   /** Corners a few metres apart on open pavement, joined wherever the way between two is clear. */
-  private net([x0, x1, z0, z1]: [number, number, number, number]) {
+  private async net([x0, x1, z0, z1]: [number, number, number, number], rest: () => Promise<unknown>) {
+    let from = performance.now(); const pause = async () => { if (performance.now() - from > 7) { await rest(); from = performance.now() } }
     const { free, level } = this.town, S = 7, at = new Map<string, number>()
     const room = (x: number, z: number, by = 0.6) => { if (!free(x, z) || level(x, z) < 2.6) return false; for (let a = 0; a < 6.28; a += 0.785) if (!free(x + Math.cos(a) * by, z + Math.sin(a) * by)) return false; return true }
-    for (let i = 0; x0 + i * S < x1; i++) for (let j = 0; z0 + j * S < z1; j++) for (let k = 0; k < 12; k++) {
+    for (let i = 0; x0 + i * S < x1; i++) { await pause(); for (let j = 0; z0 + j * S < z1; j++) for (let k = 0; k < 12; k++) {
       const x = x0 + (i + this.r()) * S, z = z0 + (j + this.r()) * S
       if (room(x, z)) { at.set(`${i},${j}`, this.nodes.length); this.nodes.push([x, z]); break }
-    }
+    } }
     const clear = ([ax, az]: [number, number], [bx, bz]: [number, number]) => {
       const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 0.5); let was = level(ax, az)
       for (let q = 1; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, z = az + ((bz - az) * q) / n, y = level(x, z); if (Math.abs(y - was) > 0.3 || !room(x, z, 0.3)) return false; was = y }
       return true
     }
     this.ways = this.nodes.map(() => [])
-    for (const [key, a] of at) { const [i, j] = key.split(',').map(Number); for (const [u, v] of [[1, 0], [0, 1], [1, 1], [1, -1], [2, 0], [0, 2]]) { const b = at.get(`${i + u},${j + v}`); if (b !== undefined && clear(this.nodes[a], this.nodes[b])) { this.ways[a].push(b); this.ways[b].push(a) } } }
+    for (const [key, a] of at) { await pause(); const [i, j] = key.split(',').map(Number); for (const [u, v] of [[1, 0], [0, 1], [1, 1], [1, -1], [2, 0], [0, 2]]) { const b = at.get(`${i + u},${j + v}`); if (b !== undefined && clear(this.nodes[a], this.nodes[b])) { this.ways[a].push(b); this.ways[b].push(a) } } }
     // small islands of pavement are left empty: whoever stood there would only go to and fro
     const seen = new Uint8Array(this.nodes.length)
     for (let i = 0; i < seen.length; i++) { if (seen[i]) continue; const isle = [i]; seen[i] = 1; for (let q = 0; q < isle.length; q++) for (const b of this.ways[isle[q]]) if (!seen[b]) { seen[b] = 1; isle.push(b) } if (isle.length < 7) for (const q of isle) this.ways[q] = [] }
@@ -122,6 +130,7 @@ export class Strollers {
     for (let i = 0; i < 24; i++) {
       const n = this.pool[Math.floor(this.r() * this.pool.length)]; if (n === undefined) return
       const [x, z] = this.nodes[n], d = Math.hypot(x - eye.x, z - eye.z); if (d > 76 || d < 7 || (d > 45 && this.r() < 0.55)) continue
+      if (this.all.some((o) => Math.abs(o.x - x) < 2.2 && Math.abs(o.z - z) < 2.2)) continue
       const y = this.town.level(x, z); if (Math.abs(y - eye.y) > 30) continue
       ball.center.set(x, y + 0.9, z); const seen = fr.intersectsSphere(ball); if (seen && d < 38 && !this.fresh) continue
       w.from = n; w.to = this.ways[n][Math.floor(this.r() * this.ways[n].length)]; const [bx, bz] = this.nodes[w.to]

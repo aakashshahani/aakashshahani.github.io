@@ -187,6 +187,16 @@ export class City {
     for (let r = 1; r < 8; r++) for (let a = 0; a < 8; a++) if (!(this.at(x + Math.cos(a * 0.785) * r * 0.5, z + Math.sin(a * 0.785) * r * 0.5) & 0x8000)) return r * 0.5
     return 4
   }
+  /** lamp posts, the truck, the card table and the station's stairs: whoever is out walking goes round them */
+  private lots: Set<number> | null = null
+  strewn(x: number, z: number) {
+    if (!this.lots) {
+      const s = (this.lots = new Set<number>()), put = (a: number, b: number, r: number) => { for (let u = -r; u <= r; u += 0.4) for (let v = -r; v <= r; v += 0.4) if (u * u + v * v <= r * r) s.add(Math.floor((a + u) * 2) * 4096 + Math.floor((b + v) * 2)) }
+      for (const [a, , b] of this.posts) put(a, b, 0.4)
+      put(116, 68, 4); put(TABLE.x, TABLE.z, 2.2); for (let q = 0; q <= STAIRS.run; q++) put(STAIRS.x, STAIRS.z - q, STAIRS.half + 0.8)
+    }
+    return this.lots.has(Math.floor(x * 2) * 4096 + Math.floor(z * 2))
+  }
   /** how far out he can go here before the railing by the water */
   rail(x: number) { for (let z = 195; z > 60; z -= 0.5) if (!(this.at(x, z) & 0x8000)) return z; return 60 }
   /** the free spot closest to this one */
