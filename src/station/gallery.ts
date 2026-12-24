@@ -25,7 +25,9 @@ async function shoot(renderer: THREE.WebGLRenderer, crowd: Crowd) {
   const sun = new THREE.DirectionalLight('#fff6e6', 2.6), other = new THREE.DirectionalLight('#dfe8ff', 1.5)
   sun.position.set(3, 4, 5); other.position.set(-5, 3, 4)
   scene.add(sun, other, new THREE.HemisphereLight('#ffe9cc', '#4a4e58', 1.5))
-  const mats: THREE.Material[] = [], bones: THREE.Skeleton[] = []
+  const mats: THREE.Material[] = [], bones: THREE.Skeleton[] = [], ready: Promise<unknown>[] = [], rows: THREE.Object3D[][] = ROWS.map(() => [])
+  // drawn with smooth edges, then copied to a picture a quarter of the size in memory: square roots, so that dark clothes keep their folds
+  const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 })
   for (let r = 0; r < ROWS.length; r++) for (let c = 0; c < COLS; c++) {
     const who = crowd.people[c].twin(r + 1), q = ROWS[r]
     who.move.pos.set((c + 0.5) * WIDE, 0, 0)
@@ -38,17 +40,22 @@ async function shoot(renderer: THREE.WebGLRenderer, crowd: Crowd) {
     scene.add(who.root)
     mats.push(...who.mats)
     who.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) bones.push(o.skeleton) })
-    if (c % 2) await breath()
+    // one at a time, or the picture on screen would stop; and with the target in place, because the shaders depend on it
+    const now = renderer.getRenderTarget(); renderer.setRenderTarget(rt); ready.push(renderer.compileAsync(who.root, eye, scene)); renderer.setRenderTarget(now)
+    rows[r].push(who.root)
+    await breath()
   }
-  // drawn with smooth edges, then copied to a picture a quarter of the size in memory: square roots, so that dark clothes keep their folds
-  const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 }), out = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 })
+  await Promise.all(ready)
+  const out = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 })
   const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { map: { value: rt.texture } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'uniform sampler2D map; varying vec2 u; void main() { vec4 a = texture2D( map, u ); gl_FragColor = vec4( sqrt( clamp( a.rgb * 0.5, 0.0, 1.0 ) ), a.a ); }' }))
   copy.frustumCulled = false
-  await renderer.compileAsync(scene, eye)
-  const was = renderer.getRenderTarget(), auto = renderer.autoClear, back = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha()
-  renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.setRenderTarget(rt); renderer.render(scene, eye)
-  renderer.setRenderTarget(out); renderer.render(copy, eye)
-  renderer.setRenderTarget(was); renderer.autoClear = auto; renderer.setClearColor(back, a)
+  const draw = (what: THREE.Object3D, to: THREE.WebGLRenderTarget, clean: boolean) => {
+    const was = renderer.getRenderTarget(), auto = renderer.autoClear, back = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha()
+    renderer.setClearColor(0, 0); renderer.autoClear = clean; renderer.setRenderTarget(to); renderer.render(what, eye)
+    renderer.setRenderTarget(was); renderer.autoClear = auto; renderer.setClearColor(back, a)
+  }
+  for (let r = 0; r < ROWS.length; r++) { rows.forEach((l, i) => l.forEach((o) => { o.visible = i === r })); draw(scene, rt, r === 0); await breath() }
+  draw(copy, out, true)
   rt.dispose(); copy.geometry.dispose(); copy.material.dispose()
   for (const m of mats) m.dispose()
   for (const b of new Set(bones)) b.dispose()
@@ -67,7 +74,7 @@ export async function riders(renderer: THREE.WebGLRenderer, crowd: Crowd, n: num
     vertexShader: `attribute vec2 who; varying vec2 q; varying float k;
       void main() {
         vec3 o = instanceMatrix[ 3 ].xyz, x = instanceMatrix[ 0 ].xyz; float size = length( x ); vec2 f = normalize( x.xz + 1e-6 ), d = normalize( cameraPosition.xz - o.xz );
-        float to = dot( f, d ), side = f.x * d.y - f.y * d.x, flip = 1.0, row = to > 0.62 ? ( who.y < 0.5 ? 0.0 : 3.0 ) : to < -0.62 ? 6.0 : 5.0; if ( row == 5.0 && side < 0.0 ) flip = -1.0;
+        float to = dot( f, d ), side = f.x * d.y - f.y * d.x, flip = 1.0, row = to > 0.75 ? ( who.y < 0.5 ? 0.0 : 3.0 ) : to < -0.75 ? 6.0 : 5.0; if ( row == 5.0 && side < 0.0 ) flip = -1.0;
         vec3 w = o + size * ( vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} + vec3( 0.0, position.y * ${TALL} - 0.47, 0.0 ) );
         q = vec2( who.x + 0.5 + position.x * 0.97 * flip, row + position.y * 0.985 ) / vec2( ${COLS}.0, ${ROWS.length}.0 ); k = 0.26 + 0.12 * who.y;
         gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
