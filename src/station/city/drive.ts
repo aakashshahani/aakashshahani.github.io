@@ -34,10 +34,14 @@ export class Drive {
   /** how long he has been asking it to go */
   asked = 0
   get speed() { return this.vx * Math.cos(this.a) - this.vz * Math.sin(this.a) }
-  private fits(x: number, z: number, a: number) {
-    const c = Math.cos(a), s = Math.sin(a)
-    return RIM.every(([f, r]) => this.town.road(x + c * f + s * r, z - s * f + c * r))
+  /** how much of the car's outline would be in something */
+  private caught(x: number, z: number, a: number) {
+    const c = Math.cos(a), s = Math.sin(a); let n = 0
+    for (const [f, r] of RIM) if (!this.town.road(x + c * f + s * r, z - s * f + c * r)) n++
+    return n
   }
+  /** is there room? A car that is caught on something already may go any way that does not catch it more, or it would never get free */
+  private fits(x: number, z: number, a: number) { const n = this.caught(x, z, a); return !n || n <= this.caught(this.x, this.z, this.a) }
   /** how open the road is around a spot */
   private room(x: number, z: number) { let n = 0; for (const r of [2.4, 3.2, 4]) for (let k = 0; k < 12; k++) if (this.town.road(x + Math.cos(k * 0.524) * r, z + Math.sin(k * 0.524) * r)) n++; return n }
   /** for how long it has been told to go and could not, and the way out */
