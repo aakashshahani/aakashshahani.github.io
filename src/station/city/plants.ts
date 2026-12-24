@@ -126,16 +126,26 @@ const VERT = `attribute vec2 shade; attribute vec4 where; attribute vec4 made; u
     u = uv; s = shade; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
   }`
 const FRAG = `uniform sampler2D map; uniform float uPalm; varying vec3 w, n; varying vec2 u, s; varying float dice; ${NOISE} ${DAYLIGHT}
+  float furrow( vec2 q ) { vec2 b = uPalm > 0.5 ? vec2( q.x * 9.0, q.y * 7.0 ) : vec2( q.x * 17.0 + 1.6 * ns( vec2( q.x * 5.0, q.y * 1.1 ) ), q.y * 1.7 ); float r1 = abs( ns( b ) - 0.5 ) * 2.0, r2 = abs( ns( b * vec2( 2.3, 2.9 ) + 7.0 ) - 0.5 ) * 2.0; return smoothstep( 0.02, 0.55, r1 ) * 0.65 + smoothstep( 0.0, 0.5, r2 ) * 0.35; }
   void main() {
     vec3 a, N = normalize( n ); float leaf = abs( s.y - 1.0 ) < 0.5 ? 0.0 : 1.0;
-    if ( leaf < 0.5 ) { a = mix( vec3( 0.13, 0.105, 0.08 ), vec3( 0.20, 0.18, 0.15 ), uPalm ) * ( 0.6 + 0.8 * ( 0.45 * ns( vec2( u.x * 26.0, w.y * ( uPalm > 0.5 ? 16.0 : 5.0 ) ) ) + 0.35 * ns( vec2( u.x * 70.0, w.y * 30.0 ) ) + 0.2 * ns( vec2( u.x * 160.0, w.y * 90.0 ) ) ) ); if ( uPalm > 0.5 && u.y > 0.86 ) a = vec3( 0.10, 0.16, 0.06 ); }
+    if ( leaf < 0.5 ) {
+      // bark: plates between long furrows that wander, and pale lichen; a palm has rings instead
+      float near = smoothstep( 34.0, 8.0, distance( w, cameraPosition ) ); vec2 at = vec2( u.x, w.y );
+      float grain = ns( vec2( u.x * 190.0, w.y * 70.0 ) ) * 0.6 + ns( vec2( u.x * 420.0, w.y * 190.0 ) ) * 0.4, high = furrow( at );
+      a = mix( vec3( 0.150, 0.128, 0.105 ), vec3( 0.20, 0.18, 0.15 ), uPalm ) * mix( 0.85, mix( 0.34, 1.12, high ) * ( 0.80 + 0.4 * grain ), near );
+      a = mix( a, vec3( 0.20, 0.215, 0.17 ) * ( 0.7 + 0.5 * grain ), ( 1.0 - uPalm ) * smoothstep( 0.60, 0.78, ns( vec2( u.x * 6.0 + 3.0, w.y * 1.3 ) ) * 0.7 + 0.3 * grain ) * 0.55 );
+      vec3 round_ = normalize( vec3( N.z, 0.0, -N.x ) + 1e-5 ); N = normalize( N - near * 0.9 * ( round_ * ( furrow( at + vec2( 0.006, 0.0 ) ) - high ) + vec3( 0.0, 0.5, 0.0 ) * ( furrow( at + vec2( 0.0, 0.03 ) ) - high ) ) );
+      if ( uPalm > 0.5 && u.y > 0.86 ) a = vec3( 0.10, 0.16, 0.06 );
+    }
     else {
       vec4 q = texture2D( map, u ); vec2 d = fwidth( u ) * 512.0; float lod = max( 0.0, log2( max( d.x, d.y ) ) ), k = q.a * ( 1.0 + lod * 0.22 ); k = clamp( ( k - 0.42 ) / max( fwidth( k ), 0.08 ) + 0.5, 0.0, 1.0 ); if ( k < 0.06 ) discard;
-      a = q.rgb * mix( vec3( 0.46, 0.50, 0.50 ), vec3( 0.72, 0.64, 0.56 ), dice ); gl_FragColor.a = k;
+      float tuft = ns( w.xz * 0.9 + w.y * 0.7 ), one_ = h2( floor( u * 9.0 ) + dice * 7.0 ); a = mix( vec3( dot( q.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), q.rgb, 0.80 ) * mix( vec3( 0.34, 0.46, 0.42 ), vec3( 0.62, 0.60, 0.46 ), clamp( dice * 0.55 + tuft * 0.45, 0.0, 1.0 ) ) * ( 0.82 + 0.36 * one_ ); gl_FragColor.a = k;
     }
     float o = open( w, vec3( 0.0, 1.0, 0.0 ) ), sun = sunny( w + vec3( 0.0, 0.5, 0.0 ), N ); vec3 E = normalize( cameraPosition - w );
-    vec3 l = sunlight() * sun * ( max( dot( N, uSun ) * 0.75 + 0.25, 0.0 ) * 0.8 ) * mix( 1.0, s.x, leaf ); l += heaven( normalize( N + vec3( 0.0, 0.6, 0.0 ) ) ) * mix( 0.35, 1.0, s.x ) * o * ( 0.6 + 0.4 * N.y ) * 1.1; l += lamps( w, vec3( 0.0 ) ) * ( 0.75 - 0.35 * N.y );
+    vec3 l = sunlight() * sun * ( max( dot( N, uSun ) * 0.75 + 0.25, 0.0 ) * 0.8 ) * mix( 1.0, s.x, leaf ); l += heaven( normalize( N + vec3( 0.0, 0.6, 0.0 ) ) ) * mix( 0.35, 1.0, s.x ) * o * ( 0.6 + 0.4 * N.y ) * 1.1; vec3 near_ = lamps( w, vec3( 0.0 ) ); l += near_ * ( 0.75 - 0.35 * N.y ) * mix( 1.0, 0.35 + 0.65 * s.x, leaf );
     vec3 c = a * l; c += leaf * a * vec3( 1.0, 1.0, 0.35 ) * sunlight() * sun * pow( max( dot( -E, uSun ), 0.0 ), 3.0 ) * 0.55 * s.x; // sun through the leaves
+    { vec3 r = reflect( -E, N ); c += leaf * s.x * ( 0.03 + 0.25 * pow( 1.0 - max( dot( N, E ), 0.0 ), 4.0 ) ) * ( 1.0 + uRain ) * ( heaven( vec3( r.x, abs( r.y ), r.z ) ) * o * smoothstep( 0.0, 0.5, r.y ) * smoothstep( -0.3, 0.2, E.y ) + near_ * 0.25 ); if ( leaf < 0.5 ) c *= 1.0 - 0.35 * uRain; } // leaves are waxy, wet bark is dark
     float k = leaf > 0.5 ? gl_FragColor.a : 1.0; gl_FragColor = vec4( air( c, w ), k );
   }`
 
