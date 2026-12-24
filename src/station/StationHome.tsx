@@ -10,7 +10,7 @@ import type { Abroad, Far } from './abroad'
 import { COLOURS, RUNNERS } from './runners'
 import { after, bound, byId, LINES, SHOPS, START, STATIONS, WORLDS, type Station } from './data'
 import { Hall, Platform } from './dress'
-import { Engine, open as outdoors, POSES } from './engine'
+import { Engine, open as outdoors, POSES, type Pose } from './engine'
 import { Harbour } from './harbour'
 import { christmas } from './neon'
 import { FIR } from './street'
@@ -568,6 +568,7 @@ export default function StationHome() {
   // ---- sit back and watch
   const touring = useRef(false)
   const [line, setLine] = useState<Shot['say'] | null>(null)
+  const [credit, setCredit] = useState(false)
   const tour = useCallback(async () => {
     const w = world.current
     if (!w || stageNow.current !== 'harbour') return
@@ -577,6 +578,7 @@ export default function StationHome() {
     // the places further on go up while the first ones are showing
     void inside.current?.then(async () => { for (const r of far) { if (!touring.current) return; await w.far.raise(r).catch(() => {}) } })
     let was = 'harbour', here = 'harbour'
+    const stop = () => { const c = w.far.city; if (!c) return; if (c.taxi.driven) w.far.unboard(); man.keys.clear(); man.carried = null; c.calm(); c.table.playing = false }
     for (const s of TOUR) {
       if (!touring.current) break
       let k = 0, there = true
@@ -601,20 +603,30 @@ export default function StationHome() {
         if (s.room === 'races') w.far.races.late(4.4)
         if (s.room === 'ferry' && !w.far.sailing) w.far.sail(0.4)
         if (s.room === 'peak') { w.far.peak.show(); for (let i = 0; i < 45; i++) w.far.peak.step(0.08, man.pos) } // some are up already
+        const c = s.room === 'city' ? w.far.city : null; let see: (() => Pose) | null = null
+        if (c) {
+          stop(); c.dusk(s.dusk ?? c.hour); c.still = false
+          if (s.act === 'taxi') { Object.assign(c.taxi, { x: -152, z: 21.2, a: Math.PI, vx: -5, vz: 0, steer: 0 }); w.far.board(); man.keys.add('w'); see = man.carried }
+          else if (s.act === 'flood') { c.tide = 4.2; see = () => c.overlook(5 + k * 13, 0, 0) }
+          else if (s.act === 'table') { await c.table.open(); c.table.deal(2); c.table.playing = true; for (let i = 0; i < 110; i++) c.table.step(0.05); see = () => c.table.shot(0.5 - k * 0.7, 0.06) }
+          else if (s.act === 'truck') see = () => c.truck.shot(k * 9, 0.4, 0)
+          if (s.act) man.root.visible = false
+        }
         here = s.room
         e.look.set(0, 0); e.lean.set(0, 0)
-        e.pose(() => view(k))
+        e.pose(see ?? (() => view(k)))
       }
       const put = async () => { try { await set() } catch (err) { console.error(err); there = false } } // a place that would not load is left out
       setLine(null)
-      if (s.room === was && s.room !== 'platform') await put(); else await cut(put)
+      if (s.room === was && s.room !== 'platform' && s.room !== 'city') await put(); else await cut(put)
       if (!there) continue
       was = s.room
+      setCredit(s.room === 'city' || s.room === 'peak')
       if (!touring.current) break
       const st = s.stop && byId(s.stop)
       setLine(s.say ?? (st ? [st.project, st.what] : null))
       if (s.room === 'ferry') sound.harbour(true)
-      if (s.room === 'night') sound.street(true)
+      if (s.room === 'night' || s.room === 'city') sound.street(true)
       if (s.room === 'market' || s.room === 'cafe') sound.bazaar(true)
       if (s.room === 'platform') sound.doorChime()
       if (s.walk) void man.walk(s.walk, s.pace)
@@ -627,6 +639,7 @@ export default function StationHome() {
     }
     const whole = touring.current
     touring.current = man.filmed = false
+    stop(); man.root.visible = true
     setLine(null)
     if (w.extras) w.extras.watched = false
     if (here === 'platform') { void toMap(); return }
@@ -1538,7 +1551,7 @@ export default function StationHome() {
       {stage === 'city' && close === 'table' && <Table m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
-      {(stage === 'city' || stage === 'peak') && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
+      {(stage === 'city' || stage === 'peak' || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}
