@@ -303,6 +303,7 @@ export class City {
   /** done when the island stands across the water */
   across: Promise<void> = Promise.resolve()
   async build() {
+    const sample = new THREE.Group(); sample.add(this.round.clone(), this.sun.clone(), this.lamp.clone(), this.blocks.sample()); this.e.ahead('city', sample)
     await this.maps()
     const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
     dome.frustumCulled = false; dome.renderOrder = -1

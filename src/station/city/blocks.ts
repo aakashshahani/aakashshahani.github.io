@@ -152,6 +152,13 @@ export class Blocks {
     for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], busy: false, shown: -1 }) }
     await MeshoptDecoder.ready
   }
+  private paint(map: THREE.Texture | null) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
+  /** Something small painted like the walls. Their shader takes the graphics card seconds to get ready, and it can start before a single picture is here. */
+  sample() {
+    const all = new Uint16Array(18), g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(all, 6)
+    g.setAttribute('wall', new THREE.BufferAttribute(new Float32Array(3), 1)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true))
+    return new THREE.Mesh(g, this.paint(null))
+  }
   private async fetchLook(e: Entry, far: number): Promise<Look> {
     const id = e.id, res = await fetch(`${this.from}/${id}${far ? 's' : ''}.hk`), b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true)
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { parts: Part[] }, meshes: THREE.Mesh[] = [], maps: THREE.Texture[] = []
@@ -163,7 +170,7 @@ export class Blocks {
       if (!this.aloft && !this.single && e.hi[1] > 119) for (let k = 0; k < all.length; k += 6) { const y = all[k + 1] * SY - OY, to = y > 119 ? levelled(e.o[0] + all[k] * e.s, y, e.o[1] + all[k + 2] * e.s) : y; if (to !== y) all[k + 1] = Math.round((to + OY) / SY) }
       if (!far && !this.aloft && !this.single) g.setAttribute('wall', new THREE.BufferAttribute(this.walls.read(all, 6, new Uint32Array(i.buffer), e.s, SY, e.o[0], e.o[1]), 1))
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }))
+      const m = new THREE.Mesh(g, this.paint(map))
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
       meshes.push(m); maps.push(map)
     }))

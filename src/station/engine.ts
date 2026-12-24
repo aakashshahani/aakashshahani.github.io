@@ -291,6 +291,17 @@ export class Engine {
     await this.pour()
     await this.prime(which, root, guest, unseen)
   }
+  private early: THREE.Object3D[] = [] // kept: a shader nobody holds is thrown away
+  /** Start on the shaders of a room that is not built yet, from a sample of it with the same lights. */
+  ahead(which: Place, sample: THREE.Object3D) {
+    const was = this.room_, rt = this.renderer.getRenderTarget()
+    this.early.push(sample)
+    this.show(which)
+    this.renderer.setRenderTarget(this.film)
+    void this.renderer.compileAsync(sample, this.camera, this.scene)
+    this.renderer.setRenderTarget(rt)
+    this.show(was)
+  }
   /** Hand the large light pictures to the graphics card, a strip each frame. */
   /** Wait until the graphics card has done everything asked of it so far. It works through first-time jobs
    * on its own time: hand it several at once and the picture freezes until they are all done. */
