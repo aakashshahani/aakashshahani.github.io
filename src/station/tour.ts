@@ -23,9 +23,9 @@ export interface Shot {
 const shot = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, fov = 46): Pose => ({ p: [px, py, pz], t: [tx, ty, tz], fov })
 
 export const TOUR: Shot[] = [
-  { room: 'harbour', secs: 7.5, him: [0, -1.55, Math.PI - 0.62], say: ['Aakash Shahani', 'Software and ML engineer'], path: [shot(-3.4, 1.0, 1.7, 26, 9, -60, 50), shot(-2.0, 1.9, 2.0, 26, 11, -60, 48), shot(0.2, 2.5, 2.7, 26, 9, -60, 46)] },
+  { room: 'harbour', secs: 7.5, him: [0, -1.55, Math.PI - 0.62], say: ['Aakash Shahani', 'Software and ML engineer'], path: [shot(-3.4, 1.0, 1.7, 26, 9, -60, 50), shot(-2.0, 1.9, 2.0, 26, 11, -60, 48), shot(-1.1, 2.3, 2.5, 26, 9.5, -60, 46)] },
   { room: 'hall', secs: 4.8, him: [0.35, 9.2, Math.PI], walk: [[0, 4.6]], pace: 1.35, path: [shot(-2.6, 2.7, 13.2, 0.4, 1.7, -4, 50), shot(-1.0, 2.1, 10.4, 0.2, 1.7, -8, 48)] },
-  { room: 'platform', stop: 'tickforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(1.9, 2.15, 1.75, 0.35, 1.75, 5.1, 58), shot(0.7, 2.1, 1.75, 0.05, 1.75, 5.1, 56)] },
+  { room: 'platform', stop: 'tickforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(0.9, 2.15, 2.05, 0.2, 1.75, 5.1, 60), shot(0.2, 2.1, 1.8, 0.02, 1.75, 5.1, 56)] },
   { room: 'platform', stop: 'highwater', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(-0.9, 2.1, 1.75, -0.05, 1.75, 5.1, 56), shot(0.3, 2.1, 1.75, 0.05, 1.75, 5.1, 56)] },
   { room: 'platform', stop: 'splatforge', secs: 3.4, him: [-6, 2.7, 0.7], path: [shot(0.5, 2.1, 1.7, 0, 1.75, 5.1, 58), shot(0.1, 2.05, 2.1, 0, 1.75, 5.1, 56)] },
   { room: 'night', secs: 5, him: [-9, 8.3, Math.PI / 2], walk: [[4, 8.4]], pace: 1.4, path: [shot(-27, 5.6, 1.6, 0, 3.2, 5.4, 46), shot(-17, 3.0, 4.2, 6, 2.6, 6.2, 48)] },
