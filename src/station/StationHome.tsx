@@ -293,6 +293,7 @@ export default function StationHome() {
       e.show('hall')
       e.hall.add(man.root)
       e.wear(man.mats, e.hallRoom)
+      man.carry('')
       man.put(0, 13.2, Math.PI, HALL)
       e.pose(() => man.shot())
     })
@@ -318,6 +319,7 @@ export default function StationHome() {
         e.show('hall')
         e.hall.add(man.root)
         e.wear(man.mats, e.hallRoom)
+        man.carry('')
         man.put(1.75, -6.4, Math.PI, HALL)
         e.pose(POSES.map)
       })
@@ -374,6 +376,7 @@ export default function StationHome() {
       e.show('hall')
       e.hall.add(man.root)
       e.wear(man.mats, e.hallRoom)
+      man.carry('') // no eating or drinking past the gates
       man.put(-4.3, -9.6, 0, HALL)
       e.pose(() => man.shot())
     })
@@ -434,7 +437,7 @@ export default function StationHome() {
         e.wear(man.mats, spot.room)
         far.alight()
         const at = (where === 'night' && (door() || (from === 'market' && { x: 24, z: 8.4, heading: -Math.PI / 2 }))) || (where === 'market' && from === 'court' && { x: 7.4, z: 1.3, heading: -Math.PI / 2 }) || spot.start
-        man.carry('')
+        if (!(['market', 'cafe'].includes(from) && ['night', 'market', 'cafe'].includes(where))) man.carry('') // what he bought goes with him along the street
         man.put(at.x, at.z, at.heading, spot.ground)
         if (where === 'ferry') far.sail(calm.current ? 0.8 : 0)
         e.look.set(0, 0)
