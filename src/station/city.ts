@@ -268,6 +268,8 @@ export class City {
     const mw = MASK.w * 4, md = MASK.d * 4, n = mw * md, px = new Uint8Array(n * 4)
     for (let c = 0; c < 3; c++) for (let j = 0; j < md; j++) for (let i = 0, v = 0; i < mw; i++) { const q = j * mw + i; v = (v + k[c * n + q]) & 255; px[q * 4 + c] = v }
     this.lanes = new Uint8Array(n); for (let i = 0; i < n; i++) this.lanes[i] = px[i * 4]
+    // on the pavement nobody goes right up to where the detail ends; the taxi keeps the whole road
+    for (let z = -101; z < -93; z += 0.5) for (let x = -330; x < 370; x += 0.5) if (!this.paved(x + 0.25, z + 0.25)) this.walk[Math.floor((z - FIELD.z) * 2) * N + Math.floor((x - FIELD.x) * 2)] |= 0x8000
     const mask = new THREE.DataTexture(px, mw, md)
     for (const x of [tall, lamp, mask]) { x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true }
     sky.uTall.value = tall; sky.uLamp.value = lamp
@@ -310,6 +312,18 @@ export class City {
   }
   /** done when the island stands across the water */
   across: Promise<void> = Promise.resolve()
+  /** Where the street in full detail meets the city further on there is a gap of some metres: asphalt, from the height of the one to that of the other. */
+  private seam() {
+    const pos: number[] = [], idx: number[] = [], low = (x: number, z: number) => { let y = 99; for (let a = -4; a <= 4; a += 2) for (let b = -3; b <= 1; b += 2) y = Math.min(y, this.tall(x + a, z + b)); return y }
+    for (let x = -330, i = 0; x <= 440; x += 4, i++) {
+      const y = this.level(x, -97.5), far = low(x, -108), to = Math.abs(far - y) < 2.5 ? far : y
+      pos.push(x, y - 0.06, -97, x, y - 0.03, -100.5, x, to - 0.04, -106, x, to - 0.12, -114)
+      if (i) for (let k = 0; k < 3; k++) { const a = i * 4 + k, b = a - 4; idx.push(b, a, b + 1, b + 1, a, a + 1) }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx)
+    return new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky }, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; void main() { w = position; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w; ${NOISE} ${DAYLIGHT}
+      void main() { float g = grit( mod( w.xz, 16.0 ) * 55.0 ); gl_FragColor = vec4( air( vec3( 0.115, 0.108, 0.10 ) * ( 0.85 + 0.3 * g ) * light( w, vec3( 0.0, 1.0, 0.0 ) ), w ), 1.0 ); }` }))
+  }
   async build() {
     ahead(this.e)
     await this.maps()
@@ -332,6 +346,7 @@ export class City {
     this.table = new CardTable(this.level(TABLE.x, TABLE.z)); this.root.add(this.table.root)
     for (let a = -1.7; a <= 1.7; a += 0.25) for (let b = -1.7; b <= 1.7; b += 0.25) if (a * a + b * b < 2.9) this.walk[Math.floor((TABLE.z + b - FIELD.z) * 2) * N + Math.floor((TABLE.x + a - FIELD.x) * 2)] |= 0x8000
     this.root.add(this.isle.root, this.west.root, this.north.root, this.cars.root, this.boats.root)
+    this.root.add(this.seam())
     this.e.ahead('city', this.root) // the shaders of all this, while the pictures of the buildings come in
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
