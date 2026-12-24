@@ -1,0 +1,103 @@
+import * as THREE from 'three'
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { DAYLIGHT, NOISE, sky } from './light'
+
+/** The streets themselves: real buildings, bridges, trees and ground, from the Lands Department's open 3D map of
+ * Hong Kong, repacked in blocks of 125 metres (see station/city). A block near the camera is drawn in full; one
+ * further off has a quarter of the shapes and smaller pictures. */
+
+interface Part { q: number; nv: number; ni: number; v: [number, number]; i: [number, number] }
+interface Entry { id: string; o: [number, number]; s: number; p: number; lo: number[]; hi: number[] }
+interface Look { meshes: THREE.Mesh[]; maps: THREE.Texture[] }
+const SY = 560 / 65535, OY = 40
+
+const VERT = `attribute float what; varying vec3 w; varying vec2 u; flat varying float kind; flat varying float dice;
+  void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; u = uv; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+const FRAG = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying float kind; flat varying float dice; ${NOISE} ${DAYLIGHT}
+  void main() {
+    vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( w ), dFdy( w ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
+    vec3 a = texture2D( map, u ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), dist = distance( w, cameraPosition );
+    if ( kind == 4.0 ) n = normalize( n + vec3( 0.0, 0.7, 0.0 ) );
+    a = mix( vec3( lum ), a, 1.12 ); // the photographs were taken through haze
+    vec3 c = a * light( w, n ), glow = vec3( 0.0 );
+    if ( ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 ) {
+      // windows: whatever is dark in the photograph is glass. It mirrors the sky, and after sunset some of it is lit from inside
+      vec3 around = textureLod( map, u, 5.0 ).rgb; float ar = dot( around, vec3( 0.3, 0.59, 0.11 ) ), glass = max( smoothstep( 0.03, 0.12, ar - lum ), smoothstep( 0.10, 0.04, ar ) ) * smoothstep( 0.24, 0.10, lum ); vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 );
+      float away = tall( w.xz + r.xz * 30.0, 4.0 ), clear = smoothstep( away + 6.0, away - 14.0, w.y + r.y * 30.0 ); clear = 1.0 - clear;
+      c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * ( glass * ( 0.16 + f ) + 0.02 ) * clear; c += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear;
+      vec2 side = normalize( vec2( -n.z, n.x ) ); vec2 g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ); float k = h2( id + dice * 1.7 ), whole = h2( vec2( id.y, dice ) );
+      float on = step( k, 0.30 + 0.25 * step( 0.86, whole ) ) * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ); vec2 px = fwidth( g ); float blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) );
+      float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); on = mix( on, 0.34 * smoothstep( 0.2, 0.7, uDusk ), blur );
+      vec3 warm = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) );
+      if ( kind < 0.5 || kind > 7.5 ) glow = warm * on * pane * mix( glass, 0.45 * smoothstep( 0.42, 0.12, ar ), blur * 0.8 ) * 1.25;
+    }
+    // the clock tower stands in floodlight, brightest at the foot
+    if ( kind == 6.0 ) glow += a * vec3( 1.0, 0.70, 0.40 ) * smoothstep( 0.1, 0.6, uDusk ) * ( 0.35 + 1.5 * exp( -max( w.y - 5.0, 0.0 ) * 0.05 ) ) * ( 0.7 + 0.3 * abs( n.x ) );
+    if ( kind == 7.0 ) glow += a * vec3( 0.95, 0.62, 0.42 ) * smoothstep( 0.1, 0.6, uDusk ) * 0.42 * exp( -max( w.y - 6.0, 0.0 ) * 0.055 ) * ( 1.0 - abs( n.y ) );
+    gl_FragColor = vec4( air( c + glow, w ), 1.0 );
+  }`
+
+export class Blocks {
+  root = new THREE.Group()
+  near = 190
+  private list: { e: Entry; at: THREE.Vector3; box: THREE.Box3; have: (Look | null)[]; busy: boolean; shown: number }[] = []
+  private ktx: KTX2Loader
+  private static ktx: KTX2Loader | null = null
+  /** the far city has one look only, always drawn */
+  private single: boolean
+  private from: string
+  private going = 0
+  private shared = { ...sky }
+  constructor(renderer: THREE.WebGLRenderer, from: string, single = false) {
+    this.from = from
+    this.single = single
+    this.ktx = Blocks.ktx ??= new KTX2Loader().setTranscoderPath('/station/basis/').setWorkerLimit(3).detectSupport(renderer)
+  }
+  async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; return t }
+  async open() {
+    const all: Entry[] = await (await fetch(`${this.from}/index.json`)).json()
+    for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], busy: false, shown: -1 }) }
+    await MeshoptDecoder.ready
+  }
+  private async fetchLook(e: Entry, far: number): Promise<Look> {
+    const id = e.id, res = await fetch(`${this.from}/${id}.hk`), b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true)
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { lod: Part[][] }, meshes: THREE.Mesh[] = [], maps: THREE.Texture[] = []
+    await Promise.all(head.lod[far].map(async (p) => {
+      const map = await this.picture(`${this.from}/${id}_${p.q}${far ? 's' : ''}.ktx2`, far ? 2 : 8)
+      const v = new Uint8Array(p.nv * 12), i = new Uint8Array(p.ni * 4)
+      MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
+      const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Uint16Array(v.buffer), 6)
+      g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, map: { value: map } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }))
+      m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
+      meshes.push(m); maps.push(map)
+    }))
+    return { meshes, maps }
+  }
+  /** Fetch every block's far look; resolves when all of them stand. */
+  async outline(done?: (k: number) => void) {
+    let k = 0; const queue = [...this.list], work = async () => { for (let q; (q = queue.shift());) { await this.get(q, this.single ? 0 : 1); done?.(++k / this.list.length) } }
+    await Promise.all([1, 2, 3, 4].map(work))
+  }
+  private async get(q: Blocks['list'][number], far: number) {
+    if (q.have[far]) return
+    try { const l = await this.fetchLook(q.e, far); q.have[far] = l; this.root.add(...l.meshes) } catch (err) { console.warn('a block of the city did not load', err) }
+  }
+  private frustum = new THREE.Frustum()
+  private m = new THREE.Matrix4()
+  /** What to draw from here, and what to fetch next. */
+  step(cam: THREE.PerspectiveCamera) {
+    this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+    let best = null as Blocks['list'][number] | null, gap = 1e9
+    for (const q of this.list) {
+      const d = q.box.distanceToPoint(cam.position), seen = this.frustum.intersectsBox(q.box), want = this.single || d < this.near ? 0 : 1, far = q.have[want] ? want : 1 - want
+      for (const f of [0, 1]) for (const m of q.have[f]?.meshes ?? []) m.visible = f === far && (seen || d < 60)
+      if (want === 0 && !q.have[0] && !q.busy) { const k = d + (seen ? 0 : 80); if (k < gap) { gap = k; best = q } }
+      if (this.single) continue
+      if (d > this.near * 1.7 && q.have[0] && q.have[1]) { const l = q.have[0]; q.have[0] = null; for (const m of l.meshes) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose() } for (const t of l.maps) t.dispose() }
+    }
+    if (best && this.going < 2) { const q = best; q.busy = true; this.going++; void this.get(q, 0).finally(() => { q.busy = false; this.going-- }) }
+  }
+  get waiting() { return this.going }
+}
