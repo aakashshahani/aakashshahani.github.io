@@ -12,8 +12,10 @@ import bpy
 import numpy as np
 from PIL import Image, ImageFilter
 
+import os
 SRC = Path(sys.argv[1])
-OUT = Path(__file__).parent.parent / "public" / "station" / "people"
+OUT = Path(os.environ.get('MANOUT') or Path(__file__).parent.parent / "public" / "station" / "people")
+LOCKS = int(os.environ.get('LOCKS', 1300))
 TMP = Path(__file__).parent / "out" / "people"
 OUT.mkdir(parents=True, exist_ok=True)
 TMP.mkdir(parents=True, exist_ok=True)
@@ -217,6 +219,170 @@ def curls(mesh, arm, prefix, count, length, wild):
     print("curls", count, "points", len(verts))
 
 
+def groom(prefix):
+    """The man's head: his own face, a little less red under warm lamps, and black hair with gel in it."""
+    a = np.asarray(picture(f"{prefix}_head_color").convert("RGB")).astype(np.float32) / 255
+    n = a.shape[0]
+    y, x = np.mgrid[0:n, 0:n] / n
+    lum = a.mean(2)
+    face = np.clip((blur(lum, n / 300) - 0.10) / 0.08, 0, 1) * (y < 0.75)
+    grey = a.mean(2, keepdims=True)
+    skin = (grey + (a - grey) * 0.74) * np.array([1.0, 0.985, 0.97])
+    out = a * (1 - face[..., None]) + skin * face[..., None]
+    hair = np.clip(blur(scalp(prefix), n / 250) * 1.25, 0, 1)[..., None]
+    out = out * (1 - hair) + (np.array([0.40, 0.37, 0.37]) * np.minimum(lum, 0.4)[..., None] * 0.62 + 0.012) * hair
+    out[(x > 0.44) & (x < 0.56) & (y > 0.80) & (y < 0.96)] = np.array([0.040, 0.035, 0.034]) # an unused corner, for the locks to take their colour from
+    return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
+
+
+def head_of(arm, mesh, avatar):
+    """Another avatar's head on this body: the collar covers the join. The bones of the face move to where his are."""
+    from mathutils import Matrix
+    import bmesh
+
+    stuff, other = bring(SRC / f"{avatar}.fbx")
+    face = next(o for o in stuff if o.type == "MESH")
+    for o, part, keep in ((mesh, "body", True), (face, "body", False)):
+        b = bmesh.new()
+        b.from_mesh(o.data)
+        there = {i for i, m in enumerate(o.data.materials) if part in m.name}
+        bmesh.ops.delete(b, geom=[f for f in b.faces if (f.material_index in there) != keep], context="FACES")
+        b.to_mesh(o.data)
+        b.free()
+    top = next(b.name for b in arm.data.bones if b.name.endswith("Head"))
+    at = lambda a, name: a.matrix_world @ a.data.bones[name].matrix_local
+    shift = Matrix.Translation(at(arm, top).translation - at(other, top).translation)
+    print("head moves", [round(v, 3) for v in shift.translation])
+    goal = {b.name: arm.matrix_world.inverted() @ shift @ at(other, b.name) for b in other.data.bones[top].children_recursive}
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    for b in arm.data.edit_bones:
+        if b.name in goal:
+            long = b.length
+            b.matrix = goal[b.name]
+            b.length = long
+    bpy.ops.object.mode_set(mode="OBJECT")
+    here = shift @ face.matrix_world
+    face.parent = None
+    for m in list(face.modifiers):
+        face.modifiers.remove(m)
+    face.matrix_world = here
+    face.data.uv_layers.active.name = mesh.data.uv_layers.active.name
+    bpy.ops.object.select_all(action="DESELECT")
+    face.select_set(True); mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.join()
+    bpy.ops.object.material_slot_remove_unused() # the old head and the other body
+    for o in stuff:
+        try:
+            if o != face:
+                bpy.data.objects.remove(o, do_unlink=True)
+        except ReferenceError:
+            pass
+
+
+def slick(mesh, arm, prefix, count):
+    """Hair combed straight back with gel: locks that start at the hairline and lie along the head to the nape."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    data, world = mesh.data, mesh.matrix_world
+    back = world.inverted()
+    mask = scalp(prefix)
+    n = mask.shape[0]
+    head = next(i for i, m in enumerate(data.materials) if "head" in m.name)
+    uv = data.uv_layers.active.data
+    pts = [world @ v.co for v in data.vertices]
+    polys = [p for p in data.polygons if p.material_index == head and max(pts[i].z for i in p.vertices) > 1.55]
+    tree = BVHTree.FromPolygons(pts, [tuple(p.vertices) for p in polys])
+    spots, weight, bald = [], [], set()
+    for order, p in enumerate(polys):
+        u = sum((uv[i].uv for i in p.loop_indices), Vector((0, 0))) / len(p.loop_indices)
+        if not (0 <= u.x < 1 and 0 <= u.y < 1) or mask[int((1 - u.y) * n), int(u.x * n)] < 0.5:
+            bald.add(order)
+            continue
+        q = [pts[i] for i in p.vertices]
+        mid = sum(q, Vector()) / len(q)
+        spots.append(q)
+        # most of them start in front, where they show
+        weight.append((q[1] - q[0]).cross(q[2] - q[0]).length * (1 + 3.5 * max(0, min(1, (-0.02 - mid.y) / 0.05))))
+    print("scalp", len(spots), "from", min(min(q.y for q in s) for s in spots))
+    rng = np.random.default_rng(4)
+    step = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(max(0.0, min(1.0, (v - a) / (b - a))))
+    verts, faces, uvs = [], [], []
+    SEG, SIDE = 9, 3
+    for k in rng.choice(len(spots), count, p=np.array(weight) / sum(weight)):
+        a, b, c = spots[k][:3]
+        r1, r2 = sorted(rng.random(2))
+        p = a * r1 + b * (r2 - r1) + c * (1 - r2)
+        above = step(p.z, 1.735, 1.79) * step(-p.y, -0.03, 0.05) # over the forehead it stands up a little before it lies down
+        long = rng.uniform(0.075, 0.135) * (0.62 + 0.38 * step(p.z, 1.66, 1.76))
+        layer = rng.uniform(0.0002, 0.0022) + 0.0008 * np.cos(p.x / 0.0085 * 6.283)
+        fat = rng.uniform(0.0014, 0.0028)
+        start = len(verts)
+        lean = rng.normal(0, 0.05)
+        rows, over = [], False
+        for i in range(SEG):
+            t = i / (SEG - 1)
+            near, nor, on, _ = tree.find_nearest(p)
+            if near is None:
+                break
+            out = (near - Vector((0, 0.0, 1.69))).normalized()
+            nor = (out + (nor if nor.dot(out) > 0 else -nor) * 0.35).normalized() # combed over the bumps of the stock hair, not into them
+            down = step(p.y, 0.0, 0.085)
+            way = Vector((lean, 1.0, -1.5 * down - 0.22 * step(abs(p.x), 0.05, 0.08)))
+            way = (way - nor * way.dot(nor)).normalized()
+            lift = -0.0008 + (layer + 0.0021) * step(t, 0.0, 0.18) + 0.0030 * above * np.sin(min(1.0, t * 1.5) * np.pi) ** 1.0
+            if t > 0.8:
+                lift *= 1 - 0.9 * (t - 0.8) / 0.2
+            over = over or (on in bald) # past the hair, at an ear or the neck, a lock goes under
+            if over:
+                lift = -0.004
+            rows.append((near + nor * lift, way, nor, t))
+            p = near + way * long / (SEG - 1)
+        if len(rows) < SEG:
+            continue
+        for _ in range(3): # no kinks
+            at = [r[0] for r in rows]
+            rows = [rows[0]] + [((at[i - 1] + at[i] * 2 + at[i + 1]) / 4, *rows[i][1:]) for i in range(1, SEG - 1)] + [rows[-1]]
+        for q, way, nor, t in rows:
+            across = way.cross(nor).normalized()
+            r = fat * (0.45 + 0.55 * step(t, 0, 0.25)) * (1 - 0.92 * t ** 3)
+            for j in range(SIDE):
+                f = j / SIDE * 6.283
+                verts.append(back @ (q + across * np.cos(f) * r + nor * np.sin(f) * r * 0.42))
+                uvs.append((0.47 + 0.06 * j / SIDE, 0.08 + 0.08 * t))
+        for i in range(SEG - 1):
+            for j in range(SIDE):
+                q = start + i * SIDE
+                faces.append((q + j, q + SIDE + j, q + SIDE + (j + 1) % SIDE, q + (j + 1) % SIDE))
+    grow(mesh, arm, head, verts, faces, uvs)
+    print("locks", count, "points", len(verts))
+
+
+def grow(mesh, arm, head, verts, faces, uvs):
+    """Make hair of these points and let it follow the head."""
+    data = mesh.data
+    me = bpy.data.meshes.new("locks")
+    me.from_pydata(verts, [], faces)
+    layer = me.uv_layers.new(name=data.uv_layers.active.name)
+    for l in me.loops:
+        layer.data[l.index].uv = uvs[l.vertex_index]
+    me.shade_smooth()
+    me.materials.append(data.materials[head])
+    o = bpy.data.objects.new("locks", me)
+    bpy.context.collection.objects.link(o)
+    o.matrix_world = mesh.matrix_world
+    bone = next(b.name for b in arm.data.bones if b.name.endswith("Head"))
+    o.vertex_groups.new(name=bone).add(range(len(verts)), 1.0, "REPLACE")
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.join()
+
+
 def material(name, prefix, part, size, man, look=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -247,7 +413,7 @@ def material(name, prefix, part, size, man, look=None):
         nt.links.new(s.outputs["Green"], b.inputs["Roughness"])
         nt.links.new(s.outputs["Blue"], b.inputs["Metallic"])
     else:
-        nt.links.new(tex(restyle(prefix, part, look) if look else picture(f"{prefix}_{part}_color").convert("RGB"), "c").outputs["Color"], b.inputs["Base Color"])
+        nt.links.new(tex(groom(prefix) if man else restyle(prefix, part, look) if look else picture(f"{prefix}_{part}_color").convert("RGB"), "c").outputs["Color"], b.inputs["Base Color"])
     if part != "opacity":
         nm = nt.nodes.new("ShaderNodeNormalMap")
         nt.links.new(tex(picture(f"{prefix}_{part}_normal").convert("RGB"), "n", True).outputs["Color"], nm.inputs["Color"])
@@ -366,17 +532,21 @@ def shadow(arm, mesh, woman):
         b.matrix_basis.identity()
 
 
-def person(avatar, prefix, moves, size, man=False, look=None):
+def person(avatar, prefix, moves, size, man=False, look=None, head=None):
     stuff, arm = bring(SRC / f"{avatar}.fbx")
     mesh = next(o for o in stuff if o.type == "MESH")
+    if head:
+        head_of(arm, mesh, head)
     for i, slot in enumerate(mesh.data.materials):
         part = slot.name.split("_")[1].split(".")[0]
-        mesh.data.materials[i] = material(f"{avatar}_{part}", prefix, part, size // 2 if part == "opacity" else size, man, look)
+        mesh.data.materials[i] = material(f"{avatar}_{part}", slot.name.split("_")[0], part, size // 2 if part == "opacity" else size, man, look)
     for o in stuff:
         if o.type == "EMPTY":
             bpy.data.objects.remove(o, do_unlink=True)
     if look:
         curls(mesh, arm, prefix, *look["curls"])
+    if man and LOCKS:
+        slick(mesh, arm, "m025", LOCKS)
     shadow(arm, mesh, avatar.split("_")[0] == "Female" or "Female" in avatar)
     acts = []
     for name, file, first, count in moves:
@@ -463,7 +633,7 @@ bpy.context.scene.render.fps = 30
 if what == "moves":
     moves()
 elif what == "man":
-    person("Male_Adult_10", "m024", [("walk", "m_walk_neutral_01", 1, 999), ("stroll", "m_walk_stroll_01", 1, 999), ("idle", "m_idle_neutral_01", 1, 120)], 2048, man=True)
+    person("Male_Adult_10", "m024", [("walk", "m_walk_neutral_01", 1, 999), ("stroll", "m_walk_stroll_01", 1, 999), ("idle", "m_idle_neutral_01", 1, 120)], 2048, man=True, head="Business_Male_06")
     save("man")
 elif what in FRIENDS:
     f = FRIENDS[what]
@@ -472,5 +642,6 @@ elif what in FRIENDS:
 else:
     i = int(what)
     av, pre, mv, first, count = CROWD[i]
-    person(av, pre, [("sit" if "sit" in mv else "stand", mv, first, count)], 1024)
+    # the man has the face that came with this shirt
+    person(av, pre, [("sit" if "sit" in mv else "stand", mv, first, count)], 1024, head="Business_Male_03" if av == "Business_Male_06" else None)
     save(f"p{i}")
