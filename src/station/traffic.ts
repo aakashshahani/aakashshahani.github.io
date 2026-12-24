@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { breath } from './breath'
 import { sign } from './signs'
 import { STATIONS } from './data'
 
@@ -925,9 +926,14 @@ export class Traffic {
 
   private rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296 }
 
-  constructor() {
+  /** The four models take a moment each. */
+  static async models() {
+    const all: Partial<Record<Kind, Built>> = {}, make = { tram, bus, minibus, taxi }
+    for (const k of KINDS) { all[k] = make[k](); await breath() }
+    return all as Record<Kind, Built>
+  }
+  constructor(make: Record<Kind, Built>) {
     const map = words(), paint = solid(map, this.haze), glass = clear()
-    const make: Record<Kind, Built> = { tram: tram(), bus: bus(), minibus: minibus(), taxi: taxi() }
     this.tramOut.seat.copy(make.tram.eye!)
     const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, order = 0) => {
       const m = new THREE.InstancedMesh(geo, mat, n)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { breath } from './breath'
 import type { Engine } from './engine'
 import { Fireworks } from './fireworks'
 import type { Ground } from './people'
@@ -68,7 +69,6 @@ const lift = (x: number, z: number) => {
 function dice(seed: number) {
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
 }
-const breath = () => new Promise<void>((ok) => setTimeout(ok))
 
 // ---------------------------------------------------------------- shaders shared by everything far away
 

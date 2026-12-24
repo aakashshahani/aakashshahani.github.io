@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { breath } from './breath'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { projects } from '../data/content'
@@ -34,8 +35,7 @@ export function hue(c: string, k = 1): Three {
   if (!v) known.set(c, (v = new THREE.Color(c).toArray() as Three))
   return [v[0] * k, v[1] * k, v[2] * k]
 }
-/** Let the page breathe. */
-export const breath = () => new Promise<void>((ok) => setTimeout(ok))
+export { breath }
 
 // ---------------------------------------------------------------- shapes
 

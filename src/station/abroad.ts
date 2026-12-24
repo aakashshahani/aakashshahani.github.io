@@ -93,7 +93,7 @@ export class Abroad {
     // the metal boxes on the pavement stand as high as the camera: it comes in front of them
     night.ground.solid = night.ground.blocks.filter(([a, b, c, d]) => Math.abs(b - a - 0.9) < 0.01 && Math.abs(d - c - 0.6) < 0.01)
     await e.rest()
-    const traffic = this.traffic = new Traffic()
+    const traffic = this.traffic = new Traffic(await Traffic.models())
     night.root.add(traffic.root)
     for (const m of rain(night.box, LIGHT, KERB, UP)) { night.root.add(m); e.floor.push(m) }
     this.plane = new Airliner()

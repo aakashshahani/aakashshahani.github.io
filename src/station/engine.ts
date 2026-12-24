@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { pace } from './breath'
 import { fetched } from './people'
 import { cabMaterials, glass, lightmap, materials, patch, pictures, strips, type MaterialSet, type Room } from './materials'
 
@@ -291,7 +292,8 @@ export class Engine {
   /** Hand the large light pictures to the graphics card, a strip each frame. */
   /** Wait until the graphics card has done everything asked of it so far. It works through first-time jobs
    * on its own time: hand it several at once and the picture freezes until they are all done. */
-  haste = false // somebody is waiting behind a black screen: get on with it
+  get haste() { return pace.haste }
+  set haste(v) { pace.haste = v }
   async rest() {
     if (this.haste) return
     const gl = this.renderer.getContext() as WebGL2RenderingContext
