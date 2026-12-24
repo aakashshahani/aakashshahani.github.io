@@ -128,8 +128,9 @@ export class Person {
         s.uniforms.dye = this.dye
         s.uniforms.head = { value: m.name.endsWith('body') ? 0 : 1 }
         s.uniforms.strip = { value: m.name.endsWith('opacity') ? 1 : 0 } // locks of hair, thin as paper: modelled inside out here and there: lit by the side you see
+        s.uniforms.gel = { value: this.file === 'man' ? 1 : 0 } // his hair is combed back wet
         s.uniforms.cloth = { value: m.metalnessMap ? 0 : 1 } // his leather has its own finish painted on
-        s.fragmentShader = 'uniform float clear, head, cloth, strip; uniform vec4 dye;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
+        s.fragmentShader = 'uniform float clear, head, cloth, strip, gel; uniform vec4 dye;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
           .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
           float seen = clamp( vColor.r, 0.05, 1.0 ); // between points it can run past either end
           if ( head < 0.5 && dye.w != 0.0 ) {
@@ -145,12 +146,13 @@ export class Person {
           float hair = head * ( 1.0 - smoothstep( 0.03, 0.1, tone ) );
           if ( abs( dye.w ) > 0.01 && dye.w < 2.0 ) bare *= mix( vec3( 1.0 ), dye.w < 0.0 ? vec3( 3.0, 1.75, 1.15 ) : vec3( 1.7, 1.2, 1.0 ), hair ); // hair dyed brown
           diffuseColor.rgb = bare * mix( vec3( seen ), pow( vec3( seen ), vec3( 0.55, 0.9, 1.0 ) ), skin ); // light goes a little way through skin and comes back red
-          roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52, skin );`)
+          roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52, skin );
+          roughnessFactor = mix( roughnessFactor, 0.46, hair * gel );`)
           .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           if ( strip > 0.5 && dot( normal, vViewPosition ) < 0.0 ) normal = - normal;`)
           .replace('#include <aomap_fragment>', `#include <aomap_fragment>
           float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-          reflectedLight.indirectSpecular *= seen * seen * mix( 1.0, 0.25, hair );
+          reflectedLight.indirectSpecular *= seen * seen * mix( 1.0, mix( 0.25, 0.6, gel ), hair );
           if ( cloth < 0.5 && head < 0.5 && tone < 0.12 ) { // black leather and denim: warm lamps shine on them without turning them brown
             const vec3 Y = vec3( 0.3, 0.59, 0.11 );
             reflectedLight.indirectSpecular = 0.74 * mix( vec3( dot( reflectedLight.indirectSpecular, Y ) ), reflectedLight.indirectSpecular, 0.38 );
@@ -380,13 +382,15 @@ export class Walker extends Person {
   private held = ''
   private course = 0
   private swing = 0
-  private about = false
+  /** turned this way for a picture, until he is sent somewhere */
+  toward: number | null = null
   private led = false
   private eyes = new THREE.Vector3()
   /** where people look when they look at him */
-  get head() { return this.eyes.set(this.pos.x, this.pos.y + 1.66, this.pos.z) }
+  get head() { return this.eyes.set(this.pos.x, this.pos.y + 1.69, this.pos.z) }
 
   async ready() {
+    this.size = 1.018 // six foot one
     await this.load('man', 1.75)
     this.root.add(footing(this))
     this.move.quick = 9
@@ -397,6 +401,7 @@ export class Walker extends Person {
   put(x: number, z: number, heading: number, ground: Ground) {
     this.stop()
     this.ground = ground
+    this.toward = null
     this.move.pos.set(x, ground.height?.(x, z) ?? 0, z)
     this.move.heading = this.view = heading
     this.swing = this.orbit = this.tilt = this.move.speed = this.move.spin = 0
@@ -446,16 +451,11 @@ export class Walker extends Person {
       // round behind him; forward and a side together walk a curve
       if (this.held !== `${f}${r}`) { this.held = `${f}${r}`; this.course = this.view + this.orbit + Math.atan2(-r, f) }
       else this.course += this.orbit - (f > 0 ? r * 1.15 * dt : 0)
-      // he comes about together with the camera, never ahead of it: we only ever see him from behind
-      const off = turnTo(this.view + this.orbit, this.course), far = Math.abs(off)
-      aim = this.view + this.orbit + THREE.MathUtils.clamp(off, -1.15, 1.15)
-      want = (k.has('shift') ? RUN : WALK) * (1 - 0.6 * THREE.MathUtils.smoothstep(far, 1.2, 2.6))
+      aim = this.course
+      want = k.has('shift') ? RUN : WALK
     }
-    if (!steered && !this.path.length && this.on) {
-      // the visitor looks round to his front: he turns the same way, on short steps
-      const off = turnTo(this.view + this.orbit, m.heading)
-      if (Math.abs(off) > (this.about ? 0.25 : 0.8)) { this.about = true; aim = this.view + this.orbit; want = 0.42 } else this.about = false
-    } else this.about = false
+    if (steered || this.path.length) this.toward = null
+    else if (this.toward !== null && Math.abs(turnTo(m.heading, this.toward)) > 0.12) { aim = this.toward; want = 0.42 } // on short steps
     this.led = !!steered
     // looked at afresh every small step: with the ride hurried along on a slow machine one frame covers
     // metres, and he would stride past the spot and circle it for good
@@ -481,8 +481,10 @@ export class Walker extends Person {
     const level = this.ground.height?.(this.pos.x, this.pos.z) ?? 0
     this.pos.y += (level - this.pos.y) * Math.min(1, dt * 14)
     m.animate(Math.min(0.1, dt * hurry))
-    // he looks where the visitor looks, so the camera sees the back of his head; standing about, a glance
-    // to one side now and then, never so far that his face shows
+    // he looks where the visitor looks, and at the visitor who comes round to his front; standing about, a
+    // glance to one side now and then
+    const off = turnTo(this.heading, this.view + this.orbit), met = this.on && !this.filmed && Math.abs(off) > 1.35
+    m.face.smile = met || this.toward !== null ? 0.8 : 0
     if ((this.glance -= dt) < 0 || m.speed > 0.05 || this.filmed) this.side = 0
     if (m.speed > 0.05 || this.filmed) this.bored = 6 + Math.random() * 6
     else if ((this.bored -= dt) < 0) {
@@ -490,9 +492,9 @@ export class Walker extends Person {
       this.glance = 1.8 + Math.random() * 1.6
       this.bored = 8 + Math.random() * 8
     }
-    if ((this.on && !this.filmed) || this.side) {
-      // measured from his heading, and held at the shoulder: a head asked to look right behind would face front
-      const a = this.heading + THREE.MathUtils.clamp(turnTo(this.heading, this.view + this.orbit), -1.05, 1.05) + this.side
+    if (met) m.gaze = this.aside.copy(this.cam)
+    else if ((this.on && !this.filmed) || this.side) {
+      const a = this.heading + THREE.MathUtils.clamp(off, -1.05, 1.05) + this.side
       m.gaze = this.aside.set(this.pos.x + Math.sin(a) * 8, this.pos.y + 1.7, this.pos.z + Math.cos(a) * 8)
     } else m.gaze = null
     // his weight goes into a bend, and forward as he sets off
@@ -530,8 +532,10 @@ export class Walker extends Person {
     this.settled += dt
     let t = turnTo(this.view + this.orbit, this.heading)
     if (Math.abs(t) > 2 && t * this.swing < 0) t += Math.sign(this.swing) * Math.PI * 2 // half way round: keep going the same way
-    const follow = this.about ? 0 : THREE.MathUtils.smoothstep(this.settled, 0.7, 1.9) * THREE.MathUtils.smoothstep(this.speed, 0.1, 1.1)
-    const ask = THREE.MathUtils.clamp(t * 2.8, -3.2, 3.2) * Math.max(follow, this.led ? THREE.MathUtils.smoothstep(Math.abs(t), 0.7, 1.1) : 0)
+    // walked towards the camera, he comes to it and it waits
+    const wait = this.toward !== null ? 0 : this.led && Math.abs(turnTo(this.view + this.orbit, this.course)) > 2.1 ? 0 : 1
+    const follow = THREE.MathUtils.smoothstep(this.settled, 0.7, 1.9) * THREE.MathUtils.smoothstep(this.speed, 0.1, 1.1)
+    const ask = THREE.MathUtils.clamp(t * 2.8, -3.2, 3.2) * Math.max(follow, this.led ? THREE.MathUtils.smoothstep(Math.abs(t), 0.7, 1.1) : 0) * wait
     this.swing += (ask - this.swing) * (1 - Math.exp(-dt * 6 * hurry))
     const by = this.swing * dt * hurry
     // the dragged part is folded into the view, so nothing jumps
@@ -553,8 +557,7 @@ export class Walker extends Person {
     return { p: this.cam.toArray(), t: this.mark.toArray(), fov: 50 + 7 * this.wide }
   }
   private film(k: number) {
-    // thrown round quickly, it waits for him to turn: it never gets as far as his face
-    const face = this.move.facing, a = face + THREE.MathUtils.clamp(turnTo(face, this.view + this.orbit), -0.85, 0.85), g = this.ground
+    const a = this.view + this.orbit, g = this.ground
     const [x0, x1, z0, z1] = g.camera
     const b = g.back
     const side = g.side ?? 0.36
@@ -576,8 +579,6 @@ export class Walker extends Person {
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k; this.cam.z += (cz - this.cam.z) * k
     // pressed right up against him, look past him
     this.clear.value = 0.12 + 0.88 * THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.45, 0.95)
-    // squeezed beside him by a wall, it would see him from the side: then he is not drawn
-    this.clear.value *= 1 - THREE.MathUtils.smoothstep(Math.abs(turnTo(Math.atan2(p.x - this.cam.x, p.z - this.cam.z), face)), 1.1, 1.35)
     this.mark.set(p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 + tight * 0.22 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6)
   }
 }
