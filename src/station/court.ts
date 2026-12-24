@@ -47,25 +47,55 @@ const SOLID = `${COMMON}
     gl_FragColor = vec4( air( a * g + s * 0.55, w ), 1.0 );
   }`
 
-/** Each flat has its own window: some with the light on, a few with the television going. */
+/** Each flat has a room behind its window, with walls, a ceiling and a lamp, seen from wherever you stand:
+ * the way in is followed until it meets one of them. Some have the curtain drawn, a few the television going. */
 const FLATS = `${COMMON}
+  const vec3 ROOM = vec3( 3.3, 2.8, 3.4 );
+  vec3 inside( vec2 q, vec2 cell, vec3 v, vec3 lamp, float seed ) {
+    vec3 p = vec3( q * ROOM.xy, 0.0 ), e = ( step( vec3( 0.0 ), v ) * ROOM - p ) / v; e.y = ( v.y > 0.0 ? 2.62 - p.y : 0.12 - p.y ) / v.y;
+    float d = min( e.x, min( e.y, e.z ) ); vec3 h = p + v * d; vec3 at = vec3( 1.65, 2.45, 1.6 );
+    vec3 wall = mix( vec3( 0.72, 0.66, 0.56 ), vec3( 0.52, 0.66, 0.62 ), step( 0.6, h1( cell + 21.0 ) ) ); if ( h1( cell + 31.0 ) > 0.82 ) wall = vec3( 0.74, 0.50, 0.46 );
+    vec3 a = wall;
+    if ( d == e.y ) a = v.y > 0.0 ? vec3( 0.80 ) : vec3( 0.26, 0.18, 0.12 );
+    else if ( d == e.z ) { // a cupboard, a shelf and a picture on the far wall
+      float x0 = 0.3 + 1.6 * h1( cell + 41.0 ); vec2 b = h.xy; float tall = 1.3 + 0.8 * h1( cell + 43.0 );
+      if ( b.x > x0 && b.x < x0 + 1.0 && b.y < tall ) a = mix( vec3( 0.24, 0.13, 0.07 ), vec3( 0.50, 0.46, 0.40 ), step( 0.5, h1( cell + 47.0 ) ) ) * ( abs( b.x - x0 - 0.5 ) < 0.02 ? 0.4 : 1.0 );
+      float x1 = x0 > 1.2 ? 0.45 : 2.2; if ( abs( b.x - x1 - 0.3 ) < 0.3 && abs( b.y - 1.65 ) < 0.22 ) a = mix( vec3( 0.62, 0.10, 0.08 ), vec3( 0.12, 0.24, 0.34 ), step( 0.5, h1( cell + 53.0 ) ) );
+    }
+    float r = distance( h, at ), open = 0.35 + 0.65 * smoothstep( 0.0, 0.7, min( min( h.x, ROOM.x - h.x ) + 0.15, ROOM.z - h.z + 0.15 ) );
+    vec3 c = a * lamp * ( 0.30 + 2.1 / ( 1.0 + r * r * 0.9 ) ) * open;
+    vec2 o = p.xy + v.xy * ( at.z / v.z ) - at.xy; if ( at.z / v.z < d ) c += lamp * ( 2.2 * smoothstep( 0.22, 0.12, length( o * vec2( 1.0, 1.9 ) ) ) + 0.18 * exp( -length( o ) * 3.0 ) );
+    // somebody at home
+    if ( h1( cell + 2.0 ) > 0.80 ) { float z = 0.9 + h1( cell + 4.0 ); vec2 m = p.xy + v.xy * ( z / v.z ) - vec2( 1.0 + 1.3 * h1( cell + 6.0 ), 0.12 ); m.x += 0.05 * sin( t * 0.5 + seed * 40.0 );
+      float man = min( length( ( m - vec2( 0.0, 1.55 ) ) * vec2( 1.15, 0.9 ) ) - 0.11, max( abs( m.x ) - 0.21 + 0.06 * m.y, abs( m.y - 0.7 ) - 0.70 ) ); if ( z / v.z < d ) c *= mix( 0.10, 1.0, smoothstep( -0.01, 0.02, man ) ); }
+    return c;
+  }
   void main() {
-    vec2 cell = floor( u ), q = fract( u ); vec2 px = fwidth( u ); float seed = h1( cell + k.y * 17.0 ), far = smoothstep( 0.05, 0.35, max( px.x, px.y ) );
-    vec3 paint = c * ( 0.86 + 0.18 * ns( u * vec2( 0.9, 0.35 ) + k.y ) ) * mix( 1.0, 0.80, smoothstep( 0.62, 0.9, ns( vec2( u.x * 3.0, u.y * 0.4 ) ) ) );
-    // white bands at each floor, the window in the middle of its bay
-    float band = 1.0 - smoothstep( 0.10, 0.10 + px.y, q.y ); paint = mix( paint, vec3( 0.80, 0.78, 0.74 ), band );
-    vec2 d = abs( q - vec2( 0.5, 0.60 ) ) - vec2( 0.36, 0.26 ); float win = smoothstep( px.y, -px.y, max( d.x, d.y ) );
-    vec2 m = abs( fract( ( q.x - 0.14 ) / 0.24 ) - 0.5 ) * vec2( 1.0 ) ; float bar = max( smoothstep( 0.44 - px.x * 4.0, 0.47, m.x ), 1.0 - smoothstep( 0.012, 0.012 + px.y, abs( q.y - 0.68 ) ) ) * ( 1.0 - far );
-    float on = step( 0.44, seed ), tv = step( 0.94, seed ), hue1 = h1( cell * 1.7 + 3.0 ), cloth = step( 0.4, h1( cell + 9.0 ) );
-    vec3 lamp = mix( vec3( 1.0, 0.70, 0.36 ), vec3( 0.80, 0.93, 1.0 ), step( 0.62, hue1 ) ) * ( 0.42 + 0.75 * h1( cell + 5.0 ) );
-    lamp *= 0.75 + 0.7 * smoothstep( 0.3, 0.9, q.y ); lamp *= mix( 1.0, 0.45 + 0.2 * sin( q.x * 70.0 ), cloth * step( abs( q.x - 0.5 ), 0.36 ) * step( q.x, 0.32 + 0.3 * hue1 ) );
-    lamp *= 1.0 - 0.55 * smoothstep( 0.05, 0.03, abs( q.x - 0.45 - 0.2 * hue1 ) ) * step( q.y, 0.62 ) * step( 0.8, h1( cell + 2.0 ) ); // somebody at home
-    if ( tv > 0.5 ) lamp = vec3( 0.25, 0.42, 0.85 ) * ( 0.5 + 0.35 * ns( vec2( t * 5.0, seed * 99.0 ) ) );
-    vec3 N = normalize( n ), g = DUSK * 1.5; for ( int i = 0; i < 4; i++ ) g += WARM * power( i, w ) * max( dot( N, normalize( LAMP[ i ] - w ) ), 0.0 ) * 1.5;
-    g += vec3( 1.0, 0.80, 0.56 ) * 0.36 * exp( -max( w.y + 5.0, 0.0 ) / 8.0 ); // lamps in the street below
-    vec3 glass = mix( vec3( 0.018, 0.022, 0.035 ), lamp * 0.95, on );
-    vec3 a = mix( paint * g, glass, win * ( 1.0 - bar * 0.85 ) );
-    a += lamp * on * 0.10 * ( 1.0 - win ) * smoothstep( 0.35, 0.0, max( d.x, d.y ) ); // light spilling on the wall
+    vec2 cell = floor( u ), q = fract( u ), px = fwidth( u ); float seed = h1( cell + k.y * 17.0 ), far = smoothstep( 0.05, 0.35, max( px.x, px.y ) );
+    vec3 N = normalize( n ), T = vec3( N.z, 0.0, -N.x ), V = normalize( w - cameraPosition );
+    // paint that has been through a few typhoons: rain has drawn dirt down from every ledge
+    float grey = dot( c, vec3( 0.3, 0.6, 0.1 ) ), run = ns( vec2( u.x * 26.0, u.y * 0.7 ) ) * 0.6 + ns( vec2( u.x * 9.0, u.y * 1.7 ) ) * 0.4;
+    vec3 paint = mix( vec3( grey ), c, 0.86 ) * ( 0.80 + 0.26 * ns( u * vec2( 0.9, 0.35 ) + k.y ) ) * mix( 1.0, 0.62, smoothstep( 0.42, 0.85, run ) * ( 0.35 + 0.65 * q.y ) * ( 1.0 - far * 0.5 ) );
+    float band = 1.0 - smoothstep( 0.10, 0.10 + px.y, q.y ); paint = mix( paint, vec3( 0.66, 0.64, 0.60 ) * ( 0.78 + 0.3 * run ), band );
+    vec2 d = abs( q - vec2( 0.5, 0.60 ) ) - vec2( 0.36, 0.26 ); float edge = max( d.x, d.y ), win = smoothstep( px.y, -px.y, edge );
+    vec2 m = abs( fract( ( q.x - 0.14 ) / 0.24 ) - 0.5 ) * vec2( 1.0 ); float bar = max( smoothstep( 0.45 - px.x * 4.0, 0.475, m.x ), 1.0 - smoothstep( 0.010, 0.010 + px.y, abs( q.y - 0.68 ) ) ); bar = max( bar, smoothstep( -0.022 - px.y, -0.016, edge ) ) * ( 1.0 - far );
+    float on = step( 0.52, seed ), tv = step( 0.95, seed ), hue1 = h1( cell * 1.7 + 3.0 ), cloth = step( 0.55, h1( cell + 9.0 ) );
+    vec3 lamp = mix( vec3( 1.0, 0.66, 0.32 ), vec3( 0.78, 0.92, 1.0 ), step( 0.60, hue1 ) ) * ( 0.55 + 0.75 * h1( cell + 5.0 ) );
+    if ( tv > 0.5 ) lamp = vec3( 0.22, 0.40, 0.90 ) * ( 0.55 + 0.45 * ns( vec2( t * 5.0, seed * 99.0 ) ) );
+    vec3 v = vec3( dot( V, T ), V.y, max( 0.02, -dot( V, N ) ) ); v.xy += vec2( 1e-4 );
+    vec3 room = mix( inside( q, cell, v, lamp, seed ), lamp * 1.0, far );
+    // half a curtain, lit from behind, in folds
+    float drawn = cloth * step( q.x, 0.14 + 0.72 * ( 0.25 + 0.6 * hue1 ) ); vec3 dye = mix( vec3( 0.95, 0.86, 0.70 ), mix( vec3( 0.80, 0.34, 0.30 ), vec3( 0.36, 0.60, 0.62 ), step( 0.5, h1( cell + 61.0 ) ) ), step( 0.5, h1( cell + 67.0 ) ) );
+    room = mix( room, dye * lamp * ( 0.40 + 0.18 * sin( q.x * 95.0 ) * ( 1.0 - far ) ) * ( 0.7 + 0.5 * q.y ), drawn );
+    // the shadow of the ledge above, of the fins either side, and round the window
+    float shade = mix( 1.0, 0.42, smoothstep( 0.72, 1.0, q.y ) ) * mix( 0.55, 1.0, smoothstep( 0.0, 0.16, min( q.x, 1.0 - q.x ) ) ) * mix( 1.0, 0.72, smoothstep( 0.10, 0.0, edge ) );
+    vec3 g = DUSK * 1.25; for ( int i = 0; i < 4; i++ ) g += WARM * power( i, w ) * max( dot( N, normalize( LAMP[ i ] - w ) ), 0.0 ) * 1.75;
+    g *= 0.40 + 0.85 * exp( -max( w.y - 1.0, 0.0 ) / 6.5 ); // the floodlights look down: the higher, the darker
+    g += vec3( 1.0, 0.74, 0.46 ) * 0.42 * exp( -max( w.y + 5.0, 0.0 ) / 4.6 ); // lamps in the street below
+    vec3 L = -V, R = reflect( V, N ); float fr = 0.05 + 0.6 * pow( 1.0 - max( dot( N, L ), 0.0 ), 4.0 );
+    vec3 glass = mix( vec3( 0.010, 0.013, 0.022 ) + 0.25 * inside( q, cell, v, vec3( 0.05, 0.06, 0.09 ), seed ), room, on ) + mix( vec3( 0.13, 0.08, 0.11 ), vec3( 0.02, 0.02, 0.05 ), smoothstep( 0.0, 0.5, R.y ) ) * fr;
+    vec3 a = mix( paint * g * shade, mix( glass, vec3( 0.34, 0.36, 0.37 ) * g * 0.8, bar ), win );
+    a += lamp * on * ( 1.0 - win ) * 0.16 * exp( -max( edge, 0.0 ) * 11.0 ) * mix( 0.5, 1.0, step( q.y, 0.4 ) ) * paint; // light spilling on the wall and the sill
     gl_FragColor = vec4( air( a, w ), 1.0 );
   }`
 
@@ -92,7 +122,7 @@ const FLOOR = `${COMMON}
     L = max( L, line( r - 1.25 ) * step( -8.0, p.y ) ); L = max( L, line( length( p - vec2( 0.0, 5.0 ) ) - 1.8 ) * step( p.y, 5.0 ) );
     a = mix( a, vec3( 0.80, 0.79, 0.74 ), L * inside );
     float near = 1.0 - smoothstep( 4.0, 20.0, distance( w, cameraPosition ) ), grit = ns( p * 70.0 ) * 0.6 + ns( p * 23.0 ) * 0.4;
-    a = mix( a, vec3( dot( a, vec3( 0.3, 0.6, 0.1 ) ) ), 0.16 ) * mix( 0.8, 0.52 + 0.62 * grit, near ) * ( 0.66 + 0.46 * ns( p * 0.8 ) ); a = mix( a, vec3( 0.07 ), smoothstep( 0.66, 0.86, ns( p * 1.9 + 7.0 ) * 0.6 + grit * 0.4 ) * 0.8 );
+    a = mix( a, vec3( dot( a, vec3( 0.3, 0.6, 0.1 ) ) ), 0.24 ) * 0.9 * mix( 0.8, 0.52 + 0.62 * grit, near ) * ( 0.66 + 0.46 * ns( p * 0.8 ) ); a = mix( a, vec3( 0.07 ), smoothstep( 0.66, 0.86, ns( p * 1.9 + 7.0 ) * 0.6 + grit * 0.4 ) * 0.8 );
     float wet = smoothstep( 0.60, 0.72, ns( p * vec2( 0.34, 0.5 ) + 13.0 ) ) * 0.75;
     vec3 g = DUSK * 1.4, sp = vec3( 0.0 ), N = normalize( vec3( ( ns( p * 31.0 ) - 0.5 ) * 0.10 * ( 1.0 - wet ), 1.0, ( ns( p * 31.0 + 9.0 ) - 0.5 ) * 0.10 * ( 1.0 - wet ) ) );
     for ( int i = 0; i < 4; i++ ) {
@@ -106,16 +136,16 @@ const FLOOR = `${COMMON}
     }
     vec3 R = reflect( -E, N ); float fr = 0.03 + 0.97 * pow( 1.0 - max( dot( N, E ), 0.0 ), 5.0 );
     // the coloured blocks in the wet places
-    vec3 far = mix( bow[ int( mod( floor( R.x * 9.0 + 40.0 ), 8.0 ) ) ] * 0.35, vec3( 0.06, 0.05, 0.12 ), smoothstep( 0.35, 0.6, R.y ) );
+    float bay = R.x * 9.0 + 40.0; vec3 far = mix( mix( bow[ int( mod( floor( bay ), 8.0 ) ) ], bow[ int( mod( floor( bay ) + 1.0, 8.0 ) ) ], smoothstep( 0.2, 0.8, fract( bay ) ) ) * 0.30, vec3( 0.06, 0.05, 0.12 ), smoothstep( 0.35, 0.6, R.y ) );
     gl_FragColor = vec4( air( a * g * ( 1.0 - 0.45 * wet ) + sp + far * fr * ( 0.25 + 1.6 * wet ), w ), 1.0 );
   }`
 
 const FENCE = `${COMMON}
   void main() {
     vec2 q = u * 11.0, a = abs( fract( vec2( q.x + q.y, q.x - q.y ) ) - 0.5 ), px = fwidth( vec2( q.x + q.y, q.x - q.y ) );
-    float wire = max( 1.0 - smoothstep( 0.028, 0.028 + px.x, 0.5 - a.x ), 1.0 - smoothstep( 0.028, 0.028 + px.y, 0.5 - a.y ) ); wire = mix( wire, 0.10, smoothstep( 0.25, 0.8, max( px.x, px.y ) ) );
+    float wire = max( 1.0 - smoothstep( 0.028, 0.028 + px.x, 0.5 - a.x ), 1.0 - smoothstep( 0.028, 0.028 + px.y, 0.5 - a.y ) ); wire = mix( wire, 0.085, smoothstep( 0.25, 0.8, max( px.x, px.y ) ) );
     vec3 g = DUSK; for ( int i = 0; i < 4; i++ ) g += WARM * power( i, w ) * 0.26;
-    gl_FragColor = vec4( vec3( 0.09, 0.26, 0.20 ) * g, wire * 0.72 );
+    gl_FragColor = vec4( vec3( 0.05, 0.17, 0.12 ) * g, wire * 0.72 );
   }`
 
 const SKY = `varying vec3 d; uniform float t;
@@ -212,6 +242,8 @@ export class Court {
     block(-44, 40, -40, -34, 8, 3); block(46, -30, 48, 40, 10, 1); block(60, 48, -60, 50, 9, 6)
     // taller ones behind
     block(-40, -96, -8, -100, 20, 2); block(40, -112, 78, -104, 22, 4)
+    // and the rest of the estate, running back to the foot of the hill
+    block(9, -152, 24, -156, 9, 6); block(27, -190, 52, -184, 12, 1); block(-4, -232, 20, -238, 13, 3); block(56, -240, 84, -230, 17, 0); block(30, -300, 66, -306, 15, 5); block(76, -320, 104, -312, 21, 2); block(4, -340, 26, -344, 18, 7); block(96, -210, 122, -196, 16, 6)
     this.mesh(F, FLATS, { side: THREE.FrontSide })
   }
   /** Lion Rock and the ridge either side: a crouching lion, its head to the west. */
@@ -221,7 +253,12 @@ export class Court {
       const q = (k: number): Three => { const m = (j + k) / 6, a = THREE.MathUtils.degToRad(ridge[i][0] + (ridge[i + 1][0] - ridge[i][0]) * m), e = ridge[i][1] + (ridge[i + 1][1] - ridge[i][1]) * m + 0.07 * Math.sin((i * 6 + j + k) * 2.4); return [Math.sin(a) * D, Math.tan(THREE.MathUtils.degToRad(e)) * D, -Math.cos(a) * D] }
       const p = q(0), s = q(1); b.quad([p[0], -60, p[2]], [s[0], -60, s[2]], s, p, [0, 0, 1], [0.016, 0.016, 0.034], GLOW, 0, 0, 0, undefined, [0.070, 0.044, 0.062])
     }
-    this.mesh(b, `varying vec3 c; varying vec3 w; varying vec3 n; varying vec2 u; flat varying vec4 k; void main() { gl_FragColor = vec4( c, 1.0 ); }`)
+    this.mesh(b, `varying vec3 c; varying vec3 w; varying vec3 n; varying vec2 u; flat varying vec4 k; float h1( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+      float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3.0 - 2.0 * f ); return mix( mix( h1( i ), h1( i + vec2( 1, 0 ) ), f.x ), mix( h1( i + vec2( 0, 1 ) ), h1( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+      void main() { // gullies and bare rock near the top, the glow of the city round its foot
+        vec2 p = vec2( atan( w.x, -w.z ) * 900.0, w.y ); float gully = ns( vec2( p.x * 0.045 + p.y * 0.020, p.y * 0.010 ) ) * 0.6 + ns( vec2( p.x * 0.13 - p.y * 0.05, p.y * 0.030 ) ) * 0.4, rough = ns( p * 0.35 ) * 0.5 + ns( p * 0.9 ) * 0.5;
+        float rock = smoothstep( 150.0, 235.0, p.y + 60.0 * gully ); vec3 a = mix( vec3( 0.012, 0.017, 0.020 ), vec3( 0.029, 0.026, 0.034 ), rock ) * ( 0.45 + 1.1 * gully ) * ( 0.75 + 0.5 * rough );
+        gl_FragColor = vec4( a + vec3( 0.078, 0.046, 0.058 ) * exp( -max( w.y, 0.0 ) / 62.0 ) + vec3( 0.008, 0.007, 0.016 ), 1.0 ); }`)
     // houses along its foot
     const g = this.solid; for (let i = 0; i < 260; i++) { const a = -0.5 + this.r() * 1.5, h = this.r() ** 2 * 60 - 4, q = 3 + this.r() * 2; g.box(Math.sin(a) * 840, h, -Math.cos(a) * 840, q, q, q, hue(this.r() < 0.7 ? '#ffb868' : '#cfe4ff', 0.6 + this.r()), GLOW) }
   }
