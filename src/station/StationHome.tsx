@@ -50,6 +50,8 @@ class Sharpness {
   private before = 0
   private was = 1
   private least = 0.55
+  private quick = 0
+  private tries = 3
   next(ms: number, scale: number) {
     if (ms > 250) return scale // a pause, not a slow frame
     if (this.took.push(ms) < 45) return scale
@@ -60,6 +62,7 @@ class Sharpness {
       this.before = 0
       if (!helped) { this.least = this.was; return this.was }
     }
+    if (mid < 21 && scale < 1 && this.tries && ++this.quick > 14) { this.quick = 0; this.tries--; return Math.min(1, scale + 0.15) } // it may only have been busy for a while
     if (mid < 21 || scale <= this.least) return scale
     this.before = mid
     this.was = scale
@@ -1599,6 +1602,7 @@ export default function StationHome() {
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if (ev.key !== 'Escape' || list) return
       if (stageNow.current === 'tour') { touring.current = false; return }
+      if (stageNow.current === 'city' && (tide >= 0 || close)) { if (tide >= 0) raise(-1); else void lean(''); return }
       if (roamNow.current && at) void watchScreen()
       else if (scopeNow.current) peer(false)
       else if (['train', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city'].includes(stageNow.current)) void toMap()
@@ -1612,7 +1616,7 @@ export default function StationHome() {
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [at, list, to, toMap, watchScreen, peer])
+  }, [at, list, to, toMap, watchScreen, peer, tide, close, raise, lean])
 
   const svg = useMemo(() => ({ __html: mapSvg({ live: true, still: reduced, visited: seen }) }), [seen, reduced])
   const pick = (el: EventTarget) => { const id = (el as Element).closest?.('.stop')?.getAttribute('data-id'); if (id) void ride(id) }
@@ -1756,7 +1760,7 @@ export default function StationHome() {
       {says && <p className="st-says" role="status">{says}</p>}
 
       {(stage !== 'loading' || still) && (
-        <nav className="st-exit" aria-label="Resume and contact" onKeyDown={(ev) => { if (ev.key === 'Escape' && info) { ev.stopPropagation(); setInfo(false) } }}>
+        <nav className="st-exit" aria-label="Resume and contact" onKeyDown={(ev) => { if (ev.key === 'Escape' && info) { ev.stopPropagation(); ev.currentTarget.querySelector('button')!.focus(); setInfo(false) } }}>
           <button className="sign" aria-expanded={info} onClick={() => setInfo(!info)}><b lang="zh-Hant">出</b><span>Resume<i> and contact</i></span></button>
           {info && (
             <ul>
@@ -1764,7 +1768,7 @@ export default function StationHome() {
               <li><a href={`mailto:${profile.email}`}>Email</a></li>
               <li><a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
               <li><a href={profile.github} target="_blank" rel="noreferrer">GitHub</a></li>
-              <li><button onClick={() => { setInfo(false); setList(true) }}>Everything on one page</button></li>
+              <li><button onClick={(ev) => { ev.currentTarget.closest('nav')!.querySelector('button')!.focus(); setInfo(false); setList(true) }}>Everything on one page</button></li>
               <li><button onClick={() => { sound.setSound(!noise); write('station-sound', noise ? 'off' : 'on'); setNoise(!noise) }}>{noise ? 'Turn sound off' : 'Turn sound on'}</button></li>
             </ul>
           )}
@@ -1821,7 +1825,7 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
       <h2 className="jobs">Experience</h2>
       {experience.map((x) => <p key={x.role}><b>{x.role}</b>{x.org}<span>{x.period}</span></p>)}
       <h2 className="jobs">Or go outside</h2>
-      {[['city', 'Harbour front', 'The real city, to walk around'], ['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['cafe', 'Tea café', 'A menu of what I work with'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['buddha', 'Big Buddha', 'Climb the steps as the sun comes up'], ['races', 'Horse racing', 'Ten horses, each named after a project'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
+      {[['city', 'Harbour front', 'The real city, to walk around'], ['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['cafe', 'Tea café', 'A menu of what I work with'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['buddha', 'Big Buddha', 'Climb the steps as the sun comes up'], ['races', 'Horse racing', 'Ten horses. Pick one.'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
     </div>
   )
 }

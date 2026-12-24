@@ -268,13 +268,17 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
   const ref = useRef<HTMLDivElement>(null)
   // once, on opening; and the keyboard goes back to where it was
   useEffect(() => {
-    if (!ref.current?.matches('[role=dialog]')) return
+    const el = ref.current
+    if (!el?.matches('[role=dialog]')) return
     const was = document.activeElement as HTMLElement | null
-    ref.current.focus()
-    return () => was?.focus?.({ preventScroll: true })
+    // what lies under it cannot be reached while it is open
+    const behind = [...(el.parentElement?.children ?? [])].filter((x): x is HTMLElement => x !== el && x instanceof HTMLElement)
+    for (const x of behind) x.inert = true
+    el.focus()
+    return () => { for (const x of behind) x.inert = false; was?.focus?.({ preventScroll: true }) }
   }, [])
   return (
-    <div className="st-dir" ref={ref} tabIndex={-1} role={onClose ? 'dialog' : undefined} aria-label="All projects" data-lenis-prevent onKeyDown={(e) => { if (e.key === 'Escape' && onClose) { e.stopPropagation(); onClose() } }}>
+    <div className="st-dir" ref={ref} tabIndex={-1} role={onClose ? 'dialog' : undefined} aria-modal={onClose ? true : undefined} aria-label="All projects" data-lenis-prevent onKeyDown={(e) => { if (e.key === 'Escape' && onClose) { e.stopPropagation(); onClose() } }}>
       <div className="inner">
         <div className="top">
           <div>
