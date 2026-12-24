@@ -84,7 +84,16 @@ const ALOFT = {
     gl_FragColor = vec4( air( ( c + glow )`),
 }
 
-const ACROSS = FRAG.replace('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( a + 0.04 ) * vec3( 1.0, 0.56, 0.24 ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
+const ACROSS = FRAG.replace('FAR_LIGHT', 'if ( w.x > -575.0 && w.x < -495.0 && w.z > 1075.0 && w.z < 1160.0 ) discard; /* a breakwater the map has under water */ glow += ( a + 0.04 ) * vec3( 1.0, 0.56, 0.24 ) * exp( -max( w.y - 6.0, 0.0 ) / 12.0 ) * ( 0.5 + 1.6 * pow( ns( w.xz * 0.021 ), 2.0 ) ) * smoothstep( 0.3, 0.9, uDusk ) * mix( w.z < 300.0 ? 1.5 + 1.6 * step( 0.9, abs( n.y ) ) * smoothstep( 9.0, 6.0, w.y ) : 0.42, 3.0, smoothstep( 300.0, 1300.0, dist ) );')
+
+/** Nearby, the hills between the towers: the scan has their trees as a crumpled sheet, so it is given leaves, and no windows. */
+const STREET = ACROSS.replace('    vec3 shine_ =', `    vec3 wide_ = textureLod( map, u, 2.5 ).rgb + 0.004; float leaf = 0.0;
+    if ( ( kind < 0.5 || kind == 8.0 ) && w.z < -96.0 && w.y < 62.0 ) { // green, or crumpled: walls stand upright and floors lie flat
+      float tilt = abs( n.y ); vec2 hill = abs( w.xz - vec2( 391.0, -172.0 ) ) - vec2( 73.0, 74.0 ); bool there = max( hill.x, hill.y ) < 0.0;
+      leaf = max( smoothstep( 1.0, 1.08, wide_.g / max( wide_.r, wide_.b * 1.12 ) ), there ? step( w.y > 17.0 ? -1.0 : 0.04, tilt ) * step( tilt, 0.985 ) : step( 0.22, tilt ) * step( tilt, 0.93 ) ) * smoothstep( 62.0, 48.0, w.y );
+    }
+    if ( leaf > 0.0 ) { vec3 q = w * 2.3; float g = ns( q.xz + q.y ) * 0.5 + ns( q.zy * 2.1 + q.x ) * 0.5, big = ns( w.xz * 0.35 + w.y * 0.3 ); a = mix( a, vec3( 0.10, 0.155, 0.05 ) * ( 0.25 + 1.1 * g ) * ( 0.6 + 0.8 * big ), leaf * 0.9 ); n = normalize( mix( n, normalize( vec3( g - 0.5, 0.75, big - 0.5 ) * 1.4 + n * 0.4 ), leaf ) ); }
+    vec3 shine_ =`).replace('kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0', 'kind < 0.5 && leaf < 0.5 && abs( n.y ) < 0.3 && dist < 62.0').replace('glassy < 0.0 && ( kind', 'glassy < 0.0 && leaf < 0.5 && ( kind')
 
 export class Blocks {
   root = new THREE.Group()
@@ -119,7 +128,7 @@ export class Blocks {
       MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
       const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Uint16Array(v.buffer), 6)
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: this.aloft ? ALOFT.vertex : VERT, fragmentShader: this.aloft ? ALOFT.fragment : ACROSS, side: THREE.DoubleSide }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: this.aloft ? ALOFT.vertex : VERT, fragmentShader: this.aloft ? ALOFT.fragment : STREET, side: THREE.DoubleSide }))
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
       meshes.push(m); maps.push(map)
     }))

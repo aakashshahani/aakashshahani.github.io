@@ -204,7 +204,7 @@ export function rotor(ctx: AudioContext, out: AudioNode) {
 export async function hinterland() {
   const u = await new THREE.TextureLoader().loadAsync('/city/peak/under.png'); u.flipY = false; u.generateMipmaps = false; u.minFilter = THREE.LinearFilter; u.needsUpdate = true
   const land = (x: number, z: number, w: number, d: number) => { const g = new THREE.PlaneGeometry(w, d, w / 15, d / 15).rotateX(-Math.PI / 2).translate(x + w / 2, 0, z + d / 2); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g }
-  const g = mergeGeometries([land(-560, -1357, 1500, 1200), land(-2745, 690, 4500, 1650)])!
+  const g = mergeGeometries([land(-560, -1357, 1500, 1248), land(-2745, 690, 4500, 1650)])!
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky, uUnder: { value: u } },
     vertexShader: 'uniform sampler2D uUnder; varying vec3 w; varying float on; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); vec2 k = texture2D( uUnder, ( q.xz - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ) ).rg; on = k.g; q.y = max( k.r * 255.0, 3.4 ) - 0.6; w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }',
     fragmentShader: `varying vec3 w; varying float on; ${NOISE} ${DAYLIGHT} void main() { if ( on < 0.4 ) discard; float n = ns( w.xz * 0.35 ) * 0.5 + ns( w.xz * 1.7 ) * 0.5, night = smoothstep( 0.12, 0.6, uDusk ), wood = smoothstep( 16.0, 34.0, w.y + 9.0 * ( ns( w.xz * 0.03 ) - 0.5 ) );
