@@ -4,7 +4,8 @@
 
 My portfolio, live at [aakashshahani.github.io](https://aakashshahani.github.io): a night out in Hong
 Kong that runs in the browser. You walk from the harbour into the real waterfront, where the projects play on
-the walls and each has something to do: flood the streets, drive a taxi, watch a hand of poker. Take the
+the walls and each has something to do: flood the streets, watch a hand of poker, or drive a taxi whose
+passengers ask to be taken to a project. See all six walls and there are fireworks. Take the
 helicopter from the hotel's roof across the harbour, where every project has its name on a building. Or go down into
 the subway and take the train from project to project. The street, the night market, the tea café, the
 ferry, the races, the Peak, the basketball court and the Big Buddha are all there to walk around.
@@ -38,7 +39,8 @@ Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier v
   the Lands Department, Government of the Hong Kong Special Administrative Region, downloaded from the
   [CSDI Portal](https://portal.csdi.gov.hk). The Government of the Hong Kong SAR owns the intellectual property
   rights in that data. `station/city/` holds the scripts that repack it for the browser; the shops, railings,
-  lights, traffic, the crowd and the helicopter are added by this site.
+  lights, trees, traffic, the crowd, the light show and the helicopter are added by this site, and the lit streets
+  on the far shore are invented where the map has none.
 - The people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars (MIT licence),
   reworked in `station/people.py`.
 - The voices are made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both
