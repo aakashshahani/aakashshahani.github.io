@@ -4,6 +4,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DAYLIGHT, NOISE, sky } from './light'
 import { shine } from './ground'
+import { Walls } from './walls'
 import { show, SHOW_GLSL } from './shows'
 import { FAMOUS } from './famous'
 
@@ -16,13 +17,15 @@ interface Entry { id: string; o: [number, number]; s: number; p: number; lo: num
 interface Look { meshes: THREE.Mesh[]; maps: THREE.Texture[] }
 const SY = 560 / 65535, OY = 40
 
-const VERT = `attribute float what; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice;
-  void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${FAMOUS} ${SHOP_GLSL}
+const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
+  void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; faces = wall; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${FAMOUS} ${SHOP_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
-    float turn_ = floor( atan( n.x, n.z ) * 64.0 + 0.5 ) / 64.0; vec2 along = vec2( cos( turn_ ), -sin( turn_ ) );
+    float turn_ = floor( atan( n.x, n.z ) * 64.0 + 0.5 ) / 64.0;
+    if ( faces > 1.0 ) { vec2 f_ = vec2( sin( faces - 10.0 ), cos( faces - 10.0 ) ); float d_ = dot( normalize( n.xz + 1e-6 ), f_ ); if ( abs( d_ ) > 0.989 ) { turn_ = faces - ( d_ < 0.0 ? 13.14159265 : 10.0 ); if ( abs( n.y ) < 0.3 ) n = normalize( vec3( sin( turn_ ) , n.y, cos( turn_ ) ) ); } }
+    vec2 along = vec2( cos( turn_ ), -sin( turn_ ) );
     vec3 a = texture2D( map, u ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), dist = distance( w, cameraPosition );
     if ( kind == 4.0 ) n = normalize( n + vec3( 0.0, 0.7, 0.0 ) );
     if ( dist < 60.0 ) lum = mix( dot( textureLod( map, u, 2.0 ).rgb, vec3( 0.3, 0.59, 0.11 ) ), lum, smoothstep( 20.0, 60.0, dist ) ); // grain in the picture must not cut holes in the windows
@@ -129,6 +132,7 @@ export class Blocks {
   private going = 0
   private shared = { ...sky, ...show }
   private aloft = false
+  private walls = new Walls()
   constructor(renderer: THREE.WebGLRenderer, from: string, single = false, aloft?: Record<string, THREE.IUniform>) {
     if (aloft) { this.aloft = true; this.shared = { ...this.shared, ...aloft } }
     this.from = from
@@ -148,7 +152,8 @@ export class Blocks {
       const map = await this.picture(`${this.from}/${id}_${p.q}${far ? 's' : ''}.ktx2`, far ? 2 : 8)
       const v = new Uint8Array(p.nv * 12), i = new Uint8Array(p.ni * 4)
       MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
-      const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Uint16Array(v.buffer), 6)
+      const all = new Uint16Array(v.buffer), g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(all, 6)
+      if (!far && !this.aloft && !this.single) g.setAttribute('wall', new THREE.BufferAttribute(this.walls.read(all, 6, new Uint32Array(i.buffer), e.s, SY, e.o[0], e.o[1]), 1))
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: this.aloft ? ALOFT.vertex : VERT, fragmentShader: this.aloft ? ALOFT.fragment : STREET, side: THREE.DoubleSide }))
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld()
