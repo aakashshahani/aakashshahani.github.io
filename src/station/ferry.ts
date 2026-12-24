@@ -398,7 +398,12 @@ export class Ferry {
     // inside: the binnacle, the wheel, a chart lamp turned low
     ends.push(piece(new THREE.CylinderGeometry(0.16, 0.2, 0.7, 14), TEAK, WOOD, [0, 0.62, H - 1.3]), piece(new THREE.SphereGeometry(0.13, 14, 8), [0.6, 0.38, 0.12], METAL, [0, 1.02, H - 1.3]), piece(new THREE.TorusGeometry(0.32, 0.02, 6, 26), TEAK, WOOD, [0, 1.0, H - 0.95]))
     for (let i = 0; i < 8; i++) ends.push(piece(new THREE.CylinderGeometry(0.011, 0.013, 0.84, 6), TEAK, WOOD, [0, 1.0, H - 0.95], [0, 0, (i / 8) * Math.PI]))
-    ends.push(piece(new THREE.BoxGeometry(0.5, 0.02, 0.05), [2.6, 0.5, 0.18], GLOW, [-0.6, 0.98, H - 1.85]), piece(new THREE.BoxGeometry(0.26, 0.16, 0.02), [0.12, 0.9, 0.5], GLOW, [0.72, 1.0, H - 1.7]))
+    ends.push(piece(new THREE.BoxGeometry(2.4, 0.05, 0.42), TEAK, WOOD, [0, 0.86, H - 1.78]), piece(new THREE.BoxGeometry(0.4, 0.05, 0.09), IRON, PAINT, [-0.78, 1.06, H - 1.78]), piece(new THREE.BoxGeometry(0.34, 0.012, 0.05), [1.7, 0.62, 0.24], GLOW, [-0.78, 1.032, H - 1.77]), piece(new THREE.BoxGeometry(0.32, 0.008, 0.26), [0.34, 0.20, 0.10], GLOW, [-0.78, 0.89, H - 1.74]))
+    // the radar: a round green tube in a dark case, its rings and its sweep
+    ends.push(piece(new THREE.BoxGeometry(0.36, 0.30, 0.16), IRON, PAINT, [0.78, 1.04, H - 1.78]), piece(new THREE.CylinderGeometry(0.118, 0.118, 0.01, 26).rotateX(Math.PI / 2), [0.006, 0.060, 0.036], GLOW, [0.78, 1.05, H - 1.698]))
+    for (const r of [0.04, 0.078, 0.114]) ends.push(piece(new THREE.TorusGeometry(r, 0.0022, 4, 26), [0.05, 0.42, 0.24], GLOW, [0.78, 1.05, H - 1.69]))
+    ends.push(piece(new THREE.BoxGeometry(0.110, 0.005, 0.004), [0.16, 1.2, 0.66], GLOW, [0.78 + 0.045, 1.05 + 0.031, H - 1.688], [0, 0, 0.6]))
+    for (const [a, b] of [[-0.05, 0.03], [-0.03, 0.07], [0.02, -0.05], [-0.07, -0.02]]) ends.push(piece(new THREE.BoxGeometry(0.014, 0.008, 0.004), [0.12, 0.95, 0.5], GLOW, [0.78 + a, 1.05 + b, H - 1.688]))
     // the lamp under the eaves, in its cage
     ends.push(piece(new THREE.SphereGeometry(0.05, 14, 8), [4.2, 2.9, 1.5], GLOW, [0, 1.49, H + 0.085]), piece(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 16), STEEL, METAL, [0, 1.545, H + 0.085]))
     for (let i = 0; i < 2; i++) ends.push(piece(new THREE.TorusGeometry(0.066, 0.005, 5, 18), STEEL, METAL, [0, 1.49, H + 0.085], [0, (i * Math.PI) / 2, 0]))
