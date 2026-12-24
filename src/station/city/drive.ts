@@ -33,6 +33,11 @@ export class Drive {
     const c = Math.cos(a), s = Math.sin(a)
     return RIM.every(([f, r]) => this.town.road(x + c * f + s * r, z - s * f + c * r))
   }
+  /** how open the road is around a spot */
+  private room(x: number, z: number) { let n = 0; for (const r of [2.4, 3.2, 4]) for (let k = 0; k < 12; k++) if (this.town.road(x + Math.cos(k * 0.524) * r, z + Math.sin(k * 0.524) * r)) n++; return n }
+  /** for how long it has been told to go and could not, and the way out */
+  private jam = 0
+  private out: [number, number] | null = null
   take() { this.driven = true; this.fresh = true; this.look = this.a }
   leave() { this.driven = false; this.vx = this.vz = 0; this.steer = 0 }
 
@@ -66,6 +71,13 @@ export class Drive {
           if (Math.abs(f) > 0.02 && !hits(this.x + ux * h, this.z + uz * h, this.a + t * 0.12) && this.fits(this.x + ux * h, this.z + uz * h, this.a + t * 0.12)) { this.x += ux * h; this.z += uz * h; this.a += t * 0.12; this.vx = ux; this.vz = uz; slid = true; break }
         }
         if (!slid) { if (now > 2.5) { this.knock = Math.min(1, now / 12); this.onKnock?.(this.knock) } this.vx = -vx * 0.22; this.vz = -vz * 0.22 }
+      }
+      // stuck at a kerb with the pedal down: it eases itself towards the middle of the road, its nose the way the wheel is held
+      if (gas && !hand && Math.abs(this.speed) < 0.7) this.jam += h; else if (Math.abs(this.speed) > 1.6 || !gas) { this.jam = 0; this.out = null }
+      if (this.jam > 0.7) {
+        if (!this.out || this.jam > 1) { this.jam = Math.min(this.jam, 0.75); let best = this.room(this.x, this.z); this.out = null; for (let k = 0; k < 16; k++) { const u = Math.cos(k * 0.393), v = Math.sin(k * 0.393), n = this.room(this.x + u * 0.8, this.z + v * 0.8); if (n > best) { best = n; this.out = [u, v] } } }
+        const [u, v] = this.out ?? [0, 0], b = this.a + turn * gas * 0.8 * h, nx = this.x + u * 1.1 * h, nz = this.z + v * 1.1 * h
+        for (const [p, q, w] of [[nx, nz, b], [nx, nz, this.a], [this.x, this.z, b]]) if (this.fits(p, q, w) && !hits(p, q, w)) { this.x = p; this.z = q; this.a = w; break }
       }
       this.rolled += f * h
       const stop = slow || hand ? 1 : 0; this.brake += (stop - this.brake) * Math.min(1, h * 12)
