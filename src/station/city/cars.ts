@@ -73,6 +73,8 @@ export class Cars {
   private pool!: THREE.InstancedMesh
   private shade!: THREE.InstancedMesh
   private clock = 0
+  /** people are still on the road, so the light stays red */
+  hold = false
   /** true while people may cross */
   walk = false
   /** where the cars are, for whoever steps into the road */
@@ -126,7 +128,7 @@ export class Cars {
   private P = new THREE.Vector3(); private Q = new THREE.Vector3(); private M = new THREE.Matrix4(); private N = new THREE.Matrix4(); private X = new THREE.Vector3(); private Y = new THREE.Vector3(); private Z = new THREE.Vector3()
   /** `man`: cars stop for him */
   step(dt: number, man: THREE.Vector3 | null) {
-    this.clock = (this.clock + dt) % 44
+    this.clock = this.hold && this.clock > 40 ? this.clock : (this.clock + dt) % 44
     this.walk = this.clock > 28 && this.clock < 41
     const red = this.clock > 25, { P, Q, M, X, Y, Z } = this
     this.near.length = 0

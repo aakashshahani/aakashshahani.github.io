@@ -10,7 +10,7 @@ const DYES: [number, number, number, number][] = [[1, 1, 1, 0], [0.62, 0.8, 1, 2
 
 export interface Town { free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
 interface Kind { bones: THREE.DataTexture; meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; clear: THREE.InstancedBufferAttribute; stride: number; size: number }
-interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; dye: number; to: number; from: number; side: number; shy: number; clear: number; tall: number }
+interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; dye: number; to: number; from: number; side: number; shy: number; clear: number; tall: number; trip?: Trip }
 
 /** One pair of steps of this body, as a picture: a row for each moment, three dots for each bone. */
 function steps(p: Person, pace: number) {
@@ -43,7 +43,28 @@ const SKIN = `
   mat4 skin_() { int f = int( aStep ); return ( bone_( skinIndex.x, f ) * skinWeight.x + bone_( skinIndex.y, f ) * skinWeight.y + bone_( skinIndex.z, f ) * skinWeight.z + bone_( skinIndex.w, f ) * skinWeight.w ) * uBind; }
 `
 
+/** the two crossings by the end of Nathan Road, by way of the islands in the middle */
+const ZEBRA: [number, number][][] = [[[74, -27.5], [74, -6.4], [83.2, -6.4], [83.2, 8.2]], [[134.4, -31.6], [134.4, -12], [124.6, -12], [124.6, 8]]]
+interface Trip { path: [number, number][]; i: number; side: number; secs: number; end: number }
+
 export class Strollers {
+  /** somebody is on the road, so the cars wait */
+  busy = false
+  /** whoever is close by sets out across the road; a few from each side */
+  cross(most = 7) {
+    for (const line of ZEBRA) for (const path of [line, [...line].reverse()]) {
+      const [x, z] = path[0], [u, v] = path[path.length - 1]; let end = -1, d = 14
+      this.nodes.forEach(([p, q], i) => { const l = Math.hypot(p - u, q - v); if (l < d && this.ways[i].length) { d = l; end = i } })
+      if (end < 0) continue
+      const by = this.all.filter((w) => !w.trip && w.clear > 0.5).map((w) => ({ w, d: Math.hypot(w.x - x, w.z - z) })).filter((q) => q.d < 14).sort((a, b) => a.d - b.d)
+      let n = 0
+      for (const { w, d } of by) {
+        if (n >= most) break
+        let open = true; for (let k = 1; k < d && open; k++) open = this.town.free(w.x + ((x - w.x) * k) / d, w.z + ((z - w.z) * k) / d)
+        if (open) { w.trip = { path: [[w.x, w.z], ...path], i: 1, side: ((n * 0.618) % 1) * 4.4 - 2.2, secs: 0, end }; n++ }
+      }
+    }
+  }
   root = new THREE.Group()
   mats: THREE.MeshStandardMaterial[] = []
   private kinds: Kind[] = []
@@ -135,7 +156,7 @@ export class Strollers {
       const y = this.town.level(x, z); if (Math.abs(y - eye.y) > 60) continue
       ball.center.set(x, y + 0.9, z); const seen = fr.intersectsSphere(ball); if (seen && d < 38 && !this.fresh) continue
       w.from = n; w.to = this.ways[n][Math.floor(this.r() * this.ways[n].length)]; const [bx, bz] = this.nodes[w.to]
-      w.x = x; w.z = z; w.y = y; w.heading = Math.atan2(bx - x, bz - z); w.clear = this.fresh ? 1 : 0; w.shy = 0; return
+      w.x = x; w.z = z; w.y = y; w.heading = Math.atan2(bx - x, bz - z); w.clear = this.fresh ? 1 : 0; w.shy = 0; w.trip = undefined; return
     }
   }
   /** he has just been put somewhere else, so the street there is full from the first moment */
@@ -152,27 +173,30 @@ export class Strollers {
     const { M, q, p, s, fr, ball } = this, up = THREE.Object3D.DEFAULT_UP
     fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     this.fresh = this.last.distanceTo(cam.position) > 30; this.last.copy(cam.position)
-    const n = this.kinds.map(() => 0); let shadows = 0
+    const n = this.kinds.map(() => 0); let shadows = 0; this.busy = false
     for (const w of this.all) {
       const k = this.kinds[w.kind]
       { // the crowd stays where it is seen: whoever is far behind turns up again somewhere ahead
         const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z)
         if (d > 78) { ball.center.set(w.x, w.y + 0.9, w.z); if (d > 125 || !fr.intersectsSphere(ball)) this.again(w, cam.position, fr, ball, him) }
       }
-      const b = this.nodes[w.to], a = this.nodes[w.from]
+      const trip = w.trip, b = trip ? trip.path[trip.i] : this.nodes[w.to], a = trip ? trip.path[trip.i - 1] : this.nodes[w.from]
+      if (trip && trip.i > 1 && trip.secs < 32) this.busy = true
       if (dt > 0) {
         // along the line, a little to its left, and round him if he is in the way
         const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, on = (w.x - a[0]) * ux + (w.z - a[1]) * uz
         let shy = 0
         if (him) { const hx = him.x - w.x, hz = him.z - w.z, near = Math.hypot(hx, hz), ahead = hx * ux + hz * uz; if (near < 4 && ahead > -0.4) shy = (hx * uz - hz * ux > 0 ? -1 : 1) * 1.7 * (1 - near / 4) }
         w.shy += (shy - w.shy) * Math.min(1, dt * 4)
-        const off = Math.min(w.side, 0.5) + w.shy, t = Math.min(l, on + 1.6), gx = a[0] + ux * t + uz * off, gz = a[1] + uz * t - ux * off
+        const off = (trip ? trip.side : Math.min(w.side, 0.5)) + w.shy, t = Math.min(l, on + 1.6), gx = a[0] + ux * t + uz * off, gz = a[1] + uz * t - ux * off
         const want = Math.atan2(gx - w.x, gz - w.z), turn = Math.atan2(Math.sin(want - w.heading), Math.cos(want - w.heading)); w.heading += THREE.MathUtils.clamp(turn, -2.4 * dt, 2.4 * dt)
-        const v = w.pace * (0.45 + 0.55 * Math.max(0, Math.cos(turn))) * dt
+        const v = (trip ? Math.max(w.pace, 1.4) + 0.5 : w.pace) * (0.45 + 0.55 * Math.max(0, Math.cos(turn))) * dt
         w.x += Math.sin(w.heading) * v; w.z += Math.cos(w.heading) * v; w.phase = (w.phase + v / (k.stride * w.tall)) % 1
         if (him && Math.abs(him.y - w.y) < 3) { const hx = w.x - him.x, hz = w.z - him.z, l = Math.hypot(hx, hz) || 1; if (l < wide) { w.x += (hx / l) * (wide - l); w.z += (hz / l) * (wide - l) } } // nobody walks through him, or through his taxi
         w.y += (this.town.level(w.x, w.z) - w.y) * Math.min(1, dt * 12)
-        if (on > l - 1.3) { // on to the next corner, sooner straight ahead than back
+        if (trip) {
+          trip.secs += dt; if (on > l - 0.9 || trip.secs > 60) { trip.i++; if (trip.i >= trip.path.length || trip.secs > 60) { w.trip = undefined; w.from = w.to = trip.end } }
+        } else if (on > l - 1.3) { // on to the next corner, sooner straight ahead than back
           const from = w.to, all = this.ways[from]; let best = w.from, most = -9
           for (const c of all) { const m = this.nodes[c], cx = m[0] - b[0], cz = m[1] - b[1], score = (cx * ux + cz * uz) / (Math.hypot(cx, cz) || 1) + this.r() * 1.3 - (c === w.from ? 1.5 : 0); if (score > most) { most = score; best = c } }
           w.from = from; w.to = best
