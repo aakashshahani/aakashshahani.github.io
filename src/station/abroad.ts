@@ -16,13 +16,14 @@ import type { Dawn } from './dawn'
 import type { Races } from './races'
 import type { Cafe } from './cafe'
 import type { Floor } from './floor'
+import type { City } from './city'
 import { STOPS } from './stands'
 import { poster } from './signs'
 import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor'
+export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -42,6 +43,7 @@ export class Abroad {
   races!: Races
   cafe!: Cafe
   floor!: Floor
+  city!: City
   spots: Partial<Record<Far, Spot>> = {}
   private coming: Partial<Record<Far, Promise<Spot>>> = {}
   private e: Engine
@@ -54,7 +56,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables', floor: 'exchange' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables', floor: 'exchange', city: 'quarter' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -297,6 +299,29 @@ export class Abroad {
     ])
     return this.open('cafe', m.root, { ground: m.ground, start: m.start, room: room(-1, 1.7, 0), people })
   }
+  /** The real streets by the harbour. */
+  private async quarter() {
+    const { City } = await import('./city')
+    const m = this.city = new City(this.e)
+    m.who = this.man.pos
+    await m.build()
+    // people out by the water: strolling, taking pictures, waiting for a friend
+    const on = (l: Stop[]) => l.map(([x, z, ...r]) => [...m.near(x, z), ...r] as Stop)
+    const people = new Passers(this.crowd, [
+      { who: 0, pace: 1.25, stops: on([[-120, 158], [-90, 160], [-60, 158, 'look', 8, 0], [-30, 154], [10, 152], [-30, 156], [-90, 162, 'look', 7, 0]]) },
+      { who: 5, pace: 1.36, stops: on([[-172, 126], [-160, 150], [-140, 160], [-100, 158], [-140, 157, 'text', 9, 0.2], [-168, 140]]) },
+      { who: 1, pace: 1.3, stops: on([[-205, 60], [-190, 90], [-180, 122], [-150, 158, 'look', 9, 0], [-178, 126], [-196, 84]]) },
+      { who: 4, pace: 1.32, stops: on([[-186, 100], [-172, 132], [-130, 166, 'text', 10, 0.3], [-170, 138]]) },
+      { who: 3, pace: 1.4, stops: on([[100, 6], [104, 40], [106, 80], [112, 120], [100, 60]]) },
+      { who: 6, stops: on([[-150, 160, 'stand', 0, 0.1]]), rest: 'ftext', phone: true },
+      { who: 7, stops: on([[-176, 121, 'stand', 0, 2.4]]), rest: 'talk', does: ['excited', 'look'] },
+      { who: 2, stops: on([[-175, 122.2, 'stand', 0, -0.9]]), rest: 'flisten', does: ['flaugh'] },
+      { who: 8, stops: on([[-164.6, 152.6, 'stand', 0, -2.4]]), rest: 'idle', does: ['look', 'talk'], friend: true },
+      { who: 9, stops: on([[-163.6, 151.8, 'stand', 0, -1.6]]), rest: 'talk', does: ['yawn', 'look'], friend: true },
+    ])
+    people.height = (x, z) => m.level(x, z)
+    return this.open('city', m.root, { ground: m.ground, start: m.start, room: room(m.start.x, 6.2, m.start.z), people })
+  }
   /** The trading floor: tickforge's own engine runs the market in the pit. */
   private async exchange() {
     const { Floor } = await import('./floor')
@@ -485,6 +510,7 @@ export class Abroad {
       this.stall = man.pos.x > 0.4 ? 'bun' : ''
       sound.bazaar(true, 0)
     }
+    else if (r === 'city') this.city.step(dt)
     else if (r === 'floor') { this.floor.step(dt); sound.bazaar(true, 0) }
     else if (r === 'market') {
       this.market.step(dt, cam)

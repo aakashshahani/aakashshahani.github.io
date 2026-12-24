@@ -29,8 +29,8 @@ import './station.css'
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'tour' | 'flat' | Far
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
 /** Places where he is on his own two feet. */
-const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor']
-const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' } }
+const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city']
+const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' }, city: { loading: 'Walking out to the harbour', hash: 'city' } }
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
@@ -371,7 +371,7 @@ export default function StationHome() {
   const below = useRef(async () => {})
   const toHall = useCallback(async () => {
     const w = world.current
-    if (!w || (!roamNow.current && !['night', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor'].includes(stageNow.current))) return
+    if (!w || (!roamNow.current && !['night', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city'].includes(stageNow.current))) return
     sound.street(false)
     sound.hill(false)
     sound.field(false)
@@ -1397,7 +1397,7 @@ export default function StationHome() {
       if (stageNow.current === 'tour') { touring.current = false; return }
       if (roamNow.current && at) void watchScreen()
       else if (scopeNow.current) peer(false)
-      else if (['train', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor'].includes(stageNow.current)) void toMap()
+      else if (['train', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city'].includes(stageNow.current)) void toMap()
       else if (stageNow.current === 'map') {
         const w = world.current!
         to('hall')

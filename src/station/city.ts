@@ -1,0 +1,210 @@
+import * as THREE from 'three'
+import type { Engine } from './engine'
+import type { Ground } from './people'
+import { Blocks } from './city/blocks'
+import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
+import { Cars } from './city/cars'
+import { lampPosts } from './city/street'
+import { Plants, type Plant } from './city/plants'
+import { MASK, Pavement, shine } from './city/ground'
+
+/** The real harbour front of Tsim Sha Tsui, from the clock tower to Nathan Road, to walk about in. */
+
+export const SEA = 1.25
+const SKY_V = 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4( mat3( viewMatrix ) ) * vec4( position, 1.0 ); gl_Position = p.xyww; }'
+const SKY_F = `varying vec3 d; ${NOISE} ${DAYLIGHT}
+  float fbm( vec2 p ) { float s = 0.0, a = 0.5; for ( int i = 0; i < 5; i++ ) { s += a * ns( p ); p = mat2( 0.8, 0.6, -0.6, 0.8 ) * p * 2.03 + 3.1; a *= 0.5; } return s; }
+  void main() {
+    vec3 v = normalize( d ), c = heaven( v ); float s = max( dot( v, uSun ), 0.0 ), day = 1.0 - smoothstep( 0.0, 0.45, uDusk );
+    c += day * ( vec3( 1.0, 0.55, 0.22 ) * ( 0.55 * pow( s, 24.0 ) + 0.9 * pow( s, 240.0 ) ) + vec3( 14.0, 9.0, 5.0 ) * smoothstep( 0.99985, 0.99994, s ) );
+    if ( v.y > 0.0 ) {
+      // two decks of cloud, thin and streaked, lit from under by the low sun
+      vec2 p = v.xz / ( v.y + 0.12 ); float a = fbm( p * vec2( 0.55, 1.1 ) + vec2( t * 0.004, 2.0 ) ), b = fbm( p * vec2( 1.6, 3.4 ) + vec2( 9.0 + t * 0.006, a * 1.6 ) );
+      float k = smoothstep( 0.47, 0.80, a * 0.62 + b * 0.42 ) * smoothstep( 0.01, 0.16, v.y ); float round_ = pow( s, 3.0 );
+      vec3 lit = mix( mix( vec3( 0.52, 0.40, 0.47 ), vec3( 1.9, 0.86, 0.38 ), round_ * 0.85 + 0.15 ), vec3( 0.40, 0.17, 0.17 ) * ( 0.35 + round_ ), smoothstep( 0.0, 0.5, uDusk ) ); lit = mix( lit, vec3( 0.050, 0.036, 0.046 ), smoothstep( 0.45, 0.95, uDusk ) );
+      c = mix( c, lit * ( 0.72 + 0.6 * b ), k * 0.82 );
+      vec2 q = v.xz / ( v.y + 0.6 ) * 150.0, i = floor( q ); float star = step( 0.985, h2( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ) * h2( i + 4.0 ); c += star * smoothstep( 0.7, 1.0, uDusk ) * ( 1.0 - k ) * 0.55 * smoothstep( 0.1, 0.5, v.y );
+    }
+    gl_FragColor = vec4( c, 1.0 );
+  }`
+const SEA_F = `varying vec3 w; uniform sampler2D uMirror; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
+  vec2 swell( vec2 p ) { vec2 g = vec2( 0.0 ); float a = 0.055, f = 0.16; vec2 d = vec2( 0.83, 0.55 ); for ( int i = 0; i < 7; i++ ) { float h = dot( p, d ) * f + t * sqrt( f * 9.8 ) * 0.55; g += d * a * cos( h + 1.4 * ns( p * f * 0.4 ) ); d = mat2( 0.737, 0.676, -0.676, 0.737 ) * d; f *= 1.82; a *= 0.86; } return g; }
+  void main() {
+    vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec2 g = swell( w.xz ); float calm = 1.0 / ( 1.0 + dist * 0.006 ); vec3 n = normalize( vec3( -g.x * calm, 1.0, -g.y * calm ) );
+    float f = 0.02 + 0.98 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ); f = min( f, 0.72 );
+    vec3 r = reflect( -E, n ); r.y = abs( r.y ); vec4 s = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = s.xy / s.w * 0.5 + 0.5; v.x = 1.0 - v.x;
+    // the city upside down, pulled into long broken streaks
+    vec3 m = vec3( 0.0 ); float sum = 0.0; for ( int i = -3; i <= 3; i++ ) { float k = 1.0 - abs( float( i ) ) * 0.2; vec2 o = v + vec2( -n.x * 0.10, n.z * 0.16 + float( i ) * 0.010 * ( 0.4 + min( dist / 300.0, 1.0 ) ) ); m += min( textureLod( uMirror, clamp( o, 0.003, 0.997 ), 1.0 + min( dist / 350.0, 1.6 ) ).rgb, vec3( 6.0 ) ) * k; sum += k; }
+    vec3 deep = mix( vec3( 0.020, 0.062, 0.070 ), vec3( 0.004, 0.010, 0.016 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
+    vec3 c = mix( deep, mix( m / sum, heaven( r ), 0.12 ), f ); float sun = pow( max( dot( r, uSun ), 0.0 ), 220.0 ); c += sunlight() * sun * 6.0 * sunny( w + vec3( 0.0, 1.0, 0.0 ), vec3( 0.0, 1.0, 0.0 ) );
+    gl_FragColor = vec4( air( c, w ), 1.0 );
+  }`
+
+const N = FIELD.w * 2, M = FIELD.d * 2
+const unzip = async (f: string) => {
+  const r = await fetch(`/city/${f}`); if (!r.ok || !r.body) throw new Error(`${f}: ${r.status}`)
+  const b = new Uint8Array(await r.arrayBuffer())
+  // some servers send .gz files already unpacked
+  return b[0] === 0x1f && b[1] === 0x8b ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : b
+}
+/** Rows kept as steps from one dot to the next, low bytes first and then high bytes, which pack tighter. */
+const rows = (b: Uint8Array, w: number, h: number) => {
+  const o = new Uint16Array(w * h), n = w * h
+  for (let z = 0; z < h; z++) for (let x = 0, v = 0; x < w; x++) { const i = z * w + x; v = (v + (b[i] | (b[n + i] << 8))) & 0xffff; o[i] = v }
+  return o
+}
+
+export class City {
+  root = new THREE.Group()
+  blocks: Blocks
+  /** the island across the water */
+  isle: Blocks
+  floor: Pavement
+  plants!: Plants
+  cars!: Cars
+  north: Blocks
+  start = { x: -168, z: 146, heading: Math.PI }
+  ground: Ground
+  private e: Engine
+  /** how high the ground is and, in the top bit, whether something stands there: half a metre to a dot */
+  private walk = new Uint16Array(0)
+  /** how high everything is, one metre to a dot */
+  private high = new Uint16Array(0)
+  /** the sun, or at night the lamp nearest to him, for whoever is lit by three's own lights */
+  private sun = new THREE.PointLight('#ffc48a', 0, 0, 0)
+  private lamp = new THREE.PointLight('#ffb56b', 0, 14, 1.6)
+  private round = new THREE.HemisphereLight('#c9d2ea', '#8a7466', 1)
+  private posts: [number, number, number, number][] = []
+  constructor(e: Engine) {
+    this.e = e
+    this.blocks = new Blocks(e.renderer, '/city')
+    this.isle = new Blocks(e.renderer, '/city/isle', true)
+    this.north = new Blocks(e.renderer, '/city/north', true)
+    this.floor = new Pavement(this.blocks, '/city')
+    shine.uMirror = e.mirrorTex
+    this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z), out: (x, z) => this.inside(x, z), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z) }
+    this.root.add(this.round, this.sun, this.lamp)
+  }
+  private at(x: number, z: number) {
+    const i = Math.floor((x - FIELD.x) * 2), j = Math.floor((z - FIELD.z) * 2)
+    return i < 0 || j < 0 || i >= N || j >= M ? 0x8000 : this.walk[j * N + i]
+  }
+  /** The ground's height, smooth between dots. */
+  level(x: number, z: number) {
+    const u = (x - FIELD.x) * 2 - 0.5, v = (z - FIELD.z) * 2 - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j
+    const h = (a: number, b: number) => (this.at(FIELD.x + (a + 0.5) / 2, FIELD.z + (b + 0.5) / 2) & 0x7fff) / 200 - 5
+    const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1), here = h(Math.floor(u + 0.5), Math.floor(v + 0.5))
+    // across a wall's foot the four dots do not belong to one floor
+    return Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.7 ? here : (a * (1 - f) + b * f) * (1 - g) + (c * (1 - f) + d * f) * g
+  }
+  tall(x: number, z: number) {
+    const i = Math.floor(x - FIELD.x), j = Math.floor(z - FIELD.z)
+    return i < 0 || j < 0 || i >= FIELD.w || j >= FIELD.d ? 0 : this.high[j * FIELD.w + i] / 50
+  }
+  /** How far inside something a spot is: more than nothing means he cannot stand there. */
+  inside(x: number, z: number) {
+    if (!(this.at(x, z) & 0x8000)) return 0
+    for (let r = 1; r < 8; r++) for (let a = 0; a < 8; a++) if (!(this.at(x + Math.cos(a * 0.785) * r * 0.5, z + Math.sin(a * 0.785) * r * 0.5) & 0x8000)) return r * 0.5
+    return 4
+  }
+  /** the free spot closest to this one */
+  near(x: number, z: number): [number, number] {
+    for (let r = 0; r < 40; r++) for (let a = 0; a < 6.28; a += 0.4) { const u = x + Math.cos(a) * r * 0.5, v = z + Math.sin(a) * r * 0.5; if ([[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([i, j]) => !(this.at(u + i, v + j) & 0x8000))) return [u, v] }
+    return [x, z]
+  }
+  /** The camera comes in front of whatever stands between it and him. */
+  private lens(cx: number, cz: number, x: number, z: number): [number, number, number] {
+    const eye = this.level(x, z) + 1.7
+    for (let i = 2; i <= 12; i++) {
+      const u = x + ((cx - x) * i) / 12, v = z + ((cz - z) * i) / 12
+      if (!(this.at(u, v) & 0x8000) || this.tall(u, v) < eye - 0.3 || this.level(u, v) < 1.7) continue
+      return [x + ((cx - x) * (i - 1.5)) / 12, z + ((cz - z) * (i - 1.5)) / 12, 400]
+    }
+    return [cx, cz, 400]
+  }
+  private async maps() {
+    const json = (f: string) => fetch(`/city/${f}`).then((r) => r.json())
+    const [w, t, l, g, k, posts, quay, trees, tiles] = await Promise.all([unzip('walk.gz'), unzip('tall.gz'), unzip('lamp.gz'), unzip('ground.gz'), unzip('mask.gz'), json('lamps.json'), json('quay.json'), json('trees.json'), json('tiles.json')])
+    this.walk = rows(w, N, M); this.high = rows(t, FIELD.w, FIELD.d); this.posts = posts
+    const h = new Uint16Array(this.high.length); for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(this.high[i] / 50 / FIELD.high)
+    const tall = new THREE.DataTexture(h, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType)
+    const lamp = new THREE.DataTexture(l, FIELD.w, FIELD.d)
+    // the ground's own height, and what it is made of
+    const y = rows(g, FIELD.w, FIELD.d), hy = new Uint16Array(y.length); for (let i = 0; i < y.length; i++) hy[i] = THREE.DataUtils.toHalfFloat(y[i] / 200 - 5)
+    const height = new THREE.DataTexture(hy, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType); height.magFilter = height.minFilter = THREE.LinearFilter; height.needsUpdate = true
+    const mw = MASK.w * 4, md = MASK.d * 4, n = mw * md, px = new Uint8Array(n * 4)
+    for (let c = 0; c < 3; c++) for (let j = 0; j < md; j++) for (let i = 0, v = 0; i < mw; i++) { const q = j * mw + i; v = (v + k[c * n + q]) & 255; px[q * 4 + c] = v }
+    const mask = new THREE.DataTexture(px, mw, md)
+    for (const x of [tall, lamp, mask]) { x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true }
+    sky.uTall.value = tall; sky.uLamp.value = lamp
+    await this.floor.build(tiles, height, mask, quay, (x, z) => this.level(x, z))
+    this.e.floor.push(...this.floor.meshes)
+    const all: Plant[] = (trees as number[][]).filter(([x, z, , h, r]) => h > 2.4 && this.level(x, z) > 1.7 && !(x > -186 && x < -118 && z > 98 && z < 168 && r < 3)).map(([x, z, , h, r]) => ({ x, z, y: this.level(x, z), h, r, palm: r < 2.1 && h > 5 && h / r > 3.4 }))
+    // the palm avenue either side of the long pools by the clock tower
+    for (const [ax, az, bx, bz] of [[-178.6, 109, -130.3, 151.8], [-173, 104.5, -121.5, 149.5], [-181, 123.5, -141, 164]]) {
+      const n = Math.round(Math.hypot(bx - ax, bz - az) / 5)
+      for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; all.push({ x, z, y: this.level(x, z), h: 7.2 + ((i * 0.618) % 1) * 1.3, r: 2, palm: true }) }
+    }
+    this.plants = new Plants(all)
+    this.root.add(lampPosts(posts, (x, z) => { const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4); return i < 0 || j < 0 || i >= mw || j >= md ? 0 : px[(j * mw + i) * 4] }))
+  }
+  /** The hills of the island and of Kowloon, from their real summits. */
+  private hills() {
+    const tops = [[-2665, 2073, 552], [-3726, 2549, 494], [-3150, 2300, 470], [-1583, 2859, 479], [-900, 3050, 370], [25, 3480, 439], [700, 3700, 330], [1417, 3978, 430], [2550, 3048, 433], [3571, 3590, 436], [4911, 2837, 532], [4200, 3200, 420], [6300, 3300, 312], [3055, 1987, 200], [-4700, 2900, 250], [1612, -6398, 495], [67, -6099, 457], [2900, -6600, 480], [4187, -6908, 577], [5630, -5136, 602], [-1400, -6500, 365], [-3000, -7200, 340]]
+    const seed = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s) }
+    const noise = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (seed(i, j) * (1 - u) + seed(i + 1, j) * u) * (1 - v) + (seed(i, j + 1) * (1 - u) + seed(i + 1, j + 1) * u) * v }
+    const g = new THREE.Group()
+    for (const [z0, z1] of [[1500, 5200], [-8200, -4300]]) {
+      const p = new THREE.PlaneGeometry(14000, z1 - z0, 220, 60).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2), a = p.attributes.position as THREE.BufferAttribute
+      for (let i = 0; i < a.count; i++) {
+        const x = a.getX(i), z = a.getZ(i); let h = 0
+        for (const [tx, tz, th] of tops) { const d = Math.hypot(x - tx, z - tz); h = Math.max(h, th * Math.exp(-((d / (700 + th * 1.1)) ** 1.5))) }
+        const spur = Math.abs(noise(x / 420, z / 420) - 0.5) * 2, fine = Math.abs(noise(x / 150 + 7, z / 150) - 0.5) * 2
+        a.setY(i, h * (1.04 - 0.30 * spur - 0.13 * fine) - 12)
+      }
+      p.computeVertexNormals()
+      const m = new THREE.Mesh(p, new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: 'varying vec3 w, n; void main() { w = position; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w, n; ${NOISE} ${DAYLIGHT}
+        void main() { float a = ns( w.xz / 38.0 ), b = ns( w.xz / 11.0 ); vec3 N = normalize( normalize( n ) + vec3( a - 0.5, 0.0, b - 0.5 ) * 0.7 ), c = mix( vec3( 0.045, 0.075, 0.03 ), vec3( 0.085, 0.11, 0.05 ), a * b * 2.0 ); vec3 l = sunlight() * max( dot( N, uSun ), 0.0 ) + heaven( normalize( N + vec3( 0.0, 0.5, 0.0 ) ) ) * 0.8 + 0.01;
+          // a road here and there with lamps along it
+          vec2 q = w.xz / 26.0, i = floor( q ); float s = step( 0.985, h2( i ) ) * smoothstep( 0.3, 0.05, length( fract( q ) - 0.5 ) ) * smoothstep( 0.3, 0.8, uDusk ) * smoothstep( 330.0, 60.0, w.y ); gl_FragColor = vec4( air( c * l + s * vec3( 1.0, 0.62, 0.3 ) * 0.9, w ), 1.0 ); }` }))
+      g.add(m)
+    }
+    return g
+  }
+  async build() {
+    await this.maps()
+    const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
+    dome.frustumCulled = false; dome.renderOrder = -1
+    this.root.add(this.hills())
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, uMirror: this.e.mirrorTex }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
+    sea.position.y = SEA; this.e.floor.push(sea)
+    this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root)
+    this.cars = await Cars.make((x, z) => this.level(x, z))
+    this.root.add(this.isle.root, this.north.root, this.cars.root)
+    const all = [this.blocks, this.isle, this.north]
+    await Promise.all(all.map((b) => b.open()))
+    await Promise.all(all.map((b) => b.outline()))
+  }
+  /** 0 is just before sunset, 1 is night */
+  dusk(k: number) { sky.uDusk.value = k }
+  /** is this spot in the sun? The same walk towards it as the shaders make */
+  private sunlit(x: number, y: number, z: number) {
+    const s = sky.uSun.value; let k = 1
+    for (let i = 0, d = 1.5; i < 24; i++, d *= 1.22) k = Math.min(k, 0.5 + ((y + s.y * d - this.tall(x + s.x * d, z + s.z * d)) * 7) / (d + 5))
+    return THREE.MathUtils.clamp(k, 0, 1)
+  }
+  private bright = 0
+  /** Light whoever stands here the way the street around them is lit. */
+  private lit(p: THREE.Vector3, dt: number) {
+    const k = sky.uDusk.value, day = 1 - THREE.MathUtils.smoothstep(k, 0, 0.45), night = THREE.MathUtils.smoothstep(k, 0.12, 0.6)
+    this.bright += (this.sunlit(p.x, p.y + 1.2, p.z) - this.bright) * Math.min(1, dt * 4)
+    this.sun.position.copy(p).addScaledVector(sky.uSun.value, 60); this.sun.intensity = 5.5 * day * this.bright
+    this.round.intensity = 0.95 * (1 - 0.72 * THREE.MathUtils.smoothstep(k, 0.1, 0.9))
+    let best = 1e9
+    for (const [x, y, z, tall] of this.posts) { const d = Math.hypot(x - p.x, z - p.z); if (d < best) { best = d; this.lamp.position.set(x, y + (tall ? 4.1 : 9.2), z) } }
+    this.lamp.intensity = night * 30; this.lamp.distance = 22
+  }
+  /** whom to light */
+  who: THREE.Vector3 | null = null
+  step(dt: number) { if (this.who) this.lit(this.who, dt); sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.cars.step(Math.min(dt, 0.1), this.who); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
+}
