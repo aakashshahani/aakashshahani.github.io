@@ -1000,6 +1000,7 @@ export default function StationHome() {
           w.far = new Abroad(e, w.crowd, man, harbour)
           w.far.calm = calm.current
           up.current = true
+          if (!small()) void wait(1.5).then(() => { if (alive) return w.far.promenade() }).catch(() => {})
         })().catch((err) => { console.error(err); if (alive) to('flat') })
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)

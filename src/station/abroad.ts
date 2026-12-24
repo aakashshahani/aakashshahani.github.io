@@ -75,6 +75,16 @@ export class Abroad {
     return spot
   }
 
+  /** Others along the promenade, beyond where he can walk: at the rail, on the benches, strolling by the trees. */
+  async promenade() {
+    const { gallery } = await import('./gallery'), all: Parameters<typeof gallery>[2] = []
+    const rail = [-34, -31.6, -30.9, -27.5, -24.4, -23.7, 17.6, 18.3, 21.9, 25.2, 25.9, 26.6, 31.4, 34.8, 35.5, 42, 47.3, 48, 55, 63.5, 64.2, 74]
+    rail.forEach((x, i) => all.push({ x, y: 0, z: -1.75 - (i % 3) * 0.12, sit: false, light: 0.16 }))
+    for (const [x, z, front] of [[20.8, 3.4, 1], [21.5, 3.2, 1], [28.7, 1.2, 0], [33.0, 4.6, 1], [39.4, 2.4, 0], [40.1, 2.6, 0], [46.2, 4.4, 1], [57.5, 2.1, 1], [58.2, 2.3, 1], [70, 3.6, 0], [-28.2, 4.4, 1], [-22.6, 3.6, 0]]) all.push({ x, y: 0, z, sit: false, light: 0.17, front: !!front })
+    for (const x of [19.1, 19.8, 25.3, 35.6, 36.4]) all.push({ x, y: 0, z: 7.72, sit: true, light: 0.18, front: true })
+    this.harbour.root.add(await gallery(this.e.renderer, this.crowd, all, { t: { value: 0 }, cheer: { value: 0 } }, 'vec3 air( vec3 c, vec3 p ) { return c * vec3( 1.0, 0.80, 0.62 ); }'))
+  }
+
   private async street() {
     const { e } = this
     const [{ Night, LIGHT, KERB, UP }, { Traffic, bell, CROSSING }, { Airliner, rain }] = await Promise.all([import('./night'), import('./traffic'), import('./above')])
