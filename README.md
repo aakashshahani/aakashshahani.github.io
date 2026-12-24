@@ -9,7 +9,7 @@ ferry, the races, the Peak, the basketball court and the Big Buddha are all ther
 
 ![The harbour at night, with the skyline of Hong Kong Island](public/og.jpg)
 
-- **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) goes through all of it in under a minute
+- **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) goes through all of it in about a minute
   and a half, and "Resume and contact" is on every screen.
 - **Keys:** W A S D or the arrows to walk, drag to look around, Esc for the map.
 
