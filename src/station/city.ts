@@ -251,7 +251,7 @@ export class City {
     this.e.floor.push(...this.floor.meshes)
     const all: Plant[] = (trees as number[][]).filter(([x, z, , h, r]) => h > 2.4 && this.level(x, z) > 1.7 && !(x > -186 && x < -118 && z > 98 && z < 168 && r < 3)).map(([x, z, , h, r]) => ({ x, z, y: this.level(x, z), h: x > -190 && x < -85 && z > 78 && z < 168 ? Math.min(h, 5.6) : x > -190 && x < -70 && z > 4 && z < 45 ? Math.min(h, 5) : h, r, palm: r < 2.1 && h > 5 && h / r > 3.4 }))
     // the palm avenue either side of the long pools by the clock tower
-    for (const [ax, az, bx, bz] of [[-178.6, 109, -130.3, 151.8], [-173, 104.5, -121.5, 149.5], [-181, 123.5, -141, 164]]) {
+    for (const [ax, az, bx, bz] of [[-178.6, 109, -130.3, 151.8], [-173, 104.5, -129, 143], [-181, 123.5, -141, 164]]) {
       const n = Math.round(Math.hypot(bx - ax, bz - az) / 5)
       for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; all.push({ x, z, y: this.level(x, z), h: 7.2 + ((i * 0.618) % 1) * 1.3, r: 2, palm: true }) }
     }
