@@ -28,6 +28,8 @@ export class Drive {
   private wide = 0
   constructor(town: Town) { this.town = town; this.y = town.level(this.x, this.z) }
   /** along its nose, in metres a second */
+  /** how long he has been asking it to go */
+  asked = 0
   get speed() { return this.vx * Math.cos(this.a) - this.vz * Math.sin(this.a) }
   private fits(x: number, z: number, a: number) {
     const c = Math.cos(a), s = Math.sin(a)
@@ -42,7 +44,7 @@ export class Drive {
   leave() { this.driven = false; this.vx = this.vz = 0; this.steer = 0 }
 
   step(dt: number, keys: Set<string>, others: { x: number; z: number; long: number }[], thin: { x: number; z: number }[]) {
-    const gas = this.driven ? Number(keys.has('w')) - Number(keys.has('s')) : 0, turn = this.driven ? Number(keys.has('a')) - Number(keys.has('d')) : 0, hand = this.driven && keys.has('hand')
+    const gas = this.driven ? Number(keys.has('w')) - Number(keys.has('s')) : 0, turn = this.driven ? Number(keys.has('a')) - Number(keys.has('d')) : 0, hand = this.driven && keys.has('hand'); this.asked = gas ? this.asked + dt : 0
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.016) {
       const h = Math.min(left, 0.016), c = Math.cos(this.a), s = Math.sin(this.a)
       let f = this.vx * c - this.vz * s, r = this.vx * s + this.vz * c

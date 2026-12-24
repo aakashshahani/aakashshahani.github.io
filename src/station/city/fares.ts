@@ -8,7 +8,7 @@ import { sky } from './light'
 const S = 2, X0 = -420, Z0 = -100, W = 420, H = 170 // the roads, in squares of two metres
 export interface Goal { id: string; x: number; z: number; at: THREE.Vector3 }
 interface Town { road(x: number, z: number): boolean; paved(x: number, z: number): boolean; free(x: number, z: number): boolean; level(x: number, z: number): number; tall(x: number, z: number): number }
-interface Car { x: number; z: number; a: number; speed: number }
+interface Car { x: number; z: number; a: number; speed: number; asked: number }
 /** where on the road each wall is seen well, and how high the camera goes up there to look over the trees */
 const SEATS: Record<string, [x: number, z: number, up: number]> = { pokersim: [-203, 99, 12.5], tickforge: [-217, 59, 12.5], highwater: [145, 19, 12.5], splatforge: [131, 5, 15], urbanflow: [-135, 1, 12.5], scholarlens: [-79, -23, 12.5] }
 /** the clips and the words: what they ask for, and what they say on the way out */
@@ -144,7 +144,7 @@ export class Fares {
       m.steer(dt, aim, want, 0.8); m.pos.x += Math.sin(m.heading) * m.speed * dt; m.pos.z += Math.cos(m.heading) * m.speed * dt; m.pos.y = this.town.level(m.pos.x, m.pos.z)
       m.animate(dt || 0.01); p.place()
     } else if (this.state === 'rides' && slow && off(...this.stop) < 8) {
-      this.state = 'none'; this.rest = 7; this.done++; this.shown = this.goal; this.ended = [car.x, car.z]; this.seen.push(this.goal!.id); this.route = []; this.onDoor?.()
+      this.state = 'none'; this.rest = 7; this.done++; this.shown = this.goal; this.let = false; this.ended = [car.x, car.z]; this.seen.push(this.goal!.id); this.route = []; this.onDoor?.()
       this.onSay?.({ id: `fare-thanks-${p.woman ? 'w' : 'm'}`, en: 'Here is fine. Thank you!', yue: '', woman: p.woman }, car)
     }
     const go = this.state === 'waits' || this.state === 'rides'
@@ -155,11 +155,14 @@ export class Fares {
       this.beam.position.set(x, y, z); this.beam.scale.set(r, 5 + 13 * fade, r); this.ring.position.set(x, y + 0.06, z); this.ring.scale.set(r, 1, r)
     }
     // the camera goes up behind the car, over the trees, and looks at the wall for as long as it stands there
+    if (car.asked < 0.05) this.let = true // he has let go of the keys since he got here
+    if (this.shown && this.let && car.asked > 0.5) this.shown = null
     const up = this.shown && Math.abs(car.speed) < 2.5 ? 1 : 0
     if (up && this.shown) this.last = this.shown
     this.lift = THREE.MathUtils.clamp(this.lift + (up ? dt / 2.2 : -dt / 1.1), 0, 1)
   }
   private lift = 0
+  private let = false
   private last: Goal | null = null
   /** what the camera sees: from behind the car, or from above it with the wall in front */
   shot(from: Pose, car: Car): Pose {
