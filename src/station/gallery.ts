@@ -85,16 +85,17 @@ export async function riders(renderer: THREE.WebGLRenderer, crowd: Crowd, n: num
 
 /** Seats: where each one is (their feet, or the floor under the chair), whether they sit, and how much
  * light falls there. Whoever is `front` is only ever seen from the front, such as a shopkeeper. */
-export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats: { x: number; y: number; z: number; sit: boolean; light: number; front?: boolean }[], box: Record<string, THREE.IUniform>, air: string) {
+export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats: { x: number; y: number; z: number; sit: boolean; light: number; front?: boolean; who?: number }[], box: Record<string, THREE.IUniform>, air: string) {
   const map = await pictures(renderer, crowd)
   const at = new Float32Array(seats.length * 4), who = new Float32Array(seats.length * 4)
   let s = 11
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647
   r(); r()
-  let last = -1
+  const last: number[] = []
   seats.forEach((q, i) => {
-    let c = Math.floor(r() * COLS); if (c === last) c = (c + 3) % COLS
-    last = c
+    let c = q.who ?? Math.floor(r() * COLS)
+    while (q.who === undefined && last.includes(c)) c = (c + 3) % COLS
+    if (last.push(c) > 4) last.shift()
     at.set([q.x, q.y, q.z, 0.95 + r() * 0.1], i * 4)
     who.set([c, (q.sit ? (r() < 0.5 ? 0 : 3) : r() < 0.6 ? 1 : 2) + (q.front ? 10 : 0), r(), q.light * (0.8 + r() * 0.35)], i * 4)
   })
@@ -105,7 +106,9 @@ export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats
     uniforms: { ...box, map: { value: map } },
     vertexShader: `attribute vec4 at; attribute vec4 who; uniform float t, cheer; varying vec2 q; varying vec3 w; varying float k;
       void main() {
-        vec2 d = normalize( cameraPosition.xz - at.xz ); float pose = mod( who.y, 10.0 ), row = who.y < 9.0 && ( pose == 1.0 || pose == 2.0 ) && d.y > 0.0 ? ${BACK}.0 : pose; w = at.xyz + vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} * at.w + vec3( 0.0, position.y * ${TALL} * at.w, 0.0 );
+        vec3 o = ( modelMatrix * vec4( at.xyz, 1.0 ) ).xyz; vec2 e = cameraPosition.xz - o.xz, d = normalize( e ); float pose = mod( who.y, 10.0 ), row = pose;
+        if ( who.y < 9.0 && d.y > 0.0 ) row = pose == 1.0 || pose == 2.0 ? ${BACK}.0 : 6.0; // seen from behind
+        w = o + step( 0.7, length( e ) ) * vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} * at.w + vec3( 0.0, position.y * ${TALL} * at.w, 0.0 ); // the step: nobody flat against the camera
         if ( pose == 1.0 || pose == 2.0 ) w.y += cheer * 0.16 * step( 0.35, who.z ) * abs( sin( t * 6.5 + who.z * 40.0 ) ); // on their feet at the finish
         q = ( vec2( who.x + 0.5 + position.x * ( who.z < 0.5 ? 0.97 : -0.97 ), row + position.y * 0.985 ) ) / vec2( ${COLS}.0, ${ROWS.length}.0 ); k = who.w;
         gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );

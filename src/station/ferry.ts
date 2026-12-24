@@ -258,7 +258,7 @@ const pace = (k: number) => { const q = Math.min(1, Math.max(0, Math.min(k, 1 - 
 export class Ferry {
   root = new THREE.Group()
   /** what rolls: the boat without its water */
-  private deck = new THREE.Group()
+  deck = new THREE.Group()
   private boat: THREE.ShaderMaterial
   private wake = wakeMaterial()
   private lamps!: THREE.InstancedMesh
