@@ -6,7 +6,7 @@ import type { Harbour } from './harbour'
 import type { Room } from './materials'
 import type { rotor } from './city/heli'
 import { sky } from './city/light'
-import { Passers, type Crowd, type Ground, type Stop, type Walker } from './people'
+import { footing, Passers, type Crowd, type Ground, type Stop, type Walker } from './people'
 import type { Peak } from './peak'
 import type { Night } from './night'
 import type { Traffic } from './traffic'
@@ -345,6 +345,9 @@ export class Abroad {
       m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190], () => this.e.rest())
       m.root.add(m.others.root); this.e.floor.push(m.others.root); people.mats.push(...m.others.mats)
     }
+    const { Fares } = await import('./city/fares'), riders = [4, 3].map((k) => { const p = this.crowd.people[k].twin(1); p.root.add(footing(p)); people.mats.push(...p.mats); return p })
+    m.fares = new Fares({ road: (x, z) => m.road(x, z), paved: (x, z) => m.paved(x, z), free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z), level: (x, z) => m.level(x, z), tall: (x, z) => m.tall(x, z) }, m.shows.sights, riders)
+    m.root.add(m.fares.root); this.e.floor.push(m.fares.root)
     return this.open('city', m.root, { ground: m.ground, start: m.start, room: room(m.start.x, 6.2, m.start.z), people })
   }
   /** Straight to where one of the walls is seen best. */
@@ -478,7 +481,7 @@ export class Abroad {
     const { taxi } = this.city, { man } = this
     man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.root.visible = false; man.watch = null; taxi.take()
     taxi.onKnock = (k) => sound.bump(k)
-    man.carried = () => taxi.shot(this.tick_, man.orbit, man.tilt)
+    man.carried = () => { const p = taxi.shot(this.tick_, man.orbit, man.tilt); return this.city.fares?.shot(p, taxi) ?? p }
   }
   /** Into the helicopter on the hotel's roof; getting out puts him back where he was. */
   fly() {
@@ -524,7 +527,7 @@ export class Abroad {
     const { man } = this; if (!man.carried) return
     if (this.city.heli.driven) { this.city.heli.leave(); this.blades?.stop(); this.blades = null; man.carried = null; man.root.visible = true; const [x, z, v] = this.ground_; man.put(x, z, v, this.city.ground); return }
     if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); this.city.table.playing = false; this.city.truck.size(1); man.carried = null; man.root.visible = true; return }
-    const { taxi } = this.city, s = Math.sin(taxi.a), c = Math.cos(taxi.a)
+    const { taxi } = this.city, s = Math.sin(taxi.a), c = Math.cos(taxi.a); this.city.fares?.stopped()
     man.carried = null; taxi.leave(); man.root.visible = true
     const [x, z] = this.city.near(taxi.x - s * 2.3, taxi.z - c * 2.3); man.put(x, z, Math.atan2(c, -s), this.city.ground)
   }
@@ -599,6 +602,7 @@ export class Abroad {
       const { taxi } = this.city
       this.tick_ = dt; taxi.step(dt, this.man.keys, taxi.driven ? this.city.cars.near.filter((c) => !c.mine) : [],
         taxi.driven ? [...this.spots.city!.people.all].map((p) => ({ x: p.who.move.pos.x, z: p.who.move.pos.z })) : [])
+      if (taxi.driven) this.city.fares?.step(dt, taxi)
       const { heli } = this.city; heli.step(dt, this.man.keys)
       if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
       if (heli.driven) { this.man.pos.set(heli.x, heli.y, heli.z); this.blades?.work(Math.min(1, Math.abs(heli.speed) / 40 + Math.max(0, heli.vy) / 20)) }

@@ -22,7 +22,7 @@ export class Chart {
     g.putImageData(im, 0, 0)
   }
   /** `size` dots across, the place in the middle, and which way he looks. Marks too far off wait at the rim. */
-  draw(g: CanvasRenderingContext2D, size: number, x: number, z: number, dx: number, dz: number, marks: Mark[], here: string, wide: number, cab: Mark | null) {
+  draw(g: CanvasRenderingContext2D, size: number, x: number, z: number, dx: number, dz: number, marks: Mark[], here: string, wide: number, cab: Mark | null, route: [number, number][] = []) {
     const R = size / 2, k = R / wide, a = Math.atan2(-dx, -dz) // ahead goes up
     const s = Math.sin(a), c = Math.cos(a), to = (m: Mark) => { const u = (m.x - x) * k, v = (m.z - z) * k; return [u * c - v * s, u * s + v * c] as const }
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size, size)
@@ -33,6 +33,10 @@ export class Chart {
       let [p, q] = to(m); const l = Math.hypot(p, q), most = R - 9 * u, off = l > most; if (off) { p *= most / l; q *= most / l }
       const w = off ? r * 0.72 : r; g.beginPath(); if (square) g.rect(R + p - w, R + q - w, w * 2, w * 2); else g.arc(R + p, R + q, w, 0, 7)
       g.fillStyle = fill; g.fill(); g.lineWidth = 2 * u; g.strokeStyle = '#10141d'; g.stroke()
+    }
+    if (route.length > 1) { // the way to the fare, or with it
+      g.save(); g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.clip(); g.beginPath(); route.forEach(([p, q], i) => { const [a, b] = to({ x: p, z: q }); if (i) g.lineTo(R + a, R + b); else g.moveTo(R + a, R + b) })
+      g.lineJoin = g.lineCap = 'round'; g.lineWidth = 8 * u; g.strokeStyle = '#10141d'; g.stroke(); g.lineWidth = 5 * u; g.strokeStyle = '#ffc15a'; g.stroke(); g.restore(); const [x1, z1] = route[route.length - 1]; dot({ x: x1, z: z1 }, 8 * u, '#ff4b33')
     }
     dot(STAIRS, 5 * u, '#fff', true); dot(GANGWAY, 5 * u, '#fff', true)
     if (cab) dot(cab, 5 * u, '#ff4b33', true)

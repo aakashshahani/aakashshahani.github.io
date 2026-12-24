@@ -15,6 +15,7 @@ import { Shows } from './city/shows'
 import { Chart } from './city/chart'
 import type { Strollers } from './city/strollers'
 import { Fireworks } from './fireworks'
+import type { Fares } from './city/fares'
 import { Heli, hinterland } from './city/heli'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
@@ -338,7 +339,7 @@ export class City {
     for (const s of shows.sights) { const x = s.at.x - heli.x, z = s.at.z - heli.z, l = Math.hypot(x, s.at.y - heli.y, z); if (l < near && (x * d.x + z * d.z) / Math.hypot(x, z) > 0.55) { near = l; best = s } }
     return best
   }
-  get sight() { const p = this.who; return this.heli.driven ? this.passing() : p ? this.shows.sights.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 9) ?? null : null }
+  get sight(): { id: string; at: THREE.Vector3; w: number } | null { const p = this.who, f = this.fares?.shown; if (f) return { ...f, w: 1 }; return this.heli.driven ? this.passing() : p ? this.shows.sights.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 9) ?? null : null }
   /** the heights of every spot along this waterfront where one can stand, lowest first */
   private spots = new Float32Array(0)
   private census() {
@@ -367,6 +368,8 @@ export class City {
   still = false
   /** whoever else is about in the streets */
   others: Strollers | null = null
+  /** people who want a ride, while the taxi is being driven */
+  fares: Fares | null = null
   /** over the water, for whoever has seen all six walls */
   shells = new Fireworks(() => [-620 + Math.random() * 620, 140 + Math.random() * 110, 430 + Math.random() * 260], 1.15, SEA)
   /** whom to light */

@@ -46,7 +46,7 @@ export function shade(w: number, d: number) {
 
 const SOLE = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2)
 /** The shadow somebody stands in: faint under the body, dark where a sole touches, gone where a foot is lifted. */
-function footing(who: Person) {
+export function footing(who: Person) {
   const u = { l: { value: new THREE.Vector3() }, r: { value: new THREE.Vector3() }, clear: who.clear }
   const m = new THREE.Mesh(SOLE, new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,

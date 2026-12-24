@@ -182,6 +182,8 @@ export default function StationHome() {
   const [flying, setFlying] = useState(false)
   /** the walls in the city seen so far, and whether all of them just have been */
   const [walls, setWalls] = useState<string[]>([])
+  const seenNow = useRef(walls); useEffect(() => { seenNow.current = walls }, [walls])
+  const job = useRef<HTMLElement>(null)
   const [done, setDone] = useState(false)
   const [tide, setTide] = useState(-1) // how far the sea is raised by hand; below nought, not at all
   const dial = useRef<HTMLElement>(null) // how fast
@@ -527,7 +529,11 @@ export default function StationHome() {
     sound.tap()
     if (w.far.city.taxi.driven) { w.far.unboard(); w.e.pose(() => w.man.shot()); setDriving(false); return }
     setTide(-1); setClose('')
-    await cut(() => { w.e.show('city'); w.far.unboard(); w.far.board(); w.e.pose(() => w.man.shot()) })
+    await cut(() => {
+      w.e.show('city'); w.far.unboard(); w.far.board(); w.e.pose(() => w.man.shot())
+      const f = w.far.city.fares; if (!f) return
+      f.name = (id) => STATIONS.find((s) => s.id === id)!.project; f.onSay = (line, from) => order.current?.({ by: '', where: ['city'], ...line }, from); f.onDoor = () => sound.bump(0.35); f.start(w.far.city.taxi, seenNow.current)
+    })
     sound.doorChime()
     setDriving(true)
   }, [cut])
@@ -903,7 +909,7 @@ export default function StationHome() {
       if (cv.width !== size) cv.width = cv.height = size
       w.e.camera.getWorldDirection(ahead)
       const near = c.shows.sights.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a)), d = Math.hypot(near.x - p.x, near.z - p.z)
-      c.chart.draw(cv.getContext('2d')!, size, p.x, p.z, ahead.x, ahead.z, c.shows.sights, near.id, c.heli.driven ? 210 : c.taxi.driven ? 150 : 105, c.taxi.driven ? null : { x: c.taxi.x, z: c.taxi.z })
+      c.chart.draw(cv.getContext('2d')!, size, p.x, p.z, ahead.x, ahead.z, c.shows.sights, near.id, c.heli.driven ? 210 : c.taxi.driven ? 150 : 105, c.taxi.driven ? null : { x: c.taxi.x, z: c.taxi.z }, c.taxi.driven ? c.fares?.route : undefined)
       const say = `${STATIONS.find((s) => s.id === near.id)!.project}, ${d < 9 ? 'here' : `${Math.round(d / 5) * 5} m`}`
       if (say !== sign) { sign = say; el.querySelector('p')!.textContent = say }
     }
@@ -913,6 +919,7 @@ export default function StationHome() {
       const { far, man } = w, s = stageNow.current
       if (s === 'city' && chart.current && (odd = !odd)) plot(chart.current, w)
       if (man.carried && dial.current) dial.current.textContent = String(Math.round(far.city.heli.driven ? far.city.heli.y : Math.abs(far.city.taxi.speed) * 3.6))
+      if (job.current) { const say = far.city?.fares?.job ?? ''; if (job.current.textContent !== say) job.current.textContent = say }
       if (far.shop !== atShop) { atShop = far.shop; setShop(atShop) }
       if (far.stall !== atStall) { atStall = far.stall; setStall(atStall); setStick(null) }
       const part = s === 'ferry' ? Math.floor((far.across - 0.1) / 0.24) : -1
@@ -1055,7 +1062,7 @@ export default function StationHome() {
       const { man } = w, r = w.e.room_, car = r === 'platform' && man.pos.z < -0.3
       if (speaker && (until -= dt) < 0) { speaker = null; setTalk(null) }
       if (speaker && bubble.current) {
-        const v = new THREE.Vector3(speaker.x, car ? 1.6 : 1.9, speaker.z).project(e.camera), el = bubble.current
+        const v = new THREE.Vector3(speaker.x, (car ? 1.6 : 1.9) + (w.far?.spots[r as Far]?.people.height?.(speaker.x, speaker.z) ?? 0), speaker.z).project(e.camera), el = bubble.current
         // no words in the air from somebody out of the picture, or so near the lens that they have faded out of it
         const gone = man.on && Math.hypot(speaker.x - e.camera.position.x, speaker.z - e.camera.position.z) < 1.5
         el.style.visibility = gone || v.z > 1 || Math.abs(v.x) > 1.1 ? 'hidden' : ''
@@ -1615,7 +1622,7 @@ export default function StationHome() {
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {stage === 'city' && done && !close && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}
       {stage === 'city' && !close && <div className="st-chart" ref={chart} aria-hidden><canvas /><p /></div>}
-      {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
+      {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<em ref={job} role="status" /><span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
       {flying && <p className="st-dial"><b ref={dial}>0</b> m up<span>W A S D to fly. Space climbs, Shift comes down.</span></p>}
       {flying && <Pad air press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}

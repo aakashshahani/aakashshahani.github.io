@@ -265,6 +265,8 @@
 .st-dial { position: absolute; left: clamp(16px, 4vw, 56px); top: 78px; z-index: 17; margin: 0; color: #fff; font-size: 18px; font-weight: 600; text-shadow: 0 1px 6px #000; }
 .st-dial b { font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .st-dial span { display: block; font-size: 15px; font-weight: 500; }
+.st-dial em { display: block; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; margin: 4px 0 6px; padding: 7px 12px 8px; border-radius: 4px; background: rgb(8 10 15 / .82); font-style: normal; font-size: 19px; font-weight: 600; line-height: 1.2; color: var(--amber, #ffc15a); text-shadow: none; font-variant-numeric: tabular-nums; }
+.st-dial em:empty { display: none; }
 .st-pad { display: none; }
 @media (hover: none) and (pointer: coarse) {
   .st-dial span { display: none; }
@@ -353,6 +355,7 @@
 .st-done { left: auto; right: clamp(16px, 4vw, 44px); top: 92px; bottom: auto; width: min(380px, calc(100vw - 32px)); }
 @media (max-width: 819px), (max-height: 519px) { .st-done { top: 72px; z-index: 22; } }
 
+.st:has(.st-done) .st-fare { visibility: hidden; }
 /* On a phone, one card at a time, and the row of buttons beside or below it, never on it. */
 @media (max-width: 819px), (max-height: 519px) { .st:has(.st-done) :is(.st-acts, .st-walls, .st-shop:not(.st-done)) { visibility: hidden; } }
 @media (max-width: 819px) { .st[data-stage='city'] .st-shop:not(.st-done) { bottom: 192px; } }
