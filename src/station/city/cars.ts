@@ -10,14 +10,20 @@ type K = Exclude<Kind, 'tram'>
 /** Each line is one lane, driven from its first point to its last; `stop` is where it waits at a red light. */
 const LANES: { p: Pt[]; stop: number[]; w: [K, number][] }[] = [
   // Salisbury Road, eastwards: down from the north, round the corner and away past the Peninsula
-  { p: [[-101, -128], [-96, -104], [-87, -62], [-79, -33], [-66, -18.5], [-40, -15], [0, -14.6], [40, -15.8], [80, -19], [120, -23.6], [160, -27], [200, -31], [226, -34.6], [260, -41.5], [300, -52], [340, -65], [380, -80], [405, -94], [420, -120]], stop: [62], w: [['taxi', 5], ['bus', 2], ['minibus', 2]] },
-  { p: [[-205, 34], [-192, 15], [-160, 5.4], [-120, 1], [-80, -5.4], [-40, -10.2], [0, -10.6], [40, -12], [80, -15.4], [120, -20], [160, -23.4], [200, -27.4], [226, -31.2], [260, -38], [300, -48.4], [340, -61.4], [380, -76], [402, -90], [416, -120]], stop: [62], w: [['taxi', 5], ['bus', 3]] },
+  { p: [[-101, -128], [-96, -104], [-87, -62], [-79, -33], [-66, -18.5], [-40, -15], [0, -14.6], [40, -15.8], [80, -19], [120, -23.6], [160, -27], [200, -31], [226, -34.6], [260, -41.5], [300, -52], [340, -65], [380, -80], [405, -94], [420, -120]], stop: [62, 122], w: [['taxi', 5], ['bus', 2], ['minibus', 2]] },
+  { p: [[-205, 34], [-192, 15], [-160, 5.4], [-120, 1], [-80, -5.4], [-40, -10.2], [0, -10.6], [40, -12], [80, -15.4], [120, -20], [160, -23.4], [200, -27.4], [226, -31.2], [260, -38], [300, -48.4], [340, -61.4], [380, -76], [409, -91], [424, -120]], stop: [62, 122], w: [['taxi', 5], ['bus', 3]] },
   // and westwards along the museums to the ferry pier, then up Canton Road
-  { p: [[462, -120], [430, -88], [405, -64], [370, -47], [340, -35.6], [300, -22.4], [260, -13], [220, -9.6], [180, -8], [140, -6], [100, -3.4], [60, -0.6], [20, 2], [-20, 4.2], [-60, 7], [-100, 9.4], [-140, 12.4], [-168, 12], [-186, 2], [-195, -20], [-201, -50], [-207, -104], [-210, -128]], stop: [146], w: [['taxi', 5], ['bus', 3], ['minibus', 2]] },
-  { p: [[466, -120], [434, -84], [407, -60], [371, -43.4], [341, -32], [301, -18.8], [260, -9.6], [220, -6.4], [180, -4.6], [140, -2.6], [100, 0], [60, 2.8], [20, 5.4], [-20, 7.6], [-60, 10.4], [-100, 13], [-140, 15.6], [-176, 20], [-196, 30], [-214, 44]], stop: [146], w: [['taxi', 4], ['bus', 3]] },
+  { p: [[462, -120], [430, -88], [405, -64], [370, -47], [340, -35.6], [300, -22.4], [260, -13], [220, -9.6], [180, -8], [140, -6], [100, -3.4], [60, -0.6], [20, 2], [-20, 4.2], [-60, 7], [-100, 9.4], [-140, 12.4], [-168, 12], [-186, 2], [-195, -20], [-201, -50], [-207, -104], [-210, -128]], stop: [146, 94], w: [['taxi', 5], ['bus', 3], ['minibus', 2]] },
+  { p: [[466, -120], [434, -84], [407, -60], [371, -43.4], [341, -32], [301, -18.8], [260, -9.6], [220, -6.4], [180, -4.6], [140, -2.6], [100, 0], [60, 2.8], [20, 5.4], [-20, 7.6], [-60, 10.4], [-100, 13], [-140, 15.6], [-176, 20], [-196, 30], [-214, 44]], stop: [146, 94], w: [['taxi', 4], ['bus', 3]] },
   // Nathan Road, down to the harbour
   { p: [[93, -128], [92, -90], [90, -50], [88, -26], [80, -8], [66, -2], [40, 0.8], [20, 2], [-20, 4.2], [-60, 7], [-100, 9.4], [-140, 12.4], [-168, 12], [-186, 2], [-195, -20], [-201, -50], [-207, -104], [-210, -128]], stop: [-34], w: [['bus', 3], ['minibus', 2], ['taxi', 3]] },
 ]
+/** Where lanes lie across each other: from where to where along each lane, and which way it belongs to. Measured along LANES: move a lane and these move too. */
+const CROSS: Record<number, [number, number, number]>[] = [
+  { 0: [266, 274, 0], 1: [300, 308, 0], 4: [106, 118, 1] },
+  { 2: [416, 430, 0], 4: [126, 140, 1] },
+  { 1: [34, 46, 0], 2: [666, 678, 1], 4: [376, 388, 1] },
+], SHARED = 400
 const SPEC: Record<K, { n: number; long: number; v: number; acc: number; axles: number[]; r: number; track: number; w: number; lamp: [number, number]; tail: [number, number] }> = {
   bus: { n: 9, long: 12.1, v: 9.5, acc: 0.9, axles: BUS_AXLES, r: 0.48, track: 1.08, w: 0.3, lamp: [0.93, 0.85], tail: [1.0, 1.43] },
   minibus: { n: 6, long: 7.1, v: 11, acc: 1.3, axles: MINI_AXLES, r: 0.38, track: 0.88, w: 0.22, lamp: [0.78, 0.885], tail: [0.88, 1.02] },
@@ -55,7 +61,7 @@ class Path {
     // the road's height, evened out so nobody hops over a stray dot; past the edge of the map it stays as it was
     const y = at.map((q) => q.z < -97 ? NaN : level(q.x, q.z)); for (let pass = 0; pass < 2; pass++) { for (let i = 1; i < y.length; i++) if (Number.isNaN(y[i])) y[i] = y[i - 1]; y.reverse() }
     at.forEach((q, i) => { let s = 0, n = 0; for (let k = -4; k <= 4; k++) if (y[i + k] !== undefined) { s += y[i + k]; n++ } q.y = s / n })
-    this.stops = stop.map((v) => { let best = 0, d = 1e9; at.forEach((q, i) => { const e = Math.abs((p[1][1] < -100 && p[p.length - 1][0] < 0 && p[0][0] < 100 ? q.z : q.x) - v); if (e < d) { d = e; best = i } }); return best * 2 })
+    this.stops = stop.map((v) => { let best = 0, d = 1e9; at.forEach((q, i) => { const e = Math.abs((p[0][1] < -100 && p[p.length - 1][0] < 0 && p[0][0] < 100 ? q.z : q.x) - v); if (e < d) { d = e; best = i } }); return best * 2 })
   }
   private pts: THREE.Vector3[]
   at(s: number, o: THREE.Vector3) { const f = THREE.MathUtils.clamp(s / 2, 0, this.pts.length - 1.001), i = Math.floor(f); return o.lerpVectors(this.pts[i], this.pts[i + 1], f - i) }
@@ -65,6 +71,8 @@ export class Cars {
   root = new THREE.Group()
   private cars: Car[] = []
   private paths: Path[] = []
+  /** who is on each crossing now */
+  private over = CROSS.map(() => new Map<Car, number>())
   private body = {} as Record<K, THREE.InstancedMesh>
   private glass = {} as Record<K, THREE.InstancedMesh>
   private wheels = {} as Record<K, THREE.InstancedMesh>
@@ -132,6 +140,8 @@ export class Cars {
     this.walk = this.clock > 28 && this.clock < 41
     const red = this.clock > 25, { P, Q, M, X, Y, Z } = this
     this.near.length = 0
+    // left somewhere in the road and walked away from, the taxi goes back to its stand, or the street would wait behind it for ever
+    if (!this.mine.driven && man && Math.hypot(man.x - this.mine.x, man.z - this.mine.z) > 120) { this.mine.x = -152; this.mine.z = 21.2; this.mine.a = Math.PI }
     const me = this.mine, about = man ? [{ x: man.x, z: man.z, r: 2.1 }] : []; about.push({ x: me.x, z: me.z, r: 2.7 })
     this.cars.forEach((c, j) => {
       const sp = SPEC[c.kind]
@@ -144,9 +154,17 @@ export class Cars {
       const path = this.paths[c.lane], nose = c.s + sp.long / 2
       let gap = 1e9
       for (const o of this.cars) if (o !== c && o.lane === c.lane && o.s > c.s) gap = Math.min(gap, o.s - SPEC[o.kind].long / 2 - nose - 2.2)
-      // two lanes that run into one: mind whoever is just ahead on the other
-      if (c.lane === 4 || c.lane === 2) { const o = this.cars.filter((q) => q.lane === (c.lane === 4 ? 2 : 4)); path.at(nose + 5, P); for (const q of o) { this.paths[q.lane].at(q.s, Q); const d = Math.hypot(Q.x - P.x, Q.z - P.z); if (d < SPEC[q.kind].long * 0.62 && (c.lane === 4 || q.v > 0.5 && this.ahead(c, Q))) gap = Math.min(gap, 0.5) } }
-      if (red) for (const s of path.stops) if (s > nose - 1) gap = Math.min(gap, s - nose)
+      // Nathan Road's lane and the westward one run into one: there they keep behind each other
+      if (c.lane === 4 || c.lane === 2) for (const q of this.cars) if (q.lane === 6 - c.lane) { const mine = path.long - c.s, his = this.paths[q.lane].long - q.s; if (mine < SHARED && his < mine) gap = Math.min(gap, mine - his - (SPEC[q.kind].long + sp.long) / 2 - 2.2) }
+      // where lanes lie across each other, whoever is first goes first, and those going the same way may follow. The others wait at their stop line, not on the zebra
+      CROSS.forEach((lanes, i) => {
+        const w = lanes[c.lane], who = this.over[i]; if (!w) return
+        const to = (i < 2 ? path.stops[c.lane === 2 ? 1 : 0] : w[0] - 3) - nose; if (to > 36 || nose - sp.long > w[1] + 1) { who.delete(c); return }
+        if (who.has(c)) return
+        let free = true; for (const side of who.values()) if (side !== w[2]) free = false
+        if (to < -3.5 || (free && to < (c.v * c.v) / 4 + 5)) who.set(c, w[2]); else if (!free) gap = Math.min(gap, to)
+      })
+      if (red) for (const s of path.stops) if (s > nose - (c.v < 2.5 ? 3.5 : 1)) gap = Math.min(gap, s - nose)
       for (let k = 1; k < 5; k++) { path.at(nose + k * 2.2, P); if (about.some((q) => Math.hypot(P.x - q.x, P.z - q.z) < q.r)) { gap = Math.min(gap, (k - 1) * 2.2 - 0.6); break } }
       const want = gap > 60 ? sp.v : Math.min(sp.v, Math.sqrt(Math.max(0, gap) * 2 * 2.1)), a = THREE.MathUtils.clamp((want - c.v) * 2, -6, sp.acc)
       c.v = Math.max(0, c.v + a * dt); c.s += c.v * dt; c.brake += ((a < -0.4 || c.v < 0.3 ? 1 : 0) - c.brake) * Math.min(1, dt * 9)
@@ -171,5 +189,4 @@ export class Cars {
       N.makeScale(sp.long * 1.12, 1, sp.track * 2 + 1.1).setPosition(0, 0.035, 0); this.shade.setMatrixAt(j, N.premultiply(M))
       N.makeScale(11, 1, 5).setPosition(h + 4.4, 0.05, 0); this.pool.setMatrixAt(j * 2, N.premultiply(M)); N.makeScale(4, 1, 3.4).setPosition(-h - 1, 0.06, 0); this.pool.setMatrixAt(j * 2 + 1, N.premultiply(M))
   }
-  private ahead(c: Car, q: THREE.Vector3) { const a = new THREE.Vector3(), b = new THREE.Vector3(); this.paths[c.lane].at(c.s, a); this.paths[c.lane].at(c.s + 1, b); return (q.x - a.x) * (b.x - a.x) + (q.z - a.z) * (b.z - a.z) > 0 }
 }
