@@ -3,14 +3,14 @@ import { skills } from '../data/content'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
-import { Bag, FLAT_V, GOLDEN, LAMP, LIGHT, METAL, NOISE, PLASTER, SANS, SEEN, SIGN_V, SOLID_F, SOLID_V, STACK, TILES, WET, breath, dice, hue, put, type C, type Cell, type Three } from './night'
+import { Bag, FLAT_V, GOLDEN, LAMP, LIGHT, METAL, NOISE, PLASTER, SANS, SEEN, SIGN_V, SOLID_F, SOLID_V, STACK, TILES, WET, breath, hue, put, type C, type Cell, type Three } from './night'
 
 /** A cha chaan teng, the tea café of old Hong Kong: booths down both sides, fans turning, milk tea and pineapple
  * buns at the counter, and over it the menu, five set meals of what he works with. It runs along x, the street
  * door behind him, the counter ahead. */
 
 const X0 = -6.4, X1 = 7.6, Z = 3.1, H = 3.1
-const MOSAIC = 20, WOOD = 21, VINYL = 22, FORMICA = 23
+const MOSAIC = 20, WOOD = 21, VINYL = 22, FORMICA = 23, PAINT = 24
 const TUBES = [-5.2, -2.2, 0.9, 5.2, 6.8]
 const BOOTHS = [-3.9, -1.95, 0, 1.95]
 
@@ -19,10 +19,13 @@ const INDOORS = `
   precision highp float; uniform float t;
   const vec3 NIGHT = vec3( 0.0 );
   vec3 lit( vec3 p ) {
-    vec3 g = vec3( 0.105, 0.092, 0.076 ) * ( 0.55 + 0.38 * smoothstep( 0.0, 2.4, p.y ) );
-    ${TUBES.map((x) => `{ vec3 d = vec3( ${x.toFixed(2)}, ${(H - 0.16).toFixed(2)}, 0.0 ) - p; d.z = sign( d.z ) * max( abs( d.z ) - 0.95, 0.0 ); g += vec3( 0.92, 0.96, 0.80 ) * 0.56 / ( 0.75 + dot( d, d ) ); }`).join('\n    ')}
+    vec3 g = vec3( 0.100, 0.093, 0.080 ) * ( 0.55 + 0.38 * smoothstep( 0.0, 2.4, p.y ) );
+    ${TUBES.map((x) => `{ vec3 d = vec3( ${x.toFixed(2)}, ${(H - 0.16).toFixed(2)}, 0.0 ) - p; d.z = sign( d.z ) * max( abs( d.z ) - 0.95, 0.0 ); g += vec3( 0.93, 0.97, 0.89 ) * 0.56 / ( 0.75 + dot( d, d ) ); }`).join('\n    ')}
     // and a lamp low over every table
     float z = abs( p.z ) - 2.05; ${BOOTHS.map((x) => `{ vec3 d = vec3( ${x.toFixed(2)} - p.x, 1.80 - p.y, z ); float down = smoothstep( -0.12, 0.35, d.y / ( length( d ) + 0.02 ) ); g += vec3( 1.0, 0.60, 0.24 ) * 0.86 * ( 0.10 + 0.90 * down ) / ( 0.30 + dot( d, d ) * 1.5 ); }`).join(' ')}
+    // less of it reaches the corners, where two walls meet or a wall meets the ceiling
+    float side = max( ${Z.toFixed(2)} - abs( p.z ), 0.0 ), top = max( ${H.toFixed(2)} - p.y, 0.0 ), end = min( max( p.x - ${X0.toFixed(2)}, 0.0 ), max( ${X1.toFixed(2)} - p.x, 0.0 ) );
+    g *= ( 1.0 - 0.46 * exp( -( side + top ) * 4.2 ) ) * ( 1.0 - 0.34 * exp( -( side + end ) * 4.0 ) ) * ( 1.0 - 0.34 * exp( -( top + end ) * 4.0 ) );
     return g * mix( 1.0, 0.72, smoothstep( 0.9, 0.2, p.y ) * smoothstep( 0.8, 1.3, abs( p.z ) ) ); // under the tables
   }
   vec3 way( vec3 p ) { vec3 a = vec3( 0.0 ); float s = 0.35; ${TUBES.map((x) => `{ vec3 d = vec3( ${x.toFixed(2)}, ${(H - 0.16).toFixed(2)}, 0.0 ) - p; float l = 1.0 / ( 0.75 + dot( d, d ) ); a += normalize( d ) * l; s += l; }`).join(' ')} return a / s; }
@@ -36,6 +39,13 @@ const MORE = `if ( kind == ${MOSAIC} ) {
       vec2 g = q / 0.052, f = abs( fract( g ) - 0.5 ), px = fwidth( g ), id = floor( g ); float s = 1.0 - smoothstep( 0.25, 0.8, max( px.x, px.y ) );
       a = mix( a, a * ( 0.80 + 0.34 * h1( id ) ), s ); if ( k.y > 0.5 ) { float m = mod( id.x + id.y, 8.0 ), o = mod( id.x - id.y, 8.0 ); a = mix( a, vec3( 0.055, 0.20, 0.13 ), max( step( m, 0.5 ), step( o, 0.5 ) ) * s * 0.9 ); }
       a *= mix( 0.93, 1.0 - 0.42 * max( smoothstep( 0.42 - px.x, 0.47, f.x ), smoothstep( 0.42 - px.y, 0.47, f.y ) ), s ); gloss = 0.55;
+    } else if ( kind == ${PAINT} ) {
+      // gloss paint over forty years: patchy, browner towards the ceiling, a crack or two, and the shadow under each strip of paper
+      float old = ns( q * 0.9 + 3.0 ) * 0.6 + ns( q * 3.4 ) * 0.4, top = abs( n.y ) > 0.5 ? 0.55 : smoothstep( 2.2, 3.1, w.y );
+      a *= 0.86 + 0.24 * old; a = mix( a, a * vec3( 0.90, 0.76, 0.54 ), smoothstep( 0.42, 0.85, ns( q * vec2( 1.7, 0.6 ) + 9.0 ) ) * top * 0.75 );
+      float c = abs( ns( q * 1.6 + ns( q * 5.0 ) * 0.5 ) - 0.5 ); a *= 1.0 - 0.34 * smoothstep( 0.010, 0.002, c ) * smoothstep( 0.60, 0.72, ns( q * 0.8 + 21.0 ) ); a *= 0.97 + 0.06 * ns( q * 40.0 );
+      if ( abs( n.z ) > 0.5 ) { float i = clamp( floor( ( w.x + 4.9 ) / 0.68 + 0.5 ), 0.0, 11.0 ); vec2 d = abs( vec2( w.x + 4.9 - i * 0.68 - 0.012, w.y - 2.105 ) ) - vec2( 0.135, 0.54 ); a *= 1.0 - 0.42 * smoothstep( 0.05, -0.02, max( d.x, d.y ) ); }
+      gloss = 0.22;
     } else if ( kind == ${WOOD} ) { vec2 g = abs( n.y ) > 0.5 ? w.zx : vec2( w.x + w.z, w.y ); if ( k.y > 0.5 ) g = g.yx; a *= 0.62 + 0.5 * ns( vec2( g.x * 2.0, g.y * 34.0 ) + 3.0 ) + 0.16 * ns( vec2( g.x * 5.0, g.y * 120.0 ) ); gloss = 0.4;
     } else if ( kind == ${VINYL} ) { float pad = abs( fract( ( u.x ) * k.y ) - 0.5 ); a *= 0.72 + 0.4 * smoothstep( 0.5, 0.42, pad ); a *= 0.9 + 0.2 * ns( q * 60.0 ); gloss = 0.8;
     } else if ( kind == ${FORMICA} ) { a *= 0.94 + 0.10 * ns( q * 26.0 ); a = mix( a, a * 0.7, smoothstep( 0.62, 0.72, ns( q * vec2( 90.0, 70.0 ) ) ) * 0.5 ); gloss = 0.9;
@@ -110,7 +120,6 @@ export class Cafe {
   private fans: THREE.Object3D[] = []
   private paw!: THREE.Object3D
   private steam: Three[] = []
-  private r = dice(77)
 
   constructor(e: Engine) {
     this.e = e
@@ -157,12 +166,12 @@ export class Cafe {
     const B = this.solid, tile = hue('#a9d3b8', 0.72), cream = hue('#f2e4c0', 0.72), green = hue('#0f5a3c', 0.8), teak = hue('#7a4424', 0.7), L = X1 - X0, mid = (X0 + X1) / 2
     for (const s of [-1, 1]) {
       B.quad([X0, 0, s * Z], [X1, 0, s * Z], [X1, 1.32, s * Z], [X0, 1.32, s * Z], [0, 0, -s], tile, MOSAIC, 1)
-      B.quad([X0, 1.32, s * Z], [X1, 1.32, s * Z], [X1, H, s * Z], [X0, H, s * Z], [0, 0, -s], cream)
+      B.quad([X0, 1.32, s * Z], [X1, 1.32, s * Z], [X1, H, s * Z], [X0, H, s * Z], [0, 0, -s], cream, PAINT)
       B.box(mid, 1.34, s * (Z - 0.02), L, 0.06, 0.05, green, FORMICA); B.box(mid, H - 0.05, s * (Z - 0.05), L, 0.1, 0.1, cream)
     }
-    B.quad([X0, H, -Z], [X1, H, -Z], [X1, H, Z], [X0, H, Z], [0, -1, 0], cream)
-    for (const x of [-5.6, -2.7, 0.3, 3.3]) B.box(x, H - 0.09, 0, 0.22, 0.18, 2 * Z, cream)
-    B.quad([X1, 0, -Z], [X1, 0, Z], [X1, 1.9, Z], [X1, 1.9, -Z], [-1, 0, 0], hue('#f0ece0', 0.75), MOSAIC); B.quad([X1, 1.9, -Z], [X1, 1.9, Z], [X1, H, Z], [X1, H, -Z], [-1, 0, 0], cream)
+    B.quad([X0, H, -Z], [X1, H, -Z], [X1, H, Z], [X0, H, Z], [0, -1, 0], cream, PAINT)
+    for (const x of [-5.6, -2.7, 0.3, 3.3]) B.box(x, H - 0.09, 0, 0.22, 0.18, 2 * Z, cream, PAINT)
+    B.quad([X1, 0, -Z], [X1, 0, Z], [X1, 1.9, Z], [X1, 1.9, -Z], [-1, 0, 0], hue('#f0ece0', 0.75), MOSAIC); B.quad([X1, 1.9, -Z], [X1, 1.9, Z], [X1, H, Z], [X1, H, -Z], [-1, 0, 0], cream, PAINT)
     for (const x of TUBES) for (const s of [-1, 1]) { B.box(x, H - 0.1, s * 0.55, 0.16, 0.05, 1.0, hue('#e8e6dc', 0.8)); B.rod([x, H - 0.145, s * 0.08], [x, H - 0.145, s * 1.02], 0.018, hue('#fff2d8', 3.4), 8, LAMP) }
     // the street end: a green steel frame, small panes, a door in the middle
     B.quad([X0, 0, -Z], [X0, 0, Z], [X0, 0.5, Z], [X0, 0.5, -Z], [1, 0, 0], tile, MOSAIC, 1); B.box(X0 + 0.03, 2.9, 0, 0.1, 0.42, 2 * Z, green, FORMICA)
@@ -172,7 +181,7 @@ export class Cafe {
   }
 
   private booth(x: number, s: number, i: number) {
-    const B = this.solid, teak = hue('#a05a2c', 0.8), hide = hue('#9a1c1a', 0.78), top = hue('#f3ead2', 0.8), steel = hue('#b8bcc0', 0.7), z0 = 0.86, z1 = Z - 0.02, zc = s * (z0 + z1) / 2, long = z1 - z0
+    const B = this.solid, teak = hue('#8c5534', 0.78), hide = hue('#9a1c1a', 0.78), top = hue('#f3ead2', 0.8), steel = hue('#b8bcc0', 0.7), z0 = 0.86, z1 = Z - 0.02, zc = s * (z0 + z1) / 2, long = z1 - z0
     for (const d of [-1, 1]) {
       const bx = x + d * 0.70
       B.box(bx, 0.21, zc, 0.42, 0.42, long, teak, WOOD); B.box(bx - d * 0.01, 0.455, zc, 0.46, 0.09, long, hide, VINYL, 4)
@@ -234,7 +243,7 @@ export class Cafe {
 
   private papers() {
     // strips of paper with the dishes on, along both walls
-    for (const s of [-1, 1]) for (let i = 0; i < 12; i++) { const x = -4.9 + i * 0.68 + (this.r() - 0.5) * 0.03; this.face(`dish${(i * 3 + (s > 0 ? 5 : 0)) % DISHES.length}`, x, 2.13, s * (Z - 0.012), 0.27, 1.08, 'z', -s, 1, 1.25) }
+    for (const s of [-1, 1]) for (let i = 0; i < 12; i++) { const x = -4.9 + i * 0.68; this.face(`dish${(i * 3 + (s > 0 ? 5 : 0)) % DISHES.length}`, x, 2.13, s * (Z - 0.012), 0.27, 1.08, 'z', -s, 1, 1.25) }
     this.face('notice', X1 - 0.02, 2.65, -1.9, 0.66, 0.44, 'x', -1, 1, 1.3); this.face('clock', 3.62, 2.35, -Z + 0.03, 0.42, 0.42, 'z', 1, 1, 1.3)
     this.solid.box(3.62, 2.35, -Z + 0.012, 0.48, 0.48, 0.03, hue('#8a4e28', 0.66), WOOD)
   }
