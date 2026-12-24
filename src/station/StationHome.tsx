@@ -224,6 +224,7 @@ export default function StationHome() {
       w.man.on = AFOOT.includes(s)
       w.man.keys.clear()
     }
+    if (scopeNow.current && s !== 'peak') { scopeNow.current = false; setScope(false); if (w) w.man.root.visible = true }
     roamNow.current = false
     setRoam(false)
     setSays('')
@@ -246,6 +247,14 @@ export default function StationHome() {
   // the project sits in the screen's frame from its first moment, before the next drawn frame
   useLayoutEffect(() => { const w = world.current; if (w && tv.current) pin(tv.current, w.e, rest.current) }, [stage, box, roam, at])
 
+  /** What is heard of wherever we are now, and nothing of anywhere else. */
+  const ambience = () => {
+    const r = world.current?.e.room_ ?? ''
+    sound.harbour(r === 'harbour' || r === 'ferry')
+    sound.street(r === 'night')
+    sound.hill(['peak', 'court', 'dawn'].includes(r))
+    if (r !== 'market' && r !== 'races') sound.field(false) // those two see to it themselves, as he moves
+  }
   /** The first pictures of a new place take longest: draw them behind the curtain. */
   const drawn = async () => { const e = world.current?.e; await e?.rest(); await e?.rest() }
   const cut = useCallback(async (change: () => void | Promise<void>) => {
@@ -255,6 +264,8 @@ export default function StationHome() {
     far?.land() // the harbour goes back where it belongs
     far?.hush()
     try { await change() } catch (err) { console.error(err); to('flat') } // a file that never came: everything is on the list
+    if (world.current?.far) world.current.far.paused = false
+    ambience()
     await drawn()
     setDark(false)
   }, [to])
@@ -433,11 +444,18 @@ export default function StationHome() {
         console.error(err)
         e.haste = false
         setLate('')
-        setSays('That did not load. Check your connection and try again.')
+        // back where he was, and away from whatever sent him here, or it would happen again at once
+        const back = (from === 'moving' ? 'night' : from) as Far, spot = w.far?.spots[back]
+        if (!spot) return
+        w.far.alight()
+        w.man.root.visible = true
+        if (back === 'ferry') w.far.sail(0.3)
+        else w.man.put(spot.start.x, spot.start.z, spot.start.heading, spot.ground)
+        w.e.pose(() => w.man.shot())
       }
     })
     setRiding(false)
-    if (!there) { to(from === 'moving' ? 'night' : from); return }
+    if (!there) { to(from === 'moving' ? 'night' : from); setSays('That did not load. Check your connection and try again.'); return }
     setAt(null)
     history.replaceState(null, '', `#${SHOPS.includes(what) ? what : FAR[where].hash}`)
     to(where)
@@ -448,7 +466,7 @@ export default function StationHome() {
     if (where === 'dawn') { sound.hill(true); void w.man.walk([[0.4, 22.6]], 1.35) }
     if (where === 'court') { sound.hill(true); void w.man.walk([[1.1, -2.6]], 1.6) }
     if (where === 'peak') { sound.hill(true); void w.man.walk([[w.far.spots.peak!.start.x * 0.4, -2.0]], 1.35) }
-  }, [built, cut, to])
+  }, [built, cut, race, to])
 
   /** Upstairs at the front of a tram, along the street and off towards the Peak. */
   const tram = useCallback(async () => {
@@ -655,7 +673,9 @@ export default function StationHome() {
       const { far, man } = w, s = stageNow.current
       if (far.shop !== atShop) { atShop = far.shop; setShop(atShop) }
       if (far.stall !== atStall) { atStall = far.stall; setStall(atStall); setStick(null) }
-      const part = s === 'ferry' ? Math.floor((far.across - 0.1) / 0.24) : -1, now = part >= 0 && part < 3 && (far.across - 0.1) % 0.24 < 0.2 ? part : -1
+      const part = s === 'ferry' ? Math.floor((far.across - 0.1) / 0.24) : -1
+      let now = part >= 0 && part < 3 && (far.across - 0.1) % 0.24 < 0.2 ? part : -1
+      if (s === 'ferry' && calm.current) now = Math.floor(performance.now() / 8000) % 3 // the boat stands still, so they take turns
       if (now !== told) { told = now; setTale(now) }
       if (s === 'ferry' && far.across >= 1) void travel('night')
       if (s === 'night') { const x = far.night.exit; if (Math.hypot(man.pos.x - x.x, man.pos.z - x.z) < 0.7) void below.current(); else if (man.pos.x > 25.2) void travel('market') }
@@ -965,7 +985,7 @@ export default function StationHome() {
     const begin = () => {
       if (stageNow.current === 'flat') { off(); return }
       sound.setSound(true)
-      if (!begun && world.current?.e.room_ === 'harbour') { sound.harbour(true); sound.horn() }
+      if (!begun) { ambience(); if (world.current?.e.room_ === 'harbour') sound.horn() }
       begun = true
       setTimeout(() => { if (sound.awake()) off() }, 60)
     }
@@ -1009,7 +1029,7 @@ export default function StationHome() {
   useEffect(() => {
     const down = (ev: KeyboardEvent) => {
       const w = world.current, k = KEYS[ev.key.toLowerCase()]
-      if (w && ev.key === ' ' && stageNow.current === 'court' && !(ev.target as HTMLElement).closest?.('button,a')) { ev.preventDefault(); if (!ev.repeat) shoot(); return }
+      if (w && ev.key === ' ' && stageNow.current === 'court' && !(ev.target as HTMLElement).closest?.('button,a,input,.st-dir')) { ev.preventDefault(); if (!ev.repeat) shoot(); return }
       if (!w || !k || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement).closest?.('input,textarea,.st-tv,.st-dir')) return
       if (scopeNow.current) { ev.preventDefault(); w.man.keys.add(k); return }
       if (stageNow.current === 'train' && !roamNow.current && k !== 'shift') wander()
@@ -1302,7 +1322,7 @@ export default function StationHome() {
           {stand?.act && <button className="main" onClick={() => ask(stand.id)}>{stick && stand.id === 'temple' ? 'Shake it again' : stand.act}</button>}
         </div>
       )}
-      {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onAgain={() => { world.current?.far.races.again() }} />}
+      {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
       {stage === 'races' && <div className="st-acts"><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'dawn' && onTop && <Hello />}
       {stage === 'dawn' && <div className="st-acts"><button onClick={() => void toHall()}>Cable car to the station</button></div>}
@@ -1412,7 +1432,7 @@ function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
   )
 }
 /** Said by a screen reader on arriving somewhere. */
-const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.' }
+const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.' }
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
 function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) => void }) {
@@ -1429,7 +1449,7 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
       <h2 className="jobs">Experience</h2>
       {experience.map((x) => <p key={x.role}><b>{x.role}</b>{x.org}<span>{x.period}</span></p>)}
       <h2 className="jobs">Or go outside</h2>
-      {[['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['buddha', 'Big Buddha', 'Climb the steps as the sun comes up'], ['races', 'Horse racing', 'Ten horses, one for each project'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
+      {[['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['buddha', 'Big Buddha', 'Climb the steps as the sun comes up'], ['races', 'Horse racing', 'Ten horses, each named after a project'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
     </div>
   )
 }

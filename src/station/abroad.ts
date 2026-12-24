@@ -338,7 +338,10 @@ export class Abroad {
     return { p: this.eye.toArray(), t: this.ahead.toArray(), fov: 62 }
   }
 
+  /** Between places nothing moves, or the one he is leaving would start up again. */
+  paused = false
   step(dt: number, hurry = 1) {
+    if (this.paused) return
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
     if (man.mats[0].envMapIntensity !== (r === 'dawn' ? 0.7 : 1.75)) this.gleam(r === 'dawn' ? 0.7 : 1.75)
@@ -395,6 +398,6 @@ export class Abroad {
     }
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+  hush() { this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)

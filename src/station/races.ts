@@ -3,7 +3,8 @@ import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
 import { Bag, SANS, breath, dice, hue, type Three } from './night'
-import { GALLOP, horseSkin } from './horse'
+import { GALLOP } from './horse'
+import { model } from './model'
 import { SILKS } from './runners'
 
 /** A night at the races: a floodlit grass track in the middle of the city. Hong Kong races right-handed, so from
@@ -139,6 +140,7 @@ export class Races {
   private strip!: THREE.Texture
   private shown = ''
   private odd = 0
+  private took = 0.016
   private r = dice(77)
   private at = new THREE.Vector4()
   private look = new THREE.Vector3()
@@ -146,9 +148,10 @@ export class Races {
   constructor(e: Engine, names: string[]) { this.e = e; this.names = names; this.line() }
 
   async build() {
+    const horse = model('horse') // under way while the course goes up
     const B = new Bag(), jobs = [() => this.turf(), () => this.rails(B), () => this.apron(B), () => this.stand(B), () => this.masts(B), () => this.trees(B), () => this.put(B.mesh(new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: V, fragmentShader: SOLID, side: THREE.DoubleSide }))), () => this.city(), () => this.sky(), () => this.big()]
     for (const j of jobs) { j(); await breath() }
-    this.runners(await horseSkin())
+    this.runners(await horse)
     this.move(0)
   }
   private put<T extends THREE.Object3D>(o: T) { o.frustumCulled = false; this.root.add(o); return o }
@@ -282,6 +285,8 @@ export class Races {
     this.stage = 'pick'; this.mine = -1; this.wait = 16; this.clock = 0; this.said = 0; this.order = []
     this.gaps = Array.from({ length: 10 }, (_, i) => [0, 0, 0, 0, (i % 4) * 0.12])
   }
+  /** Somebody is reading the card: no hurry. */
+  hold() { this.wait = Math.max(this.wait, 12) }
   /** Another race, from the card. */
   again() { if (this.stage !== 'done') return; this.line(); this.onStage?.('pick') }
   /** They are off. Each horse has the same chance: the order is drawn, and how each one gets there. */
@@ -313,7 +318,7 @@ export class Races {
   step(dt: number, him: THREE.Vector3) {
     if (dt < 0) return
     this.box.t.value += dt
-    if (this.stage === 'pick') { if (!this.calm) this.wait -= dt; if (this.wait < 0) this.go(); this.write([['', -1, 'Next race: ten runners, one for each project']]) }
+    if (this.stage === 'pick') { if (!this.calm) this.wait -= dt; if (this.wait < 0) this.go(); this.write([['', -1, 'Next race: ten horses, each named after a project']]) }
     if (this.clock > 0 || this.stage === 'race') this.clock += dt
     const mid = this.move(dt), first = Math.min(...this.togo), last = Math.max(...this.togo)
     if (this.stage === 'race') {
@@ -329,7 +334,9 @@ export class Races {
     const loud = this.stage === 'race' ? THREE.MathUtils.smoothstep(X1 + 40 - mid, 0, X1) : this.stage === 'done' ? Math.max(0, 1 + (mid + 3) / 60) : 0
     this.roar += (loud - this.roar) * Math.min(1, dt * 2); this.box.cheer.value = this.calm ? 0 : this.roar
     this.follow = !this.calm && live && mid < 125 && mid > -75 ? THREE.MathUtils.clamp(Math.atan2(him.x - this.at.x, him.z - this.at.z), -0.95, 0.95) : null
-    if ((this.odd ^= 1)) this.film(mid)
+    // the screen is drawn less often where drawing is hard work
+    this.took += (Math.min(dt, 0.1) - this.took) * 0.05
+    if (++this.odd >= (this.took > 0.03 ? 5 : this.took > 0.021 ? 3 : 2)) { this.odd = 0; this.film(mid) }
   }
   /** What the camera car sees, drawn small, every other frame. */
   private film(mid: number) {
