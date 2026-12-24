@@ -147,6 +147,10 @@ export class Harbour {
   junk = new THREE.Group()
   private beams: THREE.Mesh[] = []
   water!: THREE.Mesh
+  dome!: THREE.Mesh
+  /** what else is wanted when the real shores are put in (crossing.ts) */
+  get stay() { return [this.dome, this.water, this.ferry, this.junk, ...this.beams] }
+  get far(): { x: number; z: number }[] { return [...this.icons, ...this.beams.map((b) => b.position)] }
   floor!: THREE.Mesh
   private boxes: { m: THREE.Matrix4; look: [number, number, number, number]; tint: THREE.Color }[] = []
   private lines: number[] = []
@@ -286,7 +290,7 @@ export class Harbour {
   }
 
   private sky() {
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 24), new THREE.ShaderMaterial({
+    const dome = this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 24), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, uniforms: { t: this.time },
       vertexShader: 'varying vec3 d; void main() { d = normalize( position ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
       fragmentShader: `

@@ -88,6 +88,10 @@ if __name__=='__main__':
     print(len(fs),'files',sum(len(r[2]) for r in R),'triangles',round(time.time()-t),'s',flush=True)
     if os.environ.get('CLIP'): # leave out what the streets already have
         zc=float(os.environ['CLIP']); R=[(P,U,I[P[I][:,:,2].mean(1)<zc],im) for P,U,I,im in R]; R=[r for r in R if len(r[2])]
+    if os.environ.get('HOLE'): # the same, for a box: x0, z0, x1, z1
+        x0,z0,x1,z1=map(float,os.environ['HOLE'].split(','))
+        def off_(P,I): c=P[I].mean(1); return ~((c[:,0]>x0)&(c[:,0]<x1)&(c[:,2]>z0)&(c[:,2]<z1))
+        R=[(P,U,I[off_(P,I)],im) for P,U,I,im in R]; R=[r for r in R if len(r[2])]
     if os.environ.get('OPEN'): # on the hill itself: what stands right under the terrace, and whatever would grow into its view, is left out
         o=np.mean(EYES,0); fall=float(os.environ['OPEN'])
         def clear(P,I): c=P[I].mean(1); t=P[I][:,:,1].max(1); d=np.hypot(c[:,0]-o[0],c[:,2]-o[2]); return (d>300)|((d>75)&(t<o[1]-d*fall))

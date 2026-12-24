@@ -22,7 +22,7 @@ export class Below {
     this.map = { value: map }; this.dots = dots
     this.root.rotation.y = TURN; this.root.position.set(-(HERE.x * C + HERE.z * S), 0, HERE.x * S - HERE.z * C)
     this.root.updateMatrix(); this.home.value.makeTranslation(0, -sea, 0).multiply(this.root.matrix).invert()
-    this.blocks = new Blocks(e.renderer, '/city/peak', true, { ...sky, uDusk: { value: 1 }, uTall: { value: null }, uLamp: { value: null }, uEye: this.eye, uHome: this.home, uUnder: this.map, uMap: { value: new THREE.Vector4(MAP.x, MAP.z, MAP.w * MAP.dot, MAP.d * MAP.dot) } })
+    this.blocks = new Blocks(e.renderer, '/city/peak', true, { ...sky, uDusk: { value: 1 }, uTall: { value: null }, uLamp: { value: null }, uHill: { value: 1 }, uEye: this.eye, uHome: this.home, uUnder: this.map, uMap: { value: new THREE.Vector4(MAP.x, MAP.z, MAP.w * MAP.dot, MAP.d * MAP.dot) } })
     this.root.add(this.blocks.root)
   }
   static async open(e: Engine, sea: number) {

@@ -248,8 +248,11 @@ const smearMaterial = (t: { value: number }) => new THREE.ShaderMaterial({
 
 /** The way across, in the harbour's metres (+x is west, -z is south): out from the promenade towards the
  * Convention Centre, then a long bend to starboard until Central stands over the bow. */
-const WAY = new THREE.CubicBezierCurve3(new THREE.Vector3(110, 0, -27), new THREE.Vector3(124, 0, -245), new THREE.Vector3(420, 0, -322), new THREE.Vector3(650, 0, -442))
-WAY.arcLengthDivisions = 400
+const DRAWN = new THREE.CubicBezierCurve3(new THREE.Vector3(110, 0, -27), new THREE.Vector3(124, 0, -245), new THREE.Vector3(420, 0, -322), new THREE.Vector3(650, 0, -442))
+/** The real one, for when the real shores are there: from the ferry pier below the clock tower to the piers of Central. */
+const REAL = new THREE.CubicBezierCurve3(new THREE.Vector3(761, 0, -6), new THREE.Vector3(888, 0, -236), new THREE.Vector3(1070, 0, -425), new THREE.Vector3(1256, 0, -621))
+DRAWN.arcLengthDivisions = REAL.arcLengthDivisions = 400
+let WAY = DRAWN, CENTRAL = [760, -880]
 const SLOW = 0.2 // the share of the time spent getting under way, and as much on slowing down
 /** how far along at k, and how fast there (1 is full speed) */
 const gone = (k: number) => { k = Math.min(1, Math.max(0, k)); const a = (q: number) => q * q * q * (1 - 0.5 * q) * SLOW, full = 1 - SLOW; return (k < SLOW ? a(k / SLOW) : k > 1 - SLOW ? full - a((1 - k) / SLOW) : a(1) + k - SLOW) / full }
@@ -276,6 +279,8 @@ export class Ferry {
   seats: P2[] = []
   private t = 0
   private long = WAY.getLength()
+  /** Sail between the real shores from now on. */
+  real() { WAY = REAL; CENTRAL = [1608, -886]; this.long = WAY.getLength(); for (const o of this.shores.children) if (!this.smears.includes(o as THREE.Mesh)) o.visible = false }
   start = { x: 0, z: -6.4, heading: Math.PI }
   ground: Ground = {
     edges: [-W + 0.35, W - 0.35, -13.1, 13.1], camera: [-W + 0.25, W - 0.25, -12.7, 12.7], back: 2.9, roof: 2.12, side: 0.62,
@@ -621,7 +626,7 @@ export class Ferry {
     // the towers of Central, from here, in the boat's own directions
     const a = this.turn(k), c = Math.cos(a), s = Math.sin(a)
     WAY.getPointAt(gone(k), this.v)
-    const x = 760 - this.v.x, z = -880 - this.v.z, l = Math.hypot(x, z)
+    const x = CENTRAL[0] - this.v.x, z = CENTRAL[1] - this.v.z, l = Math.hypot(x, z)
     u.city.value.set((x * c + z * s) / l, 0, (z * c - x * s) / l)
     w.fast.value = fast
     w.run.value = (w.run.value + (dt * fast * this.long) / (CROSSING * (1 - SLOW))) % 4096

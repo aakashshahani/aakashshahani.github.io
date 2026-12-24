@@ -10,6 +10,7 @@ import type { Peak } from './peak'
 import type { Night } from './night'
 import type { Traffic } from './traffic'
 import type { Ferry } from './ferry'
+import type { Crossing } from './crossing'
 import type { Airliner } from './above'
 import type { Market } from './market'
 import type { Court } from './court'
@@ -38,6 +39,7 @@ export class Abroad {
   night!: Night
   traffic!: Traffic
   ferry!: Ferry
+  private shores: Crossing | null = null
   peak!: Peak
   market!: Market
   court!: Court
@@ -142,8 +144,10 @@ export class Abroad {
   }
 
   private async boat() {
-    const { Ferry, DECK, engineHum } = await import('./ferry')
+    const [{ Ferry, DECK, engineHum }, { Crossing }] = await Promise.all([import('./ferry'), import('./crossing')])
     const f = this.ferry = new Ferry(this.e)
+    this.shores = await Crossing.open(this.e).catch((err) => { console.warn('the real shores did not load', err); return null })
+    if (this.shores) f.real()
     this.deck = DECK
     this.motor = engineHum
     const seat = (i: number) => f.seats[Math.min(i, f.seats.length - 1)]
@@ -387,7 +391,9 @@ export class Abroad {
   sail(k = 0) {
     this.sailing = true
     this.across = k
-    this.ferry.board(this.harbour.root)
+    const h = this.harbour
+    if (this.shores) { this.shores.enter(h.root, h.stay, h.far); h.water.position.z = -600; this.e.eyes = (c) => this.shores!.look(c) }
+    this.ferry.board(h.root)
     this.show(false) // the drones' pictures are drawn for the promenade and hang askew from out here
     this.e.level = -this.deck
     this.shift()
@@ -398,6 +404,7 @@ export class Abroad {
     this.hum?.stop()
     this.hum = null
     this.ferry.leave()
+    if (this.shores) { this.shores.leave(); this.harbour.water.position.z = -2003.2; this.e.eyes = null }
     this.show(true)
     this.harbour.root.position.copy(HOME)
     this.harbour.root.rotation.y = 0

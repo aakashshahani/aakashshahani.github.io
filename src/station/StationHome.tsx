@@ -31,6 +31,8 @@ import './station.css'
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'tour' | 'flat' | Far
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
 /** Places where he is on his own two feet. */
+/** where the government's 3D map is on show, which asks to be named as the source */
+const REAL: string[] = ['city', 'peak', 'ferry']
 const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city']
 const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' }, city: { loading: 'Walking out to the harbour', hash: 'city' } }
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
@@ -624,7 +626,7 @@ export default function StationHome() {
       if (s.room === was && s.room !== 'platform' && s.room !== 'city') await put(); else await cut(put)
       if (!there) continue
       was = s.room
-      setCredit(s.room === 'city' || s.room === 'peak')
+      setCredit(REAL.includes(s.room))
       if (!touring.current) break
       const st = s.stop && byId(s.stop)
       setLine(s.say ?? (st ? [st.project, st.what] : null))
@@ -935,7 +937,7 @@ export default function StationHome() {
       g.fillStyle = '#1b1e24'; g.textBaseline = 'middle'
       g.font = '700 46px "StationSong", serif'; g.fillText(tree ? '聖誕快樂' : '香港', M + 4, H + M * 2 + 26)
       g.font = '500 34px "StationSans", sans-serif'; g.fillText(tree ? 'Merry Christmas from Hong Kong' : 'Hong Kong', M + (tree ? 204 : 112), H + M * 2 + 28)
-      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28); if (stageNow.current === 'city' || stageNow.current === 'peak') { g.font = '500 17px "StationSans", sans-serif'; g.fillText('3D city data: Lands Department, HKSAR Government, CSDI Portal', c.width - M - 4, H + M * 2 + 62) }
+      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28); if (REAL.includes(stageNow.current)) { g.font = '500 17px "StationSans", sans-serif'; g.fillText('3D city data: Lands Department, HKSAR Government, CSDI Portal', c.width - M - 4, H + M * 2 + 62) }
       setPhoto(c.toDataURL('image/jpeg', 0.92))
     }
     /** A picture with the flash on them. */
@@ -1556,7 +1558,7 @@ export default function StationHome() {
       {stage === 'city' && close === 'table' && <Table m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
-      {(stage === 'city' || stage === 'peak' || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
+      {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}

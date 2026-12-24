@@ -576,6 +576,8 @@ export class Engine {
   private below = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.002)
   /** how high the mirror lies: the floor, or the water below a deck */
   level = 0
+  /** told of each camera just before it takes its picture: the mirror's, then ours */
+  eyes: ((cam: THREE.Camera) => void) | null = null
   private cut = new THREE.Plane()
   private q = new THREE.Vector4()
   render() {
@@ -603,12 +605,14 @@ export class Engine {
     // both pictures show the same moment, so everything is put in its place once
     this.scene.updateMatrixWorld()
     this.scene.matrixWorldAutoUpdate = false
+    this.eyes?.(m)
     this.renderer.setRenderTarget(this.mirror)
     this.renderer.render(this.scene, m)
     this.renderer.setRenderTarget(null)
     this.renderer.toneMapping = tm
     for (const f of seen) f.visible = true
     this.mirrorTex.value = this.mirror.texture
+    this.eyes?.(c)
     this.renderer.setRenderTarget(this.film)
     this.renderer.render(this.scene, c)
     this.scene.matrixWorldAutoUpdate = true
