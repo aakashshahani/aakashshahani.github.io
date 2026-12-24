@@ -260,22 +260,25 @@ export class City {
     this.plants = new Plants(all)
     this.root.add((this.stand = new Posts(posts, (x, z) => { const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4); return i < 0 || j < 0 || i >= mw || j >= md ? 0 : px[(j * mw + i) * 4] })).root)
   }
+  private land = { value: new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1) as THREE.Texture }
   /** The hills of the island and of Kowloon, from their real summits. */
   private hills() {
+    const land = this.land
     const tops = [[-2665, 2073, 552], [-3726, 2549, 494], [-3150, 2300, 470], [-1583, 2859, 479], [-900, 3050, 370], [25, 3480, 439], [700, 3700, 330], [1417, 3978, 430], [2550, 3048, 433], [3571, 3590, 436], [4911, 2837, 532], [4200, 3200, 420], [6300, 3300, 312], [3055, 1987, 200], [-4700, 2900, 250], [1612, -6398, 495], [67, -6099, 457], [2900, -6600, 480], [4187, -6908, 577], [5630, -5136, 602], [-1400, -6500, 365], [-3000, -7200, 340]]
     const seed = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s) }
     const noise = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (seed(i, j) * (1 - u) + seed(i + 1, j) * u) * (1 - v) + (seed(i, j + 1) * (1 - u) + seed(i + 1, j + 1) * u) * v }
     const g = new THREE.Group()
-    for (const [z0, z1] of [[1500, 5200], [-8200, -4300]]) {
-      const p = new THREE.PlaneGeometry(14000, z1 - z0, 220, 60).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2), a = p.attributes.position as THREE.BufferAttribute
+    for (const [z0, z1] of [[900, 5200], [-8200, -4300]]) {
+      const p = new THREE.PlaneGeometry(14000, z1 - z0, 220, 70).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2), a = p.attributes.position as THREE.BufferAttribute
       for (let i = 0; i < a.count; i++) {
         const x = a.getX(i), z = a.getZ(i); let h = 0
         for (const [tx, tz, th] of tops) { const d = Math.hypot(x - tx, z - tz); h = Math.max(h, th * Math.exp(-((d / (700 + th * 1.1)) ** 1.5))) }
+        if (z0 > 0) h *= THREE.MathUtils.smoothstep(z, 900, 2050) // down to the water, not cut off in mid-air
         const spur = Math.abs(noise(x / 420, z / 420) - 0.5) * 2, fine = Math.abs(noise(x / 150 + 7, z / 150) - 0.5) * 2
         a.setY(i, Math.max(h * (1.04 - 0.30 * spur - 0.13 * fine) - 12, z0 > 0 ? (z > 1720 ? 7 + 22 * fine : -20) : z < -4500 ? 8 + 14 * fine : -20))
       }
       p.computeVertexNormals()
-      const m = new THREE.Mesh(p, new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: 'varying vec3 w, n; void main() { w = position; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w, n; ${NOISE} ${DAYLIGHT}
+      const m = new THREE.Mesh(p, new THREE.ShaderMaterial({ uniforms: { ...sky, uUnder: land }, vertexShader: 'uniform sampler2D uUnder; varying vec3 w, n; void main() { w = position; n = normal; /* where the real heights are known, below them */ vec2 k = ( w.xz - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ); if ( k.x > 0.0 && k.x < 1.0 && k.y > 0.0 && k.y < 0.985 ) { vec2 q = texture2D( uUnder, k ).rg; if ( q.g > 0.4 && q.r < 0.98 ) w.y = min( w.y, q.r * 255.0 - 9.0 ); } gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w, n; ${NOISE} ${DAYLIGHT}
         void main() { float a = ns( w.xz / 38.0 ), b = ns( w.xz / 11.0 ); vec3 N = normalize( normalize( n ) + vec3( a - 0.5, 0.0, b - 0.5 ) * 0.7 ), c = mix( vec3( 0.045, 0.075, 0.03 ), vec3( 0.085, 0.11, 0.05 ), a * b * 2.0 ); vec3 l = sunlight() * max( dot( N, uSun ), 0.0 ) + heaven( normalize( N + vec3( 0.0, 0.5, 0.0 ) ) ) * 0.8 + 0.01;
           // a road here and there with lamps along it
           vec2 q = w.xz / 26.0, i = floor( q ); float s = step( 0.985, h2( i ) ) * smoothstep( 0.3, 0.05, length( fract( q ) - 0.5 ) ) * smoothstep( 0.3, 0.8, uDusk ) * smoothstep( 330.0, 60.0, w.y ); gl_FragColor = vec4( air( c * l + s * vec3( 1.0, 0.62, 0.3 ) * 0.9, w ), 1.0 ); }` }))
@@ -297,7 +300,7 @@ export class City {
     this.taxi = new Drive({ fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi)
     this.heli = new Heli({ top: (x, z) => this.tall(x, z), level: (x, z) => this.level(x, z) }); this.root.add(this.heli.root, this.heli.under); this.e.floor.push(this.heli.under)
-    void hinterland().then((g) => { this.root.add(g); this.e.floor.push(g) }).catch(() => {})
+    void hinterland(this.land).then((g) => { this.root.add(g); this.e.floor.push(g) }).catch(() => {})
     this.root.add(hang(this.hooks()))
     this.truck = new Truck(unzip, this.e.floor); this.truck.root.position.set(116, this.level(116, 68), 68); this.truck.root.rotation.y = 0.5; this.truck.root.updateMatrixWorld(); this.root.add(this.truck.root)
     this.root.add(gates((x, z) => this.level(x, z))); this.ways()

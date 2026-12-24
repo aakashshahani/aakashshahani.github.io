@@ -227,16 +227,18 @@ function streams(under: THREE.Texture) {
   }
   return p
 }
-export async function hinterland() {
-  const u = await new THREE.TextureLoader().loadAsync('/city/peak/under.png'); u.flipY = false; u.generateMipmaps = false; u.minFilter = THREE.LinearFilter; u.needsUpdate = true
+export async function hinterland(land_: { value: THREE.Texture }) {
+  const u = await new THREE.TextureLoader().loadAsync('/city/peak/under.png'); u.flipY = false; u.generateMipmaps = false; u.minFilter = THREE.LinearFilter; u.needsUpdate = true; land_.value = u
   const land = (x: number, z: number, w: number, d: number) => { const g = new THREE.PlaneGeometry(w, d, w / 15, d / 15).rotateX(-Math.PI / 2).translate(x + w / 2, 0, z + d / 2); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g }
   const g = mergeGeometries([land(-560, -1357, 1500, 1248), land(-2745, 690, 4500, 1650)])!
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky, uUnder: { value: u } },
     vertexShader: 'uniform sampler2D uUnder; varying vec3 w; varying float on; void main() { vec4 q = modelMatrix * vec4( position, 1.0 ); vec2 k = texture2D( uUnder, ( q.xz - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ) ).rg; on = k.g; q.y = max( k.r * 255.0 - 1.7, 2.4 ); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }',
-    fragmentShader: `varying vec3 w; varying float on; ${NOISE} ${DAYLIGHT} void main() { if ( on < 0.4 ) discard; float n = ns( w.xz * 0.35 ) * 0.5 + ns( w.xz * 1.7 ) * 0.5, night = smoothstep( 0.12, 0.6, uDusk ), wood = smoothstep( 16.0, 34.0, w.y + 9.0 * ( ns( w.xz * 0.03 ) - 0.5 ) );
+    fragmentShader: `uniform sampler2D uUnder; varying vec3 w; varying float on; float dry( float x, float z ) { return texture2D( uUnder, ( w.xz + vec2( x, z ) - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ) ).g; } ${NOISE} ${DAYLIGHT} void main() { if ( on < 0.4 || ( w.x > -575.0 && w.x < -480.0 && w.z > 960.0 && w.z < 1185.0 ) ) discard; /* a breakwater */ float n = ns( w.xz * 0.35 ) * 0.5 + ns( w.xz * 1.7 ) * 0.5, night = smoothstep( 0.12, 0.6, uDusk ), wood = smoothstep( 16.0, 34.0, w.y + 9.0 * ( ns( w.xz * 0.03 ) - 0.5 ) );
       vec3 a = mix( vec3( 0.075, 0.072, 0.075 ) * ( 0.7 + 0.6 * n ), vec3( 0.016, 0.026, 0.012 ) * ( 0.35 + 1.3 * ns( w.xz * 0.11 ) * ( 0.6 + 0.8 * n ) ), wood );
       // streets, a lamp every thirty metres; from high up only their light
       vec2 g = mat2( 0.985, 0.174, -0.174, 0.985 ) * w.xz + 46.0 * vec2( ns( w.zx * 0.006 ), ns( w.xz * 0.005 ) ), s = abs( fract( g / vec2( 47.0, 78.0 ) ) - 0.5 ) * vec2( 47.0, 78.0 ), px = fwidth( g ); float wide = 3.6, far = smoothstep( 250.0, 900.0, distance( w, cameraPosition ) ), run = max( smoothstep( wide + px.x, wide - px.x, s.x ), smoothstep( wide + px.y, wide - px.y, s.y ) ); run = mix( run, 0.16, far );
+      // no streets on piers and breakwaters: they start a little way in from the water
+      float in_ = w.z > 300.0 ? smoothstep( 0.5, 0.95, min( min( dry( 46.0, 0.0 ), dry( -46.0, 0.0 ) ), min( dry( 0.0, 46.0 ), dry( 0.0, -46.0 ) ) ) ) : 1.0; run *= in_; a = mix( vec3( 0.105, 0.098, 0.088 ) * ( 0.6 + 0.8 * n ), a, in_ );
       vec2 lamp = s.x < s.y ? vec2( s.x, ( fract( g.y / 30.0 ) - 0.5 ) * 30.0 ) : vec2( ( fract( g.x / 30.0 ) - 0.5 ) * 30.0, s.y ); float pool = mix( exp( -dot( lamp, lamp ) / 70.0 ), 0.32, smoothstep( 2.0, 9.0, max( px.x, px.y ) ) );
       vec3 o = a * heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.8 + vec3( 1.0, 0.60, 0.30 ) * night * ( 1.0 - wood ) * ( 0.012 + run * ( 0.03 + 0.30 * pool ) * ( 0.4 + 1.2 * ns( w.xz * 0.011 ) ) ); gl_FragColor = vec4( air( o, w ), 1.0 ); }` }))
   m.frustumCulled = false; m.add(streams(u)); return m
