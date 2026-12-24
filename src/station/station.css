@@ -265,6 +265,9 @@
 .st-dial { position: absolute; left: clamp(16px, 4vw, 56px); top: 78px; z-index: 17; margin: 0; color: #fff; font-size: 18px; font-weight: 600; text-shadow: 0 1px 6px #000; }
 .st-dial b { font-size: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .st-dial span { display: block; font-size: 15px; font-weight: 500; }
+.st-fare { position: absolute; right: clamp(16px, 4vw, 56px); top: 84px; z-index: 17; width: 250px; box-sizing: border-box; padding: 12px 16px 14px; border: 3px solid #2a2d33; border-radius: 6px; background: #0a0b0d; color: #e6e9f0; }
+.st-fare b { display: block; color: #ff4b33; font-size: 58px; font-weight: 700; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgb(255 60 30 / .55); }
+.st-fare p { margin: 6px 0 0; font-size: 16px; font-weight: 600; line-height: 1.3; } .st-fare .note { font-size: 14px; font-weight: 400; color: #b9c0cd; } .st-fare a { color: var(--lamp, #ffc15a); }
 .st-credit { position: absolute; left: clamp(16px, 4vw, 56px); bottom: 8px; z-index: 17; margin: 0; font-size: 13px; line-height: 1.3; color: #e6e9f0; text-shadow: 0 1px 3px #000; }
 .st-credit a { color: inherit; }
 @media (max-width: 819px) { .st-credit { max-width: 60vw; font-size: 11px; } }
@@ -280,6 +283,16 @@
 .st-card li button:hover, .st-card li button:focus-visible { background: #3a4a70 !important; }
 .st-card i { display: inline-block; flex: none; width: 15px; height: 15px; margin-right: 9px; border: 2px solid #fff; border-radius: 3px; vertical-align: -1px; }
 .st-card .go button { padding: 0; border: 0; background: none !important; color: var(--lamp, #ffc15a) !important; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.st-shop .act { display: block; margin-top: 14px; padding: 11px 18px 12px; border: 0; border-radius: 4px; background: var(--lamp, #ffc15a) !important; color: #14161c !important; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+.st-shop .act:hover { filter: brightness(1.1); }
+.st-shop .go button { padding: 0; border: 0; background: none !important; color: var(--lamp, #ffc15a) !important; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* the sea, raised by hand */
+.st-flood h2 { font-size: 44px; font-variant-numeric: tabular-nums; } .st-flood h2 small { font-size: 18px; font-weight: 500; }
+.st-flood .note { font-size: 15px; color: #cfd6e2; }
+.st-flood input { appearance: none; width: 100%; height: 34px; margin: 8px 0 2px; background: linear-gradient(90deg, #5fb4ff var(--at), #39465f var(--at)) center / 100% 8px no-repeat; cursor: pointer; }
+.st-flood input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; border: 4px solid #5fb4ff; border-radius: 50%; background: #fff; }
+.st-flood input:focus-visible { outline: none; } .st-flood input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #ffc15a; }
+.st-flood input::-moz-range-thumb { width: 18px; height: 18px; border: 4px solid #5fb4ff; border-radius: 50%; background: #fff; }
 .st-shop .go { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 10px; }
 /* the visitor's desk on the trading floor */
 .st-desk h2 { font-size: 44px; font-variant-numeric: tabular-nums; }
@@ -300,7 +313,7 @@
 .st-names span { position: absolute; left: 0; top: 0; padding: 3px 9px 4px; background: rgb(6 8 12 / .72); color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .25s; }
 .st-strip .more { margin: 20px 0 0 12px; width: calc(100% - 12px); padding: 12px 14px; background: #14203a; color: #fff; border-radius: 4px; }
 .st-strip .more span { color: #d6dbe4; }
-@media (max-width: 819px) { .st-shop { bottom: 150px; } .st-shop h2 { font-size: 26px; } .st[data-stage='night'] .st-shop, .st[data-stage='market'] .st-shop, .st[data-stage='cafe'] .st-shop { bottom: 206px; } .st-meter { bottom: 168px; } .st-tale { bottom: 166px; font-size: 18px; } }
+@media (max-width: 819px) { .st-shop { bottom: 150px; } .st-shop h2 { font-size: 26px; } .st[data-stage='night'] .st-shop, .st[data-stage='market'] .st-shop, .st[data-stage='cafe'] .st-shop { bottom: 206px; } .st-fare { bottom: 168px; } .st-tale { bottom: 166px; font-size: 18px; } }
 
 .st-talk { position: absolute; left: 0; top: 0; z-index: 9; margin: 0; padding: 9px 15px 10px; border-radius: 14px 14px 14px 3px; background: rgb(250 249 245 / .95); color: #15181d; font-size: 15px; line-height: 1.3; white-space: nowrap; pointer-events: none; animation: st-hear .22s ease-out; }
 .st-talk b { display: block; font-size: 21px; font-weight: 700; }

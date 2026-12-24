@@ -111,7 +111,7 @@ const between = (a: [number, number], b: [number, number], secs: number, wait: n
 export class Boats {
   root = new THREE.Group()
   private all: Boat[] = []
-  private sea: number
+  sea: number
   constructor(sea: number) {
     this.sea = sea
     const paint = new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), ferry = starFerry(), J = junk()

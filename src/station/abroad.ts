@@ -458,8 +458,34 @@ export class Abroad {
     man.carried = () => taxi.shot(this.tick_, man.orbit, man.tilt)
   }
   private tick_ = 0.016
+  /** Up over the harbour, from where it can be raised. */
+  private high = 0
+  private up_ = false
+  aloft(on: boolean) {
+    const { man, city } = this
+    if (!on) { city.tide = 0; this.up_ = false; return }
+    this.unboard()
+    const q = man.shot(), from = { p: [...q.p], t: [...q.t], fov: q.fov } as typeof q, t0 = performance.now(); this.high = 0; this.up_ = true
+    man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.watch = null
+    man.carried = () => city.overlook(this.high, (performance.now() - t0) / 1000, man.orbit, man.tilt, from)
+  }
+  private hover(dt: number) {
+    const { man, city } = this
+    if (this.up_ || this.high) {
+      this.high = THREE.MathUtils.clamp(this.high + (this.up_ ? dt : -dt) / 3.6, 0, 1)
+      if (!this.up_ && !this.high) { man.carried = null; man.root.visible = true }
+    }
+    // whoever the water would reach has gone indoors
+    if (city.up > 0.05 || this.dry === false) {
+      const sea = city.sea_; this.dry = city.up <= 0.05
+      for (const p of this.spots.city!.people.all) p.who.root.visible = sea < p.who.root.position.y + 0.15
+      if (!city.taxi.driven) man.root.visible = sea < man.root.position.y + 0.15
+    }
+  }
+  private dry = true
   unboard() {
     const { man } = this; if (!man.carried) return
+    if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); man.carried = null; man.root.visible = true; return }
     const { taxi } = this.city, s = Math.sin(taxi.a), c = Math.cos(taxi.a)
     man.carried = null; taxi.leave(); man.root.visible = true
     const [x, z] = this.city.near(taxi.x - s * 2.3, taxi.z - c * 2.3); man.put(x, z, Math.atan2(c, -s), this.city.ground)
@@ -536,7 +562,7 @@ export class Abroad {
       this.tick_ = dt; taxi.step(dt, this.man.keys, taxi.driven ? this.city.cars.near.filter((c) => !c.mine) : [],
         taxi.driven ? [...this.spots.city!.people.all].map((p) => ({ x: p.who.move.pos.x, z: p.who.move.pos.z })) : [])
       if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
-      this.city.step(dt)
+      this.city.step(dt); this.hover(dt)
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
       if (taxi.driven) sound.passing({ x: 0, speed: 3 + Math.abs(taxi.speed), distance: 2.2 }, 0)

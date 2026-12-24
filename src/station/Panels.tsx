@@ -59,14 +59,29 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop, inside }: { s: 
   )
 }
 
-/** Beside a shop window on the neon street: what the project in it is. */
-export function Shop({ id }: { id: string }) {
+/** Out in the city: the sea, raised by hand. The one mark on the scale is a level highwater was checked against. */
+export const HELENE = 1.73
+export function Flood({ tide, under, onTide, onDone }: { tide: number; under: number; onTide: (m: number) => void; onDone: () => void }) {
+  return (
+    <section className="st-shop st-flood" aria-label="Raise the harbour">
+      <h2>{tide.toFixed(1)} m <small>above today's sea</small></h2>
+      <input type="range" min={0} max={8} step={0.1} value={tide} autoFocus aria-label="Height of the sea in metres above today" onChange={(ev) => onTide(Number(ev.target.value))} style={{ '--at': `${(tide / 8) * 100}%` } as CSSProperties} />
+      <p className="fig" aria-live="polite"><b>{Math.round(under * 100)}%</b> of this waterfront is under water</p>
+      <p className="note">Hurricane Helene pushed the sea up {HELENE} m at St. Petersburg, Florida, in 2024. highwater computed 1.72 m. Here the water only fills to one level; highwater works out how it flows.</p>
+      <p className="go"><button onClick={() => onTide(HELENE)}>Set to Helene</button><button onClick={onDone}>Back to the street</button></p>
+    </section>
+  )
+}
+
+/** Beside a shop window on the neon street, or a wall in the city: what the project there is, and there something to do. */
+export function Shop({ id, act, onAct }: { id: string; act?: string; onAct?: () => void }) {
   const p = projects.find((x) => x.id === id)!, m = p.metrics[0]
   return (
     <section className="st-shop" aria-label={p.name}>
       <h2>{p.name}</h2>
       <p>{p.tagline}</p>
       <p className="fig"><b>{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
+      {act && <button className="act" onClick={onAct}>{act}</button>}
       <p className="go">
         {p.demo && <Out href={p.demo}>Open it</Out>}
         {p.repo && <Out href={p.repo}>Code</Out>}

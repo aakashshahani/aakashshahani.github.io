@@ -15,7 +15,8 @@ import { Harbour } from './harbour'
 import { christmas } from './neon'
 import { FIR } from './street'
 import { mapSvg } from './map'
-import { Caption, Desk, Directory, Hello, Menu, Passage, RaceCard, Screen, Shop, Stall, type Fortune } from './Panels'
+import { newYork } from './city/meter'
+import { Caption, Desk, Directory, Hello, Flood, Menu, Passage, RaceCard, Screen, Shop, Stall, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
@@ -175,6 +176,7 @@ export default function StationHome() {
   const [shop, setShop] = useState('')
   const [hour, setHour] = useState('dusk') // out in the city
   const [driving, setDriving] = useState(false)
+  const [tide, setTide] = useState(-1) // how far the sea is raised by hand; below nought, not at all
   const dial = useRef<HTMLElement>(null) // how fast
   const [stall, setStall] = useState('') // where he is standing in the market
   const [stick, setStick] = useState<Fortune | null>(null)
@@ -508,7 +510,7 @@ export default function StationHome() {
     const w = world.current, c = w?.far.city
     if (!w || !c || stageNow.current !== 'city') return
     sound.tap()
-    setDriving(false)
+    setDriving(false); setTide(-1)
     await cut(() => { if (c.hour < 0.5) { c.dusk(0.62); setHour('dusk') } w.e.show('city'); w.far.beside(id); w.e.pose(() => w.man.shot()) })
   }, [cut])
 
@@ -516,11 +518,32 @@ export default function StationHome() {
     const w = world.current
     if (!w?.far.city || stageNow.current !== 'city') return
     sound.tap()
-    if (w.man.carried) { w.far.unboard(); w.e.pose(() => w.man.shot()); setDriving(false); return }
-    await cut(() => { w.e.show('city'); w.far.board(); w.e.pose(() => w.man.shot()) })
+    if (w.far.city.taxi.driven) { w.far.unboard(); w.e.pose(() => w.man.shot()); setDriving(false); return }
+    setTide(-1)
+    await cut(() => { w.e.show('city'); w.far.unboard(); w.far.board(); w.e.pose(() => w.man.shot()) })
     sound.doorChime()
     setDriving(true)
   }, [cut])
+
+  /** Raise the sea over the streets, seen from above; anything below nought brings him back down. */
+  const raise = useCallback((m: number) => {
+    const f = world.current?.far; if (!f?.city) return
+    if (m < 0) f.aloft(false)
+    else { if (!world.current!.man.carried) f.aloft(true); f.city.tide = m }
+    setTide(m)
+  }, [])
+  const deed: Record<string, [string, () => void]> = { highwater: ['Raise the harbour', () => { sound.tap(); raise(0) }] }
+
+  useEffect(() => { if (stage !== 'city') { setDriving(false); setTide(-1) } }, [stage])
+  // the meter in the taxi counts New York's pickups instead of money
+  const fare = useRef<HTMLElement>(null)
+  const [ny, setNy] = useState(newYork)
+  useEffect(() => {
+    if (!driving) return
+    const q = newYork(), t0 = performance.now(); setNy(q)
+    const id = setInterval(() => { if (fare.current) fare.current.textContent = String(Math.floor(((performance.now() - t0) / 3.6e6) * q.rate)) }, 200)
+    return () => clearInterval(id)
+  }, [driving])
 
   // ---- sit back and watch
   const touring = useRef(false)
@@ -1489,10 +1512,12 @@ export default function StationHome() {
       )}
       {stage === 'cafe' && stall === COUNTER.id && <Menu />}
       {stage === 'cafe' && <div className="st-acts"><button onClick={() => void travel('night')}>Neon street</button><button onClick={() => void travel('market')}>Night market</button>{stall === COUNTER.id && <button className="main" onClick={() => ask(COUNTER.id)}>{COUNTER.act}</button>}</div>}
-      {stage === 'city' && shop && <Shop key={shop} id={shop} />}
+      {stage === 'city' && shop && tide < 0 && <Shop key={shop} id={shop} act={driving ? undefined : deed[shop]?.[0]} onAct={deed[shop]?.[1]} />}
+      {stage === 'city' && tide >= 0 && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {stage === 'city' && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<span>W A S D or the arrow keys. Space is the handbrake.</span></p>}
+      {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}
       {stage === 'city' && <div className="st-acts"><button className="main" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button><button onClick={() => { const c = world.current?.far.city; if (c) { c.hour = hour === 'night' ? 0 : 1; setHour(hour === 'night' ? 'sunset' : 'night') } }}>{hour === 'night' ? 'Back to sunset' : 'Wait for night'}</button><button onClick={() => void travel('ferry')}>Take the ferry</button><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'floor' && <Desk market={pitMarket} onDeal={(sell) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }} />}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}

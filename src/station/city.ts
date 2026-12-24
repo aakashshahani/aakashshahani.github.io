@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Engine } from './engine'
+import type { Engine, Pose } from './engine'
 import type { Ground } from './people'
 import { Blocks } from './city/blocks'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
@@ -32,7 +32,7 @@ const SKY_F = `varying vec3 d; ${NOISE} ${DAYLIGHT}
     }
     gl_FragColor = vec4( c, 1.0 );
   }`
-const SEA_F = `varying vec3 w; uniform sampler2D uMirror; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
+const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround; uniform float uUp; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
   vec2 swell( vec2 p ) { vec2 g = vec2( 0.0 ); float a = 0.055, f = 0.16; vec2 d = vec2( 0.83, 0.55 ); for ( int i = 0; i < 7; i++ ) { float h = dot( p, d ) * f + t * sqrt( f * 9.8 ) * 0.55; g += d * a * cos( h + 1.4 * ns( p * f * 0.4 ) ); d = mat2( 0.737, 0.676, -0.676, 0.737 ) * d; f *= 1.82; a *= 0.86; } return g; }
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec2 g = swell( w.xz ); float calm = 1.0 / ( 1.0 + dist * 0.006 ); vec3 n = normalize( vec3( -g.x * calm, 1.0, -g.y * calm ) );
@@ -41,10 +41,24 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror; uniform mat4 projectio
     // the city upside down, pulled into long broken streaks
     vec3 m = vec3( 0.0 ); float sum = 0.0; for ( int i = -3; i <= 3; i++ ) { float k = 1.0 - abs( float( i ) ) * 0.2; vec2 o = v + vec2( -n.x * 0.10, n.z * 0.16 + float( i ) * 0.010 * ( 0.4 + min( dist / 300.0, 1.0 ) ) ); m += min( textureLod( uMirror, clamp( o, 0.003, 0.997 ), 1.0 + min( dist / 350.0, 1.6 ) ).rgb, vec3( 6.0 ) ) * k; sum += k; }
     vec3 deep = mix( vec3( 0.020, 0.062, 0.070 ), vec3( 0.004, 0.010, 0.016 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
+    // over the streets it is shallow and brown, with froth along every wall it stands against
+    float froth = 0.0; vec2 u = ( w.xz - AREA.xy ) / AREA.zw;
+    vec3 zenith = heaven( vec3( 0.0, 1.0, 0.0 ) ), glim = lamps( w, vec3( 0.0, 1.0, 0.0 ) );
+    {
+      float on = step( 0.02, uUp ) * step( 0.0, u.x ) * step( 0.0, u.y ) * step( u.x, 1.0 ) * step( u.y, 1.0 ), deepness = w.y - textureLod( uGround, u, 0.0 ).r, land = smoothstep( 7.5, 3.5, deepness ), k = on * smoothstep( 0.1, 0.8, uUp ), top;
+      deep = mix( deep, ( vec3( 0.105, 0.088, 0.058 ) * zenith * 1.6 + glim * 0.05 ), land * k * 0.85 );
+      top = smoothstep( 0.5, 3.0, textureLod( uTall, u, 1.0 ).r * 320.0 - w.y );
+      float churn = ns( w.xz * 1.3 + t * vec2( 0.35, 0.2 ) ) * 0.55 + ns( w.xz * 4.1 - t * 0.5 ) * 0.45, brim = smoothstep( 0.42, 0.04, deepness );
+      froth = k * ( smoothstep( 0.42, 0.75, churn ) * max( top * 0.8, brim ) + 0.10 * land * smoothstep( 0.66, 0.8, churn ) ) / ( 1.0 + dist * 0.0025 );
+    }
     vec3 c = mix( deep, mix( m / sum, heaven( r ), 0.12 ), f ); float sun = pow( max( dot( r, uSun ), 0.0 ), 220.0 ); c += sunlight() * sun * 6.0 * sunny( w + vec3( 0.0, 1.0, 0.0 ), vec3( 0.0, 1.0, 0.0 ) );
+    c = mix( c, vec3( 0.62, 0.64, 0.62 ) * ( zenith * 1.1 + sunlight() * 0.12 + glim * 0.5 + 0.01 ), clamp( froth, 0.0, 0.8 ) );
     gl_FragColor = vec4( air( c, w ), 1.0 );
   }`
 
+const curve = (...p: [number, number, number][]) => new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q)))
+const PATH = { at: curve([148, 24, 112], [122, 22, 44], [97, 17, -21]), to: curve([48, 8, 16], [10, 7, -6], [-40, 6, -8]) }
+const V = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 const N = FIELD.w * 2, M = FIELD.d * 2
 const unzip = async (f: string) => {
   const r = await fetch(`/city/${f}`); if (!r.ok || !r.body) throw new Error(`${f}: ${r.status}`)
@@ -71,6 +85,11 @@ export class City {
   private lanes = new Uint8Array(0)
   shows = new Shows()
   boats = new Boats(SEA)
+  /** the sea can be raised: how far it has been asked to go, in metres, and how far it has got */
+  tide = 0
+  up = 0
+  private sea!: THREE.Mesh
+  private wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 } }
   north: Blocks
   start = { x: -187, z: 166, heading: -0.62 }
   ground: Ground
@@ -181,7 +200,7 @@ export class City {
     // the square by the clock tower is level: what rises there in the scan are the brims of its pools
     const flat = (a: Uint16Array, w: number, k: number) => { const top = (4.3 + 5) * 200; for (let z = 92; z < 178; z += 1 / k) for (let x = -198; x < -100; x += 1 / k) { const i = Math.floor((z - FIELD.z) * k) * w + Math.floor((x - FIELD.x) * k), v = a[i] & 0x7fff; if (v > top && v < top + 200) a[i] = (a[i] & 0x8000) | top } }
     flat(this.walk, N, 2); flat(y, FIELD.w, 1); for (let i = 0; i < y.length; i++) hy[i] = THREE.DataUtils.toHalfFloat(y[i] / 200 - 5)
-    const height = new THREE.DataTexture(hy, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType); height.magFilter = height.minFilter = THREE.LinearFilter; height.needsUpdate = true
+    const height = new THREE.DataTexture(hy, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType); height.magFilter = height.minFilter = THREE.LinearFilter; height.needsUpdate = true; this.wet.uGround.value = height; this.census()
     const mw = MASK.w * 4, md = MASK.d * 4, n = mw * md, px = new Uint8Array(n * 4)
     for (let c = 0; c < 3; c++) for (let j = 0; j < md; j++) for (let i = 0, v = 0; i < mw; i++) { const q = j * mw + i; v = (v + k[c * n + q]) & 255; px[q * 4 + c] = v }
     this.lanes = new Uint8Array(n); for (let i = 0; i < n; i++) this.lanes[i] = px[i * 4]
@@ -229,8 +248,8 @@ export class City {
     const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
     dome.frustumCulled = false; dome.renderOrder = -1
     this.root.add(this.hills())
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, uMirror: this.e.mirrorTex }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
-    sea.position.y = SEA; this.e.floor.push(sea)
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.wet, uMirror: this.e.mirrorTex }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
+    sea.position.y = SEA; this.e.floor.push(sea); this.sea = sea
     this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root)
     this.shows.build((x, z) => this.near(x, z))
     this.taxi = new Drive({ fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
@@ -267,13 +286,40 @@ export class City {
   }
   /** the project whose show he is standing in front of */
   get sight() { const p = this.who; return p ? this.shows.sights.find((s) => Math.hypot(s.x - p.x, s.z - p.z) < 9) ?? null : null }
+  /** the heights of every spot along this waterfront where one can stand, lowest first */
+  private spots = new Float32Array(0)
+  private census() {
+    const h: number[] = []
+    for (let z = -40; z < 200; z += 1) for (let x = -330; x < 330; x += 1) { const v = this.at(x, z); if (!(v & 0x8000) && v / 200 - 5 > 2) h.push(v / 200 - 5) }
+    this.spots = Float32Array.from(h).sort()
+  }
+  /** what part of it lies under water when the sea is raised this far */
+  under(up: number) { const s = this.spots; let a = 0, b = s.length; while (a < b) { const m = (a + b) >> 1; if (s[m] < SEA + up) a = m + 1; else b = m } return s.length ? a / s.length : 0 }
+  private swell(dt: number) {
+    const d = this.tide - this.up; if (!d) return
+    this.up = Math.abs(d) < 0.004 ? this.tide : this.up + d * Math.min(1, dt * 1.1)
+    this.sea.position.y = this.boats.sea = SEA + this.up; this.wet.uUp.value = this.up
+  }
+  /** back where it belongs, at once */
+  calm() { this.tide = 0; this.up = 0.001; this.swell(1) }
+  get sea_() { return SEA + this.up }
+  /** the streets are under water, so nobody drives */
+  get drowned() { return SEA + this.up > 4.1 }
+  /** Over the square by the dome and slowly round the corner to where the road runs out along the harbour, and back;
+   * `k` runs from where the visitor stands, 0, to up there, 1. */
+  overlook(k: number, time: number, orbit: number, tilt: number, from: Pose): Pose {
+    const u = this.still ? 0 : 0.5 - 0.5 * Math.cos(Math.max(0, time - 6) * 0.075), e = k * k * (3 - 2 * k)
+    PATH.at.getPoint(u, V); PATH.to.getPoint(u, W); W.sub(V).applyAxisAngle(UP, -orbit).add(V)
+    const mix = (q: number[], w: number[]) => q.map((v, i) => v + (w[i] - v) * e) as [number, number, number], p = mix(from.p, [V.x, V.y + tilt * 30, V.z])
+    return { p, t: mix(from.t, W.toArray()), fov: (from.fov ?? 50) + (56 - (from.fov ?? 50)) * e }
+  }
   still = false
   /** whom to light */
   who: THREE.Vector3 | null = null
   /** The mirror lies on whatever ground he is walking on, and the streets are damp by night. */
   private damp(p: THREE.Vector3) {
-    this.e.level = shine.uLevel.value = this.level(p.x, p.z)
+    this.e.level = shine.uLevel.value = Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
     shine.uWet.value = 0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8)
   }
-  step(dt: number) { this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
+  step(dt: number) { this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position) }
 }
