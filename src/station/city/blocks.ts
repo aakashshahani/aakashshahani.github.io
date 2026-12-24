@@ -130,7 +130,7 @@ const STREET = new Text(ACROSS).swap('    vec3 shine_ =', `    vec3 wide_ = text
 export class Blocks {
   root = new THREE.Group()
   near = 190
-  private list: { e: Entry; at: THREE.Vector3; box: THREE.Box3; have: (Look | null)[]; busy: boolean; shown: number }[] = []
+  private list: { e: Entry; at: THREE.Vector3; box: THREE.Box3; have: (Look | null)[]; due: (Promise<void> | null)[]; wait: number; busy: boolean; shown: number }[] = []
   private ktx: KTX2Loader
   private static ktx: KTX2Loader | null = null
   /** the far city has one look only, always drawn */
@@ -149,7 +149,7 @@ export class Blocks {
   async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; t.onUpdate = () => { for (const m of t.mipmaps ?? []) (m as { data: unknown }).data = null }; return t } // once the graphics card has it, our copy goes: together they were 450 MB
   async open(only = /./) {
     const all = ((await (await fetch(`${this.from}/index.json`)).json()) as Entry[]).filter((e) => only.test(e.id))
-    for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], busy: false, shown: -1 }) }
+    for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], due: [null, null], wait: 0, busy: false, shown: -1 }) }
     await MeshoptDecoder.ready
   }
   private paint(map: THREE.Texture | null) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
@@ -181,9 +181,10 @@ export class Blocks {
     let k = 0; const queue = [...this.list], work = async () => { for (let q; (q = queue.shift());) { await this.get(q, this.single ? 0 : 1); done?.(++k / this.list.length) } }
     await Promise.all([1, 2, 3, 4].map(work))
   }
+  /** Asked for twice at once, it is fetched once; one that would not come is left alone for a while. */
   private async get(q: Blocks['list'][number], far: number) {
     if (q.have[far]) return
-    try { const l = await this.fetchLook(q.e, far); q.have[far] = l; this.root.add(...l.meshes) } catch (err) { console.warn('a block of the city did not load', err) }
+    await (q.due[far] ??= this.fetchLook(q.e, far).then((l) => { q.have[far] = l; this.root.add(...l.meshes) }).catch((err) => { q.wait = performance.now() + 10000; console.warn('a block of the city did not load', err) }).finally(() => { q.due[far] = null }))
   }
   private frustum = new THREE.Frustum()
   private m = new THREE.Matrix4()
@@ -191,10 +192,11 @@ export class Blocks {
   step(cam: THREE.PerspectiveCamera) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     let best = null as Blocks['list'][number] | null, gap = 1e9
+    const now = performance.now()
     for (const q of this.list) {
       const d = q.box.distanceToPoint(cam.position), seen = this.frustum.intersectsBox(q.box), want = this.single || d < this.near ? 0 : 1, far = q.have[want] ? want : 1 - want
       for (const f of [0, 1]) for (const m of q.have[f]?.meshes ?? []) m.visible = f === far && (seen || d < 60)
-      if (want === 0 && !q.have[0] && !q.busy) { const k = d + (seen ? 0 : 80); if (k < gap) { gap = k; best = q } }
+      if (want === 0 && !q.have[0] && !q.busy && now > q.wait) { const k = d + (seen ? 0 : 80); if (k < gap) { gap = k; best = q } }
       if (this.single) continue
       if (d > this.near * 1.7 && q.have[0] && q.have[1]) { const l = q.have[0]; q.have[0] = null; for (const m of l.meshes) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose() } for (const t of l.maps) t.dispose() }
     }

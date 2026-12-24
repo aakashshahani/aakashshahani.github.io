@@ -505,12 +505,13 @@ export default function StationHome() {
     if (!there) { to(from === 'moving' ? 'night' : from); setSays('That did not load. Check your connection and try again.'); return }
     setAt(null)
     history.replaceState(null, '', `#${SHOPS.includes(what) ? what : FAR[where].hash}`)
+    const waiting = !!keen.current // something else was chosen while this loaded: no flight in
     to(where)
     if (where === 'ferry') { sound.harbour(true); sound.horn(); void w.man.walk([[-0.75, -7.4], [-1.55, -8.8], [-1.6, -11.6]], 1.25) }
     if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'market') { sound.bazaar(true); void w.man.walk(from === 'court' ? [[5.6, 0.9]] : [[-15.6, 0.3]], 1.35) }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [1.5, -0.3]], 1.3) }
-    if (where === 'city' && !calm.current && from !== 'tour' && what !== 'stairs' && !wall) {
+    if (where === 'city' && !calm.current && from !== 'tour' && what !== 'stairs' && !wall && !waiting) {
       // in over the water first, the whole front of the city ahead, and down to where he stands
       const { e, man } = w
       to('moving'); e.pose({ p: [-470, 74, 420], t: [-120, 34, 60], fov: 52 }); sound.harbour(true); sound.horn()
@@ -528,11 +529,13 @@ export default function StationHome() {
     if (where === 'peak') { sound.hill(true); void w.man.walk([[w.far.spots.peak!.start.x * 0.4, -2.0]], 1.35) }
   }, [built, cut, race, to])
 
+  const risen = useRef(false), turn = useRef(0) // counts what he asked for, so that a slow answer to an older wish is dropped
   /** In the city: over to where one of the walls is seen best. By day the shows are off, so evening comes with it. */
   const beside = useCallback(async (id: string) => {
     const w = world.current, c = w?.far.city
     if (!w || !c || stageNow.current !== 'city') return
     sound.tap()
+    turn.current++; risen.current = false
     setDriving(false); setFlying(false); setTide(-1); setClose('')
     await cut(() => { w.far.unboard(); if (c.hour < 0.5) { c.dusk(0.62); setHour('dusk') } w.e.show('city'); w.far.beside(id); w.e.pose(() => w.man.shot()) })
   }, [cut])
@@ -542,6 +545,7 @@ export default function StationHome() {
     if (!w?.far.city || stageNow.current !== 'city') return
     sound.tap()
     if (w.far.city.taxi.driven) { w.far.unboard(); w.e.pose(() => w.man.shot()); setDriving(false); return }
+    turn.current++; risen.current = false
     setTide(-1); setClose('')
     await cut(() => {
       w.e.show('city'); w.far.unboard(); w.far.board(); w.e.pose(() => w.man.shot())
@@ -556,6 +560,7 @@ export default function StationHome() {
   const fly = useCallback(async () => {
     const w = world.current
     if (!w?.far.city || stageNow.current !== 'city') return
+    turn.current++; risen.current = false
     sound.tap(); setDriving(false); setTide(-1); setClose('')
     const up = !w.far.city.heli.driven
     await cut(() => { w.e.show('city'); if (up) { if (w.far.city.hour < 0.42) w.far.city.dusk(0.42); w.far.fly() } else w.far.unboard(); w.e.pose(() => w.man.shot()) })
@@ -565,9 +570,10 @@ export default function StationHome() {
   /** Raise the sea over the streets, seen from above; anything below nought brings him back down. */
   const raise = useCallback((m: number) => {
     const f = world.current?.far; if (!f?.city) return
-    const { man } = world.current!
+    const { man } = world.current!, was = risen.current
+    turn.current++; risen.current = m >= 0
     if (m < 0) f.aloft(null)
-    else { if (!man.carried) f.aloft((t) => f.city.overlook(t, man.orbit, man.tilt)); f.city.tide = m }
+    else { if (!was || !man.carried) f.aloft((t) => f.city.overlook(t, man.orbit, man.tilt)); f.city.tide = m }
     setTide(m); setFlying(false); setDriving(false)
   }, [])
   /** Up close to the card table or the truck, and back. */
@@ -577,11 +583,13 @@ export default function StationHome() {
   const lean = useCallback(async (to: '' | 'table' | 'truck' | 'papers') => {
     const w = world.current, f = w?.far; if (!w || !f?.city) return
     const { man } = w, { table, truck } = f.city
+    const mine = ++turn.current
     sound.tap(); setClose(to); setGrain(1); setFlying(false); setDriving(false)
     if (!to) { f.aloft(null, 1.6); return }
     if (to === 'papers') return // he stays where he is, in front of the wall
     if (to === 'truck') { f.aloft((t) => truck.shot(t, man.orbit, man.tilt), 2.4); return }
     await table.open().catch(() => {})
+    if (mine !== turn.current || stageNow.current !== 'city') return
     if (!table.hands.length) { setClose(''); return }
     table.onMoment = setMove; if (table.hand < 0) table.deal(1)
     table.playing = true; f.aloft(() => table.shot(man.orbit, man.tilt), 1.8)
@@ -1271,6 +1279,7 @@ export default function StationHome() {
       removeEventListener('resize', size)
       removeEventListener('pointermove', lean)
       document.removeEventListener('visibilitychange', away)
+      world.current?.far?.land(); world.current?.far?.hush()
       sound.harbour(false)
       sound.crowd(0)
       sound.sleep(true)
@@ -1575,6 +1584,7 @@ export default function StationHome() {
     const e = world.current?.e, up = inside.current
     if (e && up) { e.haste = true; void up.then(() => { e.haste = false }) } // no more building at leisure
     if (stageNow.current === 'loading') { keen.current = what; setAsked(what); return }
+    if (stageNow.current === 'tour') { keen.current = what; touring.current = false; return } // the tour ends first, and then he goes
     if (stageNow.current !== 'moving') { act.current(what); return }
     keen.current = what
     hurry = 7
@@ -1648,7 +1658,7 @@ export default function StationHome() {
       )}
       {stage === 'cafe' && stall === COUNTER.id && <Menu />}
       {stage === 'cafe' && <div className="st-acts"><button onClick={() => void travel('night')}>Neon street</button><button onClick={() => void travel('market')}>Night market</button>{stall === COUNTER.id && <button className="main" onClick={() => ask(COUNTER.id)}>{COUNTER.act}</button>}</div>}
-      {stage === 'city' && shop && tide < 0 && !close && <Shop key={shop} id={shop} act={driving ? undefined : deed[shop]?.[0]} onAct={deed[shop]?.[1]} />}
+      {stage === 'city' && shop && tide < 0 && !close && <Shop key={shop} id={shop} act={driving || flying ? undefined : deed[shop]?.[0]} onAct={deed[shop]?.[1]} />}
       {stage === 'city' && tide >= 0 && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
       {stage === 'city' && close === 'table' && <Table m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'papers' && <Papers onDone={() => void lean('')} />}

@@ -351,7 +351,7 @@ export class City {
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
     await Promise.all([near, north].map((b) => b.then((q) => q.outline())))
-    this.across = Promise.all([this.isle.open().then(() => this.isle.outline()), this.west.open(/^a-[56]_[123]$/).then(() => this.west.outline())]).then(async () => { const names = await panels(); this.signs = names.userData.signs; this.root.add(names, await beams()) })
+    this.across = Promise.all([this.isle.open().then(() => this.isle.outline()), this.west.open(/^a-[56]_[123]$/).then(() => this.west.outline())]).then(async () => { const names = await panels(); this.signs = names.userData.signs; this.root.add(names, await beams()) }).catch((err) => { console.warn('the island did not load', err) })
   }
   /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
   hour = 0.45

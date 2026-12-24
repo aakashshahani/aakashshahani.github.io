@@ -635,6 +635,9 @@ export class Abroad {
     }
   }
   /** Somewhere else now: nothing here goes on running. */
-  hush() { this.unboard(); sound.downpour(0); sound.skid(0, 0); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+  hush() {
+    this.e.level = 0 // the mirror goes back to the floor; the place he comes to may set it again
+    setTimeout(() => { if (this.e.room_ !== 'city') this.city?.shows.stop() }, 1500) // no films for an empty street
+    this.unboard(); sound.downpour(0); sound.skid(0, 0); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)
