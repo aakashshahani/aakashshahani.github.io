@@ -506,7 +506,7 @@ export default function StationHome() {
       if (stageNow.current !== 'moving') return
       e.pose(() => man.shot()); to(where)
     }
-    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.hour === 1 ? 'night' : 'dusk'); void w.man.walk([[-189.4, 169.5]], 1.35) }
+    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.hour === 1 ? 'night' : 'dusk'); void w.man.walk([[-172.6, 177.6]], 1.35) }
     if (where === 'floor') void w.man.walk([[0, 6.05]], 1.45)
     if (where === 'races') { race(); void w.man.walk([[1.3, -1.7]], 1.5) }
     if (where === 'dawn') { sound.hill(true); void w.man.walk([[0.4, 22.6]], 1.35) }

@@ -101,7 +101,7 @@ export class City {
   private sea!: THREE.Mesh
   private wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 } }
   north: Blocks
-  start = { x: -187, z: 166, heading: -0.62 }
+  start = { x: -176.4, z: 178, heading: 1.62 }
   ground: Ground
   private e: Engine
   /** how high the ground is and, in the top bit, whether something stands there: half a metre to a dot */
