@@ -1563,6 +1563,7 @@ export default function StationHome() {
   useEffect(() => { act.current = (what) => void (what === 'in' ? goIn() : what === 'map' ? toMap() : what === 'tour' ? (calm.current || small() ? undefined : tour()) : what.startsWith('wall:') ? travel('city', what) : faraway(what) ? travel(faraway(what)!, what) : ride(what, true)) }, [goIn, toMap, ride, tour, travel])
   /** Asked for before the opening is over: finish it quickly, then go. */
   /** the pointer is on its way to the button: a head start of a second or so */
+  useEffect(() => { if (stage !== 'loading' && stage !== 'harbour' && stage !== 'moving') setPeek('') }, [stage]) // left behind with the harbour
   const soon = useRef(() => {}) // a card is open: the city is put up, without hurry, while it is read
   const early = () => { if (stageNow.current === 'harbour') void inside.current?.then(() => world.current?.far.raise('city')).catch(() => {}) }
   useEffect(() => { soon.current = early })
@@ -1710,7 +1711,7 @@ export default function StationHome() {
       </div>
 
       {((stage === 'loading' && still) || opening || stage === 'harbour') && <nav className="st-walls st-front" aria-label="Projects"><b>Projects</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={peek === s.id} title={s.what} onClick={() => { sound.tap(); setPeek(peek === s.id ? '' : s.id) }}>{s.project}</button>)}</nav>}
-      {((stage === 'loading' && still) || opening || stage === 'harbour') && peek && <Shop key={peek} id={peek} pic act={asked === `wall:${peek}` ? 'One moment' : 'See it in the city'} onNear={early} onAct={() => { const id = peek; want(`wall:${id}`); if (stageNow.current === 'loading') setPeek(id) }} onClose={() => setPeek('')} />}
+      {((stage === 'loading' && still) || opening || stage === 'harbour') && peek && <Shop key={peek} id={peek} pic act={asked === `wall:${peek}` && stage === 'loading' ? 'One moment' : 'See it in the city'} onNear={early} onAct={() => { const id = peek; want(`wall:${id}`); if (stageNow.current === 'loading') setPeek(id) }} onClose={() => setPeek('')} />}
       {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
       {stage === 'harbour' && !reduced && !narrow && <button className="st-quick two" onClick={() => { sound.tap(); void tour() }}>Sit back and take the tour</button>}
 
