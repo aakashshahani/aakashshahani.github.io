@@ -77,9 +77,9 @@ export class Blocks {
     await MeshoptDecoder.ready
   }
   private async fetchLook(e: Entry, far: number): Promise<Look> {
-    const id = e.id, res = await fetch(`${this.from}/${id}.hk`), b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true)
-    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { lod: Part[][] }, meshes: THREE.Mesh[] = [], maps: THREE.Texture[] = []
-    await Promise.all(head.lod[far].map(async (p) => {
+    const id = e.id, res = await fetch(`${this.from}/${id}${far ? 's' : ''}.hk`), b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true)
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { parts: Part[] }, meshes: THREE.Mesh[] = [], maps: THREE.Texture[] = []
+    await Promise.all(head.parts.map(async (p) => {
       const map = await this.picture(`${this.from}/${id}_${p.q}${far ? 's' : ''}.ktx2`, far ? 2 : 8)
       const v = new Uint8Array(p.nv * 12), i = new Uint8Array(p.ni * 4)
       MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
