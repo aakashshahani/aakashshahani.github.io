@@ -621,7 +621,9 @@ export class Walker extends Person {
     const b = this.back.set(cx, this.pos.y + 1.3, cz)
     const p = this.cam.clone().lerp(b, k), t = this.mark.clone(), far = this.seen.distanceTo(p)
     // the point looked at goes out as the camera turns, so nothing swings
-    t.sub(this.cam).setLength(far).add(this.cam).lerp(new THREE.Vector3(this.seen.x, this.seen.y - far * 0.10, this.seen.z), k)
+    // in a squarer window the card at the lower left reaches further in, so the wall moves over a little
+    const wide = innerWidth / innerHeight, by = wide > 1.2 ? far * 0.075 * THREE.MathUtils.smoothstep(1.78 - wide, 0, 0.18) : 0
+    t.sub(this.cam).setLength(far).add(this.cam).lerp(new THREE.Vector3(this.seen.x + Math.cos(a) * by, this.seen.y - far * 0.10, this.seen.z - Math.sin(a) * by), k)
     return { p: p.toArray(), t: t.toArray(), fov: THREE.MathUtils.lerp(50 + 7 * this.wide, 58, k) }
   }
   private film(k: number) {
