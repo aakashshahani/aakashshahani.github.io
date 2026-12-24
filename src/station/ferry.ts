@@ -501,7 +501,7 @@ export class Ferry {
     const fill = (n: number, x0: number, x1: number, z0: number, z1: number, h0: number, h1: number) => { for (let i = 0; i < n; i++) { const w = 18 + r() * 20; box(x0 + (x1 - x0) * r(), z0 + (z1 - z0) * r() ** 1.4, w, w * (0.7 + r() * 0.5), h0 + (h1 - h0) * r() ** 1.8, 0.14 + r() * 0.24, r() < 0.5 ? 0.04 : r(), 2.7 + r() * 1.2, (r() - 0.5) * 0.4) } }
     // the long white blocks by the ocean terminal, then what stands behind
     for (let i = 0; i < 6; i++) box(205 + i * 46, 34 + i * 5, 34, 26, 58 + (i % 3) * 13, 0.42, 0.55, 3.6)
-    box(330, -24, 240, 34, 15, 0.8, 0.25, 5.5)
+    box(330, -24, 240, 34, 14.8, 0.46, 0.18, 2.3)
     fill(70, 160, 780, 90, 620, 36, 120); fill(46, -820, 180, 100, 620, 40, 130); fill(38, -1900, -230, 60, 520, 28, 105); fill(26, 760, 1500, 900, 1500, 50, 150)
     // Union Square: ICC, 484 m, and the towers round it
     { const [x, z] = [1035, 785]; for (const [w, d] of [[62, 48], [48, 62]]) { box(x, z, w, d, 484, 0.2, -0.8, 3) } box(x, z, 72, 72, 22, 0.8, 0.6, 5) }
@@ -514,6 +514,10 @@ export class Ferry {
     const flat: THREE.BufferGeometry[] = []
     const paint = (g: THREE.BufferGeometry, c: V3) => { const n = g.getAttribute('position').count; g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => c[i % 3]), 3)); flat.push(g.index ? g.toNonIndexed() : g) }
     const block = (w: number, h: number, d: number, x: number, y: number, z: number, c: V3, turn = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z), c)
+    // the ocean terminal: a long building on its own pier, a band at each floor, lamps along the edge and a deck at the end
+    block(272, 3.4, 44, 340, -1.1, -24, [0.034, 0.031, 0.028]); for (let i = 1; i < 5; i++) block(241.2, 0.55, 35.2, 330, i * 3.7, -24, i === 4 ? [0.62, 0.47, 0.27] : [0.15, 0.13, 0.11])
+    block(26, 7.2, 34, 459, 3.6, -24, [0.10, 0.085, 0.065]); block(27, 0.4, 35, 459, 7.3, -24, [1.5, 1.05, 0.55])
+    for (let i = 0; i < 27; i++) for (const z of [-45.2, -2.8]) { block(0.12, 4, 0.12, 208 + i * 10, 2.4, z, [0.03, 0.03, 0.03]); block(0.6, 0.35, 0.6, 208 + i * 10, 4.5, z, [3, 2.0, 1.0]) }
     { const [x, z] = out(1070, 36); block(460, 4.4, 84, x, -0.9, z, [0.035, 0.032, 0.030], -Math.atan(0.36)) }
     for (let i = 0; i < 44; i++) { const [x, z] = out(866 + i * 9.6, 78); block(0.5, 0.5, 0.5, x, 6.2, z, i % 5 ? [3, 1.9, 0.9] : [2.4, 2.7, 3]); block(0.16, 5, 0.16, x, 3.6, z, [0.03, 0.03, 0.03]); if (i % 2) block(3.4, 1.2, 3, x + 3, 1.9, z - 6, [0.03, 0.05, 0.02]) }
     for (let i = 0; i < 7; i++) {
