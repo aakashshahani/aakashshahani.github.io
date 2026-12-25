@@ -4,18 +4,24 @@
 
 My portfolio, live at [aakashshahani.github.io](https://aakashshahani.github.io): a night out in Hong
 Kong that runs in the browser. You walk from the harbour into the real waterfront, where the projects play on
-the walls and each has something to do: flood the streets, watch a hand of poker, or drive a taxi whose
-passengers ask to be taken to a project. See all six walls and there are fireworks. Take the
+the walls and each has something to do: send a wave through the streets, sit down at a poker table, or drive a taxi
+whose passengers ask to be taken to a project. See all six walls and there are fireworks. Take the
 helicopter from the hotel's roof across the harbour, where every project has its name on a building. Or go down into
 the subway and take the train from project to project. The street, the night market, the tea café, the
 ferry, the races, the Peak, the basketball court and the Big Buddha are all there to walk around.
 
 ![The harbour at night, with the skyline of Hong Kong Island](public/og.jpg)
 
-- **The projects** are along the top of the first screen, and lit up on the skyline across the water. Tap one for
-  what it is, its site and its code, or to be taken to its wall.
-- **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) goes through all of it in under two
-  minutes, and "Resume and contact" is on every screen.
+- **The projects** are lit up on the skyline across the water: press a name for what it is, its site and its code, or
+  to be taken to its wall. "See the projects" has them all on one page.
+- **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) takes about 35 seconds once the city has loaded,
+  and "Resume and contact" is on every screen.
+- **The wave:** highwater's equations, worked out on your graphics card over the measured streets
+  (`src/station/city/swe.ts`). The depth of the harbour is assumed, so it is a demonstration and not a forecast.
+- **The card table:** "Take a seat" loads Python in the page (about 6 MB) and deals you in against PokerSim's own
+  engine and bots, for play chips. `scripts/poker-engine.py` packs that engine from the PokerSim repository.
+- **The trading floor:** 60 seconds against tickforge's engine. The link at the end lets somebody else try to beat you.
+- **Clips:** "Save a clip" records up to 15 seconds of what you see. Nothing is uploaded.
 - **Keys:** W A S D or the arrows to walk, drive or fly (Space climbs, Shift comes down), drag to look around (all the way round him, if you like), Esc for the map.
 - **Weather:** in the city, "Wait for night" and then "Let it rain".
 - **Lights:** at night the fronts by the water carry pictures in bulbs, for Christmas in December and of the city otherwise.
