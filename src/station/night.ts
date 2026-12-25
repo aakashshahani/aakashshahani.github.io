@@ -535,7 +535,7 @@ const PRINTS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => v
   rates: { at: [0, 0, 512, 640], draw: (c, w, h) => {
     c.fillStyle = '#0a0b0d'; c.fillRect(0, 0, w, h); c.fillStyle = '#7d1015'; c.fillRect(0, 0, w, 84); put(c, '外幣找換', w / 2, 44, 58, '#ffd766')
     put(c, '買入', 336, 110, 28, '#cfc7b2'); put(c, '賣出', 452, 110, 28, '#cfc7b2')
-    ;[['美元', 'USD', '7.76', '7.80'], ['人民幣', 'CNY', '1.06', '1.09'], ['日圓', 'JPY', '4.95', '5.08'], ['歐元', 'EUR', '8.41', '8.56'], ['英鎊', 'GBP', '9.82', '9.98'], ['澳元', 'AUD', '5.03', '5.14'], ['加元', 'CAD', '5.55', '5.67'], ['台幣', 'TWD', '0.23', '0.25']].forEach(([a, b, p, q], i) => {
+    ;[['美元', 'USD', '7.81', '7.86'], ['人民幣', 'CNY', '1.16', '1.19'], ['日圓', 'JPY', '4.78', '4.91'], ['歐元', 'EUR', '8.41', '8.56'], ['英鎊', 'GBP', '9.82', '9.98'], ['澳元', 'AUD', '5.03', '5.14'], ['加元', 'CAD', '5.55', '5.67'], ['台幣', 'TWD', '0.23', '0.25']].forEach(([a, b, p, q], i) => {
       const y = 158 + i * 62
       c.fillStyle = i % 2 ? '#101317' : '#16191e'; c.fillRect(8, y - 29, w - 16, 58)
       put(c, a, 74, y, 38, '#fff', SONG, 116); put(c, b, 202, y + 2, 34, '#9fb4c8', SANS)
@@ -578,7 +578,7 @@ const PRINTS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => v
       c.fillStyle = `hsl(${a + 180} 50% 78%)`; c.beginPath(); if (i % 3 === 0) c.arc(x + 34, y + 62, 19, 0, 7); else if (i % 3 === 1) c.rect(x + 12, y + 48, 44, 32); else c.ellipse(x + 34, y + 70, 24, 13, 0.4, 0, 7); c.fill()
       put(c, ['時裝', '旅遊', '飲食', '電影', '攝影', '汽車', '音樂'][i % 7], x + 34, y + 20, 27, '#fff'); c.fillStyle = 'rgba(255,255,255,.8)'; for (const q of [94, 101, 108]) c.fillRect(x + 7, y + q, 24 + r() * 26, 2.6)
     } } },
-  ticker: { at: [0, 640, 896, 64], draw: (c, w, h) => { c.fillStyle = '#0a0203'; c.fillRect(0, 0, w, h); put(c, '美元 7.78   日圓 5.01   歐元 8.48   英鎊 9.90   足金 999.9', w / 2, h / 2 + 2, 44, '#ff4a2a', SONG, w - 20) } },
+  ticker: { at: [0, 640, 896, 64], draw: (c, w, h) => { c.fillStyle = '#0a0203'; c.fillRect(0, 0, w, h); put(c, '美元 7.84   日圓 4.84   歐元 8.38   英鎊 10.01   足金 999.9', w / 2, h / 2 + 2, 44, '#ff4a2a', SONG, w - 20) } },
   way: { at: [0, 704, 896, 112], draw: (c, w, h) => { // the station's own sign, as over its gates
     c.fillStyle = '#141c29'; c.fillRect(0, 0, w, h); c.fillStyle = '#0b8a4b'; c.fillRect(14, 12, 88, 88); put(c, '出', 58, 46, 50, '#fff'); put(c, 'EXIT', 58, 86, 22, '#fff', SANS); c.fillStyle = '#ffcd1f'; c.fillRect(116, 12, 88, 88); put(c, 'A', 160, 60, 78, '#141c29', SANS)
     put(c, '往月台', 336, 58, 62, '#fff'); put(c, 'To platforms', 588, 60, 48, '#fff', SANS); c.strokeStyle = '#fff'; c.lineWidth = 12; c.beginPath(); c.moveTo(816, 20); c.lineTo(816, 86); c.moveTo(786, 58); c.lineTo(816, 90); c.lineTo(846, 58); c.stroke() } },
