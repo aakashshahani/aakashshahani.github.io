@@ -301,12 +301,14 @@ export class Abroad {
     const m = this.cafe = new Cafe(this.e)
     await m.build()
     const sit = (who: number, i: number, rest: string, does: string[]) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does } }
+    // whoever is on their own has their eyes on their cup
+    const alone = (who: number, i: number, rest: string, does: string[]) => { const s = m.seats[i]; return { ...sit(who, i, rest, does), see: [s.x + Math.sin(s.face) * 0.6, 0.8, s.z + Math.cos(s.face) * 0.6] as [number, number, number] } }
     const people = new Passers(this.crowd, [
-      { who: 1, stops: [[5.25, 0.45, 'stand', 0, -Math.PI / 2]], rest: 'idle', does: ['look', 'talk'] }, // behind the counter
+      { who: 1, stops: [[5.25, 0.45, 'stand', 0, -Math.PI / 2]], rest: 'idle', does: ['look', 'talk'], see: [4.5, 0.95, 0.75] }, // behind the counter, minding the cups
       { who: 3, stops: [[6.55, -0.9, 'stand', 0, Math.PI / 2]], rest: 'text', does: [] },
       sit(8, 12, 'sit', ['think', 'yawn']), sit(9, 13, 'sit2', ['think']), // not as friends: the wave is a standing one, and got them up through the table
       sit(2, 4, 'fsit', ['flook', 'fhair']), sit(7, 5, 'sit', ['think', 'scratch']),
-      sit(6, 9, 'fsit', ['flook', 'fthink']), sit(5, 1, 'fidget', ['think']), sit(4, 7, 'fsit', ['fthink']),
+      alone(6, 9, 'fsit', ['flook', 'fthink']), alone(5, 1, 'fidget', ['think']), alone(4, 7, 'fsit', ['fthink']),
     ])
     return this.open('cafe', m.root, { ground: m.ground, start: m.start, room: room(-1, 1.7, 0), people })
   }
@@ -345,6 +347,7 @@ export class Abroad {
       m.weather.onFlash = () => sound.thunder()
       const { Strollers } = await import('./city/strollers'), small = matchMedia('(hover: none) and (pointer: coarse)').matches
       m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190], () => this.e.rest())
+      m.others.beside(people.all.flatMap(({ who }) => { const pos = who.move.pos; return who.worn < 0 ? [] : [{ kind: Number(who.file[1]), dye: who.worn, get x() { return pos.x }, get z() { return pos.z } }] }))
       m.root.add(m.others.root); this.e.floor.push(m.others.root); people.mats.push(...m.others.mats)
     }
     const { Fares } = await import('./city/fares'), riders = [4, 3].map((k) => { const p = this.crowd.people[k].twin(1); p.root.add(footing(p)); people.mats.push(...p.mats); return p })
@@ -523,7 +526,7 @@ export class Abroad {
     // whoever the water would reach has gone indoors
     if (city.up > 0.05 || this.dry === false) {
       const sea = city.sea_; this.dry = city.up <= 0.05
-      for (const p of this.spots.city!.people.all) p.who.root.visible = sea < p.who.root.position.y + 0.15
+      for (const p of this.spots.city!.people.all) p.who.root.visible = !(p.who.indoors = sea >= p.who.root.position.y + 0.15)
       if (!city.riding) man.root.visible = sea < man.root.position.y + 0.15
     }
   }

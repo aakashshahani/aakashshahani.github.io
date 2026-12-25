@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Engine, Pose } from './engine'
+import { ease, type Engine, type Pose } from './engine'
 import type { Ground } from './people'
 import { Blocks } from './city/blocks'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
@@ -23,6 +23,7 @@ import { PADS, pads } from './city/pads'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
+import { APART, RISE, Wave } from './city/wave'
 
 /** The real harbour front of Tsim Sha Tsui, from the clock tower to Nathan Road, to walk about in. */
 
@@ -45,9 +46,23 @@ const SKY_F = `varying vec3 d; ${NOISE} ${DAYLIGHT}
     gl_FragColor = vec4( c, 1.0 );
   }`
 const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround; uniform float uUp; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
+  #ifdef WAVE
+  ${RISE}
+  #else
+  ${APART}
+  #endif
   vec2 swell( vec2 p ) { vec2 g = vec2( 0.0 ); float a = 0.055, f = 0.16; vec2 d = vec2( 0.83, 0.55 ); for ( int i = 0; i < 7; i++ ) { float h = dot( p, d ) * f + t * sqrt( f * 9.8 ) * 0.55; g += d * a * cos( h + 1.4 * ns( p * f * 0.4 ) ); d = mat2( 0.737, 0.676, -0.676, 0.737 ) * d; f *= 1.82; a *= 0.86; } return g; }
   void main() {
-    vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec2 g = swell( w.xz ); float calm = 1.0 / ( 1.0 + dist * 0.006 ); vec3 n = normalize( vec3( -g.x * calm, 1.0, -g.y * calm ) );
+    #ifdef WAVE
+    vec2 steep; vec4 run = water( w.xz, steep ); if ( run.g < 0.015 ) discard;
+    #else
+    if ( apart( w.xz ) ) discard;
+    #endif
+    vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec2 g = swell( w.xz );
+    #ifdef WAVE
+    g = g * ( 0.35 + 0.65 * smoothstep( 0.3, 4.0, run.g ) ) * ( 1.0 + 0.8 * smoothstep( 1.0, 6.0, run.b ) ) + steep;
+    #endif
+    float calm = 1.0 / ( 1.0 + dist * 0.006 ); vec3 n = normalize( vec3( -g.x * calm, 1.0, -g.y * calm ) );
     float f = 0.02 + 0.98 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ); f = min( f, 0.72 );
     vec3 r = reflect( -E, n ); r.y = abs( r.y ); vec4 s = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = s.xy / s.w * 0.5 + 0.5; v.x = 1.0 - v.x;
     // the city upside down, pulled into long broken streaks
@@ -57,11 +72,21 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround; uniform float
     float froth = 0.0; vec2 u = ( w.xz - AREA.xy ) / AREA.zw;
     vec3 zenith = heaven( vec3( 0.0, 1.0, 0.0 ) ), glim = lamps( w, vec3( 0.0, 1.0, 0.0 ) );
     {
-      float on = step( 0.02, uUp ) * step( 0.0, u.x ) * step( 0.0, u.y ) * step( u.x, 1.0 ) * step( u.y, 1.0 ), deepness = w.y - textureLod( uGround, u, 0.0 ).r, land = smoothstep( 7.5, 3.5, deepness ), k = on * smoothstep( 0.1, 0.8, uUp ), top;
+      #ifdef WAVE
+      float deepness = run.g, k = 1.0;
+      #else
+      float deepness = w.y - textureLod( uGround, u, 0.0 ).r, k = step( 0.02, uUp ) * step( 0.0, u.x ) * step( 0.0, u.y ) * step( u.x, 1.0 ) * step( u.y, 1.0 ) * smoothstep( 0.1, 0.8, uUp );
+      #endif
+      float land = smoothstep( 7.5, 3.5, deepness ), top = smoothstep( 0.5, 3.0, textureLod( uTall, u, 1.0 ).r * 320.0 - w.y );
       deep = mix( deep, ( vec3( 0.105, 0.088, 0.058 ) * zenith * 1.6 + glim * 0.05 ), land * k * 0.85 );
-      top = smoothstep( 0.5, 3.0, textureLod( uTall, u, 1.0 ).r * 320.0 - w.y );
       float churn = ns( w.xz * 1.3 + t * vec2( 0.35, 0.2 ) ) * 0.55 + ns( w.xz * 4.1 - t * 0.5 ) * 0.45, brim = smoothstep( 0.42, 0.04, deepness );
+      #ifdef WAVE
+      top *= land * smoothstep( 0.3, 2.0, run.b ); brim *= smoothstep( 0.2, 1.5, run.b );
+      #endif
       froth = k * ( smoothstep( 0.42, 0.75, churn ) * max( top * 0.8, brim ) + 0.10 * land * smoothstep( 0.66, 0.8, churn ) ) / ( 1.0 + dist * 0.0025 );
+      #ifdef WAVE
+      froth = max( froth * 0.6, smoothstep( 0.30, 0.85, run.a * ( 0.35 + 1.25 * churn ) ) * ( 0.35 + 0.6 * smoothstep( 0.6, 3.0, run.b ) ) );
+      #endif
     }
     vec3 c = mix( deep, mix( m / sum, heaven( r ), 0.12 ), f ); float sun = pow( max( dot( r, uSun ), 0.0 ), 220.0 ); c += sunlight() * sun * 6.0 * sunny( w + vec3( 0.0, 1.0, 0.0 ), vec3( 0.0, 1.0, 0.0 ) );
     c = mix( c, vec3( 0.62, 0.64, 0.62 ) * ( zenith * 1.1 + sunlight() * 0.12 + glim * 0.5 + 0.01 ), clamp( froth, 0.0, 0.8 ) );
@@ -70,6 +95,7 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround; uniform float
 
 const curve = (...p: [number, number, number][]) => new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q)))
 const PATH = { at: curve([148, 24, 112], [122, 22, 44], [97, 17, -21]), to: curve([48, 8, 16], [10, 7, -6], [-40, 6, -8]) }
+const RUN = { at: curve([-58, 17, 192], [-72, 16, 190], [-100, 25, 186], [-150, 35, 184]), to: curve([-190, 3, 268], [-206, 6, 190], [-205, 4, 120], [-238, 4, 45]) }
 const V = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 const N = FIELD.w * 2, M = FIELD.d * 2
 const unzip = async (f: string) => {
@@ -113,7 +139,7 @@ export class City {
   tide = 0
   up = 0
   private sea!: THREE.Mesh
-  private wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 } }
+  private wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 }, uWave: { value: 0 } }
   north: Blocks
   start = { x: -176.4, z: 178, heading: 1.62 }
   ground: Ground
@@ -122,6 +148,10 @@ export class City {
   private walk = new Uint16Array(0)
   /** how high everything is, one metre to a dot */
   private high = new Uint16Array(0)
+  /** the ground's own height, also under what stands on it */
+  private low = new Uint16Array(0)
+  /** the sea let loose; made when it is first asked for */
+  wave: Wave | null = null
   /** the sun, or at night the lamp nearest to him, for whoever is lit by three's own lights */
   private sun = new THREE.PointLight('#ffc48a', 0, 0, 0)
   private lamp = new THREE.PointLight('#ffb56b', 0, 14, 1.6)
@@ -263,7 +293,7 @@ export class City {
     const y = rows(g, FIELD.w, FIELD.d), hy = new Uint16Array(y.length)
     // the square by the clock tower is level: what rises there in the scan are the brims of its pools
     const flat = (a: Uint16Array, w: number, k: number) => { const top = (4.3 + 5) * 200; for (let z = 92; z < 178; z += 1 / k) for (let x = -198; x < -100; x += 1 / k) { const i = Math.floor((z - FIELD.z) * k) * w + Math.floor((x - FIELD.x) * k), v = a[i] & 0x7fff; if (v > top && v < top + 200) a[i] = (a[i] & 0x8000) | top } }
-    flat(this.walk, N, 2); flat(y, FIELD.w, 1); for (let i = 0; i < y.length; i++) hy[i] = THREE.DataUtils.toHalfFloat(y[i] / 200 - 5)
+    flat(this.walk, N, 2); flat(y, FIELD.w, 1); this.low = y; for (let i = 0; i < y.length; i++) hy[i] = THREE.DataUtils.toHalfFloat(y[i] / 200 - 5)
     const height = new THREE.DataTexture(hy, FIELD.w, FIELD.d, THREE.RedFormat, THREE.HalfFloatType); height.magFilter = height.minFilter = THREE.LinearFilter; height.needsUpdate = true; this.wet.uGround.value = height; this.census()
     const mw = MASK.w * 4, md = MASK.d * 4, n = mw * md, px = new Uint8Array(n * 4)
     for (let c = 0; c < 3; c++) for (let j = 0; j < md; j++) for (let i = 0, v = 0; i < mw; i++) { const q = j * mw + i; v = (v + k[c * n + q]) & 255; px[q * 4 + c] = v }
@@ -393,14 +423,24 @@ export class City {
   }
   /** what part of it lies under water when the sea is raised this far */
   under(up: number) { const s = this.spots; let a = 0, b = s.length; while (a < b) { const m = (a + b) >> 1; if (s[m] < SEA + up) a = m + 1; else b = m } return s.length ? a / s.length : 0 }
+  /** Can the wave be worked out on this graphics card? */
+  get lively() { return Wave.can(this.e.renderer) }
+  /** Pull the water up offshore, so high; it stands there until `wave.go()`. Below nought, everything is as before. */
+  surge(high: number) {
+    if (high < 0) { this.wave?.stop(); this.wet.uWave.value = 0; this.up = this.wet.uUp.value = 0; this.sea.position.y = this.boats.sea = SEA; return }
+    this.wave ??= new Wave(this.e.renderer, SEA, SEA_F, { ...this.wet, uMirror: this.e.mirrorTex }, { y: this.low, tall: this.high, walk: this.walk }, ease.level < 2)
+    if (!this.wave.root.parent) { this.root.add(this.wave.root); this.e.floor.push(...this.wave.root.children) }
+    this.wave.hold(high); this.wet.uWave.value = 1
+  }
   private swell(dt: number) {
+    if (this.wave && this.wave.state !== 'off') { const now = this.wave.step(dt); if (now !== 'off') { this.up = now === 'held' ? 0 : this.wave.high; return } this.surge(-1) }
     const d = this.tide - this.up; if (!d) return
     this.up = Math.abs(d) < 0.004 ? this.tide : this.up + d * Math.min(1, dt * 1.1)
     this.sea.position.y = this.boats.sea = SEA + this.up; this.wet.uUp.value = this.up
   }
   /** back where it belongs, at once */
-  calm() { this.tide = 0; this.up = 0.001; this.swell(1) }
-  get sea_() { return SEA + this.up }
+  calm() { if (this.wave) this.surge(-1); this.tide = 0; this.up = 0.001; this.swell(1) }
+  get sea_() { return this.wave?.state === 'gone' ? 99 : SEA + this.up } // nobody waits for a wave to see how far it comes
   /** the streets are under water, so nobody drives */
   get drowned() { return SEA + this.up > 4.1 }
   /** Over the square by the dome and slowly round the corner to where the road runs out along the harbour, and back. */
@@ -408,6 +448,12 @@ export class City {
     const u = this.still ? 0 : 0.5 - 0.5 * Math.cos(Math.max(0, time - 6) * 0.075)
     PATH.at.getPoint(u, V); PATH.to.getPoint(u, W); W.sub(V).applyAxisAngle(UP, -orbit).add(V)
     return { p: [V.x, V.y + tilt * 30, V.z], t: W.toArray(), fov: 56 }
+  }
+  /** The wave: out over the water while it stands there, then along with it onto the promenade and up into the streets. */
+  watch(orbit: number, tilt: number): Pose {
+    const u = this.wave?.state === 'gone' && !this.still ? 1 - Math.exp(-this.wave.time / 26) : 0
+    RUN.at.getPoint(u, V); RUN.to.getPoint(u, W); W.sub(V).applyAxisAngle(UP, -orbit).add(V)
+    return { p: [V.x, V.y + tilt * 30, V.z], t: W.toArray(), fov: 58 }
   }
   still = false
   /** whoever else is about in the streets */
@@ -421,7 +467,7 @@ export class City {
   who: THREE.Vector3 | null = null
   /** The mirror lies on whatever ground he is walking on, and the streets are damp by night. */
   private damp(p: THREE.Vector3) {
-    this.e.level = shine.uLevel.value = this.heli.driven ? SEA : Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
+    this.e.level = shine.uLevel.value = this.heli.driven ? SEA : this.wet.uWave.value ? SEA : Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
     shine.uWet.value = THREE.MathUtils.lerp(0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8), 1, sky.uRain.value)
   }
   /** 1 while it is meant to be raining */

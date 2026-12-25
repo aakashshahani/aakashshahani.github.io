@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { TAXI_AXLES, BUS_AXLES, MINI_AXLES, Traffic, wheelOf, words, type Kind } from '../traffic'
 import { DAYLIGHT, NOISE, sky } from './light'
 import type { Drive } from './drive'
+import { afloat, FLOAT } from './wave'
 
 /** Traffic on the real lanes of the harbour front, traced from the road's own arrows. It keeps left. */
 
@@ -31,7 +32,7 @@ const SPEC: Record<K, { n: number; long: number; v: number; acc: number; axles: 
 }
 
 const VERT = `attribute vec3 color; attribute vec3 surf; attribute vec2 flag; attribute vec4 inn; attribute vec3 aCoat; attribute vec2 aCar; varying vec3 w, n, c; varying vec3 s; varying vec4 room; varying vec2 u; varying float lampy;
-  void main() { mat4 M = modelMatrix * instanceMatrix; w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; c = flag.x == 1.0 ? color * aCoat : color; s = surf; room = inn; u = uv; u.y -= flag.y * aCar.x; lampy = flag.x == 2.0 ? aCar.y : 0.0; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+  void main() { mat4 M = afloat( modelMatrix * instanceMatrix ); w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; c = flag.x == 1.0 ? color * aCoat : color; s = surf; room = inn; u = uv; u.y -= flag.y * aCar.x; lampy = flag.x == 2.0 ? aCar.y : 0.0; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
 const FRAG = `uniform sampler2D map; varying vec3 w, n, c; varying vec3 s; varying vec4 room; varying vec2 u; varying float lampy; ${NOISE} ${DAYLIGHT}
   void main() {
     vec3 N = normalize( n ), E = normalize( cameraPosition - w ); if ( dot( N, E ) < 0.0 ) N = -N; vec3 a = c * texture2D( map, u ).rgb; float night = smoothstep( 0.12, 0.6, uDusk );
@@ -96,8 +97,8 @@ export class Cars {
   static async make(level: (x: number, z: number) => number, mine: Drive) {
     const c = new Cars(); c.mine = mine; const models = await Traffic.models(['bus', 'minibus', 'taxi']), map = words()
     c.paths = LANES.map((l) => new Path(l.p, level, l.stop))
-    const paint = new THREE.ShaderMaterial({ uniforms: { ...sky, map: { value: map } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide })
-    const pane = new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: 'varying vec3 w, n; void main() { mat4 M = modelMatrix * instanceMatrix; w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: GLASS, transparent: true, depthWrite: false })
+    const paint = new THREE.ShaderMaterial({ uniforms: { ...sky, ...afloat, map: { value: map } }, vertexShader: FLOAT + VERT, fragmentShader: FRAG, side: THREE.DoubleSide })
+    const pane = new THREE.ShaderMaterial({ uniforms: { ...sky, ...afloat }, vertexShader: FLOAT + 'varying vec3 w, n; void main() { mat4 M = afloat( modelMatrix * instanceMatrix ); w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: GLASS, transparent: true, depthWrite: false })
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); c.root.add(q); return q }
     const coat = new THREE.Color()
     for (const kind of ['bus', 'minibus', 'taxi'] as K[]) {
@@ -115,9 +116,9 @@ export class Cars {
     c.cars.push({ kind: 'taxi', i: SPEC.taxi.n - 1, lane: -1, s: 0, v: 0, brake: 0 }) // the one to drive
     const lit = (n: number, flat: boolean) => {
       const g = new THREE.PlaneGeometry(1, 1); if (flat) g.rotateX(-Math.PI / 2)
-      const m = new THREE.ShaderMaterial({ uniforms: { uDusk: sky.uDusk }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: flat, polygonOffsetFactor: -4, polygonOffsetUnits: -40, fragmentShader: GLOW, vertexShader: flat
+      const m = new THREE.ShaderMaterial({ uniforms: { uDusk: sky.uDusk, t: sky.t, ...afloat }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: flat, polygonOffsetFactor: -4, polygonOffsetUnits: -40, fragmentShader: GLOW, vertexShader: flat
         ? 'varying vec2 q; varying vec4 k; attribute vec4 tint; void main() { q = uv * 2.0 - 1.0; k = tint; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4( position, 1.0 ); }'
-        : 'varying vec2 q; varying vec4 k; attribute vec4 tint; void main() { q = uv * 2.0 - 1.0; k = tint; mat4 M = modelMatrix * instanceMatrix; vec4 m = M * vec4( 0.0, 0.0, 0.0, 1.0 ); vec3 ahead = normalize( vec3( M * vec4( 1.0, 0.0, 0.0, 0.0 ) ) ); k.rgb *= smoothstep( 0.0, 0.5, dot( ahead, normalize( cameraPosition - m.xyz ) ) ); vec4 v = viewMatrix * m; v.xy += ( uv - 0.5 ) * length( vec3( M[0] ) ); v.z += 0.25; gl_Position = projectionMatrix * v; }' })
+        : FLOAT + 'varying vec2 q; varying vec4 k; attribute vec4 tint; void main() { q = uv * 2.0 - 1.0; k = tint; mat4 M = afloat( modelMatrix * instanceMatrix ); vec4 m = M * vec4( 0.0, 0.0, 0.0, 1.0 ); vec3 ahead = normalize( vec3( M * vec4( 1.0, 0.0, 0.0, 0.0 ) ) ); k.rgb *= smoothstep( 0.0, 0.5, dot( ahead, normalize( cameraPosition - m.xyz ) ) ); vec4 v = viewMatrix * m; v.xy += ( uv - 0.5 ) * length( vec3( M[0] ) ); v.z += 0.25; gl_Position = projectionMatrix * v; }' })
       const t = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('tint', t); const q = add(g, m, n); q.renderOrder = 7; return q
     }
     // the dark underneath
