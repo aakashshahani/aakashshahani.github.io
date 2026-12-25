@@ -129,6 +129,15 @@ export class Chatter {
     return line
   }
 
+  /** He stands before somebody, and they have noticed. What one says to somebody one does not know, and not that he is in the way. */
+  meet(who: { file: string }, woman: boolean, where: Where, stop = '', wet = false) {
+    if (this.quiet > 5) return null
+    const first = woman ? BUMP.find((l) => l.id === 'bump-cool')! : CHATTER.find((l) => l.id === 'eaten')!
+    if (!who.file.startsWith('f') && !this.said.slice(-12).includes(first.id)) { this.said.push(first.id); this.spoke.set(who, this.now); this.quiet = Math.max(this.quiet, 6); return first }
+    const line = this.pick(who, woman, false, where, stop, wet); if (!line || line.id === 'excuse' || line.id === 'rush') return null
+    this.quiet = Math.max(this.quiet, 6); return line
+  }
+
   step(dt: number, him: Body & { running: boolean }, people: { who: { file: string }; pos: Body; woman: boolean }[], where: Where, stop: string, wet = false) {
     this.now += dt
     if ((this.quiet -= dt) > 0) return null

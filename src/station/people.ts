@@ -14,6 +14,8 @@ import { GRIP, Hand, HELD } from './hands'
 import { Follow } from './follow'
 import { Feet } from './feet'
 import { bask, lit } from './city/light'
+import { answers, Regard, stir, type News } from './city/stir'
+import { arms, RISE, whole, type Sudden } from './city/acts'
 
 /** The man in black, who walks through all of this, and the passengers in the train. */
 
@@ -511,6 +513,11 @@ export class Person {
       hand?.close(fingers, palm.copy(side).multiplyScalar(-s), GRIP.phone, k)
     }
   }
+  /** The arms for something done all of a sudden: `k` how far up they are, `s` where in its swing the hand is. */
+  show(name: Sudden | 'shy', k: number, s: number) {
+    const { side, ahead } = this.way(), [, fingers, palm] = Person.to, size = this.size, on = (v: THREE.Vector3, to: THREE.Vector3) => { const { x, y, z } = v; return to.set(0, y, 0).addScaledVector(side, x).addScaledVector(ahead, z) }
+    for (const a of arms(name, s)) { const to = on(a.at, Person.at).multiplyScalar(size).add(this.move.pos), hand = this.hand(a.i); hand?.keep(); this.reach(a.i, to, k); on(a.to, fingers).normalize(); hand?.close(fingers, on(a.palm, palm), GRIP[a.grip], k) }
+  }
   private static at = new THREE.Vector3()
   /** how the thing they hold looks when only part of it is left */
   private left: ((much: number) => void) | null = null
@@ -807,7 +814,7 @@ export class Walker extends Person {
       if (Math.abs(d - near) > 0.1) { const spot: [number, number] = [at[0] + (dx / d) * near, at[2] + (dz / d) * near]; await this.walk([spot], 1.2, d > 2); if (lost() || Math.hypot(this.pos.x - spot[0], this.pos.z - spot[1]) > 0.4) return false }
     }
     if (at && !this.chair && !(await this.face(() => Math.atan2(at[0] - this.pos.x, at[2] - this.pos.z), kind === 'point' ? 0.9 : 0.16, lost))) return false
-    this.endSign()
+    this.endSign(); if (kind === 'wave') stir.tell('hello', this.pos.x, this.pos.z, this.heading)
     if (kind === 'wave' && free === 2 && !this.chair && !this.sign && this.speed < 0.2) { this.move.gesture('wave', true); return true }
     const a = this.view + this.orbit, v = at ? new THREE.Vector3(...at) : new THREE.Vector3(this.pos.x + Math.sin(a) * 20, this.pos.y + 2.2, this.pos.z + Math.cos(a) * 20)
     while (this.sign) { await new Promise((ok) => setTimeout(ok, 16)); if (lost()) return false } // the last one is still on its way out
@@ -975,7 +982,7 @@ export class Walker extends Person {
   get moving() { return this.speed > 0.05 }
 
   step(dt: number, hurry = 1) {
-    bumps.step(dt)
+    bumps.step(dt); stir.step(dt)
     if (this.carried) { if (this.chair || this.sign) this.upright(); this.settled += dt; if (this.settled > 1.6) { this.orbit -= this.orbit * Math.min(1, dt * 2.5); this.tilt -= this.tilt * Math.min(1, dt * 2.5) } return }
     const k = this.keys, m = this.move
     const f = Number(k.has('w')) - Number(k.has('s')), r = Number(k.has('d')) - Number(k.has('a'))
@@ -996,7 +1003,7 @@ export class Walker extends Person {
     if (steered || this.path.length) this.toward = null
     else if (this.toward !== null && Math.abs(turnTo(m.heading, this.toward)) > 0.12) { aim = this.toward; brisk = 0.62 } // on the spot, no faster than feet can follow
     this.led = !!steered
-    if (bumps.him) { this.shoved = 0; this.shovedSide = bumps.him.side; bumps.him = null; m.speed *= 0.2 }
+    if (bumps.him) { stir.tell('bump', this.pos.x, this.pos.z); this.shoved = 0; this.shovedSide = bumps.him.side; bumps.him = null; m.speed *= 0.2 }
     this.shoved += dt; m.twist = this.shovedSide * 0.62 * shove(this.shoved) + m.bow * 1.1 // reaching: the shoulder goes with the arm
     const back = recoil(this.shoved)
     // looked at afresh every small step: with the ride hurried along on a slow machine one frame covers
@@ -1028,7 +1035,11 @@ export class Walker extends Person {
     // he looks where the visitor looks, and at the visitor who comes round to his front; standing about, a
     // glance to one side now and then
     const off = turnTo(this.heading, this.view + this.orbit), met = this.on && !this.filmed && Math.abs(off) > 1.35
-    m.face.smile = met || this.toward !== null ? 0.8 : 0
+    // whoever he stands before notices him, and he nods back
+    const seen = this.on && !this.filmed && !this.sign ? this.regard.step(dt, this, among.people, among.street) : null
+    if (seen && stir.meet(seen, this.pos, answers((seen as { bold?: number }).bold ?? 0.5, false) === 'nod' ? 'nod' : 'wave', 2.6, 'met')) { this.theirs.set(seen.x, this.pos.y + 1.55, seen.z); this.eyed = 2.3; m.bob = -0.95 }
+    if (m.speed > 0.15) this.eyed = 0; else this.eyed -= dt
+    m.face.smile = met || this.toward !== null || this.eyed > 0 ? 0.8 : 0
     if ((this.glance -= dt) < 0 || m.speed > 0.05 || this.filmed) this.side = 0
     if (m.speed > 0.05 || this.filmed) this.bored = 6 + Math.random() * 6
     else if ((this.bored -= dt) < 0) {
@@ -1037,6 +1048,7 @@ export class Walker extends Person {
       this.bored = 8 + Math.random() * 8
     }
     if (met) m.gaze = this.aside.copy(this.cam)
+    else if (this.eyed > 0) m.gaze = this.theirs
     else if ((this.on && !this.filmed) || this.side) {
       const a = this.heading + THREE.MathUtils.clamp(off, -1.05, 1.05) + this.side
       m.gaze = this.aside.set(this.pos.x + Math.sin(a) * 8, this.pos.y + 1.7, this.pos.z + Math.cos(a) * 8)
@@ -1053,6 +1065,10 @@ export class Walker extends Person {
     this.signs(dt); this.fed(dt)
   }
 
+  private regard = new Regard()
+  /** whose eyes he has met, and for how much longer he looks there */
+  private theirs = new THREE.Vector3()
+  private eyed = 0
   private bend = 1
   /** Straight into a pillar: round it, by whichever side is less of a turn. */
   private skirt(a: number, by: number, ok: (x: number, z: number) => boolean) {
@@ -1234,7 +1250,8 @@ export class Crowd {
   }
 }
 
-interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean; treat?: () => void; lens?: THREE.Vector3; side: number; mate?: Person; see?: THREE.Vector3; up: number; seen: number; body: Body; /** the last thing they did, and until when */ now: string; until: number; /** both hands free; taking a picture; how far the hands are up */ free: boolean; snaps: boolean; snap: number; /** on a chair */ sits: boolean; /** walked into: seconds since, on which side, and whether from the front */ hit: number; hitSide: number; hitWay: number; meal: Meal | null }
+interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean; treat?: () => void; lens?: THREE.Vector3; side: number; mate?: Person; see?: THREE.Vector3; up: number; seen: number; body: Body & { bold: number }; /** the last thing they did, and until when */ now: string; until: number; /** both hands free; taking a picture; how far the hands are up */ free: boolean; snaps: boolean; snap: number; /** on a chair */ sits: boolean; /** walked into: seconds since, on which side, and whether from the front */ hit: number; hitSide: number; hitWay: number; meal: Meal | null
+  /** something they do all of a sudden, for how long, and since when; which way they stood before they turned to look */ act: Sudden | 'shy' | ''; len: number; t: number; home?: number; shot: boolean }
 
 /** The passengers' twins, up and about in the other rooms: each has a round of places to be, walks between
  * them the way he does, and stops to look at something or answer a message. */
@@ -1257,7 +1274,7 @@ export class Passers {
       if (q.has) who.carry(q.has)
       const [x, z, , , face] = q.stops[0]
       const still = q.stops.length === 1
-      const p: Passer = { who, stops: q.stops, i: 1 % q.stops.length, left: 0, pace: q.pace ?? 1.3, still, does: q.does ?? [], next: 2 + n * 2.3, friend: !!q.friend, met: false, side: 0, see: q.see && new THREE.Vector3(...q.see), up: 0, seen: 0, body: { x, z, u: 0, v: 0 }, now: '', until: 0, free: !q.rain && !q.has && !q.phone, snaps: false, snap: 0, sits: /sit|fidget/.test(q.rest ?? ''), hit: 9, hitSide: 1, hitWay: -1, meal: q.has ? new Meal(q.has, true) : null }
+      const p: Passer = { who, stops: q.stops, i: 1 % q.stops.length, left: 0, pace: q.pace ?? 1.3, still, does: q.does ?? [], next: 2 + n * 2.3, friend: !!q.friend, met: false, side: 0, see: q.see && new THREE.Vector3(...q.see), up: 0, seen: 0, body: { x, z, u: 0, v: 0, bold: (n * 0.618 + 0.45) % 1 }, now: '', until: 0, free: !q.rain && !q.has && !q.phone, snaps: false, snap: 0, sits: /sit|fidget/.test(q.rest ?? ''), hit: 9, hitSide: 1, hitWay: -1, meal: q.has ? new Meal(q.has, true) : null, act: '', len: 0, t: 0, shot: false }
       who.move.face.low = 0.11
       if (!still) { // part of the way round already
         const [a, b] = q.stops[1]
@@ -1310,8 +1327,40 @@ export class Passers {
     return at.set(m.pos.x + Math.sin(m.heading + turn) * 5, m.pos.y + 1.15, m.pos.z + Math.cos(m.heading + turn) * 5)
   }
 
+  /** He has pressed this one: they wait for him, and once he has waved they answer. */
+  hold(who: Person) { const p = this.all.find((q) => q.who === who); if (p && !p.friend) stir.meet(p.body, p.body, 'stop', 6) }
+  answer(who: Person) { const p = this.all.find((q) => q.who === who); if (p) stir.meet(p.body, p.body, answers(p.body.bold), 2.8) }
+  /** Something has reached them. Says which way it is, for those who turn round for it. */
+  private hears(p: Passer, n: News, man: Walker) {
+    const m = p.who.move, own = n.kind === 'met' || n.kind === 'asked'; if (own) { n.x = man.pos.x; n.z = man.pos.z }
+    if (!n.step) {
+      if (p.who.serving || p.treat || p.lens || p.hit < 2) { stir.drop(p.body); return null }
+      n.step = 1; p.next = Math.max(p.next, n.end - n.now + 2); p.home ??= m.heading
+      if (n.kind === 'met' && !p.friend && Math.random() < 0.5) stir.word = { who: p.who, from: m.pos, woman: p.who.woman }
+      if (n.role === 'flinch') this.does(p, 'flinch', 0.25)
+    }
+    if (n.role === 'look') return null
+    const dir = Math.atan2(n.x - m.pos.x, n.z - m.pos.z)
+    if (n.step === 1 && n.now > n.at + 0.35 && m.speed < 0.15 && (p.still || Math.abs(turnTo(m.heading, dir)) < 0.5)) {
+      n.step = 2; const role = n.role, free = p.free && !p.meal && !p.sits
+      if (own || role === 'wave' || role === 'hail' || role === 'nod') { m.bob = 0; m.face.joy = 2.4 }
+      if (role === 'photo') { if (free) p.snaps = p.shot = true } else if (role === 'gasp' || role === 'point') this.does(p, role, 1.4)
+      else if (free && role === 'hail') this.does(p, 'hail', 3); else if (free && role === 'wave') { if (p.body.bold < 0.3) this.does(p, 'shy', 2); else m.gesture('wave', true) }
+    }
+    return dir
+  }
+  private does(p: Passer, act: Sudden | 'shy', times: number) { if (!p.free || p.meal || p.sits) return; p.act = act; p.t = 0; p.len = whole(act === 'shy' ? 'wave' : act, times) }
+
+  /** First at whoever turned round, then where they are looking: up, if it is in the sky. */
+  private at_(m: Mover, n: News, man: Walker) {
+    if (n.kind === 'met' || n.kind === 'asked') return man.head
+    const by = n.from && n.now < n.at + 0.45 ? n.from : n, high = by === n && (n.kind === 'fireworks' || n.kind === 'thunder' || n.kind === 'basket') ? 0.3 * Math.hypot(n.x - m.pos.x, n.z - m.pos.z) : 0
+    return Passers.at.set(by.x, m.pos.y + 1.45 + high, by.z)
+  }
+
   step(dt: number, man: Walker) {
     const all = this.all, street = among.street; this.t += dt
+    if (stir.asking) for (const p of all) stir.hear({ body: p.body, x: p.body.x, z: p.body.z, bold: p.body.bold, open: p.who.serving || p.treat || p.lens || p.who.indoors || p.hit < 3 ? 0 : p.sits || p.friend || p.meal ? 1 : 2 })
     among.street = [] // whoever walks the streets writes themselves down again, if there are any here
     for (const [n, p] of all.entries()) {
       const m = p.who.move, away = Math.hypot(man.pos.x - m.pos.x, man.pos.z - m.pos.z)
@@ -1392,6 +1441,9 @@ export class Passers {
           if (away > 9) p.met = false
         }
       }
+      const news = stir.live ? stir.of(p.body) : undefined, heed = news && news.now >= news.at ? news : undefined
+      if (heed) { const dir = this.hears(p, heed, man); if (dir !== null && !p.sits) { aim = p.still ? p.home! + THREE.MathUtils.clamp(turnTo(p.home!, dir), -1.1, 1.1) : dir; want = 0 } else if (!p.still) want *= 0.75 }
+      else { if (p.shot) p.snaps = p.shot = false; if (p.home !== undefined) { if (p.still && !p.sits && Math.abs(turnTo(m.heading, p.home)) > 0.03) aim = p.home; else p.home = undefined } } // and back to how they stood
       if (pushed) { aim = m.heading; want = pushed; if (p.hit < 0.05) m.speed *= 0.2 }
       else if (p.still && !p.sits && p.hit > 2.2 && p.hit < 60 && away > 0.8) { // and back to where they stood
         const hx = p.stops[0][0] - m.pos.x, hz = p.stops[0][1] - m.pos.z, d = Math.hypot(hx, hz)
@@ -1403,13 +1455,17 @@ export class Passers {
       const b = p.body; b.x = m.pos.x; b.z = m.pos.z; b.u = Math.sin(m.heading) * m.speed; b.v = Math.cos(m.heading) * m.speed
       if (this.height) { const y = this.height(m.pos.x, m.pos.z); m.pos.y = Math.abs(y - m.pos.y) > 1.5 ? y : m.pos.y + (y - m.pos.y) * Math.min(1, dt * 12) }
       if (p.friend) m.face.smile = p.lens || away < 4.5 ? 1 : 0.3
-      m.gaze = p.lens ?? (p.who.serving || p.hit < 2.4 ? man.head : p.friend && away < 3.4 ? man.head : this.eyes(p, dt, man, away))
+      m.gaze = p.lens ?? (p.who.serving || p.hit < 2.4 ? man.head : p.friend && away < 3.4 ? man.head : heed && stir.live ? this.at_(m, heed, man) : this.eyes(p, dt, man, away))
       m.animate(dt || 0.01)
       p.who.place()
       if (!p.sits) p.who.treads(dt, away < 12 && ease.level < 2 && p.who.root.visible, this.height)
       p.who.brolly?.hold(p.who)
       if (p.who.serving) p.who.serve()
       else if (p.meal) { p.who.eat(p.meal, dt, away < 25 && m.speed < 1.75, !p.who.brolly); if (p.meal.gone > 0) { p.meal = null; p.who.carry('') } }
+      if (p.act) { // the hands go up for it and down again
+        const a = p.act === 'shy' ? 'wave' : p.act, up = RISE[a]; p.t += dt; const k = THREE.MathUtils.clamp(Math.min(p.t, p.len - p.t) / up, 0, 1)
+        if (p.t >= p.len || m.speed > 0.6) p.act = ''; else p.who.show(p.act, k * k * (3 - 2 * k), 0.5 - 0.5 * Math.cos(((p.t - up) / (a === 'hail' ? 0.36 : 0.3)) * Math.PI))
+      }
       if (p.snaps || p.snap > 0) { p.snap = THREE.MathUtils.clamp(p.snap + (p.snaps && m.speed < 0.1 ? dt : -dt) / 0.7, 0, 1); p.who.snap(p.snap * p.snap * (3 - 2 * p.snap)) }
       p.who.yield(dt, man, !man.carried)
     }

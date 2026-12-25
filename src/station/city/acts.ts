@@ -5,15 +5,18 @@ import type { Person } from '../people'
 /** What the people in the street do besides walking: chat, take a picture, pose for one, tai chi by the water. Like their
  * steps, each is worked out once with the full body and kept bone by bone; the graphics card goes from one moment to the next. */
 
-export type Act = 'stand' | 'talk' | 'photo' | 'pose' | 'taichi' | 'slow' | 'run'
+export type Act = 'stand' | 'talk' | 'photo' | 'pose' | 'taichi' | 'slow' | 'run' | Sudden
+/** What somebody does all of a sudden, and is done with in a few seconds: the arms come up, do it, and go down again. */
+export type Sudden = 'wave' | 'hail' | 'point' | 'gasp' | 'flinch' | 'nod'
 /** where each starts among the moments written down, how many there are, how long they last, and whether they go round
- * (or there and back again) */
-export interface Part { at: number; n: number; secs: number; round: boolean }
-const LIST: [Act, number, number, boolean][] = [['stand', 8, 2.6, false], ['talk', 32, 5, false], ['photo', 6, 2.6, false], ['pose', 6, 2.6, false], ['taichi', 28, 14, true], ['slow', 24, 0, true], ['run', 20, 0, true]]
+ * (or there and back again). `up`: how many of them are the way there */
+export interface Part { at: number; n: number; secs: number; round: boolean; up: number }
+const LIST: [Act, number, number, boolean, number?][] = [['stand', 4, 2.6, false], ['talk', 28, 5, false], ['photo', 3, 2.6, false], ['pose', 3, 2.6, false], ['taichi', 26, 14, true], ['slow', 24, 0, true], ['run', 20, 0, true],
+  ['wave', 5, 0.3, false, 2], ['hail', 5, 0.36, false, 2], ['point', 3, 1, false, 2], ['gasp', 3, 1, false, 2], ['flinch', 2, 1, false, 1], ['nod', 2, 1, false, 1]]
 export const MOMENTS = LIST.reduce((a, [, n]) => a + n, 0)
 export function parts(from: number) {
   const o = {} as Record<Act, Part>; let at = from
-  for (const [name, n, secs, round] of LIST) { o[name] = { at, n, secs, round }; at += n }
+  for (const [name, n, secs, round, up = 0] of LIST) { o[name] = { at, n, secs, round, up }; at += n }
   return o
 }
 /** Which two moments lie on either side of this time, and how far it is from one to the other. */
@@ -22,6 +25,34 @@ export function between(p: Part, t: number, out: { a: number; b: number; k: numb
   if (p.round) { const f = u * n, i = Math.floor(f) % n; out.a = p.at + i; out.b = p.at + ((i + 1) % n); out.k = f - Math.floor(f) }
   else { const f = (1 - Math.abs(u * 2 - 1)) * (n - 1), i = Math.min(n - 2, Math.floor(f)); out.a = p.at + i; out.b = p.at + i + 1; out.k = f - i }
   return out
+}
+/** Seconds from arms down to there, and the same back. */
+export const RISE: Record<Sudden, number> = { wave: 0.42, hail: 0.46, point: 0.48, gasp: 0.4, flinch: 0.17, nod: 0.26 }
+/** How long such a thing takes from beginning to end, with so many swings of the hand: it always ends the way it began. */
+export const whole = (name: Sudden, times: number) => { const p = LIST.find((q) => q[0] === name)!; return RISE[name] * 2 + (name === 'wave' || name === 'hail' ? p[2] * 2 * times : times) }
+/** The same as `between` for these: `t` seconds after it began, with `left` seconds to go. */
+export function sudden(p: Part, rise: number, t: number, left: number, out: { a: number; b: number; k: number }) {
+  const g = Math.max(0, Math.min(1, Math.min(t, left) / rise))
+  if (g < 1) { const f = g * g * (3 - 2 * g) * p.up, i = Math.min(p.up - 1, Math.floor(f)); out.a = p.at + i; out.b = p.at + i + 1; out.k = f - i; return out }
+  const n = p.n - p.up; if (n < 2) { out.a = out.b = p.at + p.up; out.k = 0; return out }
+  const f = (0.5 - 0.5 * Math.cos(((t - rise) / p.secs) * Math.PI)) * (n - 1), i = Math.min(n - 2, Math.floor(f)); out.a = p.at + p.up + i; out.b = out.a + 1; out.k = f - i
+  return out
+}
+
+/** Where the hands go for it, for a body that looks along z with its left along x: the wrist, which way the fingers point, and the palm. */
+export interface Arm { i: 0 | 1; at: THREE.Vector3; to: THREE.Vector3; palm: THREE.Vector3; grip: keyof typeof GRIP }
+const ARM: [Arm, Arm] = ([0, 1] as const).map((i) => ({ i, at: new THREE.Vector3(), to: new THREE.Vector3(), palm: new THREE.Vector3(), grip: 'flat' as Arm['grip'] })) as [Arm, Arm]
+/** `s`: where in its swing the hand is, from 0 to 1. Writes over what it returned last time. */
+export function arms(name: Sudden | 'shy', s: number): Arm[] {
+  const [l, r] = ARM, w = s * 2 - 1; l.grip = r.grip = 'flat'
+  if (name === 'wave' || name === 'shy') { // beside the face; a shy one no higher than the chest
+    const low = name === 'shy'; r.at.set(low ? -0.23 - 0.022 * w : -0.33 - 0.05 * w, low ? 1.33 : 1.5, low ? 0.27 : 0.2); r.to.set(-(low ? 0.2 : 0.3) * w, 1, 0.12); r.palm.set(0.1, 0, 1); return [r]
+  }
+  if (name === 'hail') { for (const a of ARM) { const k = a.i ? -1 : 1; a.at.set(k * 0.36 + 0.07 * w, 1.73, 0.13); a.to.set(k * 0.12 + 0.34 * w, 1, 0.02); a.palm.set(0, 0, 1) } return ARM }
+  if (name === 'point') { r.at.set(-0.15, 1.44, 0.52); r.to.set(0.03, 0.1, 1); r.palm.set(0.4, -1, 0); r.grip = 'point'; return [r] }
+  if (name === 'gasp') { r.at.set(-0.085, 1.385, 0.185); r.to.set(0.42, 0.9, -0.12); r.palm.set(0.1, 0, -1); r.grip = 'tray'; return [r] }
+  if (name === 'flinch') { for (const a of ARM) { const k = a.i ? -1 : 1; a.at.set(k * 0.18, 1.19, 0.23); a.to.set(-k * 0.12, 1, 0.25); a.palm.set(-k * 0.9, 0, 0.75); a.grip = 'tray' } return ARM }
+  return []
 }
 
 const V = Array.from({ length: 8 }, () => new THREE.Vector3()), Q = Array.from({ length: 4 }, () => new THREE.Quaternion())
@@ -75,6 +106,20 @@ export function* perform(p: Person, to: Record<Act, Part>, write: (row: number) 
     for (const [n, by] of [['1', -k * 0.16], ['2', k * 0.12]] as const) turn(f(n), q.setFromAxisAngle(Y.set(0, 0, 1), -by))
     const thumb = f('0'), end = f('01') ?? thumb; if (end !== thumb) { f('3').getWorldPosition(X).add(Y.set(0, -0.012, 0.035)); aim(thumb, end, X); const last = f('02'); if (last) aim(end, last, X.add(Y.set(k * 0.03, 0, 0))) }
   })
+  // all of a sudden: the arms from where they hang, a little out on the way, to where they go
+  const tilt = (o: THREE.Object3D, by: number) => { const [q, w, up] = Q; q.setFromAxisAngle(Y.set(1, 0, 0), by); o.getWorldQuaternion(w); o.parent!.getWorldQuaternion(up); o.quaternion.copy(up.invert().multiply(w.premultiply(q))); o.updateMatrixWorld(true) }
+  for (const [name, smile] of [['wave', 1.15], ['hail', 1.3], ['nod', 0.9], ['point', 0], ['gasp', 0], ['flinch', 0]] as const) {
+    const q = to[name]; m.face.smile = smile
+    each(q, idle, (i) => {
+      const f = Math.min(1, name === 'nod' ? i : (i + 0.3) / (q.up + 0.3)), swing = i > q.up ? (i - q.up) / (q.n - 1 - q.up) : 0
+      if (name === 'flinch') { tilt(bone('Spine1'), 0.13 * f); tilt(bone('Head'), 0.16 * f) }
+      if (name === 'nod') tilt(bone('Head'), 0.3 * f)
+      if (f > 0) for (const a of arms(name, swing)) {
+        const k = a.i ? -1 : 1, own = arm(a.i), b = Math.sin(Math.PI * f); own[2].getWorldPosition(X).lerp(a.at, f); X.x += k * 0.05 * b; X.z += 0.13 * b
+        limb(...own, X, Y.set(k * (name === 'gasp' ? 0.45 : 0.6), -1, -0.15)); if (f > 0.4) grips[a.i]?.close(a.to, a.palm, GRIP[a.grip], f)
+      }
+    })
+  }
   m.face.smile = 0; yield
   // tai chi, the cloud hands: the weight goes slowly from leg to leg, and the hands circle past the face one after the other
   const feet = (['L', 'R'] as const).map((s) => bone(`${s}_Foot`)), hips = bone('Pelvis'), sole = [new THREE.Quaternion(), new THREE.Quaternion()], at = [new THREE.Vector3(), new THREE.Vector3()]

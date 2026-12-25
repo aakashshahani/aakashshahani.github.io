@@ -213,6 +213,9 @@ export class Stance {
   }
 }
 
+/** How far down the head is `t` seconds into a nod: down quickly, up again slowly. */
+export const nodding = (t: number) => (t <= 0 || t >= 0.72 ? 0 : t < 0.24 ? 0.5 - 0.5 * Math.cos((t / 0.24) * Math.PI) : 0.5 + 0.5 * Math.cos(((t - 0.24) / 0.48) * Math.PI))
+
 /** One moving person: legs that match their speed, a resting pose, gestures, and a head that can look at things. */
 export class Mover {
   mixer: THREE.AnimationMixer
@@ -249,6 +252,8 @@ export class Mover {
   /** hands that hold something: they let go before the recording goes on */
   grips: { off(): void }[] = []
   private nod = 0
+  /** a nod to somebody: seconds since it began, less than nothing before */
+  bob = 9
   private pitch = 0
   /** where the head is, in the world */
   headAt(v: THREE.Vector3) { return this.head ? v.setFromMatrixPosition(this.head.matrixWorld) : v.copy(this.pos).setY(this.pos.y + 1.6) }
@@ -424,8 +429,8 @@ export class Mover {
     this.face.down = this.gaze ? THREE.MathUtils.clamp(this.nod - (this.gaze && want ? this.pitch : lift), -0.2, 0.4) : this.face.low
     const k = 1 - Math.exp(-dt * this.quick)
     this.look += (want - this.look) * k
-    this.nod += (lift - this.nod) * k
-    const yaw = this.look - this.twist, tip = this.nod + this.bow * 0.7 // the head stays where it was while the chest turns under it
+    this.nod += (lift - this.nod) * k; this.bob += dt
+    const yaw = this.look - this.twist, tip = this.nod + this.bow * 0.7 - 0.26 * nodding(this.bob) // the head stays where it was while the chest turns under it
     if (Math.abs(yaw) < 0.004 && Math.abs(tip) < 0.004) return
     for (const [o, q, at] of this.plain) { q.copy(o.quaternion); at.copy(o.position) }
     this.turned = true

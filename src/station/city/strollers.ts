@@ -4,7 +4,8 @@ import type { Crowd, Person } from '../people'
 import { Umbrella, plainUmbrella } from '../umbrella'
 import { DAYLIGHT, NOISE, sky } from './light'
 import { ease } from '../engine'
-import { between, MOMENTS, parts, perform, PHONE, POSTS, type Act, type Post } from './acts'
+import { between, MOMENTS, parts, perform, PHONE, POSTS, RISE, sudden, whole, type Act, type Post, type Sudden } from './acts'
+import { answers, stir, type News } from './stir'
 import { bumps, recoil, shove } from '../bump'
 import { turnTo } from '../moves'
 import { among, aside, APART, blocks, double, pass, outfit, WEAR, WIDE, type Body, type Dressed, type View } from '../aside'
@@ -35,6 +36,8 @@ interface Stroller { kind: number; x: number; z: number; y: number; heading: num
   /** standing about: seconds left, and facing where */ rest: number; face: number
   /** a walk of their own, and in what way; late for the ferry: corner after corner, and seconds until the next time */ gait?: 'slow' | 'run'; way?: number[]; i: number; grey: boolean; bold: number
   /** walked into by him: seconds since, on which side, and the way they are pushed */ hit: number; hitSide: number; hx: number; hz: number
+  /** how far along they have got, and for how long they have got no further */ on: number; held: number
+  /** something they do all of a sudden: seconds since it began, and how long it takes; small steps as they turn, 0 to 1 */ s: number; len: number; foot: number
   /** time that has gone by without them, while nobody saw them */ late: number }
 
 /** One pair of steps of this body, as a picture: a row for each moment, three dots for each bone. */
@@ -87,7 +90,8 @@ const SKIN = `
 
 /** the two crossings by the end of Nathan Road, by way of the islands in the middle */
 const ZEBRA: [number, number][][] = [[[74, -27.5], [74, -6.4], [83.2, -6.4], [83.2, 8.2]], [[134.4, -31.6], [134.4, -12], [124.6, -12], [124.6, 8]]]
-interface Trip { path: [number, number][]; i: number; side: number; secs: number; end: number }
+/** `stay`: not over the road but a few steps on the pavement, and `end` is nowhere: they go on where they were going */
+interface Trip { path: [number, number][]; i: number; side: number; secs: number; end: number; stay?: boolean }
 
 export class Strollers {
   /** somebody is on the road, so the cars wait */
@@ -161,7 +165,7 @@ export class Strollers {
       let from = room[0], far = -1
       for (let q = 0; q < 6; q++) { const n = room[Math.floor(this.r() * room.length)], [x, z] = this.nodes[n]; let d = 1e9; for (const o of this.all) if (o.kind === kind) d = Math.min(d, Math.hypot(o.x - x, o.z - z)); if (d > far) { far = d; from = n } }
       const to = this.ways[from][Math.floor(this.r() * this.ways[from].length)], k = this.r(), a = this.nodes[from], b = this.nodes[to]
-      this.all.push({ kind, x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, y: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), pace: 1.12 + this.r() * 0.36, phase: this.r(), dye: 0, to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: 0.95 + this.r() * 0.09, scare: 0, flee: 0, file: 'p', woman: this.women[kind], turn: 0, gone: false, u: 0, v: 0, led: false, lost: false, look: 0, eyes: 0, hold: this.r() * 4, veer: 0, keep: 1, px: 0, pz: 0, t: this.r(), rate: 0.8 + this.r() * 0.4, was: 0, mix: 1, row: 0, off: false, rest: 0, face: 0, i: 0, grey: false, bold: this.r(), hit: 99, hitSide: 1, hx: 0, hz: 0, late: 0 })
+      this.all.push({ kind, x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, y: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), pace: 1.12 + this.r() * 0.36, phase: this.r(), dye: 0, to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: 0.95 + this.r() * 0.09, scare: 0, flee: 0, file: 'p', woman: this.women[kind], turn: 0, gone: false, u: 0, v: 0, led: false, lost: false, look: 0, eyes: 0, hold: this.r() * 4, veer: 0, keep: 1, px: 0, pz: 0, t: this.r(), rate: 0.8 + this.r() * 0.4, was: 0, mix: 1, row: 0, off: false, rest: 0, face: 0, i: 0, grey: false, bold: this.r(), hit: 99, hitSide: 1, hx: 0, hz: 0, on: 0, held: 0, s: 0, len: 0, foot: 0, late: 0 })
       const w = this.all[this.all.length - 1]; w.dye = outfit(w, this.all.slice(0, -1), i)
       const c = cast[i]; if (c?.post) { w.post = c.post; w.off = true; w.rate = 0.85 + this.r() * 0.3 }
       if (c?.role === 'old') { w.grey = true; w.gait = 'slow'; w.pace = 0.9 }
@@ -188,6 +192,75 @@ export class Strollers {
   private since = 0
   private clock = 0
   private begin(w: Stroller, act?: Act, t = this.r()) { if (w.act === act) return; w.was = w.row; w.mix = 0; w.act = act; w.t = t }
+  private at_once(w: Stroller, act: Sudden, times: number) { if (w.act === act) w.act = undefined; this.begin(w, act); w.s = 0; w.len = whole(act, times); w.rest = Math.max(w.rest, w.len + 0.5) }
+  /** He has pressed this one: they stop for him, and once he is there and has waved, they answer. */
+  hold(w: { x: number; z: number }, him: { x: number; z: number }) { stir.meet(w, him, 'stop', 6) }
+  answer(w: { x: number; z: number }, him: { x: number; z: number }) { const role = answers((w as Stroller).bold); stir.meet(w, him, role, role === 'wave' ? 2.9 : 2.6) }
+  /** Free to be told something: not in the road, not running, not part of a class. */
+  private open(w: Stroller, wet: number) {
+    if (w.gone || w.trip || w.way || w.scare > 0 || w.hit < 3 || w.clear < 0.5) return 0
+    if (w.post && !w.off) return w.post.act === 'taichi' || w.post.act === 'pose' ? 0 : 1
+    return wet > 0.25 || w.act === 'photo' ? 1 : 2
+  }
+  /** Something has reached them: they stop, turn round, and do what they do about it. */
+  private hears(w: Stroller, n: News, him: THREE.Vector3 | null, wet: number) {
+    if (n.now < n.at) return
+    const own = n.kind === 'met' || n.kind === 'asked'; if (own && him) { n.x = him.x; n.z = him.z }
+    if (n.step === 0) {
+      if (w.scare > 0 || w.gone || w.way || (w.trip && !w.trip.stay) || (!own && w.hit < 2)) { stir.drop(w); return }
+      n.step = 1
+      if (n.kind === 'met') { const busy = w.post && !w.off && w.post.act !== 'stand' && w.post.act !== 'talk'; if (busy) n.role = 'look'; else if (this.r() < 0.5) stir.word = { who: w, from: w, woman: w.woman } }
+      if (n.kind === 'crash' && n.role !== 'look' && !this.yell) this.yell = w
+      if (wet > 0.25 || !this.town.free(w.x, w.z)) n.role = 'look' // nobody lets go of an umbrella for it, or stops off the kerb
+      if (n.role === 'look') return
+      if (n.role === 'near') { const t = this.closer(w, n); if (t) { w.trip = t; w.rest = 0; this.begin(w) } else n.role = 'stop' }
+      if (!w.trip) { w.rest = Math.max(0.6, n.end - n.now); if (n.role === 'flinch') this.at_once(w, 'flinch', 0.25); else if (!w.act || w.act === 'photo') this.begin(w, 'stand') }
+      const p = w.pal; if (p && w.led && !w.lost && !p.lost && !p.trip) { p.rest = Math.max(p.rest, w.rest); p.face = Math.atan2(n.x - p.x, n.z - p.z); if (!p.act) this.begin(p, 'stand') }
+    }
+    if (n.role === 'look' || w.trip) return
+    w.face = Math.atan2(n.x - w.x, n.z - w.z)
+    if (n.step === 1 && n.now > n.at + 0.35 && Math.abs(turnTo(w.heading, w.face)) < 0.5) {
+      n.step = 2
+      if (n.role === 'photo') { this.begin(w, 'photo'); w.rest = Math.max(w.rest, 2.6) }
+      else if (n.role === 'wave' || n.role === 'hail') this.at_once(w, n.role, n.kind === 'asked' || w.bold > 0.5 ? 3 : 2)
+      else if (n.role === 'point') this.at_once(w, 'point', 1 + this.r() * 0.7); else if (n.role === 'gasp') this.at_once(w, 'gasp', 1.2 + this.r()); else if (n.role === 'nod') this.at_once(w, 'nod', 0.06)
+    }
+  }
+  /** Now and then somebody asks somebody else the way: over to them, a question, an arm that points, and a nod for it. */
+  private ask: { a: Stroller; b: Stroller; n: number; t: number; dir: number } | null = null
+  private next = 14
+  private asks(dt: number, him: THREE.Vector3 | null, wet: number) {
+    const q = this.ask
+    if (!q) {
+      if ((this.next -= dt) > 0 || !him) return
+      this.next = 1; if (stir.live || this.sight || this.away || wet > 0.02) return
+      const by = (this.street as Stroller[]).filter((w) => { const d = Math.hypot(w.x - him.x, w.z - him.z); return d > 5 && d < 24 && !w.pal && !w.act && !w.post && this.open(w, wet) === 2 && this.town.free(w.x, w.z) })
+      for (const a of by) for (const b of by) {
+        const d = Math.hypot(a.x - b.x, a.z - b.z); if (a === b || a.kind === b.kind || d < 1.9 || d > 4.6) continue
+        const trip = this.steps(a, b, d - 1.05); if (!trip) continue
+        a.trip = trip; b.rest = 3; this.begin(b, 'stand'); this.ask = { a, b, n: 0, t: 0, dir: this.r() < 0.5 ? 1 : -1 }; return
+      }
+      return
+    }
+    const { a, b } = q, to = Math.atan2(b.x - a.x, b.z - a.z), back = to + Math.PI, over = (w: Stroller) => w.scare > 0 || w.gone || w.hit < 2 || (stir.of(w)?.step ?? 0) > 0
+    if (over(a) || over(b) || (!q.n && q.t > 7)) { this.ask = null; this.next = 30; return }
+    q.t += dt; const then = (secs: number) => { if (q.t < secs) return false; q.t = 0; q.n++; return true }
+    if (!q.n) { b.rest = 1; b.face = back; if (a.trip && a.trip.end === -1) return; q.n = 1; q.t = 0; this.begin(a, 'talk') }
+    a.rest = b.rest = 1; a.face = to; b.face = back
+    if (q.n === 1) { if (then(2.6)) { this.begin(a, 'stand'); this.at_once(b, 'point', 1.7) } }
+    else if (q.n === 2) { b.face = back + q.dir * 0.95; a.face = to - q.dir * 0.75; if (then(2.7)) this.begin(b, 'talk') }
+    else if (q.n === 3) { if (then(1.9)) { this.begin(b, 'stand'); this.at_once(a, 'nod', 0.08) } }
+    else if (then(1.1)) { a.rest = 0.1; b.rest = 0.5; this.ask = null; this.next = 32 + this.r() * 30 }
+  }
+  /** A few steps towards it, if there is pavement all the way, and there and then back again. */
+  private closer(w: Stroller, n: News): Trip | null {
+    const far = Math.min(3.2, Math.hypot(n.x - w.x, n.z - w.z) - 6); return far < 1.2 || n.now > 4 ? null : this.steps(w, n, far)
+  }
+  private steps(w: Stroller, n: { x: number; z: number }, far: number): Trip | null {
+    const d = Math.hypot(n.x - w.x, n.z - w.z), x = (n.x - w.x) / d, z = (n.z - w.z) / d; let y = w.y
+    for (let k = 0.4; k < far + 0.6; k += 0.4) { const a = w.x + x * k, b = w.z + z * k, h = this.town.level(a, b); if (!this.town.free(a, b) || !this.town.free(a + z * 0.4, b - x * 0.4) || !this.town.free(a - z * 0.4, b + x * 0.4) || Math.abs(h - y) > 0.25) return null; y = h }
+    return { path: [[w.x, w.z], [w.x + x * far, w.z + z * far]], i: 1, side: 0, secs: 0, end: -1, stay: true }
+  }
   /** Whoever has stopped, or has a place of their own. Returns whether they stay where they are. */
   private stays(w: Stroller, dt: number, wet: number, seen: (x: number, y: number, z: number) => boolean) {
     const p = w.post
@@ -198,6 +271,9 @@ export class Strollers {
         w.x = p.x; w.z = p.z; w.y = y; w.heading = p.face; w.off = w.gone = false; w.clear = 1; w.mix = 1; w.act = undefined; this.begin(w, p.act); w.mix = 1; w.trip = undefined
       }
       if (wet > 0.08 + w.bold * 0.2 || w.scare > 0) { w.off = true; this.begin(w); w.from = w.to = this.corner([w.x, w.z]); return false }
+      const n = stir.live ? stir.of(w) : undefined
+      if (n && n.step > 0 && n.role !== 'look') return true // somebody has greeted them
+      if (!p.set && w.act !== p.act) this.begin(w, p.act)
       if (p.set) { const mates = this.set(p.set); let n = 0, own = 0; for (const o of mates) if (!o.off) { if (o === w) own = n; n++ } this.begin(w, Math.floor(this.clock / 6.5) % Math.max(1, n) === own ? 'talk' : 'stand') }
       w.x += (p.x - w.x) * Math.min(1, dt); w.z += (p.z - w.z) * Math.min(1, dt); w.face = p.face
       return true
@@ -207,7 +283,7 @@ export class Strollers {
       return false
     }
     const s = this.sight
-    if (s && w.bold > 0.12 && this.since > w.bold * 2.4 && wet < 0.2 && !w.trip && w.scare <= 0) { w.rest = 0.6 + w.bold * 2.5; w.face = Math.atan2(s.x - w.x, s.z - w.z) + (w.bold - 0.5) * 0.3; if (!w.act) this.begin(w, w.bold > 0.62 ? 'photo' : 'stand') }
+    if (s && !(stir.live && stir.of(w)?.step) && w.bold > 0.12 && this.since > w.bold * 2.4 && wet < 0.2 && !w.trip && w.scare <= 0) { w.rest = 0.6 + w.bold * 2.5; w.face = Math.atan2(s.x - w.x, s.z - w.z) + (w.bold - 0.5) * 0.3; if (!w.act) this.begin(w, w.bold > 0.62 ? 'photo' : 'stand') }
     if (w.rest <= 0) return false
     w.rest -= dt
     if (w.rest > 0 && w.scare <= 0 && wet < 0.3) return true
@@ -351,8 +427,11 @@ export class Strollers {
   private street: Body[] = []
   private drift = { left: 0, keep: 1 }
   /** What somebody has their eyes on, as a turn of the head: whoever they are talking to, him as he comes by, or this and that. */
-  private glance(w: Stroller, dt: number, him: THREE.Vector3 | null) {
+  private glance(w: Stroller, dt: number, him: THREE.Vector3 | null, n: News | undefined) {
     if (w.hit < 2.3 && him) { const t = Math.atan2(him.x - w.x, him.z - w.z) - w.heading - w.hitSide * 0.45 * shove(w.hit); w.look += (THREE.MathUtils.clamp(Math.atan2(Math.sin(t), Math.cos(t)), -1.1, 1.1) - w.look) * (1 - Math.exp(-dt * 9)); return }
+    if (n && n.now > n.at && w.act !== 'photo') { // first at whoever turned round, then where they are looking
+      const at = n.from && n.now < n.at + 0.45 ? n.from : n, t = Math.atan2(at.x - w.x, at.z - w.z) - w.heading; w.look += (THREE.MathUtils.clamp(Math.atan2(Math.sin(t), Math.cos(t)), -1.15, 1.15) - w.look) * (1 - Math.exp(-dt * 7)); return
+    }
     if (w.act && w.act !== 'stand') { w.look += (0 - w.look) * (1 - Math.exp(-dt * 5)); return }
     if (w.post?.set && !w.off) { // listening: eyes on whoever has the word
       const q = this.set(w.post.set).find((o) => o.act === 'talk'); if (q && q !== w) { const t = Math.atan2(q.x - w.x, q.z - w.z) - w.heading; w.look += (THREE.MathUtils.clamp(Math.atan2(Math.sin(t), Math.cos(t)), -1, 1) - w.look) * (1 - Math.exp(-dt * 4)) }
@@ -394,7 +473,9 @@ export class Strollers {
     const street = this.street; street.length = 0
     if (!this.away) for (const w of this.all) if (w.clear > 0.3 && w.x > x0 && w.x < x1 && w.z > z0 && w.z < z1) { about.push(w); street.push(w) }
     among.street = street
+    if (stir.asking) for (const w of street as Stroller[]) { const pal = w.pal && !w.lost && !w.pal.lost ? w.pal : undefined; stir.hear({ body: w, x: w.x, z: w.z, bold: w.bold, open: this.open(w, wet), pal }) }
     for (const q of among.people) about.push(q)
+    if (tick > 0) this.asks(tick, him, wet)
     for (const w of this.all) {
       // most have one with them, and put it up when it gets serious; each at a different moment
       const mine = (who++ * 0.618) % 1, away = Math.hypot(w.x - eye.x, w.z - eye.z)
@@ -411,14 +492,17 @@ export class Strollers {
         else if (w.gone && w.clear < 0.03) this.again(w, cam.position, fr, ball, him) // left out of the picture: next seen somewhere else
       }
       if (w.hit < 2.4) { w.hit += dt; const by = -recoil(w.hit) * 0.85 * dt; if (by > 0) { const x = w.x + w.hx * by, z = w.z + w.hz * by; if (this.town.free(x, z) && Math.abs(this.town.level(x, z) - w.y) < 0.4) { w.x = x; w.z = z } } }
+      const news = stir.live ? stir.of(w) : undefined; if (news && dt > 0) this.hears(w, news, him, wet)
       const stays = dt > 0 ? this.stays(w, dt, wet, this.seen) : !!w.act
-      const trip = w.trip, b = trip ? trip.path[trip.i] : this.nodes[w.to], a = trip ? trip.path[trip.i - 1] : this.nodes[w.from]
+      const trip = w.trip, road = trip && !trip.stay, b = trip ? trip.path[trip.i] : this.nodes[w.to], a = trip ? trip.path[trip.i - 1] : this.nodes[w.from]
       if (trip && trip.i > 1 && trip.secs < 32) this.busy = true
-      if (stays) { // turns on the spot, on small steps
-        w.u = w.v = 0; const turn = turnTo(w.heading, w.face); if (w.act) w.heading += THREE.MathUtils.clamp(turn, -1.7 * dt, 1.7 * dt)
+      if (stays) { // the last step is a short one, and they turn on the spot on small ones
+        if (w.u || w.v) { const f = Math.exp(-dt * 7), x = w.x + w.u * dt, z = w.z + w.v * dt; if (!w.post && this.town.free(x, z)) { w.x = x; w.z = z } w.u *= f; w.v *= f; if (Math.abs(w.u) + Math.abs(w.v) < 0.05) w.u = w.v = 0 }
+        const turn = turnTo(w.heading, w.face), by = THREE.MathUtils.clamp(turn * 4, -2.4, 2.4); if (w.act) w.heading += Math.abs(turn) < 0.01 ? 0 : by * dt
+        w.foot += ((Math.abs(turn) > 0.22 ? 1 : 0) - w.foot) * Math.min(1, dt * 7); if (w.foot > 0.02) w.phase = (w.phase + dt * 1.05) % 1
         if (him && !w.gone) this.press(w, him, wide, walk, wet)
       } else if (dt > 0) {
-        const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, on = (w.x - a[0]) * ux + (w.z - a[1]) * uz
+        w.foot = 0; const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, on = (w.x - a[0]) * ux + (w.z - a[1]) * uz
         if (sp > 2.5) {
           const rx = w.x - him!.x, rz = w.z - him!.z, far = rx * vx + rz * vz, by = rx * vz - rz * vx
           if (far > -1 && far < 2.5 + sp * 1.1 && Math.abs(by) < 2.7 && w.clear > 0.5) { if (w.scare <= 0) { const s = by < 0 ? -1 : 1; w.flee = Math.atan2(vz * s, -vx * s); this.yell = w } w.scare = 0.75 }
@@ -433,7 +517,7 @@ export class Strollers {
         if (him) { const hx = him.x - w.x, hz = him.z - w.z, near = Math.hypot(hx, hz), ahead = hx * ux + hz * uz; if (!walk && near < 4 && ahead > -0.4) shy = (hx * uz - hz * ux > 0 ? -1 : 1) * 1.7 * (1 - near / 4) }
         w.shy += (shy - w.shy) * Math.min(1, dt * 4)
         const off = (trip ? trip.side : Math.min(Math.abs(w.side), 0.5)) + w.shy, t = Math.min(l, on + 1.6), gx = a[0] + ux * t + uz * off, gz = a[1] + uz * t - ux * off
-        let want = Math.atan2(gx - w.x, gz - w.z), go = trip ? Math.max(w.pace, 1.4) + 0.5 : w.pace, dodge = false, mind = false
+        let want = Math.atan2(gx - w.x, gz - w.z), go = road ? Math.max(w.pace, 1.4) + 0.5 : w.pace, dodge = false, mind = false
         const pal = w.pal && !w.lost && !w.pal.lost ? w.pal : null
         if (pal && w.led) { // beside the other one, or behind where there is no room for two
           const s = Math.sin(pal.heading), c = Math.cos(pal.heading), k = Math.sign(w.side) * (up_ > 0.02 ? 1.05 : 0.72); let px = pal.x + c * k, pz = pal.z - s * k
@@ -441,6 +525,7 @@ export class Strollers {
           const ex = px - w.x, ez = pz - w.z, mu = pal.u + ex * 1.5, mv = pal.v + ez * 1.5; go = Math.min(2.2, Math.hypot(mu, mv)); if (go > 0.2) want = Math.atan2(mu, mv); else go = 0
           if (Math.hypot(ex, ez) > 9) w.lost = true
         }
+        if (news && news.step) go *= news.kind === 'asked' ? 0.4 : 0.72 // with half an eye on the way
         // round everybody else: a step to the side in good time
         if (((who + this.odd) & often) !== 0) { /* not this time */ } else if (w.px = w.pz = w.veer = 0, w.keep = 1, w.clear > 0.3 && w.x > x0 && w.x < x1 && w.z > z0 && w.z < z1) {
           const o = this.drift, fx = Math.sin(want), fz = Math.cos(want); o.left = 0; o.keep = 1
@@ -451,7 +536,7 @@ export class Strollers {
             if (q !== pal && go > 0) pass(w.x, w.z, fx, fz, go, q, o, up_ > 0.02 ? 1 : APART)
           }
           w.veer = o.left; w.keep = o.keep
-          if (o.left) { const to = want + Math.atan2(o.left, Math.max(0.5, go)); if (!trip && !this.town.free(w.x + Math.sin(to) * 0.7, w.z + Math.cos(to) * 0.7)) { w.veer = 0; w.keep = Math.min(o.keep, 0.5) } }
+          if (o.left) { const to = want + Math.atan2(o.left, Math.max(0.5, go)); if (!road && !this.town.free(w.x + Math.sin(to) * 0.7, w.z + Math.cos(to) * 0.7)) { w.veer = 0; w.keep = Math.min(o.keep, 0.5) } }
         }
         if (w.veer) { want += Math.atan2(w.veer, Math.max(0.5, go)); mind = true }
         go *= w.keep
@@ -467,7 +552,7 @@ export class Strollers {
         const turn = turnTo(w.heading, want), quick = dodge ? 4.5 : mind || pal ? 3.4 : 2.4; w.heading += THREE.MathUtils.clamp(turn, -quick * dt, quick * dt)
         let v = go * (0.45 + 0.55 * Math.max(0, Math.cos(turn))) * dt
         const nx = w.x + Math.sin(w.heading) * v, nz = w.z + Math.cos(w.heading) * v
-        if (dodge && !(this.town.free(nx, nz) && Math.abs(this.town.level(nx, nz) - w.y) < 0.6)) v = 0; else { w.x = nx; w.z = nz } // not through a wall for it
+        if ((dodge || trip?.stay) && !(this.town.free(nx, nz) && Math.abs(this.town.level(nx, nz) - w.y) < 0.6)) v = 0; else { w.x = nx; w.z = nz } // not through a wall for it
         w.phase = (w.phase + v / ((w.gait && up_ <= 0.02 ? k[w.gait] : k.stride) * w.tall)) % 1
         w.u = Math.sin(w.heading) * v / dt; w.v = Math.cos(w.heading) * v / dt
         if (w.px || w.pz) { const e = Math.min(1, dt * 8), ax = w.x + w.px * e, az = w.z + w.pz * e; if (this.town.free(ax, az)) { w.x = ax; w.z = az } } // too close already: a little apart
@@ -477,16 +562,19 @@ export class Strollers {
         const near = Math.abs(w.x - eye.x) < 40 && Math.abs(w.z - eye.z) < 40
         if (near || ((who + this.turns) & 3) === 0) w.y += (this.town.level(w.x, w.z) - w.y) * Math.min(1, dt * (near ? 12 : 40))
         if (trip) {
-          trip.secs += dt; if (on > l - 0.9 || trip.secs > 60) { trip.i++; if (trip.i >= trip.path.length || trip.secs > 60) { w.trip = undefined; w.from = w.to = trip.end } }
+          trip.secs += dt; if (trip.stay) { // there, a while to look, and back again
+            if (on > l - (trip.end < -1 ? 0.5 : 0.25) || trip.secs > 5) { w.trip = trip.end < -1 ? undefined : { path: [[w.x, w.z], trip.path[0]], i: 1, side: 0, secs: 0, end: -2, stay: true }; if (w.trip) { w.rest = 2.2 + this.r() * 1.4; w.face = Math.atan2(b[0] - a[0], b[1] - a[1]); this.begin(w, 'stand') } }
+          } else if (on > l - 0.9 || trip.secs > 60) { trip.i++; if (trip.i >= trip.path.length || trip.secs > 60) { w.trip = undefined; w.from = w.to = trip.end } }
         } else if (w.led && !w.lost && w.pal) { w.from = w.pal.from; w.to = w.pal.to
         } else if (w.way) { if (on > l - 1.3) { w.from = w.to; w.i++; if (w.i < w.way.length) w.to = w.way[w.i]; else { w.gone = true; w.rest = 14 + this.r() * 30 } }
+        } else if (on < w.on + 0.4 && on > w.on - 3 && (w.held += dt) > 5 && w.from !== w.to) { const q = w.from; w.from = w.to; w.to = q; w.held = 0; w.on = -99 // he stands in their way and stays there: back, then
         } else if (on > l - 1.3) { // on to the next corner, sooner straight ahead than back
           // now and then somebody stops for a look at the water, or a picture of it
           if (!w.pal && away < 60 && wet < 0.05 && this.r() < 0.09) { w.rest = 4 + this.r() * 7; w.face = b[1] > 140 ? (this.r() - 0.5) * 0.8 : w.heading + (this.r() - 0.5) * 1.6; this.begin(w, b[1] > 140 && this.r() < 0.4 ? 'photo' : 'stand') }
           const from = w.to, all = this.ways[from]; let best = w.from, most = -9
           for (const c of all) { const m = this.nodes[c], cx = m[0] - b[0], cz = m[1] - b[1], score = (cx * ux + cz * uz) / (Math.hypot(cx, cz) || 1) + this.r() * 1.3 - (c === w.from ? 1.5 : 0); if (score > most) { most = score; best = c } }
-          w.from = from; w.to = best
-        }
+          w.from = from; w.to = best; w.on = -99; w.held = 0
+        } else if (on >= w.on + 0.4 || on <= w.on - 3) { w.on = on; w.held = 0 }
       }
       const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z, (w.y + 1.4 - cam.position.y) * 1.0)
       ball.center.set(w.x, w.y + 0.9, w.z); seen = fr.intersectsSphere(ball)
@@ -497,12 +585,14 @@ export class Strollers {
       if (w.clear < 0.03 || !seen) continue
       const row = (d > full && k.slim) || k, i = row === k ? n[w.kind]++ : slim[w.kind]++
       M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, w.hit < 1 ? w.heading + w.hitSide * 0.45 * shove(w.hit) : w.heading), s.setScalar(w.tall)); for (const m of row.meshes) m.setMatrixAt(i, M)
-      if (dt > 0 && d < 60) this.glance(w, dt, walk ? him : null)
+      if (dt > 0 && d < 60) this.glance(w, dt, walk ? him : null, news)
       const f = Math.floor(w.phase * FRAMES) % FRAMES, pose = AT; pose.a = pose.b = f + (up_ > 0.02 ? FRAMES : 0); pose.k = 0
-      if (w.act) { const part = PART[w.act]; if (w.act === 'taichi') w.t = this.clock / part.secs - (w.post?.late ?? 0); else w.t = (w.t + (dt * w.rate) / (part.secs * 2)) % 1; between(part, w.t, pose) }
+      if (w.act) { const part = PART[w.act]; if (w.act === 'taichi') w.t = this.clock / part.secs - (w.post?.late ?? 0); else w.t = (w.t + (dt * w.rate) / (part.secs * 2)) % 1
+        if (part.up) { const act = w.act as Sudden; w.s += dt; sudden(part, RISE[act], w.s, w.len - w.s, pose); if (w.s >= w.len) this.begin(w, 'stand') } else between(part, w.t, pose)
+        if (w.foot > 0.02 && w.act === 'stand') { pose.b = PART.slow.at + Math.floor(w.phase * PART.slow.n) % PART.slow.n; pose.k = 0.5 * w.foot } }
       else if (w.gait && up_ <= 0.02) between(PART[w.gait], w.phase, pose)
       if (w.mix < 1) { w.mix = Math.min(1, w.mix + dt / 0.4); pose.b = pose.a; pose.a = w.was; pose.k = w.mix * w.mix * (3 - 2 * w.mix) }
-      if (w.mix > 0.6) w.row = pose.b
+      if (w.mix > 0.6) w.row = w.foot > 0.02 ? pose.a : pose.b
       if (w.act === 'photo' && w.mix > 0.4 && w.clear > 0.5 && d < 60) { this.brollies.setMatrixAt(dry, M.multiply(PHONE)); this.brollies.setColorAt(dry++, SCREEN) }
       if (up_ > 0.02 && w.clear > 0.5 && !w.act) { this.brollies.setMatrixAt(dry, M.multiply(k.held[f]).scale(s.set(0.12 + 0.88 * up_, 1, 0.12 + 0.88 * up_))); this.brollies.setColorAt(dry++, CLOTH[Math.floor(mine * 97) % CLOTH.length]) }
       const c = WEAR[w.dye]; row.step.setXYZW(i, pose.a, pose.b, pose.k, w.look); row.dye.setXYZW(i, c[0], c[1], c[2], w.grey ? (w.woman ? 12 : 13) + (c[3] % 1) : c[3]); row.clear.setX(i, w.clear)
