@@ -20,6 +20,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test # nothing goes live with a red test
       - run: npm run build
       # GitHub Pages has no rewrites: a real file per route, and 404.html for anything else
       - run: node scripts/spa-routes.mjs
