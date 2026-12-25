@@ -55,14 +55,14 @@ test('every stop holds a real project and is on the map', () => {
 
 test('the tour shows real projects, and is short enough to sit through', () => {
   const src = read('src/station/tour.ts')
-  const stops = [...src.matchAll(/stop: '([a-z]+)'/g)].map((m) => m[1])
-  assert.ok(stops.length > 0)
+  const stops = [...src.matchAll(/(?:made\(|stop: )'([a-z]+)'/g)].map((m) => m[1])
+  assert.equal(new Set(stops).size, 6)
   for (const id of stops) {
     assert.ok(projects.some((p) => p.id === id), id)
     assert.ok(exists(`public/station/live/${id}.mp4`), `${id} has no film`)
   }
   const secs = [...src.matchAll(/secs: ([\d.]+)/g)].reduce((n, m) => n + Number(m[1]), 0)
-  assert.ok(secs > 40 && secs < 90, `${secs} s`)
+  assert.ok(secs > 25 && secs < 40, `${secs} s`)
 })
 
 test('the recorded poker hands play out to the payoffs in the record', async () => {
