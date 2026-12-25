@@ -178,14 +178,14 @@ export class Abroad {
     const m = this.market = new Market(this.e)
     await m.build()
     m.lion.onBeat = (what) => { drummer.who.strike(); if (this.e.room_ === 'market') sound.drum(what, 1 / (1 + (this.far_ / 5) ** 2)) }
-    const sit = (who: number, i: number, rest: string, does: string[], friend = false) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does, friend } }
+    const sit = (who: number, i: number, rest: string, does: string[]) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does } }
     const people = new Passers(this.crowd, [
       { who: 1, stops: [[-13.3, 4.15, 'stand', 0, Math.PI - 0.1]], rest: 'idle', does: ['look', 'talk'] },
       { who: 6, stops: [[-7.0, -4.15, 'stand', 0, 0.1]], rest: 'fidle', does: ['ftalk'] },
       { who: 3, stops: [[5.6, -5.32, 'stand', 0, 0]], rest: 'text', does: [] },
       { who: 5, stops: [[-6.75, 4.1, 'stand', 0, Math.PI - 0.15]], rest: 'idle', does: ['look', 'talk'] },
       sit(0, 12, 'fsit', ['fthink']), sit(5, 13, 'fidget', ['think']), sit(7, 14, 'sit', ['scratch', 'think']), sit(2, 15, 'fsit', ['flook', 'fthink']),
-      sit(8, 5, 'sit', ['think', 'yawn'], true), sit(9, 7, 'sit2', ['think'], true),
+      sit(8, 5, 'sit', ['think', 'yawn']), sit(9, 7, 'sit2', ['think']), // not as friends: the wave is a standing one, and got them up through the table
       { who: 4, stops: [[10.5, -3.42, 'stand', 0, 0]], rest: 'fidle' }, // on the drum
       { who: 3, pace: 1.2, stops: [[-17, 0.9], [-3.4, 1.7, 'look', 9, 0], [8.0, 1.5], [11.0, 1.5, 'look', 8, Math.PI / 2], [-5, -1.0], [-13.6, -1.6, 'look', 7, Math.PI]] },
       // the crowd: some with something hot in one hand, some only looking
@@ -256,7 +256,7 @@ export class Abroad {
     const d = this.dawn = new Dawn(this.e)
     await d.build()
     const people = new Passers(this.crowd, [
-      { who: 9, stops: [[-2.9, 3.6, 'stand', 0, 0.9]], rest: 'idle', does: ['yawn', 'look'], friend: true }, // getting his breath back
+      { who: 9, stops: [[-2.9, 3.6, 'stand', 0, 0.9]], rest: 'idle', does: ['look'], friend: true }, // getting his breath back
       { who: 8, stops: [[2.7, -16.4, 'stand', 0, Math.PI + 0.75]], rest: 'idle', does: ['look', 'talk'], friend: true },
       { who: 2, stops: [[-8.6, -17.6, 'stand', 0, Math.PI + 0.62]], rest: 'flisten', does: ['flaugh'] },
       { who: 7, stops: [[-8.5, -16.4, 'stand', 0, Math.PI + 0.75]], rest: 'talk', does: ['look'] },
@@ -282,7 +282,7 @@ export class Abroad {
     const people = new Passers(this.crowd, [
       { who: 8, stops: [[-1.9, -2.5, 'stand', 0, Math.PI - 0.5]], rest: 'idle', does: ['look', 'talk'], friend: true },
       { who: 9, stops: [[-2.8, -2.45, 'stand', 0, Math.PI - 0.2]], rest: 'idle', does: ['look', 'excited'], friend: true },
-      { who: 6, stops: [[5.2, -2.5, 'stand', 0, Math.PI + 0.3]], rest: 'fidle', does: ['flook'] },
+      { who: 6, stops: [[5.2, -2.5, 'stand', 0, Math.PI + 0.3]], rest: 'fidle', does: ['flaugh'] },
       { who: 1, stops: [[6.0, -2.4, 'stand', 0, Math.PI + 0.5]], rest: 'talk', does: ['look'] },
       { who: 2, stops: [[-6.1, 2.35, 'stand', 0, -0.6]], rest: 'flisten', does: ['flaugh'] },
       { who: 7, stops: [[-7.1, 2.45, 'stand', 0, 0.7]], rest: 'talk', does: ['look'] },
@@ -290,7 +290,7 @@ export class Abroad {
       { who: 0, stops: [[-9.0, -2.45, 'stand', 0, Math.PI + 0.25]], rest: 'idle', does: ['look', 'excited'], has: 'tea' },
       { who: 4, stops: [[-9.9, -2.4, 'stand', 0, Math.PI - 0.4]], rest: 'flisten', does: ['flaugh'] },
       { who: 5, stops: [[9.3, -2.45, 'stand', 0, Math.PI - 0.15]], rest: 'talk', does: ['excited'], has: 'tea' },
-      { who: 2, stops: [[10.2, -2.4, 'stand', 0, Math.PI + 0.6]], rest: 'fidle', does: ['flook'] },
+      { who: 2, stops: [[10.2, -2.4, 'stand', 0, Math.PI + 0.6]], rest: 'fidle', does: ['flaugh'] },
       { who: 7, stops: [[-5.0, -2.5, 'stand', 0, Math.PI]], rest: 'text', phone: true },
       { who: 1, pace: 1.15, stops: [[13, 4.4], [-4, 4.8, 'look', 10, Math.PI], [-14, 3.2]] },
     ])
@@ -300,11 +300,11 @@ export class Abroad {
     const { Cafe } = await import('./cafe')
     const m = this.cafe = new Cafe(this.e)
     await m.build()
-    const sit = (who: number, i: number, rest: string, does: string[], friend = false) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does, friend } }
+    const sit = (who: number, i: number, rest: string, does: string[]) => { const s = m.seats[i]; return { who, stops: [[s.x, s.z, 'stand', 0, s.face]] as Stop[], rest, does } }
     const people = new Passers(this.crowd, [
       { who: 1, stops: [[5.25, 0.45, 'stand', 0, -Math.PI / 2]], rest: 'idle', does: ['look', 'talk'] }, // behind the counter
       { who: 3, stops: [[6.55, -0.9, 'stand', 0, Math.PI / 2]], rest: 'text', does: [] },
-      sit(8, 12, 'sit', ['think', 'yawn'], true), sit(9, 13, 'sit2', ['think'], true),
+      sit(8, 12, 'sit', ['think', 'yawn']), sit(9, 13, 'sit2', ['think']), // not as friends: the wave is a standing one, and got them up through the table
       sit(2, 4, 'fsit', ['flook', 'fhair']), sit(7, 5, 'sit', ['think', 'scratch']),
       sit(6, 9, 'fsit', ['flook', 'fthink']), sit(5, 1, 'fidget', ['think']), sit(4, 7, 'fsit', ['fthink']),
     ])
@@ -331,7 +331,7 @@ export class Abroad {
       { who: 7, stops: on([[-176, 121, 'stand', 0, 2.4]]), rest: 'talk', does: ['excited', 'look'] },
       { who: 2, stops: on([[-175, 122.2, 'stand', 0, -0.9]]), rest: 'flisten', does: ['flaugh'] },
       { who: 8, stops: on([[-164.6, 152.6, 'stand', 0, -2.4]]), rest: 'idle', does: ['look', 'talk'], friend: true },
-      { who: 9, stops: on([[-163.6, 151.8, 'stand', 0, -1.6]]), rest: 'talk', does: ['yawn', 'look'], friend: true },
+      { who: 9, stops: on([[-163.6, 151.8, 'stand', 0, -1.6]]), rest: 'talk', does: ['look'], friend: true },
     ])
     people.height = (x, z) => m.level(x, z)
     m.table.onCard = () => sound.card(); m.table.onChips = () => sound.chips()
@@ -366,10 +366,10 @@ export class Abroad {
     const people = new Passers(this.crowd, [
       { who: 0, pace: 1.5, stops: round(7.25, 1.2, 1) },
       { who: 4, pace: 1.35, stops: round(6.6, 3.6, -1) },
-      { who: 2, stops: [[4.95, -1.2, 'stand', 0, -Math.PI / 2 - 0.2]], rest: 'fidle', does: ['flook', 'fthink', 'ftalk'] },
-      { who: 5, stops: [[-4.95, -2.0, 'stand', 0, Math.PI / 2]], rest: 'idle', does: ['think', 'talk', 'look'] },
+      { who: 2, stops: [[4.95, -1.2, 'stand', 0, -Math.PI / 2 - 0.2]], rest: 'fidle', does: ['ftalk'] },
+      { who: 5, stops: [[-4.95, -2.0, 'stand', 0, Math.PI / 2]], rest: 'idle', does: ['talk', 'look'] },
       { who: 3, stops: [[-5.0, -1.2, 'stand', 0, Math.PI / 2 + 0.4]], rest: 'text', does: [], phone: true },
-      { who: 6, stops: [[1.4, -5.6, 'stand', 0, 0]], rest: 'fidle', does: ['flook', 'ftalk'] },
+      { who: 6, stops: [[1.4, -5.6, 'stand', 0, 0]], rest: 'fidle', does: ['ftalk'] },
       { who: 7, stops: [[-0.4, -5.65, 'stand', 0, 0.15]], rest: 'idle', does: ['look', 'excited', 'talk'] },
     ])
     for (const p of people.all) p.who.waistcoat()
@@ -391,9 +391,9 @@ export class Abroad {
       { who: 3, stops: [[-6.5, -2.4, 'stand', 0, Math.PI + 0.5]], rest: 'talk', does: ['look'] },
       { who: 6, stops: [[6.6, -2.45, 'stand', 0, Math.PI]], rest: 'ftext', phone: true },
       { who: 8, stops: [[2.6, -2.35, 'stand', 0, Math.PI - 0.5]], rest: 'idle', does: ['look', 'talk'], friend: true },
-      { who: 9, stops: [[3.5, -2.3, 'stand', 0, Math.PI + 0.5]], rest: 'listen', does: ['yawn', 'look'], friend: true },
+      { who: 9, stops: [[3.5, -2.3, 'stand', 0, Math.PI + 0.5]], rest: 'listen', does: ['look'], friend: true },
       { who: 0, stops: [[-9.4, -2.4, 'stand', 0, Math.PI + 0.1]], rest: 'idle', does: ['look'] },
-      { who: 4, stops: [[-10.2, -2.35, 'stand', 0, Math.PI - 0.3]], rest: 'fidle', does: ['flook', 'fhair'] },
+      { who: 4, stops: [[-10.2, -2.35, 'stand', 0, Math.PI - 0.3]], rest: 'fidle', does: ['flaugh'] },
       { who: 5, pace: 1.2, stops: [[11, 0.9], [-4, 1.1], [-11, 0.6, 'look', 9, Math.PI], [6, 1.3]] },
     ])
     // more of them in the pavilion, who came up by the path
@@ -555,6 +555,7 @@ export class Abroad {
     if (this.paused) return
     const { man, e } = this, cam = e.camera.position, r = e.room_ as Far
     this.spots[r]?.people.step(dt, man)
+    if (r !== 'city') this.city?.shows.stop() // the next place may have taken long to load
     if (r !== 'city' && sky.uRain.value) { sky.uRain.value = sky.uFlash.value = 0; sound.downpour(0) }
     if (r === 'city') this.covered = this.city.weather.on(man.pos) ? 0 : this.covered + dt // nobody folds it for one tree
     if (man.brolly) { const up = (r === 'night' && !this.seat) || (r === 'city' && sky.uRain.value > 0.3 && !this.city.riding && this.covered < 4); man.brolly.root.visible = up; if (up) man.brolly.hold(man) }

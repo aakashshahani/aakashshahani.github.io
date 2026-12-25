@@ -125,7 +125,7 @@ export class Extras {
     this.people = new Passers(crowd, [
       { who: 4, stops: [[-6.35, 1.15, 'stand', 0, Math.PI]], rest: 'ftext', phone: true },
       { who: 1, stops: [[5.55, 1.2, 'stand', 0, Math.PI]], does: ['look'] },
-      { who: 5, stops: [[-7.1, 4.55, 'stand', 0, Math.PI + 0.5]], rest: 'call', phone: true },
+      { who: 5, stops: [[-7.55, 4.5, 'stand', 0, Math.PI + 0.5]], rest: 'call', phone: true },
       { who: 0, pace: 1.3, stops: [[8, 2.35], [-13, 2.3], [-14.4, 1.7], [-12, 1.2], [7.5, 1.75], [9.4, 2]] },
       { who: 7, pace: 1.38, stops: [[-16, 1.8], [6.8, 2.6], [7.4, 4.3, 'look', 8, 0], [2, 2.5], [-15, 2.6]] },
     ])

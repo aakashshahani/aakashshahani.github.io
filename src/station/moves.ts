@@ -81,9 +81,11 @@ class Face {
     }
     for (const o of bones) {
       if (!bones.includes(o.parent as THREE.Bone)) continue
-      const p = { o, at: o.position.clone(), smile: local(o, SMILE), shut: local(o, SHUT), open: local(o, OPEN) }
+      // a copy may be made of somebody in the middle of a blink: it starts from the face as it was modelled
+      const plain = (o.userData.plain ??= { at: o.position.toArray(), q: o.quaternion.toArray() }) as { at: THREE.Vector3Tuple; q: THREE.QuaternionTuple }
+      const p = { o, at: new THREE.Vector3(...plain.at), smile: local(o, SMILE), shut: local(o, SHUT), open: local(o, OPEN) }
       if (p.smile.lengthSq() + p.shut.lengthSq() + p.open.lengthSq() > 0) this.parts.push(p)
-      if (/^Bip01_[LR]Eye$/.test(o.name)) this.eyes.push({ o, q: o.quaternion.clone(), up: new THREE.Vector3(0, 1, 0).transformDirection(boneInverses[bones.indexOf(o.parent as THREE.Bone)]) })
+      if (/^Bip01_[LR]Eye$/.test(o.name)) this.eyes.push({ o, q: new THREE.Quaternion(...plain.q), up: new THREE.Vector3(0, 1, 0).transformDirection(boneInverses[bones.indexOf(o.parent as THREE.Bone)]) })
     }
   }
 
