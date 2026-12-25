@@ -52,6 +52,9 @@ class Sharpness {
   private least = 0.55
   private quick = 0
   private tries = 3
+  private rest = 0
+  private gave = 0
+  private kept = true
   next(ms: number, scale: number) {
     if (ms > 250) return scale // a pause, not a slow frame
     if (this.took.push(ms) < 45) return scale
@@ -62,6 +65,14 @@ class Sharpness {
       this.before = 0
       if (!helped) { this.least = this.was; return this.was }
     }
+    // some browsers are slowed by how many things there are, not by the pixels: then a coarse picture gains nothing, and it gets its sharpness back
+    if (this.gave) {
+      const cost = mid > this.gave * 1.08
+      this.gave = 0
+      if (cost) { this.kept = false; return this.was }
+      this.least = scale
+    }
+    if (mid >= 21 && scale < 1 && scale <= this.least && this.kept && (ease.level === 0 || ease.level === 3) && ++this.rest > 1) { this.rest = 0; this.gave = mid; this.was = scale; return Math.min(1, scale + 0.15) }
     if (mid < 21 && scale < 1 && this.tries && ++this.quick > 14) { this.quick = 0; this.tries--; return Math.min(1, scale + 0.15) } // it may only have been busy for a while
     if (mid < 21 || scale <= this.least) return scale
     this.before = mid
