@@ -8,7 +8,7 @@ test('every place on the line has its own address and a picture', () => {
   for (const p of PLACES) assert.ok(existsSync(`public/station/cards/${p.pic}.webp`), p.pic)
 })
 test('every stage that can be stood in is on the line', () => {
-  for (const s of ['harbour', 'hall', 'map', 'train', 'city', 'floor', 'night', 'market', 'cafe', 'court', 'ferry', 'peak', 'dawn', 'races']) assert.ok(PLACES.some((p) => p.id === placeOf(s)), s)
+  for (const s of ['harbour', 'hall', 'map', 'train', 'city', 'floor', 'night', 'market', 'cafe', 'court', 'ferry', 'peak', 'dawn', 'races', 'rooms']) assert.ok(PLACES.some((p) => p.id === placeOf(s)), s)
 })
 test('the suggestion is the next place not seen, and none when all are', () => {
   assert.equal(onward('city', new Set(['city']))!.id, 'street')

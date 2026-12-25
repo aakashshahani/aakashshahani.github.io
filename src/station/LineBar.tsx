@@ -39,7 +39,7 @@ export default function Places({ now, been, sights, done, moving, quiet, onGo }:
   }, [open, here])
   const go = (id: string) => { setOpen(false); if (id === now && !moving) { setHere(!here); return } setHere(false); onGo(id) }
   return (
-    <nav ref={box} className="st-line" aria-label="Places" data-open={open || undefined} onKeyDown={(ev) => { if (ev.key === 'Escape' && (open || here)) { ev.stopPropagation(); setOpen(false); setHere(false) } }}>
+    <nav ref={box} className="st-line" aria-label="Places" style={{ '--n': PLACES.length } as React.CSSProperties} data-open={open || undefined} onKeyDown={(ev) => { if (ev.key === 'Escape' && (open || here)) { ev.stopPropagation(); setOpen(false); setHere(false) } }}>
       <button className="all" aria-expanded={open} onClick={() => { setHere(false); setOpen(!open) }}>{PLACES[at].name}<small>{moving ? 'On the way' : left ? `${left} to see here` : 'Places'}</small></button>
       {here && some && !moving && (
         <section className={sights.length > 5 ? 'here two' : 'here'} style={{ '--i': at } as React.CSSProperties} aria-label={`To see at ${PLACES[at].name}`}>
@@ -47,7 +47,7 @@ export default function Places({ now, been, sights, done, moving, quiet, onGo }:
           <ul>{sights.map((s) => <li key={s.id}><button className={done.has(s.id) ? 'done' : undefined} onClick={(ev) => { ev.currentTarget.blur(); setHere(false); s.go() }}>{s.name}{done.has(s.id) && <span className="sr-only">, seen</span>}</button></li>)}</ul>
         </section>
       )}
-      <ol style={{ '--n': PLACES.length, '--at': at } as React.CSSProperties}>
+      <ol style={{ '--at': at } as React.CSSProperties}>
         <li className="train" aria-hidden />
         {PLACES.map((p) => (
           <li key={p.id} className={been.has(p.id) ? 'been' : undefined} data-next={(p.id === next?.id && !moving) || undefined}>

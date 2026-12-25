@@ -22,8 +22,8 @@
 .st-line [data-next] i { animation: st-next 2.4s ease-out infinite; }
 @keyframes st-next { 0% { box-shadow: 0 0 0 0 rgb(255 193 90 / .85) } 60%, 100% { box-shadow: 0 0 0 13px rgb(255 193 90 / 0) } }
 .st-line > .all { display: none; }
-.st-line .here { position: absolute; bottom: calc(100% - 22px); left: clamp(16px, calc((var(--i) + .5) * 100% / 11 - 130px), calc(100% - 276px)); width: 260px; box-sizing: border-box; padding: 12px 8px 8px; border-radius: 5px; background: rgb(12 17 28 / .93); box-shadow: 0 10px 30px rgb(0 0 0 / .5); animation: st-in .2s both; pointer-events: auto; }
-.st-line .here.two { width: 456px; left: clamp(16px, calc((var(--i) + .5) * 100% / 11 - 228px), calc(100% - 472px)); }
+.st-line .here { position: absolute; bottom: calc(100% - 22px); left: clamp(16px, calc((var(--i) + .5) * 100% / var(--n) - 130px), calc(100% - 276px)); width: 260px; box-sizing: border-box; padding: 12px 8px 8px; border-radius: 5px; background: rgb(12 17 28 / .93); box-shadow: 0 10px 30px rgb(0 0 0 / .5); animation: st-in .2s both; pointer-events: auto; }
+.st-line .here.two { width: 456px; left: clamp(16px, calc((var(--i) + .5) * 100% / var(--n) - 228px), calc(100% - 472px)); }
 .st-line .here.two ul { columns: 2; column-gap: 6px; }
 .st-line .here li { break-inside: avoid; }
 .st-line .here h2 { margin: 0 0 6px 10px; font-size: 15px; font-weight: 600; color: var(--lamp, #ffc15a); }
