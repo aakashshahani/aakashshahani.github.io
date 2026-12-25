@@ -4,6 +4,7 @@ import type { Ground } from './people'
 import { Blocks } from './city/blocks'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { Cars } from './city/cars'
+import { Crash } from './city/crash'
 import { Drive } from './city/drive'
 import { Truck } from './city/splat'
 import { GANGWAY, gates, inStairs, PIER, STAIRS, sunk } from './city/gate'
@@ -24,12 +25,15 @@ import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
 import { MASK, Pavement, shine } from './city/ground'
 import { APART, RISE, Wave } from './city/wave'
+import { gale } from './city/gale'
+import { Storm } from './city/storm'
+import { BEYOND, LAST, Sight } from './placing'
 
 /** The real harbour front of Tsim Sha Tsui, from the clock tower to Nathan Road, to walk about in. */
 
 export const SEA = 1.25
 const SKY_V = 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4( mat3( viewMatrix ) ) * vec4( position, 1.0 ); gl_Position = p.xyww; }'
-const SKY_F = `varying vec3 d; ${NOISE} ${DAYLIGHT}
+const SKY_F = `varying vec3 d; uniform float uGale, uScud, uEye; uniform vec2 uBlow; ${NOISE} ${DAYLIGHT}
   float fbm( vec2 p ) { float s = 0.0, a = 0.5; for ( int i = 0; i < 5; i++ ) { s += a * ns( p ); p = mat2( 0.8, 0.6, -0.6, 0.8 ) * p * 2.03 + 3.1; a *= 0.5; } return s; }
   void main() {
     vec3 v = normalize( d ), c = heaven( v ); float s = max( dot( v, uSun ), 0.0 ), day = 1.0 - smoothstep( 0.0, 0.45, uDusk );
@@ -40,7 +44,9 @@ const SKY_F = `varying vec3 d; ${NOISE} ${DAYLIGHT}
       float k = smoothstep( 0.47, 0.80, a * 0.62 + b * 0.42 ) * smoothstep( 0.01, 0.16, v.y ); float round_ = pow( s, 3.0 );
       vec3 lit = mix( mix( vec3( 0.52, 0.40, 0.47 ), vec3( 1.9, 0.86, 0.38 ), round_ * 0.85 + 0.15 ), vec3( 0.40, 0.17, 0.17 ) * ( 0.35 + round_ ), smoothstep( 0.0, 0.5, uDusk ) ); lit = mix( lit, vec3( 0.050, 0.036, 0.046 ), smoothstep( 0.45, 0.95, uDusk ) );
       c = mix( c, lit * ( 0.72 + 0.6 * b ), k * 0.82 );
-      if ( uRain > 0.001 ) { float r_ = fbm( p * 1.3 + vec2( t * 0.03, t * 0.012 ) ); c = mix( c, heaven( v ) * ( 0.45 + 1.15 * r_ ) * ( 1.0 + 2.0 * uFlash * r_ ), uRain ); }
+      if ( uRain > 0.001 ) { float r_ = fbm( p * 1.3 + vec2( t * 0.03, t * 0.012 ) + uBlow * -uScud ); c = mix( c, heaven( v ) * ( 0.45 + 1.15 * r_ ) * ( 1.0 - uGale * ( 0.75 - 1.1 * r_ ) ) * ( 1.0 + 2.0 * uFlash * r_ ), uRain ); }
+      if ( uEye > 0.001 ) { // clear overhead, and all round a wall of cloud that turns slowly
+float a_ = atan( v.x, v.z ), r_ = fbm( vec2( a_ * 4.0 + v.y * 3.0 + t * 0.05, v.y * 9.0 ) ), top = v.y + 0.22 * ( r_ - 0.5 ), rim = smoothstep( 0.46, 0.34, top ); c = mix( c, mix( vec3( 0.200, 0.140, 0.140 ), vec3( 0.150, 0.158, 0.205 ), smoothstep( 0.02, 0.32, v.y ) ) * ( 0.25 + 1.25 * r_ ) * ( 1.0 + 0.7 * smoothstep( 0.22, 0.40, top ) ), rim * uEye * ( 1.0 - uRain ) ); k = max( k * ( 1.0 - uEye ), rim * uEye ); }
       vec2 q = v.xz / ( v.y + 0.6 ) * 150.0, i = floor( q ); float star = step( 0.996, h2( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ) * h2( i + 4.0 ); c += star * ( 1.0 - uRain ) * smoothstep( 0.7, 1.0, uDusk ) * ( 1.0 - k ) * 0.55 * smoothstep( 0.1, 0.5, v.y );
     }
     gl_FragColor = vec4( c, 1.0 );
@@ -85,6 +91,7 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround; uniform float
       #endif
       froth = k * ( smoothstep( 0.42, 0.75, churn ) * max( top * 0.8, brim ) + 0.10 * land * smoothstep( 0.66, 0.8, churn ) ) / ( 1.0 + dist * 0.0025 );
       #ifdef WAVE
+      zenith += uGale * vec3( 0.085, 0.090, 0.105 ); // torn up white, it shows by whatever light there is
       froth = max( froth * 0.6, smoothstep( 0.30, 0.85, run.a * ( 0.35 + 1.25 * churn ) ) * ( 0.35 + 0.6 * smoothstep( 0.6, 3.0, run.b ) ) );
       #endif
     }
@@ -119,6 +126,14 @@ export function ahead(e: Engine) {
   e.ahead('city', new THREE.Group().add(new THREE.HemisphereLight(), new THREE.PointLight(), new THREE.PointLight(), new Blocks(e.renderer, '/city').sample()))
 }
 
+let first: City | null = null
+/** Somebody has come for the city: have its buildings sent while the rest is still being put up. */
+export function sent(e: Engine) { first ??= new City(e); void first.send(); return first }
+/** the one that was sent for, once, or a new one */
+export function taken(e: Engine) { const c = first ?? new City(e); first = null; return c }
+
+/** where people look while the wave stands over the harbour */
+const WAVE_AT = { x: -300, z: 480 }
 export class City {
   root = new THREE.Group()
   blocks: Blocks
@@ -129,6 +144,7 @@ export class City {
   floor: Pavement
   plants!: Plants
   cars!: Cars
+  crash!: Crash
   taxi!: Drive
   heli!: Heli
   get riding() { return this.taxi.driven || this.heli.driven }
@@ -247,6 +263,7 @@ export class City {
     if (!this.lots) {
       const s = (this.lots = new Set<number>()), put = (a: number, b: number, r: number) => { for (let u = -r; u <= r; u += 0.4) for (let v = -r; v <= r; v += 0.4) if (u * u + v * v <= r * r) s.add(Math.floor((a + u) * 2) * 4096 + Math.floor((b + v) * 2)) }
       for (const [a, , b] of this.posts) put(a, b, 0.4)
+      for (const q of this.crash?.loose ?? []) put(q.home[0], q.home[2], 0.3)
       put(116, 68, 4); put(TABLE.x, TABLE.z, 2.2); for (let q = 0; q <= STAIRS.run; q++) put(STAIRS.x, STAIRS.z - q, STAIRS.half + 0.8)
     }
     return this.lots.has(Math.floor(x * 2) * 4096 + Math.floor(z * 2))
@@ -336,7 +353,7 @@ export class City {
         void main() { float a = ns( w.xz / 38.0 ), b = ns( w.xz / 11.0 ); vec3 N = normalize( normalize( n ) + vec3( a - 0.5, 0.0, b - 0.5 ) * 0.7 ), c = mix( vec3( 0.045, 0.075, 0.03 ), vec3( 0.085, 0.11, 0.05 ), a * b * 2.0 ); vec3 l = sunlight() * max( dot( N, uSun ), 0.0 ) + heaven( normalize( N + vec3( 0.0, 0.5, 0.0 ) ) ) * 0.8 + 0.01;
           // a road here and there with lamps along it
           vec2 q = w.xz / 26.0, i = floor( q ); float s = step( 0.985, h2( i ) ) * smoothstep( 0.3, 0.05, length( fract( q ) - 0.5 ) ) * smoothstep( 0.3, 0.8, uDusk ) * smoothstep( 330.0, 60.0, w.y ); gl_FragColor = vec4( air( c * l + s * vec3( 1.0, 0.62, 0.3 ) * 0.9, w ), 1.0 ); }` }))
-      g.add(m)
+      m.renderOrder = BEYOND; g.add(m)
     }
     return g
   }
@@ -354,17 +371,20 @@ export class City {
     return new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky }, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; void main() { w = position; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w; ${NOISE} ${DAYLIGHT}
       void main() { float g = grit( mod( w.xz, 16.0 ) * 55.0 ); gl_FragColor = vec4( air( vec3( 0.115, 0.108, 0.10 ) * ( 0.85 + 0.3 * g ) * light( w, vec3( 0.0, 1.0, 0.0 ) ), w ), 1.0 ); }` }))
   }
+  private coming: Promise<unknown> | null = null
+  /** The buildings are what takes longest to come, and they wait for nothing: they may be sent for before anything else is here. */
+  send() { ahead(this.e); if (!this.coming) { this.coming = Promise.all([this.blocks, this.north].map((b) => b.open().then(() => b.outline()))); this.coming.catch(() => {}) } return this.coming }
   async build() {
-    ahead(this.e)
+    const near = this.send()
     await this.maps()
-    const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
-    dome.frustumCulled = false; dome.renderOrder = -1
+    const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky, uGale: gale.uGale, uScud: gale.uScud, uEye: gale.uEye, uBlow: gale.uBlow }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
+    dome.frustumCulled = false; dome.renderOrder = LAST // the sky fills what is left, so it is painted last
     this.root.add(this.hills())
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.wet, uMirror: this.e.mirrorTex }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
-    sea.position.y = SEA; this.e.floor.push(sea); this.sea = sea
+    sea.position.y = SEA; sea.renderOrder = BEYOND; this.e.floor.push(sea); this.sea = sea
     this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root)
     this.shows.build((x, z) => this.near(x, z))
-    this.taxi = new Drive({ fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
+    this.taxi = new Drive({ tall: (x, z) => this.tall(x, z), fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi)
     this.heli = new Heli({ top: (x, z) => this.tall(x, z), level: (x, z) => this.level(x, z) }); this.root.add(this.heli.root, this.heli.under); this.e.floor.push(this.heli.under); const land = pads(); this.root.add(land); this.e.floor.push(land)
     void hinterland(this.land).then((g) => { this.root.add(g); this.e.floor.push(g) }).catch(() => {})
@@ -377,11 +397,11 @@ export class City {
     for (let a = -1.7; a <= 1.7; a += 0.25) for (let b = -1.7; b <= 1.7; b += 0.25) if (a * a + b * b < 2.9) this.walk[Math.floor((TABLE.z + b - FIELD.z) * 2) * N + Math.floor((TABLE.x + a - FIELD.x) * 2)] |= 0x8000
     this.root.add(this.isle.root, this.west.root, this.north.root, this.cars.root, this.boats.root)
     this.root.add(this.seam())
+    this.crash = new Crash(this); this.lots = null; this.root.add(this.crash.root); this.e.floor.push(this.crash.root); this.cars.jolt = this.crash.jolt
     this.e.ahead('city', this.root) // the shaders of all this, while the pictures of the buildings come in
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
-    const [near, north] = [this.blocks, this.north].map((b) => b.open().then(() => b))
-    await Promise.all([near, north].map((b) => b.then((q) => q.outline())))
-    this.across = Promise.all([this.isle.open().then(() => this.isle.outline()), this.west.open(/^a-[56]_[123]$/).then(() => this.west.outline())]).then(async () => { const names = await panels(); this.signs = names.userData.signs; this.root.add(names, await beams()) }).catch((err) => { console.warn('the island did not load', err) })
+    await near
+    this.across = Promise.all([this.isle.open().then(() => this.isle.outline()), this.west.open(/^a-[56]_[123]$/).then(() => this.west.outline())]).then(async () => { const names = await panels(); this.signs = names.userData.signs; const lasers = await beams(); this.storm.dims(lasers); this.root.add(names, lasers) }).catch((err) => { console.warn('the island did not load', err) })
   }
   /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
   hour = 0.45
@@ -427,10 +447,11 @@ export class City {
   get lively() { return Wave.can(this.e.renderer) }
   /** Pull the water up offshore, so high; it stands there until `wave.go()`. Below nought, everything is as before. */
   surge(high: number) {
+    if (high >= 0) this.storm.shown = false
     if (high < 0) { this.wave?.stop(); this.wet.uWave.value = 0; this.up = this.wet.uUp.value = 0; this.sea.position.y = this.boats.sea = SEA; return }
     this.wave ??= new Wave(this.e.renderer, SEA, SEA_F, { ...this.wet, uMirror: this.e.mirrorTex }, { y: this.low, tall: this.high, walk: this.walk }, ease.level < 2)
     if (!this.wave.root.parent) { this.root.add(this.wave.root); this.e.floor.push(...this.wave.root.children) }
-    this.wave.hold(high); this.wet.uWave.value = 1
+    this.wave.hold(high); this.wet.uWave.value = 1; void this.storm.warm(this.e.renderer, this.e.camera, this.e.scene)
   }
   private swell(dt: number) {
     if (this.wave && this.wave.state !== 'off') { const now = this.wave.step(dt); if (now !== 'off') { this.up = now === 'held' ? 0 : this.wave.high; return } this.surge(-1) }
@@ -451,6 +472,7 @@ export class City {
   }
   /** The wave: out over the water while it stands there, then along with it onto the promenade and up into the streets. */
   watch(orbit: number, tilt: number): Pose {
+    if (this.storm.shown) return this.storm.shot(orbit, tilt)
     const u = this.wave?.state === 'gone' && !this.still ? 1 - Math.exp(-this.wave.time / 26) : 0
     RUN.at.getPoint(u, V); RUN.to.getPoint(u, W); W.sub(V).applyAxisAngle(UP, -orbit).add(V)
     return { p: [V.x, V.y + tilt * 30, V.z], t: W.toArray(), fov: 58 }
@@ -468,13 +490,18 @@ export class City {
   /** The mirror lies on whatever ground he is walking on, and the streets are damp by night. */
   private damp(p: THREE.Vector3) {
     this.e.level = shine.uLevel.value = this.heli.driven ? SEA : this.wet.uWave.value ? SEA : Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
-    shine.uWet.value = THREE.MathUtils.lerp(0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8), 1, sky.uRain.value)
+    shine.uWet.value = THREE.MathUtils.lerp(0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8), 1, Math.max(sky.uRain.value, this.storm.wet))
   }
   /** 1 while it is meant to be raining */
   pour = 0
   weather: Rain
+  /** those who only stand at the railing: they go in too when the water comes */
+  folk: THREE.Object3D | null = null
+  /** the Hurricane Signal, No. 10 */
+  storm = new Storm(this)
   private tyres = new Tyres()
+  private sees = new Sight()
   /** Raining, and has been for a while. */
   soak() { this.pour = sky.uRain.value = 1 }
-  step(dt: number) { this.weather.step(dt, this.pour, this.still); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  step(dt: number) { if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }

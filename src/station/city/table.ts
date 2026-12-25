@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DAYLIGHT, NOISE, sky } from './light'
 import { moments, type Hand, type Moment } from './hand'
+import { among } from '../aside'
 
 /** A card table on the waterfront, in front of PokerSim's wall. The hands dealt on it are ones the simulator recorded. */
 
@@ -160,8 +161,10 @@ export class CardTable {
   private seat(i: number) { return SEATS[WHO.indexOf(this.names[i])] ?? YOURS }
   private pile(i: number, r: number, off: number): Pile { const { a } = this.seat(i), p = new THREE.Vector3(Math.sin(a + off) * r, TOP, Math.cos(a + off) * r); return { at: p.clone(), to: p, n: 0 } }
   playing = false
+  private watched = false
   step(dt: number) {
-    if (!this.playing || (!this.live && !this.list.length)) return
+    if (!this.playing || (!this.live && !this.list.length)) { if (this.watched) { this.watched = false; among.see = null } return }
+    this.watched = true
     this.near = this.calm ? Number(this.live) : this.near + (Number(this.live) - this.near) * Math.min(1, dt * 3)
     for (const c of this.cards) {
       if ((c.wait -= dt) > 0) continue
@@ -177,7 +180,13 @@ export class CardTable {
     if (this.i >= this.list.length - 1) { this.deal(); return }
     this.go(this.list[++this.i])
   }
+  /** All eyes on whoever's turn it is; theirs, and everybody's once the cards are out, on the table. */
+  private eyes(m: Moment) {
+    const { a, r } = m.end || !this.names[m.who] ? { a: 0, r: 0 } : this.seat(m.who), [x, z] = out(Math.sin(a) * r, Math.cos(a) * r)
+    among.see = { x, y: this.root.position.y + (r ? 1.22 : TOP), z, near: 1.9 }
+  }
   private go(m: Moment) {
+    this.eyes(m)
     const { names, board, show } = this, n = names.length, old = this.now; this.now = m; this.left = m.wait
     const swept = old && m.pot > this.piles[n * 2].n
     m.stacks.forEach((s, i) => { this.piles[i].n = s })
