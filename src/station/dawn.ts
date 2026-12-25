@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import type { Engine } from './engine'
-import type { Ground } from './people'
+import type { Crowd, Ground, Walker } from './people'
+import type { Room } from './materials'
+import type { Cabin } from './cabin'
 import { Bag, breath, dice, hue, type Three } from './night'
 import { model } from './model'
 
@@ -8,7 +10,7 @@ import { model } from './model'
  * north, towards whoever climbs, and the sun rises to the left. It rises as fast as the visitor climbs. */
 
 const TOP = 9, FOOT = 21, HEAD = -13, MID = 5.7, REST = 3.4 // the stairs: where they start and end, and the landing half way
-const SEAT: Three = [0, TOP + 7.2, -52], CLOUD = -30
+export const SEAT: Three = [0, TOP + 7.2, -52], CLOUD = -30
 const STEPS = 60
 /** How high the way is at z. */
 export const rise = (z: number) => {
@@ -40,6 +42,13 @@ export const COMMON = `
     vec3 q = p - cameraPosition; float d = length( q ); vec3 v = q / d, m = sky( normalize( vec3( v.x, max( v.y, 0.0 ) * 0.4 + 0.02, v.z ) ) );
     float low = smoothstep( ${CLOUD}.0 + 22.0, ${CLOUD}.0 - 2.0, p.y ); return mix( c, m, clamp( 1.0 - exp( -d * 0.00075 ) + low * 0.92, 0.0, 1.0 ) );
   }`
+/** The sky at that hour, in the direction d: high streaks of cloud, the last stars, the sun. Leaves v and c behind. */
+export const SKY = `vec3 v = normalize( d ), c = sky( v ); float y = max( v.y, 0.0 );
+        vec2 p = v.xz / ( y + 0.13 ); p = mat2( 0.8, 0.6, -0.6, 0.8 ) * p; float f = fb( vec2( p.x * 0.55, p.y * 2.3 ) + t * 0.004 + 0.8 * fb( p * 0.7 ) ), g = fb( p * 3.1 + 9.0 ), s = max( dot( v, S ), 0.0 );
+        float wisp = smoothstep( 0.46, 0.80, f * 0.78 + g * 0.26 ) * smoothstep( 0.015, 0.12, y ) * ( 1.0 - 0.6 * smoothstep( 0.5, 0.95, y ) );
+        vec3 pink = mix( vec3( 0.26, 0.105, 0.150 ), vec3( 1.05, 0.60, 0.46 ), up ) * ( 0.42 + 0.9 * pow( s, 3.0 ) ); c = mix( c, pink, wisp * 0.62 );
+        vec2 q = vec2( atan( v.x, v.z ) * 90.0, v.y * 110.0 ), i = floor( q ); float st = step( 0.987, h1( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ); c += st * smoothstep( 0.55, 0.0, up ) * smoothstep( 0.12, 0.5, y ) * 0.55;
+        float a = acos( clamp( dot( v, S ), -1.0, 1.0 ) ); c += vec3( 5.2, 3.3, 1.7 ) * smoothstep( 0.0225, 0.0195, a ) * smoothstep( -0.012, 0.012, v.y ) * ( 0.35 + 0.65 * up );`
 const V = `attribute vec3 color; attribute vec4 look; varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k;
   void main() { w = position; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
 const SOLID = `varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k; ${COMMON}
@@ -82,7 +91,7 @@ const URN = `varying vec3 w; varying vec3 n; ${COMMON}
     gl_FragColor = vec4( air( g, w ), 1.0 );
   }`
 
-const BRONZE = `varying vec3 w; varying vec3 n; ${COMMON}
+export const BRONZE = `varying vec3 w; varying vec3 n; ${COMMON}
   void main() {
     vec3 N = normalize( n ), E = normalize( cameraPosition - w ), R = reflect( -E, N ), o = w - vec3( ${SEAT.map((v) => v.toFixed(1)).join(', ')} );
     // plates bolted edge to edge, the weather in the hollows and down from the ledges
@@ -120,13 +129,15 @@ export class Dawn {
   private way!: THREE.CatmullRomCurve3
   private r = dice(41)
 
-  constructor(_e: Engine) {
+  private e: Engine
+  constructor(e: Engine) {
+    this.e = e
     this.root.add(this.sun, this.sun.target, this.fill)
     this.light()
   }
 
   async build() {
-    const statue = [model('body'), model('head')] // under way while the mountain goes up
+    const statue = this.statue = [model('body'), model('head')] // under way while the mountain goes up
     const S = new Bag(), jobs = [() => this.stairs(S), () => this.altar(S), () => this.sticks(S), () => this.hill(S), () => this.solid(S), () => this.trees(), () => this.clouds(), () => this.peaks(), () => this.sky(), () => this.cable(), () => this.kites(), () => this.incense()]
     for (const j of jobs) { j(); await breath() }
     for (const g of await Promise.all(statue)) {
@@ -278,13 +289,7 @@ export class Dawn {
   }
   private sky() {
     const m = new THREE.Mesh(new THREE.SphereGeometry(3000, 40, 24), new THREE.ShaderMaterial({ uniforms: this.box, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4( mat3( viewMatrix ) ) * vec4( position, 1.0 ); gl_Position = p.xyww; }',
-      fragmentShader: `varying vec3 d; ${COMMON} void main() { vec3 v = normalize( d ), c = sky( v ); float y = max( v.y, 0.0 );
-        vec2 p = v.xz / ( y + 0.13 ); p = mat2( 0.8, 0.6, -0.6, 0.8 ) * p; float f = fb( vec2( p.x * 0.55, p.y * 2.3 ) + t * 0.004 + 0.8 * fb( p * 0.7 ) ), g = fb( p * 3.1 + 9.0 ), s = max( dot( v, S ), 0.0 );
-        float wisp = smoothstep( 0.46, 0.80, f * 0.78 + g * 0.26 ) * smoothstep( 0.015, 0.12, y ) * ( 1.0 - 0.6 * smoothstep( 0.5, 0.95, y ) );
-        vec3 pink = mix( vec3( 0.26, 0.105, 0.150 ), vec3( 1.05, 0.60, 0.46 ), up ) * ( 0.42 + 0.9 * pow( s, 3.0 ) ); c = mix( c, pink, wisp * 0.62 );
-        vec2 q = vec2( atan( v.x, v.z ) * 90.0, v.y * 110.0 ), i = floor( q ); float st = step( 0.987, h1( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ); c += st * smoothstep( 0.55, 0.0, up ) * smoothstep( 0.12, 0.5, y ) * 0.55;
-        float a = acos( clamp( dot( v, S ), -1.0, 1.0 ) ); c += vec3( 5.2, 3.3, 1.7 ) * smoothstep( 0.0225, 0.0195, a ) * smoothstep( -0.012, 0.012, v.y ) * ( 0.35 + 0.65 * up );
-        gl_FragColor = vec4( c, 1.0 ); }` }))
+      fragmentShader: `varying vec3 d; ${COMMON} void main() { ${SKY} gl_FragColor = vec4( c, 1.0 ); }` }))
     m.renderOrder = -5; this.put(m)
   }
 
@@ -331,9 +336,37 @@ export class Dawn {
     this.sun.color.setRGB(1, 0.42 + 0.24 * u, 0.2 + 0.2 * u); this.sun.intensity = 0.25 + 3.4 * u
     this.fill.intensity = 0.6 + 1.7 * u
   }
+  // -------------------------------------------------------------- the way up here
+  /** the cable car, once somebody has asked for it */
+  cabin: Cabin | null = null
+  private statue: Promise<THREE.BufferGeometry>[] = []
+  private hiring: Promise<Cabin> | null = null
+  /** who came by cable car has seen the sun rise already */
+  private low = 0.16
+  /** Have the cable car ready. `room` is what shiny things up here mirror. */
+  hire(crowd: Crowd, room?: Room) {
+    return this.hiring ??= (async () => {
+      const c = new (await import('./cabin')).Cabin(this.e); await c.load(crowd, room, await Promise.all(this.statue))
+      c.shine = (s, u, k) => { this.sun.position.copy(s).multiplyScalar(60); this.sun.target.position.set(0, 1, 0); this.sun.color.setRGB(1, 0.42 + 0.24 * u, 0.2 + 0.2 * u); this.sun.intensity = (0.05 + 3.0 * u) * k; this.fill.intensity = 0.5 + 1.8 * u }
+      this.root.add(c.root)
+      // its shaders now, or it would stand still for a moment as it sets off
+      const r = this.e.renderer, was = r.getRenderTarget(), like = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); r.setRenderTarget(like); const built = r.compileAsync(c.root, this.e.camera, this.e.scene); r.setRenderTarget(was)
+      await Promise.race([built, new Promise((ok) => setTimeout(ok, 6000))]); like.dispose(); return (this.cabin = c)
+    })().catch((err) => { this.hiring = null; throw err })
+  }
+  /** Ride up. Resolves with true at the top, or when the visitor has had enough, and with false if he was taken elsewhere;
+   * `leave` puts the place at the top back, and does nothing when nobody is riding. */
+  ride(man: Walker, calm = false) {
+    const c = this.cabin!; for (const o of this.root.children) if (o !== c.root && o !== this.sun && o !== this.sun.target && o !== this.fill && o !== man.root) { this.away.push([o, o.visible]); o.visible = false }
+    this.low = 0.42; this.up = 0.42; return c.start(man, calm)
+  }
+  leave() { if (!this.cabin?.on) return; this.cabin.leave(); for (const [o, v] of this.away) o.visible = v; this.away.length = 0; this.light() }
+  private away: [THREE.Object3D, boolean][] = []
+
   step(dt: number, him: THREE.Vector3) {
+    if (this.cabin?.on) { this.cabin.step(dt); return }
     this.box.t.value += dt
-    const to = 0.16 + 0.84 * THREE.MathUtils.smoothstep(FOOT + 4 - him.z, 0, FOOT + 4 - HEAD + 4)
+    const to = this.low + (1 - this.low) * THREE.MathUtils.smoothstep(FOOT + 4 - him.z, 0, FOOT + 4 - HEAD + 4)
     this.up += (to - this.up) * Math.min(1, dt * 0.55)
     this.top = him.z < HEAD - 0.6
     this.light()

@@ -1,0 +1,24 @@
+/* riding up in the cable car */
+.st:has(.st-cabin) .st-acts { display: none; }
+.st-cabin-acts { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 38px; z-index: 20; display: flex; gap: 10px; }
+.st-cabin-acts button { height: 48px; padding: 0 18px; border: 0; border-radius: 4px; background: #2b3850; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.st-cabin-acts button:hover { background: #3a4a68; }
+.st-cabin-acts button:focus-visible { outline: 3px solid #ffd587; outline-offset: 2px; }
+.st-cabin-acts .go { background: var(--lamp); color: var(--ink); }
+.st-cabin-acts .go:hover { background: #ffd587; }
+.st-cabin-hint { position: absolute; left: clamp(18px, 4vw, 64px); bottom: 44px; z-index: 20; margin: 0; color: #fff; font-size: 20px; font-weight: 600; text-shadow: 0 1px 10px rgb(0 0 0 / .7); opacity: 0; transition: opacity .6s; pointer-events: none; }
+.st-cabin-hint[data-on] { opacity: 1; }
+.st-cabin small { position: absolute; right: clamp(18px, 4vw, 64px); bottom: 12px; z-index: 20; color: rgb(255 255 255 / .82); font-size: 12px; text-shadow: 0 1px 4px rgb(0 0 0 / .8); }
+.st-cabin small a { color: inherit; }
+@media (max-width: 760px) {
+  .st-cabin-acts { left: 18px; right: 18px; bottom: 44px; }
+  .st-cabin-acts button { flex: 1 1 auto; padding: 0 10px; font-size: 16px; }
+  .st-cabin-hint { bottom: 104px; right: 18px; font-size: 18px; }
+  .st-cabin small { left: 18px; right: 18px; bottom: 10px; font-size: 11px; line-height: 1.25; }
+}
+@media (prefers-reduced-motion: reduce) { .st-cabin-hint { transition: none; } }
+/* above the line of places along the bottom */
+@media (min-width: 820px) and (min-height: 520px) {
+  .st:has(.st-line) :is(.st-cabin-acts, .st-cabin-hint) { translate: 0 -74px; }
+  .st:has(.st-line) .st-cabin small { translate: 0 -78px; z-index: 28; }
+}

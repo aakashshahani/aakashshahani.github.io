@@ -30,6 +30,7 @@ import { TOUR, along, type Shot } from './tour'
 import './station.css'
 import Clip from './Clip'
 import { Seat } from './Seat'
+import Cable from './Cable'
 import { Duel } from './Duel'
 import { isTrade } from './tickforge/duel'
 import { Mark } from './mark'
@@ -206,6 +207,7 @@ export default function StationHome() {
   const [peek, setPeek] = useState('') // on the front page: the project whose card is open
   const [hour, setHour] = useState('dusk') // out in the city
   const [driving, setDriving] = useState(false)
+  const [cable, setCable] = useState(false) // on the way up to the Buddha
   const [flying, setFlying] = useState(false)
   /** the walls in the city seen so far, and whether all of them just have been */
   const [walls, setWalls] = useState<string[]>([])
@@ -529,7 +531,7 @@ export default function StationHome() {
     sound.street(false)
     sound.hill(false)
     sound.field(false)
-    let there = false
+    let rise: Promise<boolean> | null = null, there = false, up = where === 'dawn' && here.current !== 'buddha' && !returning.current // by cable car; Back, Forward and an address lead straight to the top
     await cut(async () => {
       await built()
       const { e, man, far } = w
@@ -537,6 +539,7 @@ export default function StationHome() {
         if (!far.spots[where]) { setLate(FAR[where].loading); setAhead(where) }
         e.haste = true
         const spot = await far.raise(where)
+        if (up) await far.cable().catch((err) => { console.error(err); up = false }) // no cable car: he is at the top
         e.haste = false
         setLate('')
         w.between.show(null)
@@ -553,6 +556,7 @@ export default function StationHome() {
         e.look.set(0, 0)
         e.pose(() => man.shot())
         there = true
+        if (up) { rise = far.dawn.ride(man, calm.current); setCable(true) }
       } catch (err) { // no network, perhaps: he stays where he was
         console.error(err)
         e.haste = false
@@ -590,7 +594,17 @@ export default function StationHome() {
     if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.pour ? 'rain' : w.far.city.hour === 1 ? 'night' : 'dusk'); if (!wall) void w.man.walk(what === 'stairs' ? [[w.far.city.stairs.x + 0.4, w.far.city.stairs.z + 4]] : [[-172.6, 177.6]], 1.35) }
     if (where === 'floor') void w.man.walk([[1.1, 6.05]], 1.45)
     if (where === 'races') { race(); void w.man.walk([[1.3, -1.7]], 1.5) }
-    if (where === 'dawn') { sound.hill(true); void w.man.walk([[0.4, 22.6]], 1.35) }
+    if (where === 'dawn') {
+      sound.hill(true)
+      if (rise) {
+        const top = await rise
+        setCable(false)
+        if (!top || stageNow.current !== 'dawn') return // he went somewhere else on the way
+        await cut(() => { const s = w.far.spots.dawn!; w.man.put(s.start.x, s.start.z, s.start.heading, s.ground); w.e.pose(() => w.man.shot()) })
+        if (stageNow.current !== 'dawn') return
+      }
+      void w.man.walk([[0.4, 22.6]], 1.35)
+    }
     if (where === 'court') { sound.hill(true); void w.man.walk([[1.1, -2.6]], 1.6) }
     if (where === 'peak') { sound.hill(true); void w.man.walk([[w.far.spots.peak!.start.x * 0.4, -2.0]], 1.35) }
   }, [built, cut, mark, race, tell, to])
@@ -1508,7 +1522,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     if (s === 'cafe') return [{ id: COUNTER.id, name: COUNTER.act, x: 4.3, y: 1.1, z: 0, r: 0.9, go: then(2.3, -0.12, 1.4, () => ask(COUNTER.id)) }, { id: 'menu', name: 'Read the menu of skills', go: then(2.3, -0.12, 1.4, () => did('menu')) }]
     if (s === 'peak' && f?.peak) return [...f.peak.scopes.map(({ x, z }, i) => ({ id: 'scope', name: 'Look through the binoculars', x, y: 1.35, z: z - 0.7, r: 0.5, twin: i > 0, go: then(x, z + 0.35, 1.2, () => peer(true)) })), { id: 'peak-photo', name: 'Take a photo', go: () => { did('peak-photo'); void postcard.current() } }]
     if (s === 'ferry') return [{ id: 'ferry-photo', name: 'Take a photo', go: () => { did('ferry-photo'); void postcard.current() } }]
-    if (s === 'dawn') return [{ id: 'dawn-photo', name: 'Take a photo', go: () => { did('dawn-photo'); void postcard.current() } }]
+    if (s === 'dawn') return cable ? [] : [{ id: 'dawn-photo', name: 'Take a photo', go: () => { did('dawn-photo'); void postcard.current() } }]
     if (s === 'court') return [{ id: 'hoop', name: 'Shoot some hoops', go: () => { did('hoop'); shoot() } }]
     return []
   }
@@ -1921,8 +1935,9 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'floor' && (trade === null ? <Desk market={pitMarket} onDeal={deal} onRound={() => { sound.tap(); setTrade('') }} /> : <Duel key={trade} link={trade} onDeal={deal} onDone={() => setTrade(null)} />)}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void travel('city')}>Back to the city</button></div>}
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
+      {stage === 'dawn' && cable && world.current?.far.dawn.cabin && <Cable cabin={world.current.far.dawn.cabin} onSkip={() => world.current?.far.dawn.cabin?.skip()} />}
       {stage === 'dawn' && onTop && <Hello />}
-      {stage === 'dawn' && !photo && <div className="st-acts"><button className="main" onClick={() => postcard.current()}>Take a photo</button></div>}
+      {stage === 'dawn' && !photo && !cable && <div className="st-acts"><button className="main" onClick={() => postcard.current()}>Take a photo</button></div>}
       {stage === 'court' && aiming && <div className="st-meter" ref={meter} aria-hidden><i /><b /></div>}
       {stage === 'court' && (
         <div className="st-acts">
