@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { Engine, Pose } from './engine'
-import { loadMoves, Mover, turnTo } from './moves'
+import { aside, blocks, WEAR, WIDE, type View } from './aside'
+import { loadMoves, Mover, Stance, turnTo } from './moves'
 import { Umbrella } from './umbrella'
 
 /** The man in black, who walks through all of this, and the passengers in the train. */
@@ -67,7 +68,6 @@ export function footing(who: Person) {
   return m
 }
 
-const DYES: [number, number, number, number][] = [[1, 1, 1, 0], [0.62, 0.8, 1, 2.2], [1, 0.74, 0.56, -1.9], [0.62, 0.86, 0.7, 0.9]]
 /** how many of each passenger are about already */
 const copies = new Map<number, number>()
 
@@ -96,13 +96,16 @@ export class Person {
     })
     return this.dress(gltf.scene.children[0])
   }
-  /** Clothes of another colour: how each colour is tinted, and how far round the colour wheel it goes. */
+  /** Clothes of another colour, one of WEAR; ending in nought, their own. */
   dye = { value: new THREE.Vector4(1, 1, 1, 0) }
+  /** which of the clothes in WEAR, less than nothing is their own */
+  worn = -1
   /** Another of the same person, for another room, lit by that room. Every further one is a little taller
    * or shorter and has other clothes on, so that nobody meets the same passer-by twice. */
   twin(n = 0) {
     const who = new Person()
-    who.dye.value.set(...DYES[n % DYES.length])
+    // the next colour along for every one of them, and no two bodies with the same one at the same turn
+    if (n) { who.worn = (n * 5 + (this.file.charCodeAt(1) || 0) * 7) % WEAR.length; who.dye.value.set(...WEAR[who.worn]) }
     who.size = [1, 0.975, 1.03, 0.99][n % 4]
     who.woman = this.woman
     who.file = this.file
@@ -115,23 +118,37 @@ export class Person {
       if (!own.has(o.material)) { const m = o.material.clone() as THREE.MeshStandardMaterial; own.set(o.material, m); who.mats.push(m) }
       o.material = own.get(o.material)
     })
-    return who.dress(body)
+    who.dress(body)
+    return n ? who.measure() : who
   }
   /** A broker's red vest over the shirt. */
   private vest = { value: 0 }
   waistcoat() {
     this.vest.value = 1
-    this.body.traverse((o) => {
+    const d = this.dye.value; if (d.w) d.set(0.6 + d.x * 0.25, 0.6 + d.y * 0.25, 0.6 + d.z * 0.25, d.w) // a pale shirt under it
+    this.measure(this.body)
+  }
+  private static sizes = new Map<string, [number, number, number, number]>()
+  /** Where the clothes begin and end, so that a jacket can have one colour and the trousers another. */
+  measure(of = this.body) {
+    of.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || !(o.material as THREE.Material).name.endsWith('body')) return
-      const p = o.geometry.getAttribute('position'), v = new THREE.Vector3(), box = new THREE.Box3()
-      for (let i = 0; i < p.count; i += 7) box.expandByPoint(v.fromBufferAttribute(p, i))
-      o.material.userData.box.value.set(box.min.y, box.max.y - box.min.y, (box.min.x + box.max.x) / 2, 0)
+      let size = Person.sizes.get(this.file)
+      if (!size) {
+        const p = o.geometry.getAttribute('position'), v = new THREE.Vector3(), box = new THREE.Box3()
+        for (let i = 0; i < p.count; i += 7) box.expandByPoint(v.fromBufferAttribute(p, i))
+        Person.sizes.set(this.file, size = [box.min.y, box.max.y - box.min.y, (box.min.x + box.max.x) / 2, 0])
+      }
+      o.material.userData.box.value.set(...size)
     })
+    return this
   }
   /** Skin, hair and cloth each take the light their own way, and folds that see little of the room (baked into
    * the body's colour, see station/people.py) keep out its reflections too.
-   * 1 is there, 0 is not: whoever is in the camera's way melts out of it, dot by dot. */
+   * 1 is there, 0 is not: whoever is in the camera's way after all is out of it within a tenth of a second. */
   clear = { value: 1 }
+  /** in the camera's way, and so left out for now */
+  gone = false
   private melt() {
     for (const m of this.mats) {
       m.userData = { ...m.userData, box: { value: new THREE.Vector4(0, 1, 0, 0) } }
@@ -149,10 +166,11 @@ export class Person {
           float seen = clamp( vColor.r, 0.05, 1.0 ); // between points it can run past either end
           if ( head < 0.5 && dye.w != 0.0 ) {
             float most = max( bare.r, 0.001 ), least = min( bare.g, bare.b ), hue = ( bare.g - bare.b ) / max( bare.r - bare.b, 0.001 );
-            float arm = step( bare.g, bare.r ) * smoothstep( 0.34, 0.46, ( most - least ) / most ) * smoothstep( 0.08, 0.16, hue ) * ( 1.0 - smoothstep( 0.5, 0.62, hue ) ) * smoothstep( 0.02, 0.05, bare.r ); // bare skin stays as it is
-            vec3 k = vec3( 0.57735 );
-            vec3 other = max( bare * cos( dye.w ) + cross( k, bare ) * sin( dye.w ) + k * dot( k, bare ) * ( 1.0 - cos( dye.w ) ), 0.0 );
-            other = mix( vec3( dot( other, vec3( 0.3, 0.59, 0.11 ) ) ), other, 0.58 ) * dye.rgb;
+            float deep = 0.55 - 0.13 * smoothstep( 0.2, 0.4, bare.r ); // brown cloth is as brown as skin, but not as strongly
+            float arm = step( bare.g, bare.r ) * smoothstep( deep, deep + 0.08, ( most - least ) / most ) * smoothstep( 0.14, 0.21, hue ) * ( 1.0 - smoothstep( 0.5, 0.62, hue ) ) * smoothstep( 0.02, 0.05, bare.r ); // bare skin stays as it is
+            // another garment altogether: only its folds are left of the old one, and the trousers go lighter or darker
+            float l = sqrt( dot( bare, vec3( 0.3, 0.59, 0.11 ) ) ); vec3 legs = mix( vec3( l * l ), bare, 0.6 ) * ( 0.55 + 1.7 * fract( dye.w ) );
+            vec3 other = mix( legs, 0.15 * bare + 0.85 * l * dye.rgb, smoothstep( 0.545, 0.56, made.y ) );
             bare = mix( other, bare, arm );
           }
           if ( vest > 0.5 && head < 0.5 ) { // red, open at the neck, with a pale number on a patch at the back
@@ -162,7 +180,7 @@ export class Person {
           float tone = dot( bare, vec3( 0.3, 0.59, 0.11 ) );
           float skin = head * smoothstep( 0.1, 0.3, ( bare.r - bare.b ) / max( bare.r, 0.01 ) ) * smoothstep( 0.05, 0.16, tone );
           float hair = head * ( 1.0 - smoothstep( 0.03, 0.1, tone ) );
-          if ( abs( dye.w ) > 0.01 && dye.w < 2.0 ) bare *= mix( vec3( 1.0 ), dye.w < 0.0 ? vec3( 3.0, 1.75, 1.15 ) : vec3( 1.7, 1.2, 1.0 ), hair ); // hair dyed brown
+          if ( dye.w >= 11.0 ) bare *= mix( vec3( 1.0 ), vec3( 2.1, 1.4, 1.05 ), hair ); // hair dyed brown
           diffuseColor.rgb = bare * mix( vec3( seen ), pow( vec3( seen ), vec3( 0.55, 0.9, 1.0 ) ), skin ); // light goes a little way through skin and comes back red
           roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52, skin );
           roughnessFactor = mix( roughnessFactor, 0.56, hair * gel );`)
@@ -192,20 +210,15 @@ export class Person {
       m.customProgramCacheKey = () => 'melt'
     }
   }
+  /** gone inside, because of the water */
+  indoors = false
   /** Is this person between the camera and him, or against the lens? */
   yield(dt: number, him?: Walker, filmed = him?.on) {
-    let to = 1
-    if (him && filmed) {
-      const c = him.lens, p = this.move.pos, h = him.pos
-      const lx = h.x - c.x, lz = h.z - c.z, l = Math.hypot(lx, lz) || 1, x = p.x - c.x, z = p.z - c.z
-      const along = (x * lx + z * lz) / l, off = Math.abs(x * lz - z * lx) / l
-      if (Math.hypot(x, z) < 1.5) to = 0 // a face this near would fill the picture
-      else if (along > 0 && along < l - 0.3 && off < 0.42) to = 0.22
-    }
+    const p = this.move.pos
+    this.gone = !!him && !!filmed && blocks(p.x, p.z, him.view_, this.gone)
     const c = this.clear
-    c.value += (to - c.value) * (1 - Math.exp(-dt * 11))
-    if (to === 1 && c.value > 0.985) c.value = 1
-    this.root.visible = c.value > 0.03
+    if (this.gone || c.value < 1) c.value = THREE.MathUtils.clamp(c.value + (this.gone ? -dt : dt) * 10, 0, 1)
+    this.root.visible = !this.indoors && c.value > 0.03
   }
   private dress(rig: THREE.Object3D) {
     this.melt()
@@ -438,6 +451,7 @@ export class Walker extends Person {
     await this.load('man', 1.75)
     this.root.add(footing(this))
     this.move.quick = 9
+    this.move.stance = new Stance(this.move.rig)
     this.move.onStep = () => this.onStep?.()
     return this
   }
@@ -612,6 +626,9 @@ export class Walker extends Person {
   /** where the camera is, which other people walk round as well */
   cam = new THREE.Vector3()
   get lens() { return this.cam }
+  private close = false
+  /** the same on the ground, for people who are to keep out of the picture */
+  readonly view_: View = { cx: 0, cz: 0, hx: 0, hz: 0, vx: 0, vz: 0 }
   private mark = new THREE.Vector3()
   /** sitting in something that has its own camera: he goes where it goes */
   carried: (() => Pose) | null = null
@@ -662,7 +679,9 @@ export class Walker extends Person {
     const y = Math.min(roof, Math.max(g.under?.(cx, cz, p.x, p.z) ?? 0.35, p.y + 1.62 + (g.over ?? 0) + this.tilt * b * 0.8 + tight * 0.34))
     this.cam.x += (cx - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k; this.cam.z += (cz - this.cam.z) * k
     // pressed right up against him, look past him
-    this.clear.value = 0.12 + 0.88 * THREE.MathUtils.smoothstep(Math.hypot(this.cam.x - p.x, this.cam.z - p.z), 0.45, 0.95)
+    const by = Math.hypot(this.cam.x - p.x, this.cam.z - p.z); this.close = by < (this.close ? 0.74 : 0.62)
+    this.clear.value = THREE.MathUtils.clamp(this.clear.value + (this.close ? -k : k) * 0.6, 0, 1)
+    const q = this.view_; q.cx = this.cam.x; q.cz = this.cam.z; q.hx = p.x; q.hz = p.z; q.vx = Math.sin(this.heading) * this.speed; q.vz = Math.cos(this.heading) * this.speed
     this.mark.set(p.x + rx * side + Math.sin(a) * 1.6, p.y + 1.42 + tight * 0.22 - this.tilt * 0.5, p.z + rz * side + Math.cos(a) * 1.6)
   }
 }
@@ -732,7 +751,7 @@ export class Crowd {
   }
 }
 
-interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean; treat?: () => void; lens?: THREE.Vector3 }
+interface Passer { who: Person; stops: Stop[]; i: number; left: number; pace: number; still: boolean; does: string[]; next: number; friend: boolean; met: boolean; treat?: () => void; lens?: THREE.Vector3; side: number; mate?: Person; see?: THREE.Vector3; up: number; seen: number }
 
 /** The passengers' twins, up and about in the other rooms: each has a round of places to be, walks between
  * them the way he does, and stops to look at something or answer a message. */
@@ -743,7 +762,7 @@ export class Passers {
   /** how high the ground is, where it is not flat */
   height: ((x: number, z: number) => number) | null = null
 
-  constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean; friend?: boolean; rain?: string; has?: 'waffle' | 'tea' | 'dimsum' }[]) {
+  constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean; friend?: boolean; rain?: string; has?: 'waffle' | 'tea' | 'dimsum'; see?: [number, number, number] }[]) {
     plans.forEach((q, n) => {
       const nth = copies.get(q.who) ?? 0
       copies.set(q.who, nth + 1)
@@ -755,7 +774,8 @@ export class Passers {
       if (q.has) who.carry(q.has)
       const [x, z, , , face] = q.stops[0]
       const still = q.stops.length === 1
-      const p: Passer = { who, stops: q.stops, i: 1 % q.stops.length, left: 0, pace: q.pace ?? 1.3, still, does: q.does ?? [], next: 2 + n * 2.3, friend: !!q.friend, met: false }
+      const p: Passer = { who, stops: q.stops, i: 1 % q.stops.length, left: 0, pace: q.pace ?? 1.3, still, does: q.does ?? [], next: 2 + n * 2.3, friend: !!q.friend, met: false, side: 0, see: q.see && new THREE.Vector3(...q.see), up: 0, seen: 0 }
+      who.move.face.low = 0.11
       if (!still) { // part of the way round already
         const [a, b] = q.stops[1]
         const k = (n * 0.37) % 0.8
@@ -768,6 +788,30 @@ export class Passers {
       who.place()
       this.all.push(p)
     })
+    // whoever stands or sits facing somebody near looks at them
+    for (const p of this.all) if (p.still && !p.see) {
+      const m = p.who.move; let near = 2.3
+      for (const q of this.all) {
+        const x = q.who.move.pos.x - m.pos.x, z = q.who.move.pos.z - m.pos.z, d = Math.hypot(x, z)
+        if (q !== p && q.still && d < near && Math.abs(turnTo(m.heading, Math.atan2(x, z))) < 1.25) { near = d; p.mate = q.who }
+      }
+    }
+  }
+  private static at = new THREE.Vector3()
+  private static way = { x: 0, z: 0, side: 0 }
+  /** What somebody has their eyes on: whoever they are with, their table, the way ahead. He gets a glance as he comes by, no
+   * more, because the camera is always behind him and a longer look would be a stare into it. */
+  private eyes(p: Passer, dt: number, man: Walker, away: number) {
+    const m = p.who.move, at = Passers.at, v = man.view_
+    if (away > 5) p.seen = 0
+    else if (away < 2.6 && !p.seen) p.seen = 1.3
+    if (p.seen > 0) { p.seen -= dt; if (p.seen <= 0) p.seen = -1; return man.head }
+    if ((p.up -= dt) < -1.6) p.up = 3 + Math.random() * 4 // and away from it for a moment
+    if (p.mate?.root.visible && p.up > 0) return p.mate.move.headAt(at)
+    if (p.see) return p.up > 0 ? p.see : null
+    if (m.speed < 0.3) return null
+    const lens = turnTo(m.heading, Math.atan2(v.cx - m.pos.x, v.cz - m.pos.z)), turn = Math.abs(lens) < 0.3 ? (lens > 0 ? -0.42 : 0.42) : 0
+    return at.set(m.pos.x + Math.sin(m.heading + turn) * 5, m.pos.y + 1.15, m.pos.z + Math.cos(m.heading + turn) * 5)
   }
 
   step(dt: number, man: Walker) {
@@ -800,12 +844,24 @@ export class Passers {
             aim = Math.atan2(dx, dz)
             want = halt ? Math.min(p.pace, Math.max(0.35, Math.sqrt(2.6 * d))) : p.pace
             // step aside for him and for each other, always to the same hand so nobody dances
-            for (const o of [man.pos, man.cam, ...all.map((q) => q.who.move.pos)]) {
+            for (const q of all) {
+              const o = q.who.move.pos
               if (o === m.pos) continue
               const ox = o.x - m.pos.x, oz = o.z - m.pos.z, od = Math.hypot(ox, oz)
               if (od > 1.9 || od < 0.01) continue
               const to = turnTo(aim, Math.atan2(ox, oz))
               if (Math.abs(to) < 0.8) { aim -= (0.95 - Math.abs(to)) * (1.9 - od) * 0.75; if (od < 0.75) want *= 0.25 }
+            }
+            // and well out of the picture, as far as there is room for it
+            if (away < 14 && !man.carried) {
+              const w = Passers.way, u = Math.sin(aim) * want, v = Math.cos(aim) * want; w.side = p.side
+              for (const wide of [WIDE, 1.1]) {
+                if (!aside(m.pos.x, m.pos.z, u, v, man.view_, w, wide)) break
+                const l = Math.hypot(w.x, w.z) || 1, fx = m.pos.x + (w.x / l) * 0.5, fz = m.pos.z + (w.z / l) * 0.5
+                if (!man.free(fx, fz) && man.free(m.pos.x, m.pos.z)) continue
+                aim = Math.atan2(w.x, w.z); want = l; break
+              }
+              p.side = w.side
             }
           }
         }
@@ -828,11 +884,11 @@ export class Passers {
       m.pos.z += Math.cos(m.heading) * m.speed * dt
       if (this.height) { const y = this.height(m.pos.x, m.pos.z); m.pos.y = Math.abs(y - m.pos.y) > 1.5 ? y : m.pos.y + (y - m.pos.y) * Math.min(1, dt * 12) }
       if (p.friend) m.face.smile = p.lens || away < 4.5 ? 1 : 0.3
-      m.gaze = p.lens ?? (away < 2.6 ? man.head : null)
+      m.gaze = p.lens ?? (p.friend && away < 3.4 ? man.head : this.eyes(p, dt, man, away))
       m.animate(dt || 0.01)
       p.who.place()
       p.who.brolly?.hold(p.who)
-      p.who.yield(dt, man, true)
+      p.who.yield(dt, man, !man.carried)
     }
     man.others = all.map((p) => p.who.move.pos)
   }

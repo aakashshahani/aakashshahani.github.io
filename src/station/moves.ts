@@ -50,7 +50,8 @@ export { turnTo }
 /** What a face can do, as how far each point of it moves, in millimetres: out from the middle, up, forward. */
 const SMILE: [string, number, number, number][] = [['MouthCorner', 4.5, 7, -3.5], ['Cheek', 2, 4.5, 2], ['EyeBlinkBottom', 0, 0.9, 0]]
 const SHUT: [string, number, number, number][] = [['EyeBlinkTop', 0, -9.5, 1], ['EyeBlinkBottom', 0, 1.6, 0]]
-const OPEN: [string, number, number, number][] = [['Jaw', 0, -11, -2], ['UpperLip', 0, 1, 0], ['Upperlip', 0, 1, 0]]
+/** as far as talking takes it: any further and the mouth gapes */
+const OPEN: [string, number, number, number][] = [['Jaw', 0, -4, -0.8], ['UpperLip', 0, 0.4, 0], ['Upperlip', 0, 0.4, 0]]
 /** Eyelids that blink, eyes that wander, a smile, and a mouth that moves while they speak. */
 class Face {
   smile = Math.random() * 0.35
@@ -59,7 +60,16 @@ class Face {
   /** seconds of talking left */
   words = 0
   private parts: { o: THREE.Object3D; at: THREE.Vector3; smile: THREE.Vector3; shut: THREE.Vector3; open: THREE.Vector3 }[] = []
-  private eyes: { o: THREE.Object3D; q: THREE.Quaternion; up: THREE.Vector3 }[] = []
+  private eyes: { o: THREE.Object3D; q: THREE.Quaternion; up: THREE.Vector3; side: THREE.Vector3 }[] = []
+  /** where the eyes are turned within the head: to their left, and down */
+  yaw = 0
+  down = 0
+  private y = 0
+  private d = 0
+  /** how far they look down while nothing holds them. Eyes held level stare into the camera */
+  low = 0
+  /** for a picture of somebody: no blinking */
+  still = false
   private s = 0
   private blink = Math.random() * 4
   private dart = Math.random() * 3
@@ -85,7 +95,7 @@ class Face {
       const plain = (o.userData.plain ??= { at: o.position.toArray(), q: o.quaternion.toArray() }) as { at: THREE.Vector3Tuple; q: THREE.QuaternionTuple }
       const p = { o, at: new THREE.Vector3(...plain.at), smile: local(o, SMILE), shut: local(o, SHUT), open: local(o, OPEN) }
       if (p.smile.lengthSq() + p.shut.lengthSq() + p.open.lengthSq() > 0) this.parts.push(p)
-      if (/^Bip01_[LR]Eye$/.test(o.name)) this.eyes.push({ o, q: new THREE.Quaternion(...plain.q), up: new THREE.Vector3(0, 1, 0).transformDirection(boneInverses[bones.indexOf(o.parent as THREE.Bone)]) })
+      if (/^Bip01_[LR]Eye$/.test(o.name)) this.eyes.push({ o, q: new THREE.Quaternion(...plain.q), up: new THREE.Vector3(0, 1, 0).transformDirection(boneInverses[bones.indexOf(o.parent as THREE.Bone)]), side: new THREE.Vector3(1, 0, 0).transformDirection(boneInverses[bones.indexOf(o.parent as THREE.Bone)]) })
     }
   }
 
@@ -94,13 +104,108 @@ class Face {
     this.t += dt
     this.joy -= dt
     this.s += ((this.joy > 0 ? 1.1 : this.smile) - this.s) * (1 - Math.exp(-dt * 5))
-    if ((this.blink -= dt) < -0.17) this.blink = Math.random() < 0.15 ? 0.12 : 1.8 + Math.random() * 4.2 // now and then twice
-    if ((this.dart -= dt) < 0) { this.dart = 0.7 + Math.random() * 2.6; this.look = (Math.random() - 0.5) * 0.26 }
-    const shut = this.blink < 0 ? Math.sin((-this.blink / 0.17) * Math.PI) : 0
+    if (!this.still && (this.blink -= dt) < -0.17) this.blink = Math.random() < 0.15 ? 0.12 : 1.8 + Math.random() * 4.2 // now and then twice
+    if ((this.dart -= dt) < 0) { this.dart = 0.7 + Math.random() * 2.6; this.look = this.still ? 0 : (Math.random() - 0.5) * 0.26 }
+    // eyes are quick; the lids come down with them
+    const k = 1 - Math.exp(-dt * 22)
+    this.y += (this.yaw + this.look * (this.yaw ? 0.3 : 1) - this.y) * k; this.d += (this.down - this.d) * k
+    const shut = Math.max(this.blink < 0 ? Math.sin((-this.blink / 0.17) * Math.PI) : 0, THREE.MathUtils.clamp(this.d * 1.3, 0, 0.4))
     let open = 0
     if (this.words > 0) { this.words -= dt; open = Math.max(0, Math.sin(this.t * 17) * 0.5 + Math.sin(this.t * 11.3) * 0.45 + 0.25) * Math.min(1, this.words * 4) }
     for (const p of this.parts) p.o.position.copy(p.at).addScaledVector(p.smile, this.s).addScaledVector(p.shut, shut).addScaledVector(p.open, open)
-    for (const e of this.eyes) e.o.quaternion.copy(e.q).premultiply(Face.q.setFromAxisAngle(e.up, this.look))
+    for (const e of this.eyes) e.o.quaternion.copy(e.q).premultiply(Face.q.setFromAxisAngle(e.side, this.d)).premultiply(Face.q.setFromAxisAngle(e.up, this.y))
+  }
+}
+
+/** Somebody at ease: the weight on one leg and now and then on the other, that hip out and the shoulders level against
+ * it, elbows a little bent, breathing. It is laid over whatever the recording does, and the feet stay exactly where the
+ * recording has them, so nothing slides. */
+export class Stance {
+  private body: THREE.Object3D
+  private bones: Record<string, THREE.Object3D> = {}
+  private was: [THREE.Object3D, THREE.Quaternion, THREE.Vector3][] = []
+  private on = false
+  private much = 0
+  /** which leg: 1 is the left, -1 the right */
+  private leg = 1
+  private lean = 1
+  private left = 7
+  private t = 0
+
+  constructor(body: THREE.Object3D) {
+    this.body = body
+    for (const n of ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', ...['L', 'R'].flatMap((s) => ['Thigh', 'Calf', 'Foot', 'UpperArm', 'Forearm'].map((q) => `${s}_${q}`))]) {
+      const o = body.getObjectByName(`Bip01_${n}`)
+      if (o) { this.bones[n] = o; this.was.push([o, new THREE.Quaternion(), new THREE.Vector3()]) }
+    }
+  }
+  /** As the recording left them, for the recording to go on from. */
+  off() { if (this.on) for (const [o, q, p] of this.was) { o.quaternion.copy(q); o.position.copy(p) } this.on = false }
+
+  private static v = Array.from({ length: 9 }, () => new THREE.Vector3())
+  private static q = Array.from({ length: 6 }, () => new THREE.Quaternion())
+  private turn(o: THREE.Object3D, axis: THREE.Vector3, by: number) {
+    const [q, p, i] = Stance.q
+    o.parent!.getWorldQuaternion(p); i.copy(p).invert()
+    o.quaternion.premultiply(q.setFromAxisAngle(axis, by).premultiply(i).multiply(p))
+    o.updateMatrixWorld(true)
+  }
+  private aim(o: THREE.Object3D, from: THREE.Vector3, now: THREE.Vector3, to: THREE.Vector3) {
+    const [q, p, i] = Stance.q, a = Stance.v[7], b = Stance.v[8]
+    q.setFromUnitVectors(a.copy(now).sub(from).normalize(), b.copy(to).sub(from).normalize())
+    o.parent!.getWorldQuaternion(p); i.copy(p).invert()
+    o.quaternion.premultiply(q.premultiply(i).multiply(p))
+    o.updateMatrixWorld(true)
+  }
+
+  step(dt: number, want: number, most: number) {
+    this.much += THREE.MathUtils.clamp(want - this.much, -dt * 3, dt * 0.9)
+    this.t += dt
+    if ((this.left -= dt) < 0) { this.leg = -this.leg; this.left = 9 + Math.random() * 9 }
+    this.lean += THREE.MathUtils.clamp(this.leg - this.lean, -dt * 1.1, dt * 1.1) // the weight goes over in two seconds
+    const e = Math.min(this.much, 1), k = e * e * (3 - 2 * e) * most, b = this.bones
+    if (k < 0.002 || !b.Pelvis || !b.L_Foot || !b.R_Foot) return
+    for (const [o, q, p] of this.was) { q.copy(o.quaternion); p.copy(o.position) }
+    this.on = true
+    this.body.updateWorldMatrix(true, true)
+    const m = this.body.parent!.matrixWorld, [side, ahead, down, hip, knee, foot, out] = Stance.v, [, , , heelL, heelR, spare] = Stance.q
+    side.setFromMatrixColumn(m, 0).normalize(); ahead.setFromMatrixColumn(m, 2).normalize()
+    // where the feet are, and which way the knees point
+    const feet = [b.L_Foot, b.R_Foot].map((o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld))
+    const bends = [[b.L_Thigh, b.L_Calf], [b.R_Thigh, b.R_Calf]].map(([o, c], i) => {
+      hip.setFromMatrixPosition(o.matrixWorld); down.copy(feet[i]).sub(hip).normalize()
+      const v = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld).sub(hip); return v.addScaledVector(down, -v.dot(down)).addScaledVector(ahead, 0.02)
+    })
+    b.L_Foot.getWorldQuaternion(heelL); b.R_Foot.getWorldQuaternion(heelR)
+    const s = this.lean * (1.5 - 0.5 * this.lean * this.lean) * k, breath = Math.sin(this.t * 1.55) * k, sway = Math.sin(this.t * 0.53) * k
+    // the hips: over the leg that carries, a little lower, and lower still on the other side
+    hip.setFromMatrixPosition(b.Pelvis.matrixWorld).addScaledVector(side, s * 0.036 + sway * 0.004).addScaledVector(ahead, 0.008 * k); hip.y -= 0.009 * k
+    b.Pelvis.position.copy(b.Pelvis.parent!.worldToLocal(hip)); b.Pelvis.updateMatrixWorld(true)
+    this.turn(b.Pelvis, ahead, s * 0.058)
+    this.turn(b.Spine1, ahead, -s * 0.062); this.turn(b.Spine2, ahead, -s * 0.034); this.turn(b.Neck, ahead, s * 0.034)
+    this.turn(b.Spine2, side, breath * -0.011)
+    // elbows bent, not both the same, and the arms a little back so that the hands stay by the hips
+    for (const [n, i, bend] of [['L', 1, 0.44], ['R', -1, 0.33]] as const) {
+      this.turn(b[`${n}_UpperArm`], side, (0.10 + bend * 0.24) * k + breath * 0.006)
+      this.turn(b[`${n}_UpperArm`], ahead, i * (-0.05 * k + breath * 0.006) + s * 0.012)
+      this.turn(b[`${n}_Forearm`], side, -(bend + 0.03 * sway * i) * k)
+    }
+    // and the legs reach from there to where the feet were
+    for (const [n, i] of [['L', 0], ['R', 1]] as const) {
+      const thigh = b[`${n}_Thigh`], calf = b[`${n}_Calf`], sole = b[`${n}_Foot`], to = feet[i]
+      hip.setFromMatrixPosition(thigh.matrixWorld); knee.setFromMatrixPosition(calf.matrixWorld); foot.setFromMatrixPosition(sole.matrixWorld)
+      const l1 = hip.distanceTo(knee), l2 = knee.distanceTo(foot), d = Math.min(l1 + l2 - 0.001, hip.distanceTo(to))
+      down.copy(to).sub(hip).normalize()
+      out.copy(bends[i]); out.addScaledVector(down, -out.dot(down)); if (out.lengthSq() < 1e-6) out.copy(ahead)
+      out.normalize()
+      const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), off = Math.sqrt(Math.max(0, l1 * l1 - along * along))
+      out.multiplyScalar(off).add(hip).addScaledVector(down, along)
+      this.aim(thigh, hip, knee, out)
+      knee.setFromMatrixPosition(calf.matrixWorld); foot.setFromMatrixPosition(sole.matrixWorld)
+      this.aim(calf, knee, foot, to)
+      sole.parent!.getWorldQuaternion(spare).invert()
+      sole.quaternion.copy(spare.multiply(i ? heelR : heelL)); sole.updateMatrixWorld(true)
+    }
   }
 }
 
@@ -115,6 +220,7 @@ export class Mover {
   /** how fast they are turning, radians a second */
   spin = 0
   private body: THREE.Object3D
+  get rig() { return this.body }
   face: Face
   private legs: { a: THREE.AnimationAction; n: string; pace: number }[]
   private base!: THREE.AnimationAction
@@ -132,6 +238,9 @@ export class Mover {
   private turned = false
   private look = 0
   private nod = 0
+  private pitch = 0
+  /** where the head is, in the world */
+  headAt(v: THREE.Vector3) { return this.head ? v.setFromMatrixPosition(this.head.matrixWorld) : v.copy(this.pos).setY(this.pos.y + 1.6) }
   /** what they are looking at, in the world, or nothing */
   gaze: THREE.Vector3 | null = null
   /** which way the face points */
@@ -234,11 +343,15 @@ export class Mover {
     // off first or the turns add up
     if (this.turned) for (const [o, q, at] of this.plain) { o.quaternion.copy(q); o.position.copy(at) }
     this.turned = false
+    if (this.stance) this.stance.off()
     this.mixer.update(dt)
+    if (this.stance) this.stance.step(dt, v < 0.02 && !this.once ? 1 : 0, 1 - go)
     this.turnHead(dt)
     this.face.step(dt)
   }
 
+  /** stands at ease, not to attention */
+  stance: Stance | null = null
   private static q = new THREE.Quaternion()
   private static p = new THREE.Quaternion()
   private static up = new THREE.Vector3(0, 1, 0)
@@ -251,8 +364,11 @@ export class Mover {
       const dx = this.gaze.x - e[12], dy = this.gaze.y - e[13], dz = this.gaze.z - e[14]
       want = turnTo(this.heading, Math.atan2(dx, dz))
       if (Math.abs(want) > 1.9) want = 0
-      else { want = THREE.MathUtils.clamp(want, -1.05, 1.05); lift = THREE.MathUtils.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.35, 0.35) }
+      else { want = THREE.MathUtils.clamp(want, -1.05, 1.05); this.pitch = Math.atan2(dy, Math.hypot(dx, dz)); lift = THREE.MathUtils.clamp(this.pitch, -0.35, 0.35) }
     }
+    // the eyes get there first and the head follows; what the head does not do is left to them
+    this.face.yaw = this.gaze ? THREE.MathUtils.clamp(want - this.look, -0.4, 0.4) : 0
+    this.face.down = this.gaze ? THREE.MathUtils.clamp(this.nod - (this.gaze && want ? this.pitch : lift), -0.2, 0.4) : this.face.low
     const k = 1 - Math.exp(-dt * this.quick)
     this.look += (want - this.look) * k
     this.nod += (lift - this.nod) * k
