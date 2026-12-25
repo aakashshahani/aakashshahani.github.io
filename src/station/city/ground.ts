@@ -98,7 +98,7 @@ export class Pavement {
       if (close && !t.near && !t.busy) {
         t.busy = true
         const name = `${this.from}/g${Math.floor(t.x / SIZE)}_${Math.floor(t.z / SIZE)}_0.ktx2`
-        void this.blocks.picture(name, 8).then((x) => { t.near = x; map.value = x }).finally(() => { t.busy = false })
+        void this.blocks.picture(name, 8).then((x) => { t.near = x; map.value = x }).catch(() => new Promise((r) => setTimeout(r, 10000))).finally(() => { t.busy = false })
       } else if (!close && t.near && d > 220) { t.near.dispose(); t.near = null; map.value = t.far }
     }
   }
