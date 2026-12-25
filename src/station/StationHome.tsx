@@ -595,7 +595,7 @@ export default function StationHome() {
     const { man } = world.current!, was = risen.current
     turn.current++; risen.current = m >= 0
     if (m < 0) { if (f.city.wave?.state === 'gone') f.city.wave.ebb(); else if (f.city.wave) f.city.surge(-1); f.aloft(null) }
-    else if (f.city.lively) { if (!was || !man.carried) f.aloft(() => f.city.watch(man.orbit, man.tilt)); f.city.surge(m) }
+    else if (f.city.lively) { if (!was || !man.carried) f.aloft(() => f.city.watch(man.orbit, man.tilt), 4.4); f.city.surge(m) }
     else { if (!was || !man.carried) f.aloft((t) => f.city.overlook(t, man.orbit, man.tilt)); f.city.tide = m }
     setTide(m); setLoose(false); setFlying(false); setDriving(false)
   }, [])

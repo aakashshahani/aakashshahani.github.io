@@ -36,6 +36,8 @@ const HOME = new THREE.Vector3()
 /** The middle of the lion's drum. */
 const SKIN = new THREE.Vector3(10.5, 0.93, -2.75)
 
+/** above everything that stands between the walls and the water, in metres */
+const ROOFS = 64
 export class Abroad {
   night!: Night
   traffic!: Traffic
@@ -514,7 +516,13 @@ export class Abroad {
     const q = man.shot(), from = { p: [...q.p], t: [...q.t], fov: q.fov ?? 50 }, t0 = performance.now(); this.high = 0; this.up_ = true
     man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.watch = null
     const mix = (a: number[], b: number[], e: number) => a.map((v, i) => v + (b[i] - v) * e) as [number, number, number]
-    man.carried = () => { const to = view((performance.now() - t0) / 1000), k = this.high, e = k * k * (3 - 2 * k); return { p: mix(from.p, to.p, e), t: mix(from.t, to.t, e), fov: from.fov + ((to.fov ?? 50) - from.fov) * e } }
+    const soft = (v: number) => { const c = THREE.MathUtils.clamp(v, 0, 1); return c * c * (3 - 2 * c) }
+    man.carried = () => {
+      const to = view((performance.now() - t0) / 1000), k = this.high, e = soft(k), p = mix(from.p, to.p, e)
+      // a long way goes over the roofs: up, across, down
+      if (Math.hypot(to.p[0] - from.p[0], to.p[2] - from.p[2]) > 60) { const over = soft((k - 0.3) / 0.4), end = k < 0.5 ? from.p : to.p; p[0] = from.p[0] + (to.p[0] - from.p[0]) * over; p[2] = from.p[2] + (to.p[2] - from.p[2]) * over; p[1] = end[1] + (Math.max(ROOFS, end[1]) - end[1]) * soft(Math.min(k, 1 - k) / 0.36) }
+      return { p, t: mix(from.t, to.t, e), fov: from.fov + ((to.fov ?? 50) - from.fov) * e }
+    }
   }
   private away = 3.6
   private hover(dt: number) {
