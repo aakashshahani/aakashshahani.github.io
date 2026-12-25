@@ -104,10 +104,10 @@ Compressed with gzip from the build of 25 December 2026:
 
 | File | Size |
 |---|---|
-| three.js | 185 kB |
-| City walk code (`StationHome`) | 182 kB |
-| App and React | 91 kB |
-| Harbour front code (`city`, `blocks`), on demand | 114 kB |
+| three.js | 183 kB |
+| City walk code (`StationHome`) | 196 kB |
+| App and React | 90 kB |
+| Harbour front code (`city`, `blocks`), on demand | 120 kB |
 
 The city's data is much larger (`public/city` is about 130 MB in all) and is fetched block by block as needed.
 Frame rate and load time have not been measured formally, so none are quoted here.

@@ -9,7 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 25 December 2026 there were 137 tests and all of them passed, in about half a minute.
+On 25 December 2026 there were 160 tests and all of them passed, in about half a minute.
 
 The poker test starts the real Python engine and needs Python 3.11 or later. Without it the test is skipped on
 your own machine and fails in CI.
@@ -23,6 +23,7 @@ your own machine and fails in CI.
 | Content | unique project ids, images exist, counts agree with the text | `content.test.mts` |
 | Taxi, crashes, helicopter | collisions, springs, dents, loose objects, getting free, nobody on foot is touched | `crash.test.mts` |
 | People | keeping out of the camera, passing each other, bumps, outfits, timed actions | `aside`, `pass`, `bump`, `acts`, `food` |
+| Feet, walls and news | planted feet do not slide, a press hits the wall under the pointer, the order book matches the engine, news spreads, ends, and moves nobody into the road | `feet`, `touch`, `stir`, `loose` |
 | Camera and picking | coming round behind the man, what is under the pointer | `follow`, `near` |
 | Updating only what is seen | hidden things, draw order, mirror visibility | `placing.test.mts` |
 | Places | every stage is on the line, has an address and a picture | `places.test.mts` |

@@ -14,7 +14,8 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 | `engine.ts` | The renderer: scene, camera moves, floor mirror, reflections, shader warm-up, the last lens pass, adapting to the graphics card |
 | `abroad.ts` | The places further off: builds each one once, moves you in, runs its frame logic |
 | `places.ts` | The list of places, the line at the bottom, the next place to suggest |
-| `people.ts`, `moves.ts`, `poses.ts`, `hands.ts`, `food.ts`, `munch.ts` | The man you steer, passers-by, their animation, sitting, gestures, and food eaten bite by bite |
+| `people.ts`, `moves.ts`, `poses.ts`, `feet.ts`, `hands.ts`, `food.ts`, `munch.ts`, `loose.ts` | The man you steer, passers-by, their animation, feet that stay where they are put, sitting, gestures, food eaten bite by bite, and things that swing |
+| `lens.ts` | The last step of each picture: glow, exposure that follows the light, grain |
 | `aside.ts`, `bump.ts`, `follow.ts`, `near.ts`, `placing.ts`, `breath.ts` | People keeping out of the view, bumps, the camera coming round, picking things, updating only what is seen, building in small pieces |
 | `materials.ts`, `signs.ts` | Lit materials and texture loading; every sign drawn on a canvas |
 | `net.ts` | Asking again for a download that was dropped |
@@ -45,7 +46,8 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 | `heli.ts`, `pads.ts`, `boats.ts`, `gate.ts`, `chart.ts` | Helicopter, boats, ways out, corner map |
 | `swe.ts`, `wave.ts`, `bed.ts`, `storm.ts`, `gale.ts`, `rain.ts`, `route.ts` | Water and weather |
 | `shows.ts`, `neon.ts`, `panels.ts`, `famous.ts`, `plants.ts`, `street.ts` | Light shows, signs, trees, lamps |
-| `strollers.ts`, `acts.ts` | Crowds in the streets |
+| `strollers.ts`, `acts.ts`, `stir.ts` | Crowds in the streets, and how news of a crash or a firework passes from one to the next |
+| `touch.ts` | A press on a house: which windows light up, who comes to them, and the order book on the towers |
 | `splat.ts`, `table.ts`, `seat.ts`, `hand.ts` | The truck of points and the card table |
 
 ## Stages, loading and putting away
