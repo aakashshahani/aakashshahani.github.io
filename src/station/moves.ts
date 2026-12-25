@@ -59,6 +59,8 @@ class Face {
   joy = 0
   /** seconds of talking left */
   words = 0
+  /** seconds of chewing left */
+  chew = 0
   private parts: { o: THREE.Object3D; at: THREE.Vector3; smile: THREE.Vector3; shut: THREE.Vector3; open: THREE.Vector3 }[] = []
   private eyes: { o: THREE.Object3D; q: THREE.Quaternion; up: THREE.Vector3; side: THREE.Vector3 }[] = []
   /** where the eyes are turned within the head: to their left, and down */
@@ -112,6 +114,7 @@ class Face {
     const shut = Math.max(this.blink < 0 ? Math.sin((-this.blink / 0.17) * Math.PI) : 0, THREE.MathUtils.clamp(this.d * 1.3, 0, 0.4))
     let open = 0
     if (this.words > 0) { this.words -= dt; open = Math.max(0, Math.sin(this.t * 17) * 0.5 + Math.sin(this.t * 11.3) * 0.45 + 0.25) * Math.min(1, this.words * 4) }
+    if (this.chew > 0) { this.chew -= dt; open = Math.max(open, (0.2 + 0.2 * Math.sin(this.t * 9.5)) * Math.min(1, this.chew * 3)) }
     for (const p of this.parts) p.o.position.copy(p.at).addScaledVector(p.smile, this.s).addScaledVector(p.shut, shut).addScaledVector(p.open, open)
     for (const e of this.eyes) e.o.quaternion.copy(e.q).premultiply(Face.q.setFromAxisAngle(e.side, this.d)).premultiply(Face.q.setFromAxisAngle(e.up, this.y))
   }
@@ -237,6 +240,13 @@ export class Mover {
   private plain: [THREE.Object3D, THREE.Quaternion, THREE.Vector3][] = []
   private turned = false
   private look = 0
+  /** the chest turned to their left, and bent forward, on top of whatever else they do */
+  twist = 0
+  bow = 0
+  private spine: [THREE.Object3D, THREE.Quaternion][] = []
+  private bent = false
+  /** hands that hold something: they let go before the recording goes on */
+  grips: { off(): void }[] = []
   private nod = 0
   private pitch = 0
   /** where the head is, in the world */
@@ -258,6 +268,7 @@ export class Mover {
     // on these skeletons the collarbones hang from the neck
     this.shoulders = this.neck?.children.filter((o) => o.name.includes('Clavicle')) ?? []
     this.plain = [this.neck, this.head, ...this.shoulders].filter((o) => !!o).map((o) => [o, new THREE.Quaternion(), new THREE.Vector3()])
+    this.spine = ['Spine1', 'Spine2'].map((n) => body.getObjectByName(`Bip01_${n}`)).filter((o) => !!o).map((o) => [o, new THREE.Quaternion()])
     this.legs = (woman ? ['fslow', 'fwalk'] : ['slow', 'walk', 'run']).map((n) => {
       const a = this.get(n)
       a.play().setEffectiveWeight(0)
@@ -298,6 +309,21 @@ export class Mover {
     if (arms) { const b = this.get(arms, 'arms').reset().play(); b.time = Math.random() * b.getClip().duration }
   }
 
+  /** what they stood as, and what they sit as, while on a seat */
+  private chair: { up: THREE.AnimationAction; down: THREE.AnimationAction } | null = null
+  /** Between standing, 0, and sitting, 1. */
+  sit(k: number, name = 'sit2') {
+    if (!this.chair) {
+      if (k <= 0) return
+      this.chair = { up: this.base, down: this.get(name).reset().play() }
+    }
+    const { up, down } = this.chair
+    if (this.once) { this.once.fadeOut(0.3); this.once = null }
+    up.play().stopFading().setEffectiveWeight(1 - k); down.stopFading().setEffectiveWeight(k)
+    this.base = k > 0.5 ? down : up
+    if (k <= 0) { down.stop(); this.chair = null }
+  }
+
   /** Do something once, then go back to resting. */
   /** `now`: whatever else they were doing makes way. */
   gesture(name: string, now = false) {
@@ -314,7 +340,7 @@ export class Mover {
 
   /** Legs and arms for this much time at the present speed. */
   animate(dt: number) {
-    const v = this.speed / this.size, legs = this.legs
+    const v = Math.abs(this.speed) / this.size, back = this.speed < 0 ? -1 : 1, legs = this.legs // a step back is a step forward, played backwards
     const go = THREE.MathUtils.smoothstep(v, 0.03, 0.55)
     // between which two recordings does this speed fall?
     let stride = 0
@@ -328,7 +354,7 @@ export class Mover {
     if (legs.length > 2) w[2] = on
     legs.forEach((l, j) => { stride += w[j] * l.pace * l.a.getClip().duration })
     const was = this.phase
-    this.phase = (this.phase + (v * dt) / stride) % 1
+    this.phase = (((this.phase + (back * v * dt) / stride) % 1) + 1) % 1
     if (go > 0.5 && this.onStep && Math.floor(was * 2) !== Math.floor(this.phase * 2)) this.onStep()
     legs.forEach((l, j) => {
       l.a.setEffectiveWeight(w[j] * go)
@@ -341,13 +367,28 @@ export class Mover {
     if (go !== this.calm && !this.once) { this.calm = go; if (go > 0) this.base.stopFading().setEffectiveWeight(1 - go); else this.base.setEffectiveWeight(1) }
     // the mixer leaves a bone alone while its recording holds still, so last frame's turn has to come
     // off first or the turns add up
+    for (const g of this.grips) g.off()
     if (this.turned) for (const [o, q, at] of this.plain) { o.quaternion.copy(q); o.position.copy(at) }
     this.turned = false
+    if (this.bent) for (const [o, q] of this.spine) o.quaternion.copy(q)
+    this.bent = false
     if (this.stance) this.stance.off()
     this.mixer.update(dt)
-    if (this.stance) this.stance.step(dt, v < 0.02 && !this.once ? 1 : 0, 1 - go)
+    if (this.stance) this.stance.step(dt, v < 0.02 && !this.once && !this.chair ? 1 : 0, 1 - go)
+    if (Math.abs(this.twist) + Math.abs(this.bow) > 0.002) this.chest()
     this.turnHead(dt)
     this.face.step(dt)
+  }
+
+  private chest() {
+    this.bent = true
+    const { q, p, up, side } = Mover; side.set(Math.cos(this.heading), 0, -Math.sin(this.heading))
+    for (const [o, was] of this.spine) {
+      was.copy(o.quaternion); o.parent!.updateWorldMatrix(true, false); o.parent!.getWorldQuaternion(p); const inv = p.clone().invert()
+      o.quaternion.premultiply(q.setFromAxisAngle(up, this.twist / this.spine.length).premultiply(inv).multiply(p))
+      o.quaternion.premultiply(q.setFromAxisAngle(side, this.bow / this.spine.length).premultiply(inv).multiply(p))
+      o.updateMatrixWorld(true)
+    }
   }
 
   /** stands at ease, not to attention */
@@ -372,7 +413,8 @@ export class Mover {
     const k = 1 - Math.exp(-dt * this.quick)
     this.look += (want - this.look) * k
     this.nod += (lift - this.nod) * k
-    if (Math.abs(this.look) < 0.004 && Math.abs(this.nod) < 0.004) return
+    const yaw = this.look - this.twist, tip = this.nod + this.bow * 0.7 // the head stays where it was while the chest turns under it
+    if (Math.abs(yaw) < 0.004 && Math.abs(tip) < 0.004) return
     for (const [o, q, at] of this.plain) { q.copy(o.quaternion); at.copy(o.position) }
     this.turned = true
     const { q, p, up, side } = Mover
@@ -382,9 +424,9 @@ export class Mover {
       b.parent!.getWorldQuaternion(p)
       side.set(-Math.cos(this.heading + this.look), 0, Math.sin(this.heading + this.look))
       const inv = p.clone().invert()
-      q.setFromAxisAngle(up, this.look * share).premultiply(inv).multiply(p)
+      q.setFromAxisAngle(up, yaw * share).premultiply(inv).multiply(p)
       b.quaternion.premultiply(q)
-      q.setFromAxisAngle(side, this.nod * share).premultiply(inv).multiply(p)
+      q.setFromAxisAngle(side, tip * share).premultiply(inv).multiply(p)
       b.quaternion.premultiply(q)
       if (b !== this.neck) continue
       // the neck turns, the shoulders stay where they were
@@ -407,6 +449,6 @@ export class Mover {
     want *= 1 - 0.8 * THREE.MathUtils.smoothstep(far, 0.5, 2.3)
     const gain = (want > this.speed ? 4.2 : 6.5) * brisk * dt
     this.speed += THREE.MathUtils.clamp(want - this.speed, -gain, gain)
-    if (this.speed < 0.01 && want === 0) this.speed = 0
+    if (Math.abs(this.speed) < 0.01 && want === 0) this.speed = 0
   }
 }

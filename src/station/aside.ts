@@ -65,3 +65,30 @@ export function outfit(w: Dressed, all: readonly Dressed[], from = 0) {
 }
 /** Does anybody within this many metres look the same? */
 export const double = (w: Dressed, all: readonly Dressed[], near = 32) => all.some((o) => o !== w && o.kind === w.kind && o.dye === w.dye && Math.abs(o.x - w.x) < near && Math.abs(o.z - w.z) < near && Math.hypot(o.x - w.x, o.z - w.z) < near)
+
+/** Somebody on foot, and how they are going: metres and metres a second. */
+export interface Body { x: number; z: number; u: number; v: number }
+/** Who is about where he is: `people` with a round or a place of their own, and the `street` full of everybody else.
+ * Each lot writes itself down here as it moves, for the other lot to walk round. */
+export const among: { people: readonly Body[]; street: readonly Body[]; /** where something is going on that everyone near it looks at, and how far that goes */ see: { x: number; y: number; z: number; near: number } | null } = { people: [], street: [], see: null }
+
+/** Shoulder to shoulder, with a hand's breadth between them. */
+export const APART = 0.74
+/** Somebody at x, z walks along the unit direction fx, fz with the speed `go`. How fast must they drift to their left (less
+ * than nothing: right) so as to pass this other one, and how much of their speed do they keep? Added to `out`.
+ * Head on, both of them keep to their right, so nobody dances. */
+export function pass(x: number, z: number, fx: number, fz: number, go: number, o: Body, out: { left: number; keep: number }, room = APART) {
+  const dx = o.x - x, dz = o.z - z, a = dx * fx + dz * fz
+  if (a < 0 || a > 5) return
+  const b = dx * fz - dz * fx, off = Math.abs(b) // b: to their left
+  if (off >= room + 1.4) return
+  const over = o.u * fz - o.v * fx, closing = go - (o.u * fx + o.v * fz)
+  if (closing < 0.1 && a > room) return
+  const left = Math.max(0, a - room * 0.6) / Math.max(0.1, closing) // seconds until they are level
+  if (left > 2.6) return
+  const at = b + over * left // where the other one will be by then
+  if (Math.abs(at) >= room) return
+  const s = at >= -0.1 ? -1 : 1, need = (room - Math.abs(at)) / Math.max(0.55, left)
+  if (need > Math.abs(out.left)) out.left = s * Math.min(1.1, need)
+  if (a < room * 1.3 && off < room * 0.7) out.keep = Math.min(out.keep, 0.45)
+}

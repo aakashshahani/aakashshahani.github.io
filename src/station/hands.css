@@ -1,0 +1,5 @@
+/* What he can do with his hands: a bite, throwing it away, sitting down. At the right edge, clear of the cards and the big buttons. */
+.st-hands { position: absolute; right: 22px; top: 38%; z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.st-hands button { height: 42px; padding: 0 16px; border: 0; border-radius: 4px; background: rgba(16, 18, 24, 0.82) !important; color: #fff !important; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.st-hands button:hover, .st-hands button:focus-visible { background: #c8102e !important; }
+.st:has(.st-peek) .st-hands { visibility: hidden; }

@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Person } from './people'
 
 /** An umbrella: eight ribs with the cloth pulled tight between them, a steel shaft and a hooked handle. Metres, the
- * middle of the grip at 0, up along y. */
-const R = 0.54, TOP = 0.93, DEEP = 0.25, RIBS = 8
+ * middle of the grip at 0, up along y. The stick is long enough for the ribs to stay clear of his hair, seen from behind and above as well. */
+const R = 0.54, TOP = 1.07, DEEP = 0.22, RIBS = 8
 /** A lighter one, cloth and stick in one piece, for people in a crowd. `uv.y` is -1 on the stick. */
 export function plainUmbrella() {
   const p: number[] = [], uv: number[] = [], idx: number[] = [], N = 24, M = 4
@@ -86,14 +86,14 @@ export class Umbrella {
     this.root.add(a, b)
   }
 
-  /** In their left hand, in front of the chest, leaning back over the head. Call it once they have moved. */
+  /** In their left hand, in front of the shoulder, so that the stick goes up beside the face and not across it. Call it once they have moved. */
   hold(who: Person) {
     const { side, ahead } = who.way(), m = who.move, k = who.size, sway = Math.sin(m.stride * Math.PI * 4) * Math.min(1, m.speed) * 0.012
-    this.hand.copy(m.pos).addScaledVector(side, 0.16 * k).addScaledVector(ahead, 0.24 * k)
-    this.hand.y += (1.17 + sway) * k
+    this.hand.copy(m.pos).addScaledVector(side, 0.21 * k).addScaledVector(ahead, 0.21 * k)
+    this.hand.y += (1.2 + sway) * k - who.sunk
     const hand = who.reach(0, this.hand)
     if (hand) hand.getWorldPosition(this.hand).addScaledVector(ahead, 0.055)
-    this.tip.copy(m.pos).addScaledVector(side, 0.05).addScaledVector(ahead, 0.2 + 0.03 * m.speed).setY(this.hand.y + 0.9).sub(this.hand).normalize()
+    this.tip.copy(m.pos).addScaledVector(side, 0.13).addScaledVector(ahead, 0.07 + 0.03 * m.speed).setY(this.hand.y + 1.04).sub(this.hand).normalize()
     // where it is, as the body it hangs from sees it
     who.root.updateMatrixWorld()
     who.root.worldToLocal(this.hand)
