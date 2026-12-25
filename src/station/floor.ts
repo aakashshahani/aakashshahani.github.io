@@ -146,15 +146,16 @@ const CODE = (s: string) => { const c = s.charCodeAt(0); return s === '\u25b2' ?
 export class Floor {
   root = new THREE.Group()
   market = new Market()
+  /** the camera stands well to his left, so that he is not in front of the book; an upright screen has no room for that */
   ground: Ground = {
-    edges: [-7.6, 7.6, -7.6, 11.4], camera: [-8.3, 8.3, -8.3, 11.2], back: 2.5, roof: 2.6, side: -0.55, blocks: [], height: () => 0,
+    edges: [-7.6, 7.6, -7.6, 11.4], camera: [-8.3, 8.3, -8.3, 11.2], back: 2.5, roof: 2.6, get side() { return innerWidth > innerHeight ? -1.25 : -0.55 }, blocks: [], height: () => 0,
     out: (x, z) => {
       const r = Math.hypot(x, z), door = Math.abs(Math.atan2(x, z)) < DOOR - 0.09 && z > 0, e = pit(x, z, 0.42)
       return Math.max(e < 1 ? r / e - r : 0, door ? r - 11.3 : r - 7.65, 0)
     },
     lens: (x, z) => { const r = Math.hypot(x, z), door = Math.abs(Math.atan2(x, z)) < DOOR && z > 0, most = door ? 11.1 : 8.35, k = r > most ? most / r : 1; return [x * k, z * k, 2.6] },
   }
-  start = { x: 0, z: 9.6, heading: Math.PI }
+  start = { x: 1.1, z: 9.6, heading: Math.PI } // straight on from here he stops beside the middle of the book, not before it
   private e: Engine
   private box = { t: { value: 0 }, uGlow: { value: new THREE.Vector3(0.3, 0.3, 0.2) }, uRoll: { value: 0 }, uType: { value: null as THREE.Texture | null }, uText: { value: null as THREE.Texture | null },
     uBook: { value: this.market.book }, uRow: { value: this.market.row }, uHead: { value: 0 }, uPart: { value: 0 }, uMid: { value: 10000 }, uNow: { value: 0 } }

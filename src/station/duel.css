@@ -1,0 +1,18 @@
+/* a minute of trading, to be sent to somebody else */
+.st-duel { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
+.st-duel h2 { outline: none; }
+.st-duel .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.st-duel .top h2 { font-size: 40px; font-variant-numeric: tabular-nums; }
+.st-duel .top p { margin: 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.st-duel .top p.last { color: #ffc35a; }
+.st-duel .both { display: flex; flex-wrap: wrap; gap: 2px 22px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.st-duel .both li::before { content: ''; display: inline-block; width: 22px; margin-right: 8px; border-top: 3px solid #ffc35a; vertical-align: 5px; }
+.st-duel .both li + li::before { border-top: 3px dashed #8fc4ff; }
+.st-duel canvas { display: block; width: 100%; height: 190px; margin-top: 8px; }
+.st-duel .warn { padding: 8px 12px 9px; border-radius: 4px; background: rgb(255 154 120 / .16); }
+.st-duel input { box-sizing: border-box; width: 100%; margin-top: 10px; padding: 9px 11px; border: 1px solid #4a556d; border-radius: 4px; background: #10151f; color: #fff; font: inherit; font-size: 16px; }
+.st-duel .ends { display: flex; flex-wrap: wrap; gap: 10px; }
+.st-duel .ends .act { margin-top: 12px; }
+.st-duel .ends .act.other { background: #2a3550 !important; color: #fff !important; }
+@media (max-width: 819px) { .st-duel { padding: 14px 16px 16px; max-height: calc(100vh - 240px); max-height: calc(100dvh - 240px); } .st-duel .top h2 { font-size: 32px; } .st-duel canvas { height: 160px; } .st-duel p { font-size: 16px; } .st-duel .both { font-size: 17px; } }
+@media (max-height: 519px) { .st-duel { bottom: 12px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 10px 16px 12px; } .st-duel canvas { height: 100px; } .st-duel .top h2 { font-size: 26px; } }
