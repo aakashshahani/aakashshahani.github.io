@@ -15,6 +15,7 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 | `abroad.ts` | The places further off: builds each one once, moves you in, runs its frame logic |
 | `places.ts` | The list of places, the line at the bottom, the next place to suggest |
 | `people.ts`, `moves.ts`, `poses.ts`, `feet.ts`, `hands.ts`, `food.ts`, `munch.ts`, `loose.ts` | The man you steer, passers-by, their animation, feet that stay where they are put, sitting, gestures, food eaten bite by bite, and things that swing |
+| `flat.ts`, `flatplan.ts`, `flatshape.ts` | The flat: what moves, where things are, and its walls and furniture. After a change to the last one run `node scripts/flat-light.mjs 160` and put the number it prints into `LIGHT` |
 | `lens.ts` | The last step of each picture: glow, exposure that follows the light, grain |
 | `aside.ts`, `bump.ts`, `follow.ts`, `near.ts`, `placing.ts`, `breath.ts` | People keeping out of the view, bumps, the camera coming round, picking things, updating only what is seen, building in small pieces |
 | `materials.ts`, `signs.ts` | Lit materials and texture loading; every sign drawn on a canvas |
