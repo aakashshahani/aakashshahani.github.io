@@ -718,6 +718,10 @@ export default function StationHome() {
     await cut(() => { w.far.unboard(); w.e.show('city'); w.man.put(-189.4, 169.5, -0.62, c.ground); w.e.pose(() => w.man.shot()) })
     if (!calm.current) c.shells.start(75)
   }, [cut])
+  useEffect(() => { if (close !== 'book') world.current?.far?.city?.ledger.hide() }, [close])
+  const [telly, setTelly] = useState<string | null>(null) // what the flat's television shows
+  const gaze = useRef(0) // the look he is taking at something, counted
+  useEffect(() => { if (stage !== 'rooms') { gaze.current++; setTelly(null) } }, [stage])
   useEffect(() => { if (stage !== 'city') { world.current?.far?.city?.ledger.hide(true); setDone(false); setDriving(false); setFlying(false); setTide(-1); setClose('') } }, [stage])
   // the meter in the taxi counts New York's pickups instead of money
   const fare = useRef<HTMLElement>(null)
@@ -1569,10 +1573,14 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     if (s === 'market') return STANDS.map((q) => ({ id: q.id, name: q.en, x: q.x + (q.z ? 0 : 1.6), y: 1.25, z: q.z * 1.6, r: 0.9, go: then(q.x, q.z * 0.5, 1.3, q.act ? () => ask(q.id) : () => did(q.id)) }))
     if (s === 'rooms' && f?.flat) return (Object.keys(DEEDS) as Deed[]).map((k) => {
       const { name, at: [x, z], sign: [sx, sy, sz] } = DEEDS[k], { flat } = f
-      const look = async (v: { p: [number, number, number]; t: [number, number, number]; fov: number }, secs: number) => { void w.e.go(v, 1); await wait(secs); if (stageNow.current === s) void w.e.go(() => w.man.shot(), 1) }
-      const act = () => { did(k); if (k === 'sofa') void w.man.sit(FLAT_SEATS[0]); else if (k === 'view') void look(flat.view, 6); else if (k === 'fridge') void flat.chill().then(() => { if (stageNow.current === s) w.man.carry('lemon') }); else { flat.act(k); if (k === 'tv') void look(flat.screen, 5) } }
+      const look = async (v: { p: [number, number, number]; t: [number, number, number]; fov: number }, secs: number) => {
+        const n = ++gaze.current; void w.e.go(v, 1)
+        for (let t = 0; t < secs && w.man.speed < 0.05 && !w.man.keys.size; t += 0.1) { await wait(0.1); if (n !== gaze.current) return }
+        if (stageNow.current === s) void w.e.go(() => w.man.shot(), 1) // done looking, or on his way already
+      }
+      const act = () => { did(k); if (k === 'sofa') void w.man.sit(FLAT_SEATS[0]); else if (k === 'view') void look(flat.view, 6); else if (k === 'fridge') void flat.chill().then(() => { if (stageNow.current === s) w.man.carry('lemon') }); else { const shows = flat.act(k); if (k === 'tv') { void look(flat.screen, 5); void Promise.resolve(shows).then((id) => setTelly(id ?? null)) } } }
       const go = async () => { sound.tap(); if (w.man.seated) await w.man.stand(); await w.man.walk(route(w.man.pos.x, w.man.pos.z, [x, z]), 1.6, true); if (stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < 0.6) act() }
-      return { id: k, name, x: sx, y: sy, z: sz, r: 0.35, go }
+      return { id: k, name: k === 'tv' && telly ? 'Next channel' : name, x: sx, y: sy, z: sz, r: 0.35, go }
     })
     if (s === 'cafe') return [{ id: COUNTER.id, name: COUNTER.act, x: 4.3, y: 1.1, z: 0, r: 0.9, go: then(2.3, -0.12, 1.4, () => ask(COUNTER.id)) }, { id: 'menu', name: 'Read the menu of skills', go: then(2.3, -0.12, 1.4, () => did('menu')) }]
     if (s === 'peak' && f?.peak) return [...f.peak.scopes.map(({ x, z }, i) => ({ id: 'scope', name: 'Look through the binoculars', x, y: 1.35, z: z - 0.7, r: 0.5, twin: i > 0, go: then(x, z + 0.35, 1.2, () => peer(true)) })), { id: 'peak-photo', name: 'Take a photo', go: () => { did('peak-photo'); void postcard.current() } }]
@@ -2004,8 +2012,9 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'city' && tide >= 0 && !world.current?.far.city.lively && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
       {stage === 'city' && close === 'table' && <Seat table={world.current?.far.city.table} onTap={() => sound.tap()}>{(take) => <Table onSeat={take} m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}</Seat>}
       {stage === 'city' && close === 'papers' && <Papers onDone={() => void lean('')} />}
-      {stage === 'city' && close === 'book' && <Skyline onTrade={(sell) => { sound.tap(); world.current?.far.city.ledger.trade(sell) }} onDone={() => void lean('')} />}
-      {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
+      {stage === 'rooms' && telly && !chair && <Shop key={telly} id={telly} onClose={() => setTelly(null)} />}
+      {stage === 'city' && close === 'book' && <Skyline ready={() => !!world.current?.far.city.ledger.market} onTrade={(sell) => { sound.tap(); world.current?.far.city.ledger.trade(sell) }} onDone={() => void lean('')} />}
+      {stage === 'city' && close === 'truck' && <Splats size={grain} count={() => world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} className={walls.includes(s.id) ? 'seen' : undefined} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {stage === 'city' && done && !close && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}

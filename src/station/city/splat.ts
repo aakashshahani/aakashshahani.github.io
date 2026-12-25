@@ -54,8 +54,12 @@ export class Truck {
     const dark = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 4.2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 q; void main() { q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 q; void main() { vec2 a = smoothstep( vec2( 1.0 ), vec2( 0.55, 0.30 ), abs( q ) ); gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.72 * a.x * a.y ); }' }))
     dark.position.y = 0.03; dark.renderOrder = 2; this.root.add(dark)
   }
+  private file: Promise<Uint8Array> | null = null
+  private idle = 0
+  /** The file itself, asked for ahead of time; asked for again if it did not come. */
+  private fetch() { return this.file ??= this.get('splat/truck.gz').catch((e) => { this.file = null; throw e }) }
   private async open() {
-    const b = await this.get('splat/truck.gz'), v = new DataView(b.buffer, b.byteOffset), n = v.getUint32(0, true), lo = [4, 8, 12].map((o) => v.getFloat32(o, true)), hi = [16, 20, 24].map((o) => v.getFloat32(o, true))
+    const b = await this.fetch(), v = new DataView(b.buffer, b.byteOffset), n = v.getUint32(0, true), lo = [4, 8, 12].map((o) => v.getFloat32(o, true)), hi = [16, 20, 24].map((o) => v.getFloat32(o, true))
     let o = 28; const col = (k: number) => { const c = b.subarray(o + k * n, o + (k + 1) * n); return c }
     const xyz = [0, 1, 2, 3, 4, 5].map(col); o += 6 * n; const rot = [0, 1, 2, 3].map(col); o += 4 * n; const size = [0, 1, 2].map(col); o += 3 * n; const ink = [0, 1, 2, 3].map(col)
     const P = new Float32Array(n * 3), high = Math.ceil((n * 3) / WIDE), T = new Float32Array(WIDE * high * 4), q = [0, 0, 0, 0], m = new Float64Array(9)
@@ -80,7 +84,8 @@ export class Truck {
   private c = new THREE.Vector3(); private i = new THREE.Matrix4()
   step(cam: THREE.PerspectiveCamera, film: { width: number; height: number }) {
     const d = cam.position.distanceTo(this.root.position)
-    if (d < 110 && !this.asked) { this.asked = true; void this.open().catch((e) => console.warn('the truck did not load', e)) }
+    if (d < 110 && !this.asked) { this.asked = true; void this.open().catch((e) => { console.warn('the truck did not load', e); setTimeout(() => { this.asked = false }, 5000) }) }
+    if (!this.file && ++this.idle > 400) void this.fetch().catch(() => { this.idle = -2000 }) // the city stands and nothing else is loading: so that it is there when it is asked for
     if (!this.mesh) return
     this.mesh.visible = d < 170; this.uni.uPix.value.set(film.width, film.height)
     const k = THREE.MathUtils.smoothstep(sky.uDusk.value, 0, 0.7); this.uni.uLit.value.set(0.92 - 0.36 * k, 0.82 - 0.30 * k, 0.77 - 0.29 * k)

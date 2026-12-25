@@ -125,18 +125,28 @@ export function Table({ m, n, of, seed, onSeat, onNext, onDone }: { m: Moment | 
   )
 }
 /** The truck on the square: every splat of it, drawn smaller or at its full size. */
-export function Skyline({ onTrade, onDone }: { onTrade: (sell: boolean) => void; onDone: () => void }) {
+/** Asks now and then until there is an answer: for things that finish loading outside React. */
+function useOnce<T>(ask: () => T): T {
+  const [v, set] = useState(ask), latest = useRef(ask)
+  useEffect(() => { latest.current = ask })
+  useEffect(() => { if (v) return; const t = setInterval(() => { const q = latest.current(); if (q) set(() => q) }, 250); return () => clearInterval(t) }, [v])
+  return v
+}
+
+export function Skyline({ ready, onTrade, onDone }: { ready: () => boolean; onTrade: (sell: boolean) => void; onDone: () => void }) {
+  const off = !useOnce(ready)
   return (
     <section className="st-shop st-flood" aria-label="The order book on the skyline">
       <h2>Order book <small>on the skyline</small></h2>
       <p>Buyers in green, sellers in red, the best prices in the middle. The taller the towers, the more shares are waiting there.</p>
       <p className="note">A simulated market, matched by tickforge's engine in your browser. Your own orders light up in white.</p>
-      <p className="go"><button onClick={() => onTrade(false)}>Buy 100</button><button onClick={() => onTrade(true)}>Sell 100</button><button onClick={onDone}>Back to the street</button></p>
+      <p className="go"><button disabled={off} onClick={() => onTrade(false)}>Buy 100</button><button disabled={off} onClick={() => onTrade(true)}>Sell 100</button><button onClick={onDone}>Back to the street</button></p>
     </section>
   )
 }
 
-export function Splats({ size, count, onSize, onDone }: { size: number; count: number; onSize: (k: number) => void; onDone: () => void }) {
+export function Splats({ size, count: ask, onSize, onDone }: { size: number; count: () => number; onSize: (k: number) => void; onDone: () => void }) {
+  const count = useOnce(ask)
   return (
     <section className="st-shop st-flood" aria-label="The truck's splats">
       <h2>{count ? count.toLocaleString('en-US') : 'Loading'} <small>splats</small></h2>
