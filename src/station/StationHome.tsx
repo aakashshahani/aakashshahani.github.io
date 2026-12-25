@@ -10,7 +10,7 @@ import type { Abroad, Far } from './abroad'
 import { COLOURS, RUNNERS } from './runners'
 import { after, bound, byId, LINES, SHOPS, START, STATIONS, WORLDS, type Station } from './data'
 import { Hall, Platform } from './dress'
-import { Engine, open as outdoors, POSES, type Pose } from './engine'
+import { ease, Engine, open as outdoors, POSES, type Pose } from './engine'
 import { Harbour } from './harbour'
 import { christmas } from './neon'
 import { FIR } from './street'
@@ -459,7 +459,7 @@ export default function StationHome() {
       const x = w.far.night.shops.find((s) => s.id === what)?.x
       return x === undefined ? null : { x: x - 2.2, z: 8.2, heading: 0.5 }
     }
-    if (from === where) { const to = door(); if (to) void w.man.walk([[to.x, 8.2], [to.x + 0.75, 8.9]], 2.4); return }
+    if (from === where) { const to = door(); if (to) void w.man.walk([[to.x, 8.2], [to.x + 2.1, 8.9]], 2.4); return }
     to('moving')
     setList(false)
     sound.harbour(false)
@@ -511,16 +511,16 @@ export default function StationHome() {
     const waiting = !!keen.current // something else was chosen while this loaded: no flight in
     to(where)
     if (where === 'ferry') { sound.harbour(true); sound.horn(); void w.man.walk([[-0.75, -7.4], [-1.55, -8.8], [-1.6, -11.6]], 1.25) }
-    if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 0.75, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
+    if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 2.1, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'market') { sound.bazaar(true); void w.man.walk(from === 'court' ? [[5.6, 0.9]] : [[-15.6, 0.3]], 1.35) }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [2.3, -0.12]], 1.3) }
     if (where === 'city' && !calm.current && from !== 'tour' && what !== 'stairs' && !wall && !waiting) {
       // in over the water first, the whole front of the city ahead, and down to where he stands
       const { e, man } = w
       to('moving'); e.pose({ p: [-470, 74, 420], t: [-120, 34, 60], fov: 52 }); sound.harbour(true); sound.horn()
-      await e.go({ p: [-292, 26, 268], t: [-150, 17, 90], fov: 54 }, 5)
-      await Promise.race([w.far.city.across, wait(6)])
-      await e.go(() => man.shot(), 3.2)
+      await e.go({ p: [-292, 26, 268], t: [-150, 17, 90], fov: 54 }, 3.8)
+      await Promise.race([w.far.city.across, wait(2.5)])
+      await e.go(() => man.shot(), 2.5)
       if (stageNow.current !== 'moving') return
       e.pose(() => man.shot()); to(where)
     }
@@ -924,7 +924,7 @@ export default function StationHome() {
       e.render()
       if (tv.current) pin(tv.current, e, rest.current)
       if (!still && !quiet) {
-        const k = sharp.next(real, e.scale)
+        const k = sharp.next(e.light ? Math.min(real, 20) : real, e.scale)
         if (k !== e.scale) { e.scale = k; size() }
       }
     }
@@ -1017,18 +1017,20 @@ export default function StationHome() {
     }
     /** Whatever is on the screen now, as a print with a white border. */
     const develop = (tree = false) => {
-      e.render() // the picture has to be read before the browser clears it
+      const big = !matchMedia('(hover: none) and (pointer: coarse)').matches && !ease.level // a big print where the graphics card can draw one
+      e.sharp(big ? 3840 * 2160 : 1.9e6, () => {
       const from = e.canvas, h = from.height, wide = Math.min(from.width, h * 1.5)
-      const c = document.createElement('canvas'), W = 1500, H = 1000, M = 40
-      c.width = W + M * 2; c.height = H + M * 2 + 90
-      const g = c.getContext('2d')!
-      g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, c.width, c.height)
+      const c = document.createElement('canvas'), W = 1500, H = 1000, M = 40, K = big ? 2 : 1
+      c.width = (W + M * 2) * K; c.height = (H + M * 2 + 90) * K
+      const g = c.getContext('2d')!; g.scale(K, K); g.imageSmoothingQuality = 'high'
+      g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, c.width / K, c.height / K)
       g.drawImage(from, (from.width - wide) / 2, (h - wide / 1.5) / 2, wide, wide / 1.5, M, M, W, H)
       g.fillStyle = '#1b1e24'; g.textBaseline = 'middle'
       g.font = '700 46px "StationSong", serif'; g.fillText(tree ? '聖誕快樂' : '香港', M + 4, H + M * 2 + 26)
       g.font = '500 34px "StationSans", sans-serif'; g.fillText(tree ? 'Merry Christmas from Hong Kong' : 'Hong Kong', M + (tree ? 204 : 112), H + M * 2 + 28)
-      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width - M - 4, H + M * 2 + 28); if (REAL.includes(stageNow.current)) { g.font = '500 17px "StationSans", sans-serif'; g.fillText('3D city data: Lands Department, HKSAR Government, CSDI Portal', c.width - M - 4, H + M * 2 + 62) }
+      g.textAlign = 'right'; g.fillText('aakashshahani.github.io', c.width / K - M - 4, H + M * 2 + 28); if (REAL.includes(stageNow.current)) { g.font = '500 17px "StationSans", sans-serif'; g.fillText('3D city data: Lands Department, HKSAR Government, CSDI Portal', c.width / K - M - 4, H + M * 2 + 62) }
       setPhoto(c.toDataURL('image/jpeg', 0.92))
+      })
     }
     /** A picture with the flash on them. */
     const flash = (mats: THREE.MeshStandardMaterial[], take: () => void) => {
@@ -1365,6 +1367,7 @@ export default function StationHome() {
     addEventListener('blur', clear)
     return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear) }
   }, [wander, shoot])
+  const played = useRef('') // the building under the pointer, which has sounded already
   const grab = useRef<{ x: number; y: number; a: number; b: number; far: number; last: number } | null>(null)
   const drag = {
     onPointerDown: (ev: React.PointerEvent) => {
@@ -1379,6 +1382,8 @@ export default function StationHome() {
       const g = grab.current, w = world.current
       if (w && !g && (stageNow.current === 'harbour' || stageNow.current === 'ferry')) {
         const hit = w.harbour.what((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2, w.e.camera)
+        const key = hit ? hit.id ?? hit.name : ''
+        if (key !== played.current) { played.current = key; if (key && stageNow.current === 'harbour') w.harbour.skyline.play(key) }
         setTag((was) => (was?.name === hit?.name ? was : hit))
       }
       if (!g || !w) return
@@ -1406,7 +1411,7 @@ export default function StationHome() {
         return
       }
       const named = stageNow.current === 'harbour' ? w.harbour.what((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2, w.e.camera)?.id : ''
-      if (named) { sound.tap(); setPeek(named); return }
+      if (named) { if (ev.pointerType !== 'mouse') w.harbour.skyline.play(named); sound.tap(); setPeek(named); return }
       const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -w.man.pos.y), new THREE.Vector3())
       if (hit && hit.distanceTo(w.man.pos) < 30) { void w.man.walk([[hit.x, hit.z]], 1.5, true); setWalked(true) }
     },
@@ -1597,6 +1602,7 @@ export default function StationHome() {
     const key = (ev: KeyboardEvent) => {
       // the space bar presses the button it is on
       if (ev.key === ' ' && (ev.target as HTMLElement).closest?.('button,a,input')) return
+      if (stageNow.current === 'harbour' && !list && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && /^[0-9]$/.test(ev.key)) { world.current?.harbour.skyline.play((Number(ev.key) + 9) % 10); return }
       if (ev.key === 'Escape' && list) { setList(false); return }
       if (ev.key === 'Escape' && front.current) { setPeek(''); return }
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
@@ -1727,7 +1733,7 @@ export default function StationHome() {
         {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? late || 'Opening the station' : <><b>{linked.project}</b> {linked.what}</>}</span>}</div>}
       </div>
 
-      {((stage === 'loading' && still) || opening || stage === 'harbour') && <nav className="st-walls st-front" aria-label="Projects"><b>Projects</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={peek === s.id} title={s.what} onClick={() => { sound.tap(); setPeek(peek === s.id ? '' : s.id) }}>{s.project}</button>)}</nav>}
+      {((stage === 'loading' && still) || opening || stage === 'harbour') && <nav className="st-walls st-front" aria-label="Projects"><b>Projects</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={peek === s.id} title={s.what} onPointerEnter={(ev) => { if (ev.pointerType === 'mouse' && stage === 'harbour') world.current?.harbour.skyline.play(s.id) }} onClick={() => { sound.tap(); setPeek(peek === s.id ? '' : s.id) }}>{s.project}</button>)}</nav>}
       {((stage === 'loading' && still) || opening || stage === 'harbour') && peek && <Shop key={peek} id={peek} pic act={asked === `wall:${peek}` && stage === 'loading' ? 'One moment' : 'See it in the city'} onNear={early} onAct={() => { const id = peek; want(`wall:${id}`); if (stageNow.current === 'loading') setPeek(id) }} onClose={() => setPeek('')} />}
       {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
       {stage === 'harbour' && !reduced && !narrow && <button className="st-quick two" onClick={() => { sound.tap(); void tour() }}>Sit back and take the tour</button>}
@@ -1735,7 +1741,7 @@ export default function StationHome() {
       {((stage === 'loading' && still) || opening || stage === 'harbour') && (
         <>
           <div className="st-who"><p>{profile.name}</p><p>{profile.role}</p></div>
-          {!walked && stage === 'harbour' && <p className="st-keys"><span>Or walk him yourself: W A S D or the arrow keys. Drag to look around.</span><span>Or tap where he should go. Drag to look around.</span></p>}
+          {!walked && stage === 'harbour' && <p className="st-keys"><span>Or walk him yourself: W A S D or the arrow keys. Drag to look around. Point at the skyline to play it.</span><span>Or tap where he should go. Drag to look around.</span></p>}
         </>
       )}
       {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
