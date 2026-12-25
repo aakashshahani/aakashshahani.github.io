@@ -41,36 +41,88 @@ export const ease = { level: 0 }
 class Effort {
   private took: number[] = []
   private last = 0
+  private late = false
   private place = ''
-  private known = new Map<string, { level: number; first: number; quick: number; tries: number; shut: boolean }>()
-  /** Told of every picture; says whether something has changed. */
-  next(place: Place, busy: boolean) {
+  private known = new Map<string, { level: number; first: number; quick: number; tries: number; up: number; shut: boolean }>()
+  /** Told of every picture; says whether something has changed. `light`: the card has time to spare. */
+  next(place: Place, busy: boolean, light: boolean) {
     const now = performance.now(), ms = now - this.last, was = ease.level
     this.last = now
     if (!open(place)) { ease.level = 0; return was > 0 }
     let q = this.known.get(place)
-    if (!q) this.known.set(place, (q = { level: 0, first: 0, quick: 0, tries: 0, shut: false }))
+    if (!q) this.known.set(place, (q = { level: 0, first: 0, quick: 0, tries: 0, up: 0, shut: false }))
     if (place !== this.place) { this.place = place; this.took = [] }
     ease.level = q.level
-    if (busy || ms > 250) this.took = [] // being built, or a pause: that says nothing about the card
+    const pause = ms > 250 && !this.late; this.late = ms > 250 // one long gap is a pause, two in a row are a very slow card
+    if (busy || pause) this.took = [] // being built, or a pause: that says nothing about the card
     else if (!q.shut && this.took.push(ms) >= 24) {
       const mid = this.took.sort((a, b) => a - b)[12]
-      this.took = []
-      if (mid > 26) {
+      this.took = []; q.up--
+      if (mid > 26 && light) q.quick = 0 // slow, but not because of the card: a coarser picture would not help
+      else if (mid > 26) {
         q.quick = 0
+        if (q.up > 0) { q.tries++; q.up = 0 } // going back up did not work
         if (!q.level) q.first = mid
         // a screen or a battery that allows thirty pictures a second and no more: leaving things out gains nothing there
         const capped = (ms: number) => ms > 32 && ms < 35
-        if (q.level && capped(q.first) && capped(mid)) { q.level = 0; q.shut = true } else q.level = Math.min(3, q.level + (mid > 45 ? 2 : 1))
-      } else if (mid < 18 && q.level && q.tries < 2 && ++q.quick > 30) { q.quick = 0; q.tries++; q.level-- } // it may only have been busy for a while
+        if (q.level === 3 && capped(q.first) && capped(mid)) { q.level = 0; q.shut = true } else q.level = Math.min(3, q.level + (mid > 45 ? 2 : 1))
+      } else if (mid < 21 && q.level && q.tries < 2 && ++q.quick > 30) { q.quick = 0; q.up = 4; q.level-- } // it may only have been busy for a while
       ease.level = q.level
     }
     return ease.level !== was
   }
 }
 
-/** The most pixels drawn per frame. Above this a sharper picture costs more than it shows. */
-const PIXELS = 1.9e6
+/** The mirror and the picture itself show the same moment, so whoever is in both is bent once. 0: always bend them. */
+let moment = 0, moments = 0
+const bent = new WeakMap<THREE.Skeleton, number>(), bend = THREE.Skeleton.prototype.update
+THREE.Skeleton.prototype.update = function (this: THREE.Skeleton) { if (moment && bent.get(this) === moment) return; bent.set(this, moment); bend.call(this) }
+/** The pixels drawn per frame to begin with, and the most there can be (4K), where the card has time to spare. */
+const PIXELS = 1.9e6, FINEST = 3840 * 2160
+/** Finds out how sharp a picture this graphics card can draw without dropping any, place by place. It times the card
+ * itself, because pictures that come sixty times a second say nothing about how hard that is. */
+class Finer {
+  private gl: WebGL2RenderingContext
+  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null
+  private query: WebGLQuery | null = null
+  private open_ = false
+  private last = 0
+  private work: number[] = []
+  private gaps: number[] = []
+  private place = ''
+  private known = new Map<string, { most: number; before: number; gap: number; shut: boolean }>()
+  private recent: number[] = []
+  /** slow pictures are not this card's doing: it is done in less than half the time they take */
+  get light() { if (this.recent.length < 5) return false; const a = [...this.recent].sort((x, y) => x - y); return a[a.length >> 1] < 13 }
+  constructor(gl: WebGL2RenderingContext) { this.gl = gl; this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') }
+  /** The pixels for this picture. `whole` is how many the screen has. */
+  next(place: string, whole: number, busy: boolean) {
+    const now = performance.now(), gap = now - this.last; this.last = now
+    let q = this.known.get(place); if (!q) this.known.set(place, (q = { most: PIXELS, before: 0, gap: 0, shut: !this.ext }))
+    if (place !== this.place) { this.place = place; this.work = []; this.gaps = []; this.recent = [] }
+    if (ease.level) { q.shut = true; q.most = PIXELS }
+    if (q.shut || (!q.before && whole < q.most * 1.05)) return q.most
+    if (busy || gap > 250) { this.work = []; this.gaps = []; return q.most }
+    this.gaps.push(gap)
+    if (this.gaps.length < 90 || this.work.length < 9) return q.most
+    const mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1], pace_ = mid(this.gaps), ms = mid(this.work); this.gaps = []; this.work = []
+    if (q.before) { const slower = pace_ > q.gap * 1.12; if (slower) { q.most = q.before; q.shut = true; return q.most } q.before = 0 } // that was too much: back, and leave it
+    const more = Math.min(whole, FINEST, q.most * 1.5)
+    if (more > q.most * 1.05 && (ms * more) / q.most < pace_ * 0.62) { q.before = q.most; q.gap = pace_; q.most = more } else q.shut = true
+    return q.most
+  }
+  begin() {
+    if (!this.ext || this.query) return
+    this.query = this.gl.createQuery(); this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, this.query!); this.open_ = true
+  }
+  end() {
+    if (!this.ext || !this.query) return
+    if (this.open_) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.open_ = false; return }
+    if (!this.gl.getQueryParameter(this.query, this.gl.QUERY_RESULT_AVAILABLE)) return
+    if (!this.gl.getParameter(this.ext.GPU_DISJOINT_EXT)) { const ms = this.gl.getQueryParameter(this.query, this.gl.QUERY_RESULT) / 1e6; this.recent.push(ms); if (this.recent.length > 15) this.recent.shift(); if (this.known.get(this.place)?.shut === false) this.work.push(ms) }
+    this.gl.deleteQuery(this.query); this.query = null
+  }
+}
 const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (6 * x - 15) + 10) }
 const UP = new THREE.Vector3(0, 1, 0)
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
@@ -470,11 +522,19 @@ export class Engine {
   }
 
   private effort = new Effort()
+  private finer!: Finer
+  private most = PIXELS
+  /** the graphics card has time to spare, however slow the pictures come */
+  get light() { return !!this.finer?.light }
+  /** this many pixels whatever the screen has, for a photograph or a film; 0 is off */
+  private exact = 0
+  /** Do something with the picture drawn once at a given size. */
+  sharp(pixels: number, take: () => void) { this.exact = pixels; this.resize(...this.window_); try { this.render(); take() } finally { this.exact = 0; this.resize(...this.window_); this.render() } }
   private window_: [number, number, number] = [0, 0, 1]
   resize(w: number, h: number, dpr: number) {
     this.window_ = [w, h, dpr]
     // coarser where the card is slow, but never less than half
-    this.renderer.setPixelRatio(Math.min(dpr, Math.sqrt(PIXELS / (w * h))) * Math.max(Math.min(this.scale, 0.5), this.scale * [1, 1, 0.85, 0.7][ease.level]))
+    this.renderer.setPixelRatio(this.exact ? Math.sqrt(this.exact / (w * h)) : Math.min(dpr, Math.sqrt(this.most / (w * h))) * Math.max(Math.min(this.scale, 0.5), this.scale * [1, 1, 0.85, 0.7][ease.level]))
     this.film.samples = [4, 4, 2, 2][ease.level]
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
@@ -634,7 +694,12 @@ export class Engine {
   private odd = false
   private before: number[] = []
   render() {
-    if (this.window_[0] && this.effort.next(this.room_, pace.haste)) { this.film.dispose(); this.resize(...this.window_); this.odd = false }
+    if (this.window_[0] && !this.exact) {
+      this.finer ??= new Finer(this.renderer.getContext() as WebGL2RenderingContext)
+      const [w, h, dpr] = this.window_, eased = this.effort.next(this.room_, pace.haste, this.finer.light), most = this.finer.next(this.room_, w * h * dpr * dpr, pace.haste)
+      if (eased || most !== this.most) { this.most = most; this.film.dispose(); this.resize(w, h, dpr); this.odd = false }
+      this.finer.begin()
+    }
     // the floor's mirror: the scene seen from under the floor, flipped back in the shader
     const c = this.camera, m = this.mirrorCam
     c.updateMatrixWorld()
@@ -662,6 +727,7 @@ export class Engine {
     this.renderer.toneMapping = THREE.NoToneMapping
     // both pictures show the same moment, so everything is put in its place once
     this.scene.updateMatrixWorld()
+    moment = ++moments
     this.scene.matrixWorldAutoUpdate = false
     if (mirrored) {
       this.eyes?.(m)
@@ -682,5 +748,7 @@ export class Engine {
     this.lens.uniforms.t.value = this.film.texture
     this.lens.uniforms.time.value = this.time % 10
     this.renderer.render(this.lensScene, this.lensCam)
+    moment = 0
+    this.finer?.end()
   }
 }
