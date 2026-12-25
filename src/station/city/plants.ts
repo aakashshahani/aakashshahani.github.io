@@ -124,6 +124,7 @@ const VERT = `attribute vec2 shade; attribute vec4 where; attribute vec4 made; u
     float up = clamp( p.y / made.x, 0.0, 1.3 ), gust = sin( t * 0.7 + where.x * 0.05 ) * 0.6 + sin( t * 1.9 + where.z * 0.11 ) * 0.4; w.xz += vec2( 0.05, 0.03 ) * gust * up * up;
     if ( abs( shade.y - 1.0 ) > 0.5 ) w += vec3( sin( t * 2.6 + p.y * 3.0 + where.x ), sin( t * 3.1 + p.x * 4.0 ) * 0.7, cos( t * 2.3 + p.z * 3.0 ) ) * ( uPalm > 0.5 ? 0.05 * uv.x : 0.022 );
     u = uv; s = shade; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
+    if ( abs( shade.y - 1.0 ) < 0.5 && distance( where.xz, cameraPosition.xz ) < 1.9 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); // a trunk right before the lens would hide everything
   }`
 const FRAG = `uniform sampler2D map; uniform float uPalm; varying vec3 w, n; varying vec2 u, s; varying float dice; ${NOISE} ${DAYLIGHT}
   float furrow( vec2 q ) { vec2 b = uPalm > 0.5 ? vec2( q.x * 9.0, q.y * 7.0 ) : vec2( q.x * 17.0 + 1.6 * ns( vec2( q.x * 5.0, q.y * 1.1 ) ), q.y * 1.7 ); float r1 = abs( ns( b ) - 0.5 ) * 2.0, r2 = abs( ns( b * vec2( 2.3, 2.9 ) + 7.0 ) - 0.5 ) * 2.0; return smoothstep( 0.02, 0.55, r1 ) * 0.65 + smoothstep( 0.0, 0.5, r2 ) * 0.35; }
