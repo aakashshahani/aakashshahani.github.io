@@ -25,7 +25,10 @@ import type { Room } from './materials'
 import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
 import { Chatter, SHOT, SOLD, TREAT, type Line, YELL } from './chatter'
-import { COUNTER, STOPS as STANDS } from './stands'
+import { COUNTER, SEATS, STOPS as STANDS } from './stands'
+import { bumps } from './bump'
+import type { Sign } from './poses'
+import './hands.css'
 import { TOUR, along, type Shot } from './tour'
 import './station.css'
 import Clip from './Clip'
@@ -186,6 +189,7 @@ export default function StationHome() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
   const inside = useRef<Promise<void> | null>(null)
+  const byRoad = useRef<Promise<void> | null>(null) // people and the way to the places further off, long before the station is done
   const up = useRef(false)
   const byKey = useRef(false)
   useEffect(() => {
@@ -248,6 +252,8 @@ export default function StationHome() {
   const treat = useRef(() => {})
   /** beside the friends, and the photo taken with them */
   const [pals, setPals] = useState(false)
+  const [meal, setMeal] = useState<Walker['meal']>(null) // what he is eating
+  const [chair, setChair] = useState<{ sat: boolean; go: () => void } | null>(null) // a seat near by, or the one he is on
   const [fir, setFir] = useState(false) // by the Christmas tree
   const [photo, setPhoto] = useState('')
   /** the 60 second round on the trading floor: a link to somebody's round, '' for one of your own, null for none */
@@ -371,12 +377,12 @@ export default function StationHome() {
   }, [to])
 
   /** The station may still be going up. */
-  const built = useCallback(async () => {
-    if (up.current) return
+  const built = useCallback(async (far = false) => {
+    if (up.current || (far && world.current?.far)) return
     const e = world.current!.e
     e.haste = true
-    setLate('Opening the station')
-    await inside.current
+    setLate(far ? '' : 'Opening the station')
+    await (far ? Promise.race([byRoad.current, inside.current]) : inside.current) // the second also ends when something never came
     setLate('')
     e.haste = false
   }, [])
@@ -533,7 +539,7 @@ export default function StationHome() {
     sound.field(false)
     let rise: Promise<boolean> | null = null, there = false, up = where === 'dawn' && here.current !== 'buddha' && !returning.current // by cable car; Back, Forward and an address lead straight to the top
     await cut(async () => {
-      await built()
+      await built(true)
       const { e, man, far } = w
       try {
         if (!far.spots[where]) { setLate(FAR[where].loading); setAhead(where) }
@@ -549,7 +555,7 @@ export default function StationHome() {
         e.wear([...man.mats, ...(man.brolly?.mats ?? [])], spot.room)
         far.alight()
         const at = (where === 'night' && (door() || (from === 'market' && { x: 24, z: 8.4, heading: -Math.PI / 2 }))) || (what === 'stairs' && far.city.stairs) || (where === 'market' && from === 'court' && { x: 7.4, z: 1.3, heading: -Math.PI / 2 }) || spot.start
-        if (!(['night', 'market', 'cafe'].includes(from) && ['night', 'market', 'cafe'].includes(where))) man.carry('') // what he bought goes with him along the street
+        if (['court', 'floor', 'races'].includes(where)) man.carry('') // what he bought goes with him along the street
         man.put(at.x, at.z, at.heading, spot.ground)
         if (where === 'ferry') far.sail(calm.current ? 0.8 : 0)
         if (wall) { if (far.city.hour < 0.5) far.city.dusk(0.62); far.beside(wall) } // straight to a project, its show running
@@ -705,6 +711,8 @@ export default function StationHome() {
   useEffect(() => { if (stage !== 'city') { setDone(false); setDriving(false); setFlying(false); setTide(-1); setClose('') } }, [stage])
   // the meter in the taxi counts New York's pickups instead of money
   const fare = useRef<HTMLElement>(null)
+  const [hurt, setHurt] = useState<'' | 'taxi' | 'heli'>('')
+  useEffect(() => { if (!driving && !flying) return; const id = setInterval(() => { const k = world.current?.far?.city?.crash; setHurt(k?.battered ? 'taxi' : k?.smoking ? 'heli' : '') }, 400); return () => { clearInterval(id); setHurt('') } }, [driving, flying])
   const [ny, setNy] = useState(newYork)
   useEffect(() => {
     if (!driving) return
@@ -848,14 +856,14 @@ export default function StationHome() {
     sound.tap(); did(id)
     w.man.stop()
     if (id !== 'temple') {
-      w.man.carry(id as 'waffle')
-      const from = w.far.spots[id === 'bun' ? 'cafe' : 'market']!.people.all.at({ waffle: 0, tea: 1, dimsum: 3, bun: 0, fruit: -1 }[id]!)!.who.move
+      const seller = w.far.spots[id === 'bun' ? 'cafe' : 'market']!.people.all.at({ waffle: 0, tea: 1, dimsum: 3, bun: 0, fruit: -1 }[id]!)!.who, from = seller.move
+      void w.man.receive(id as 'waffle', seller)
       from.gesture(id === 'tea' ? 'ftalk' : 'talk')
       order.current(SOLD[id], from.pos)
       return
     }
     shaking.current = true; setShakes(true)
-    sound.rattle()
+    sound.rattle(); w.far.market.shake()
     const was = stick?.id
     setTimeout(() => {
       shaking.current = false; setShakes(false)
@@ -869,6 +877,7 @@ export default function StationHome() {
   const [aiming, setAiming] = useState(false)
   const [card, setCard] = useState<{ stage: 'pick' | 'race' | 'done'; mine: number; order: number[] }>({ stage: 'pick', mine: -1, order: [] })
   const [onTop, setOnTop] = useState(false) // at the feet of the Buddha
+  const [drink, setDrink] = useState('') // on the court: what there is to do about a can
   const shoot = useCallback(() => {
     const w = world.current
     if (!w || stageNow.current !== 'court') return
@@ -1060,7 +1069,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const say = d < 9 && !c.riding ? '' : `${STATIONS.find((s) => s.id === near.id)!.project}, ${d < 9 ? 'here' : `${Math.round(d / 5) * 5} m`}`
       if (say !== sign) { sign = say; el.querySelector('p')!.textContent = say }
     }
-    let atStall = '', atShop = '', told = -1, byScope = false, atAim = false, wasTop = false
+    let atStall = '', atShop = '', told = -1, byScope = false, atAim = false, wasTop = false, atDrink = ''
     const mark = new THREE.Vector3()
     const abroad = (w: World) => {
       const { far, man } = w, s = stageNow.current
@@ -1076,12 +1085,15 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (s === 'ferry' && far.across >= 1) void travel('night')
       if (s === 'night') { const x = far.night.exit; if (Math.hypot(man.pos.x - x.x, man.pos.z - x.z) < 0.7) void below.current(); else if (man.pos.x > 25.2) void travel('market') }
       if (s === 'market' && man.pos.x < far.market.exit.x) void travel('night')
+      if (s === 'cafe' && man.pos.x < far.cafe.exit.x) void travel('night')
+      if (s === 'floor' && man.pos.z > far.floor.exit.z && Math.abs(man.pos.x) < 1.5) void travel('city')
       if (s === 'city' && !man.carried) { const way = far.city.way; if (way === 'station') void below.current(); else if (way === 'ferry') void travel('ferry') }
       const high = s === 'dawn' && far.dawn.top
       if (high !== wasTop) { wasTop = high; setOnTop(high) }
       if (s === 'court') {
         const c = far.court, now = c.state === 'aim', el = meter.current
         if (now !== atAim) { atAim = now; setAiming(now) }
+        if (c.offer !== atDrink) { atDrink = c.offer; setDrink(atDrink) }
         if (now && el) { el.style.setProperty('--p', String(c.power)); el.style.setProperty('--a', String(c.target - c.room)); el.style.setProperty('--w', String(c.room * 2)) }
       } else if (atAim) { atAim = false; setAiming(false) }
       const near = s === 'peak' && !!far.peak.scopes.some((q) => Math.hypot(man.pos.x - q.x, man.pos.z - q.z) < 1.5)
@@ -1125,6 +1137,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const seller = all.find((q) => q.stops[0][1] > 7)!
       seller.who.move.gesture('talk')
       say(TREAT.thanks, seller.who.move.pos)
+      void world.current!.man.receive('ice', seller.who)
       all.filter((q) => q.friend).forEach((q, i) => {
         q.still = false
         q.pace = 2.5 - i * 0.25
@@ -1207,6 +1220,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       e.pose(() => w.man.shot())
       to('harbour')
     }
+    let atMeal: Walker['meal'] = null, atSeat: (typeof SEATS)['cafe'][number] | 'up' | null = null
     let calmer = 0 // one of them saying it is enough for a while
     const chat = (w: World, dt: number) => {
       const { man } = w, r = w.e.room_, car = r === 'platform' && man.pos.z < -0.3
@@ -1223,6 +1237,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const crowd = r === 'city' ? w.far.city.others : null, cross = crowd?.yell
       if (crowd && cross) { crowd.yell = null; if (!speaker && w.far.city.taxi.driven && performance.now() > calmer) { calmer = performance.now() + 9000; const l = YELL.filter((q) => q.woman === cross.woman); say(l[Math.floor(Math.random() * l.length)], cross) } }
       if (!man.on || (r === 'city' && w.far.city.riding)) return
+      const hit = bumps.word
+      if (hit) { bumps.word = null; const l = speaker ? null : chatter.bump(hit); if (l) { say(l, hit.from); return } }
       const abroad = w.far?.spots[r as Far]
       const all = abroad ? abroad.people.all : r === 'harbour' ? w.out?.all : r === 'hall' ? w.in_?.all : car ? w.crowd?.people.map((who) => ({ who })) : w.extras?.people.all
       if (!all) return
@@ -1237,6 +1253,13 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (hatch !== atVan) { atVan = hatch; setVan(hatch) }
       const near = s === 'harbour' && !!w.out?.all.some((q) => q.friend && q.still && Math.hypot(p.x - q.who.move.pos.x, p.z - q.who.move.pos.z) < 2.6)
       if (near !== byPals) { byPals = near; setPals(near) }
+      if (man.meal !== atMeal) { atMeal = man.meal; setMeal(atMeal) }
+      const seats = man.on && !man.carried ? (s === 'ferry' ? w.far.ferry.mine : SEATS[(s === 'harbour' ? 'promenade' : s) as keyof typeof SEATS]) ?? [] : []
+      const seat = man.seated ? 'up' : seats.find((q) => Math.min(Math.hypot(p.x - q.in[0], p.z - q.in[1]), Math.hypot(p.x - q.x, p.z - q.z)) < 1.3) ?? null
+      if (seat !== atSeat) {
+        atSeat = seat
+        setChair(!seat ? null : seat === 'up' ? { sat: true, go: () => void man.stand() } : { sat: false, go: () => void man.sit(s === 'cafe' ? inBooth(seat) : seat) })
+      }
       const under = s === 'harbour' && Math.hypot(p.x - FIR.x, p.z - 4) < 2.9 && christmas()
       if (under !== byFir) { byFir = under; setFir(under) }
       if (s === 'hall') {
@@ -1279,6 +1302,10 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         e.capture(water, [...lit])
         man.root.visible = true
         // the station is put up while you look at the water
+        const direct = faraway(keen.current) as Far | '' // a link straight to one of the places
+        let given = () => {}
+        byRoad.current = new Promise<void>((ok) => { given = ok })
+        if (direct === 'city') void import('./city').then((c) => { if (alive) c.sent(e) }).catch(() => {})
         inside.current = (async () => {
           await Promise.all([e.load(), e.loadHall()])
           if (!alive) return
@@ -1286,6 +1313,13 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           w.plat = new Platform(e)
           w.between = new Between(e)
           w.crowd = await new Crowd().load(e)
+          // the way to the places further off is open as soon as there are people; the station's own rooms may take their time
+          const { Abroad } = await import('./abroad')
+          w.far = new Abroad(e, w.crowd, man, harbour)
+          w.far.calm = calm.current
+          given()
+          if (direct) { e.haste = true; await w.far.raise(direct).catch(() => {}); e.haste = false; for (let i = 0; i < 90 && alive && !e.haste; i++) await wait(0.1) } // the station once he has landed, or as soon as he asks for it
+          if (!alive) return
           w.out = new Passers(w.crowd, [
             { who: 6, stops: [[5.6, -2.05, 'stand', 0, Math.PI - 0.1]], rest: 'flisten', does: ['flaugh', 'ftalk'] },
             { who: 7, stops: [[6.45, -1.75, 'stand', 0, Math.PI + 0.75]], rest: 'talk', does: ['excited'] },
@@ -1347,9 +1381,6 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
             setFresh(id)
           }
           w.extras.still = calm.current
-          const { Abroad } = await import('./abroad')
-          w.far = new Abroad(e, w.crowd, man, harbour)
-          w.far.calm = calm.current
           up.current = true
           if (!small()) void wait(1.5).then(() => { if (alive) return w.far.promenade() }).then(() => {
             // most people go into the city next: it is put up, without hurry, while they look at the water
@@ -1471,6 +1502,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     const down = (ev: KeyboardEvent) => {
       const w = world.current, k = ev.key === ' ' && w?.man.carried && !(ev.target as HTMLElement).closest?.('button,a') ? 'hand' : KEYS[ev.key.toLowerCase()]
       if (w && ev.key === ' ' && stageNow.current === 'court' && !(ev.target as HTMLElement).closest?.('button,a,input,.st-dir')) { ev.preventDefault(); if (!ev.repeat) shoot(); return }
+      const sign = ({ 1: 'wave', 2: 'clap', 3: 'point' } as Record<string, Sign>)[ev.key]
+      if (w?.man.on && sign && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !posing.current && !scopeNow.current && !(ev.target as HTMLElement).closest?.('input,textarea,.st-tv,.st-dir')) { void w.man.gesture(sign); return }
       if (!w || !k || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement).closest?.('input,textarea,.st-tv,.st-dir')) return
       if (posing.current) { ev.preventDefault(); return } // hold still
       if (scopeNow.current) { ev.preventDefault(); w.man.keys.add(k); return }
@@ -1489,12 +1522,12 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear) }
   }, [wander, shoot])
   /** What there is to do where he is: the list over the line, the signs on the things themselves, and pressing them. */
-  const sights = (s = stageNow.current): (Sight & { r?: number })[] => {
+  const ownSights = (s = stageNow.current): (Sight & { r?: number })[] => {
     const w = world.current, f = w?.far; if (!w) return []
     /** over there first, then the deed, unless he was sent elsewhere on the way */
     const then = (x: number, z: number, near: number, go?: () => void) => async () => { sound.tap(); await w.man.walk([[x, z]], 1.9, true); if (go && stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < near) go() }
     if (s === 'harbour') return [
-      ...(treated ? [] : [{ id: 'ice', name: 'Buy your friends an ice cream', x: 8.6, y: 3.1, z: 7.4, r: 1.3, go: then(8.2, 4.6, 1.6, () => { setTreated(true); treat.current() }) }]),
+      ...(treated ? [] : [{ id: 'ice', name: 'Buy your friends an ice cream', x: 8.6, y: 3.1, z: 7.4, r: 1.3, go: then(8.2, 4.6, 1.6, () => { setTreated(true); w.harbour.street.ringVan(); treat.current() }) }]),
       ...(christmas() ? [{ id: 'tree', name: 'Take a Christmas photo', x: FIR.x, y: 3.4, z: FIR.z, r: 1.4, go: () => void snap.current(true) }] : []),
       { id: 'pals', name: 'Take a photo with two friends', go: () => void snap.current(false) },
       { id: 'down', name: 'Go down into the station', go: () => void goIn() },
@@ -1525,6 +1558,27 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     if (s === 'dawn') return cable ? [] : [{ id: 'dawn-photo', name: 'Take a photo', go: () => { did('dawn-photo'); void postcard.current() } }]
     if (s === 'court') return [{ id: 'hoop', name: 'Shoot some hoops', go: () => { did('hoop'); shoot() } }]
     return []
+  }
+  /** What there is at each stall besides buying something. */
+  const handy = (stall: string) => {
+    const f = world.current?.far, b = (name: string, go: () => unknown) => <button key={name} className="keep" onClick={(ev) => { ev.currentTarget.blur(); sound.tap(); void go() }}>{name}</button>
+    if (!f) return null
+    if (stall === 'mahjong') return b('Draw a tile', () => { const t = f.market.draw(); order.current({ id: 'tile', yue: t.zh, en: t.en, woman: false, where: [] }, { x: 7.6, z: 1.9 }) })
+    if (stall === 'lion') return [b('Give the lion lettuce', () => f.market.lettuce()), b('Hit the drum', () => f.market.hitDrum())]
+    if (stall === 'temple') return b('Light incense', () => f.market.light())
+    return null
+  }
+  const sights = (s = stageNow.current): (Sight & { r?: number })[] => {
+    const own = ownSights(s), w = world.current, f = w?.far
+    if (!w) return own
+    const act = (id: string, name: string, go: () => unknown) => ({ id, name, go: () => { sound.tap(); did(id); void go() } })
+    const to = (id: string, name: string, x: number, z: number, go: () => void) => ({ id, name, go: async () => { sound.tap(); await w.man.walk([[x, z]], 1.9, true); if (stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < 1.4) { did(id); go() } } })
+    if (s === 'harbour') return [...own, act('bench', 'Sit on a bench', () => w.man.sit(SEATS.promenade[0])), act('chime', 'Hear the clock tower', () => w.harbour.street.chime())]
+    if (s === 'night') return [...own, to('crossing', 'Press the crossing button', -9.5, 6.4, () => f!.night.push())]
+    if (s === 'cafe') return [...own, act('booth', 'Sit in a booth', () => w.man.sit(inBooth(SEATS.cafe[2]))), to('milktea', 'Order milk tea', 2.3, -0.12, () => { const by = f!.spots.cafe!.people.all.at(0)!.who; void w.man.receive('tea', by); order.current(SOLD.tea, by.move.pos) }), act('cat', 'Pat the lucky cat', () => f!.cafe.pat()), act('fan', 'Switch the ceiling fans', () => f!.cafe.fan())]
+    if (s === 'ferry') return [...own, act('deck', 'Sit on deck', () => w.man.sit(f!.ferry.mine[0])), act('swing', 'Swing a seat back over', () => f!.ferry.swing(0)), act('bell', 'Ring the bell', () => f!.ferry.ring()), act('ferryhorn', 'Sound the horn', () => f!.ferry.hoot())]
+    if (s === 'peak') return [...own, act('peakbench', 'Sit on the bench', () => w.man.sit(SEATS.peak[0])), act('fireworks', 'Watch the fireworks', () => f!.peak.show())]
+    return own
   }
   /** Everybody within a few steps of him. */
   const folk = () => {
@@ -1614,7 +1668,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         w.hall.pat()
         sound.woof()
         tell(TIA, 5200)
-        void w.man.walk([[-0.35, 11.3], [-1.15, 11.35], [-1.35, 11.1]])
+        void w.man.gesture('stroke', [-1.55, 0.74, 10.1])
         return
       }
       const named = stageNow.current === 'harbour' ? w.harbour.what((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2, w.e.camera)?.id : ''
@@ -1837,6 +1891,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (ev.key === 'Escape' && list) { setList(false); return }
       if (ev.key === 'Escape' && (photo || info)) { setPhoto(''); setInfo(false); return }
       if (ev.key === 'Escape' && front.current) { setPeek(''); return }
+      if (ev.key === 'Escape' && stageNow.current === 'court' && world.current?.far.court?.cancel()) return
       if (driving && (ev.key === 'h' || ev.key === 'H') && !ev.repeat && !ev.ctrlKey && !ev.metaKey) { sound.honk(); return }
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if ((ev.key === 'e' || ev.key === 'E' || ev.key === 'Enter') && !list && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !(ev.target as HTMLElement).closest?.('button,a,input,textarea,.stop,.st-tv,.st-dir')) {
@@ -1910,10 +1965,11 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'market' && stand && <Stall key={stand.id} s={stand} stick={stand.id === 'temple' ? stick : null} />}
       {stage === 'market' && (
         <div className="st-acts">
+          {stand && handy(stand.id)}
           {stand?.act && <button className="main" disabled={shakes} onClick={() => ask(stand.id)}>{shakes ? 'Shaking' : stick && stand.id === 'temple' ? 'Shake it again' : stand.act}</button>}
         </div>
       )}
-      {stage === 'cafe' && stall === COUNTER.id && <Menu />}
+      {stage === 'cafe' && stall === COUNTER.id && <Menu onOrder={() => ask(COUNTER.id)} />}
       {stage === 'cafe' && <div className="st-acts">{stall === COUNTER.id && <button className="main" onClick={() => ask(COUNTER.id)}>{COUNTER.act}</button>}</div>}
       {stage === 'city' && shop && tide < 0 && !close && <Shop key={shop} id={shop} act={driving || flying ? undefined : deed[shop]?.[0]} onAct={deed[shop]?.[1]} />}
       {stage === 'city' && tide >= 0 && typhoon && <Typhoon now={() => { const q = world.current?.far.city.storm; return { stage: q?.stage ?? 0, reached: q?.reached ?? 0, signal: q?.signal ?? '' } }} onAgain={blow} onDone={() => raise(-1)} />}
@@ -1931,10 +1987,10 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {flying && <Pad air press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}
-      {stage === 'city' && tide < 0 && !close && <div className="st-acts">{!flying && !driving && next_ && next_.id !== shop && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void beside(next_.id) }}>{walls.length ? 'Next' : 'First'}: {next_.project}</button>}{flying ? <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : null}{driving && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>Get out</button>}<button onClick={() => { sound.tap(); const c = world.current?.far.city; if (c) { const next = hour === 'night' ? 'rain' : hour === 'rain' ? 'sunset' : 'night'; c.hour = next === 'sunset' ? (flying ? 0.42 : 0) : 1; c.pour = next === 'rain' ? 1 : 0; setHour(next) } }}>{hour === 'night' ? 'Let it rain' : hour === 'rain' ? 'Back to sunset' : 'Wait for night'}</button></div>}
+      {stage === 'city' && tide < 0 && !close && <div className="st-acts">{!flying && !driving && next_ && next_.id !== shop && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void beside(next_.id) }}>{walls.length ? 'Next' : 'First'}: {next_.project}</button>}{hurt && <button className="keep" onClick={(ev) => { ev.currentTarget.blur(); const k = world.current?.far?.city?.crash; if (hurt === 'taxi') k?.mend(); else k?.home(); setHurt('') }}>{hurt === 'taxi' ? 'Repair the taxi' : 'Back to the pad'}</button>}{flying ? <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : null}{driving && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>Get out</button>}<button onClick={() => { sound.tap(); const c = world.current?.far.city; if (c) { const next = hour === 'night' ? 'rain' : hour === 'rain' ? 'sunset' : 'night'; c.hour = next === 'sunset' ? (flying ? 0.42 : 0) : 1; c.pour = next === 'rain' ? 1 : 0; setHour(next) } }}>{hour === 'night' ? 'Let it rain' : hour === 'rain' ? 'Back to sunset' : 'Wait for night'}</button></div>}
       {stage === 'floor' && (trade === null ? <Desk market={pitMarket} onDeal={deal} onRound={() => { sound.tap(); setTrade('') }} /> : <Duel key={trade} link={trade} onDeal={deal} onDone={() => setTrade(null)} />)}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void travel('city')}>Back to the city</button></div>}
-      {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
+      {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} left={() => world.current?.far.races?.left ?? null} onCheer={() => world.current?.far.races.cheer()} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
       {stage === 'dawn' && cable && world.current?.far.dawn.cabin && <Cable cabin={world.current.far.dawn.cabin} onSkip={() => world.current?.far.dawn.cabin?.skip()} />}
       {stage === 'dawn' && onTop && <Hello />}
       {stage === 'dawn' && !photo && !cable && <div className="st-acts"><button className="main" onClick={() => postcard.current()}>Take a photo</button></div>}
@@ -1942,6 +1998,9 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'court' && (
         <div className="st-acts">
           <button className="main" onClick={shoot}>{aiming ? 'Let go in the green' : 'Shoot'}</button>
+          {aiming && <button onClick={() => world.current?.far.court.cancel()}>Cancel</button>}
+          <button onClick={() => { const w = world.current; if (w) w.far.court.pass(w.man.pos) }}>Pass</button>
+          {drink && <button onClick={() => { const w = world.current; if (!w) return; const c = w.far.court, buy = drink === 'Buy a drink', at = buy ? c.machine : c.bin; void w.man.walk([[at.x, at.z]], 1.5).then(() => { if (Math.hypot(w.man.pos.x - at.x, w.man.pos.z - at.z) < 1) { if (buy) c.vend(); else c.toss() } }) }}>{drink}</button>}
         </div>
       )}
       {stage === 'moving' && riding && <button className="st-skip" onClick={() => { hurry = 40 }}>Skip the tram</button>}
@@ -2010,6 +2069,12 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           <div><a href={photo} download="hong-kong.jpg">Save the photo</a><button autoFocus onClick={() => setPhoto('')}>Close</button></div>
         </div>
       )}
+      {(meal || chair || (onTop && stage === 'dawn')) && !photo && <div className="st-hands">
+        {meal && <button onClick={() => meal.bite()}>{meal.sip ? 'Take a sip' : 'Take a bite'}</button>}
+        {meal && <button onClick={() => void world.current?.man.drop()}>Throw it away</button>}
+        {chair && <button onClick={chair.go}>{chair.sat ? 'Stand up' : 'Sit down'}</button>}
+        {onTop && stage === 'dawn' && <button onClick={() => void world.current?.man.gesture('pray')}>Put your hands together</button>}
+      </div>}
       {van && !treated && walked && stage === 'harbour' && <button className="st-treat" onClick={() => { setTreated(true); treat.current() }}>Buy your friends an ice cream</button>}
       {tag && stage !== 'moving' && stage !== 'tour' && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
       {talk && <p ref={bubble} key={talk.id} className="st-talk">{talk.yue && <b lang="zh-Hant">{talk.yue}</b>}{talk.en}</p>}
@@ -2073,6 +2138,8 @@ function Ticket({ stamps, fresh, again }: { stamps: string[]; fresh: string; aga
 const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', cafe: 'In a tea café. The menu over the counter lists what he works with.', city: 'On the harbour front, by the clock tower. Six projects are shown on the walls of the buildings around it.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
 /** What makes this city his. index.html says the same before any code is there. */
 const CLAIM = 'The exchange, the poker table and the 3D truck in this city come from projects I built.'
+/** Seen from the aisle: the benches in the café have high backs. */
+const inBooth = (q: (typeof SEATS)['cafe'][number]) => ({ ...q, view: -Math.sign(q.z) * Math.sign(q.heading) * 2.2 })
 const LOST = 'That did not load. Check your connection and try again.'
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 

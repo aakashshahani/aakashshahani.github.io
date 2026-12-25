@@ -650,6 +650,19 @@ export function downpour(v: number, under = false) {
   }
   pour.all.gain.setTargetAtTime(on ? v * (under ? 0.6 : 1) : 0, ctx.currentTime, 0.4); pour.tone.frequency.setTargetAtTime(under ? 1300 : 7000, ctx.currentTime, 0.25)
 }
+/** A typhoon's wind, 0 to 1: a low roar, and a whistle round the corners that climbs with it. It rises and falls in gusts. */
+let blast: { all: GainNode; whistle: BiquadFilterNode } | null = null
+export function howl(v: number) {
+  if (!ctx || (!blast && v < 0.01)) return
+  if (!blast) {
+    const all = ctx.createGain(), gust = ctx.createGain(); all.gain.value = 0; gust.gain.value = 0.75
+    for (const [hz, k] of [[0.13, 0.16], [0.31, 0.1]]) { const l = ctx.createOscillator(), g = ctx.createGain(); l.frequency.value = hz; g.gain.value = k; l.connect(g).connect(gust.gain); l.start() }
+    const part = (type: BiquadFilterType, f: number, q: number, g: number) => { const n = noise(true), b = ctx!.createBiquadFilter(), k = ctx!.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q; k.gain.value = g; n.connect(b).connect(k).connect(gust); n.start(); return b }
+    part('lowpass', 210, 0.4, 0.42); part('bandpass', 430, 0.6, 0.13); const whistle = part('bandpass', 620, 9, 0.10)
+    gust.connect(all).connect(out); blast = { all, whistle }
+  }
+  blast.all.gain.setTargetAtTime(on ? v * v : 0, ctx.currentTime, 0.5); blast.whistle.frequency.setTargetAtTime(480 + 420 * v, ctx.currentTime, 0.8)
+}
 /** A roll of thunder, a moment after the flash. */
 export function thunder() {
   if (!on || !ctx) return
@@ -685,4 +698,130 @@ export function deep(what: 'sea' | 'neon' | 'storm', secs: number) {
     o.start(t)
     o.stop(t + secs + 0.05)
   })
+}
+
+/** The taxi's horn: two notes that do not quite agree. */
+export function honk() { if (on && ctx) { tone(415, 0, 0.42, 0.1, 'sawtooth'); tone(523, 0, 0.42, 0.09, 'sawtooth') } }
+/** A few people calling out at once, the pitch going from one note to another: a cheer goes up, a groan goes down. */
+function voices(from: number, to: number, secs: number, vol: number, mouth: number) {
+  if (!on || !ctx) return
+  const t = ctx.currentTime, f = ctx.createBiquadFilter(), g = ctx.createGain()
+  f.type = 'bandpass'; f.Q.value = 2.2; f.frequency.value = mouth
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.09); g.gain.setValueAtTime(vol, t + secs * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + secs)
+  f.connect(g).connect(room)
+  for (const [k, late] of [[1, 0], [1.26, 0.04], [1.52, 0.02], [2.03, 0.07]]) {
+    const o = ctx.createOscillator()
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(from * k, t + late); o.frequency.exponentialRampToValueAtTime(to * k, t + secs)
+    o.connect(f); o.start(t + late); o.stop(t + secs + 0.02)
+  }
+}
+export function shout() { voices(175, 262, 0.75, 0.2, 1100) }
+export function groan() { voices(190, 104, 1.3, 0.22, 520) }
+/** Some hands clapping, none quite together. */
+export function applause() {
+  if (!on || !ctx) return
+  for (let i = 0; i < 22; i++) {
+    const t = ctx.currentTime + i * 0.055 + Math.random() * 0.04, n = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.value = 1100 + Math.random() * 900
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05)
+    n.connect(f).connect(g).connect(room); n.start(t); n.stop(t + 0.06)
+  }
+}
+/** The bell that closes a market: struck hard, several times over. */
+export function closing() {
+  if (!on || !ctx) return
+  for (let i = 0; i < 7; i++) for (const [hz, v] of [[830, 0.11], [2075, 0.045], [3320, 0.02]]) tone(hz, i * 0.13, i < 6 ? 0.14 : 0.9, v, 'triangle')
+}
+/** An answer: two notes up when it is right, two flat ones down when it is not. */
+export function answer(right: boolean) {
+  if (!on || !ctx) return
+  if (right) { tone(880, 0, 0.12, 0.14, 'triangle'); tone(1319, 0.11, 0.3, 0.14, 'triangle') }
+  else { tone(233, 0, 0.16, 0.09, 'square'); tone(175, 0.17, 0.34, 0.09, 'square') }
+}
+/** A can falling through a drinks machine into the tray, and its ring pull. */
+export function vended() {
+  if (!on || !ctx) return
+  tone(96, 0, 0.14, 0.3); tone(430, 0.34, 0.07, 0.12, 'square'); tone(980, 0.36, 0.2, 0.06, 'triangle'); tone(148, 0.34, 0.16, 0.22)
+}
+export function opened() {
+  if (!on || !ctx) return
+  const t = ctx.currentTime, n = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+  f.type = 'highpass'; f.frequency.value = 3800
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45)
+  n.connect(f).connect(g).connect(room); n.start(t); n.stop(t + 0.5)
+}
+
+/** A short burst of hiss through a filter: knocks, clicks and sizzles are made of it. */
+function hiss(type: BiquadFilterType, hz: number, at: number, dur: number, vol: number, q = 1, to = room) {
+  const t = ctx!.currentTime + at, n = noise(), f = ctx!.createBiquadFilter(), g = ctx!.createGain()
+  f.type = type; f.frequency.value = hz; f.Q.value = q
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  n.connect(f).connect(g).connect(to)
+  n.start(t); n.stop(t + dur + 0.02)
+}
+/** Mahjong tiles knocked together, `n` of them one after another. */
+export function clack(vol = 1, n = 1) {
+  if (!on || !ctx || vol < 0.02) return
+  for (let i = 0; i < n; i++) { const at = i * 0.055 + Math.random() * 0.03; hiss('bandpass', 2600 + Math.random() * 1400, at, 0.05, 0.3 * vol, 3); tone(1900 + Math.random() * 500, at, 0.03, 0.04 * vol, 'triangle') }
+}
+/** The wok tossed: the ladle on iron, then a rush of sizzle. */
+export function wokToss(vol: number) {
+  if (!on || !ctx || vol < 0.02) return
+  tone(742, 0, 0.14, 0.06 * vol, 'triangle'); tone(1185, 0, 0.1, 0.035 * vol, 'triangle')
+  hiss('highpass', 3400, 0.03, 0.7, 0.16 * vol, 0.7)
+}
+/** A small temple bowl struck once, close by. */
+export function softBell() {
+  if (!on) return
+  for (const [f, v, d] of [[523, 0.09, 3.2], [1409, 0.03, 1.8], [2644, 0.012, 0.9]]) tone(f, 0, d, v)
+}
+/** The hand bell on an ice cream van. */
+export function vanBell() {
+  if (!on) return
+  for (let i = 0; i < 5; i++) { tone(2093, i * 0.14, 0.3, 0.07, 'sine', here); tone(3322, i * 0.14, 0.18, 0.025, 'sine', here) }
+}
+/** A tower clock: the four notes of the quarter chime. */
+export function towerChime() {
+  if (!on) return
+  ;[659, 523, 587, 392].forEach((f, i) => { tone(f, i * 0.85, 2.4, 0.11, 'sine', here); tone(f * 2.4, i * 0.85, 0.9, 0.022, 'sine', here) })
+}
+/** The brass bell at the front of a ferry: two strokes. */
+export function shipBell() {
+  if (!on) return
+  for (const at of [0, 0.42]) for (const [f, v, d] of [[1046, 0.13, 1.8], [2217, 0.06, 1.1], [3136, 0.025, 0.6]]) tone(f, at, d, v, 'sine', here)
+}
+/** A wooden bench back going over, and coming down. */
+export function benchClack() {
+  if (!on || !ctx) return
+  for (const [at, v] of [[0, 0.12], [0.34, 0.4], [0.42, 0.16]]) { hiss('lowpass', 900, at, 0.08, v); tone(170, at, 0.07, v * 0.5, 'triangle') }
+}
+/** The button at a crossing. */
+export function pushTick() {
+  if (!on || !ctx) return
+  hiss('bandpass', 1800, 0, 0.04, 0.3, 4); tone(980, 0.05, 0.09, 0.08, 'square')
+}
+/** Coat hangers on a rail. */
+export function hangers(vol = 1) {
+  if (!on || !ctx) return
+  for (let i = 0; i < 6; i++) tone(2400 + Math.random() * 1600, i * 0.07 + Math.random() * 0.05, 0.12, 0.018 * vol, 'triangle')
+}
+/** A switch on the wall. */
+export function switchClick() {
+  if (!on || !ctx) return
+  hiss('highpass', 2500, 0, 0.03, 0.25)
+}
+/** Coins: what the gold cat is there to bring in. */
+export function coins() {
+  if (!on) return
+  ;[2637, 3520, 2960, 3951].forEach((f, i) => tone(f, i * 0.07, 0.22, 0.04, 'triangle'))
+}
+/** Leaves crunched up. */
+export function munch(vol = 1) {
+  if (!on || !ctx || vol < 0.02) return
+  for (let i = 0; i < 5; i++) hiss('bandpass', 1500 + Math.random() * 900, i * 0.13, 0.08, 0.22 * vol, 1.5)
+}
+/** A plate set down. */
+export function plate() {
+  if (!on) return
+  tone(1568, 0, 0.09, 0.05, 'triangle'); tone(2489, 0.012, 0.07, 0.03)
 }

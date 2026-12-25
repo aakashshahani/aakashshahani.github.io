@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { projects } from '../src/data/content.ts'
 import { SHOPS, STATIONS } from '../src/station/data.ts'
+import { PLACES } from '../src/station/places.ts'
 import { bytes, constant, files, glb, read, sources, texts } from './kit.mts'
 
 const S = 'src/station/'
@@ -24,7 +25,7 @@ const index = (dir: string): { id: string }[] => JSON.parse(read(`public${dir}/i
 
 // ---- what the voices say
 interface Line { id: string; yue: string; en: string; by?: string; at?: string }
-const C = `${S}chatter.ts`, lines: Line[] = [...constant(C, 'CHATTER'), ...Object.values(constant(C, 'TREAT')), ...Object.values(constant(C, 'SHOT')), ...constant(C, 'YELL'), ...Object.values(constant(C, 'SOLD'))] as Line[]
+const C = `${S}chatter.ts`, lines: Line[] = [...constant(C, 'CHATTER'), ...Object.values(constant(C, 'TREAT')), ...Object.values(constant(C, 'SHOT')), ...constant(C, 'YELL'), ...constant(C, 'BUMP'), ...Object.values(constant(C, 'SOLD'))] as Line[]
 const runners: { id: string; name: string }[] = constant(`${S}runners.ts`, 'RUNNERS')
 const said = [...lines.map((l) => l.id), ...constant(`${S}sound.ts`, 'FAR'), 'race-off', 'race-home', ...runners.map((r) => `win-${r.id}`), ...[...stops, 'thanks'].flatMap((id) => ['w', 'm'].map((w) => `fare-${id}-${w}`))].map((n) => `say-${n}`)
 const announced = ['doors', 'gap', 'to-central', 'to-tsuenwan', ...stops.map((id) => `next-${id}`)].flatMap((n) => ['yue', 'cmn', 'en'].map((l) => `${n}.${l}`))
@@ -48,7 +49,7 @@ const MADE: Record<string, () => string[]> = {
   '/station/fonts/*.woff2': () => ['/station/fonts/song.woff2', '/station/fonts/sans.woff2'],
   '/station/voice/*.mp3': () => [...said, ...announced].map((n) => `/station/voice/${n}.mp3`),
   '/station/wait/*.webp': () => places.map((p) => `/station/wait/${p}.webp`),
-  '/station/cards/*.webp': () => cards.map(([p]) => `/station/cards/${p}.webp`),
+  '/station/cards/*.webp': () => [...cards.map(([p]) => p), ...PLACES.map((p) => p.pic)].map((p) => `/station/cards/${p}.webp`),
   '/world/day-*.webp': () => [2048, 4096].map((n) => `/world/day-${n}.webp`),
   '/world/night-*.webp': () => [2048, 4096].map((n) => `/world/night-${n}.webp`),
   '/world/water-*.webp': () => [2048, 4096].map((n) => `/world/water-${n}.webp`),

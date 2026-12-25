@@ -82,7 +82,7 @@ export class Abroad {
     e.wear(spot.people.mats, spot.room)
     e.show(was)
     await e.rest()
-    this.spots[which] = spot
+    this.spots[which] = spot; e.bodies[which] = spot.people.all.map((p) => p.who.root)
     return spot
   }
 
@@ -221,6 +221,7 @@ export class Abroad {
   private hold = new THREE.Vector3()
   private up = 0
   private hop = 9
+  private palm = new THREE.Vector3()
   /** Take aim, or let go. */
   shoot() {
     const { man, court } = this
@@ -247,10 +248,16 @@ export class Abroad {
     low.lerp(high, this.up)
     c.step(dt, man.pos, this.hold, this.spots.court!.people.all.map((p) => p.who.move.pos), pal.move.pos)
     if (!gone || this.up > 0.05) {
-      const b = gone ? this.hold.clone().addScaledVector(ahead, 0.12).setY(this.hold.y + 0.06) : c.ball.position
+      const b = gone ? this.hold.clone().addScaledVector(ahead, 0.12).setY(this.hold.y + 0.06) : c.palm(this.hold, this.palm)
       man.reach(1, b.clone().addScaledVector(side, -0.09).addScaledVector(ahead, -0.05 * this.up).setY(b.y - 0.05 - 0.05 * this.up), gone ? this.up : 1)
       if (this.up > 0.03) man.reach(0, b.clone().addScaledVector(side, 0.12), this.up)
     } else if (c.state === 'back' && c.near(this.hold) < 1.6) for (const i of [0, 1]) man.reach(i, this.hold.clone().addScaledVector(side, i ? -0.1 : 0.16), 0.7)
+    if (c.canHand(this.palm)) man.reach(0, this.palm, 1)
+    if (c.passing) {
+      const to = Math.atan2(pal.move.pos.x - man.pos.x, pal.move.pos.z - man.pos.z)
+      m.heading += Math.atan2(Math.sin(to - m.heading), Math.cos(to - m.heading)) * (1 - Math.exp(-dt * 10))
+      if (c.near(this.palm.copy(pal.move.pos).setY(1.25)) < 0.9) for (const i of [0, 1]) pal.reach(i, c.ball.position, 0.8)
+    }
   }
 
   private async summit() {
@@ -275,6 +282,8 @@ export class Abroad {
     d.hour(0.1)
     return spot
   }
+  /** Have the cable car up to the Buddha ready. */
+  cable() { return this.dawn.hire(this.crowd, this.spots.dawn!.room) }
   private async track() {
     const { Races } = await import('./races')
     const m = this.races = new Races(this.e, RUNNERS.map((r) => r.name))
@@ -296,6 +305,7 @@ export class Abroad {
       { who: 7, stops: [[-5.0, -2.5, 'stand', 0, Math.PI]], rest: 'text', phone: true },
       { who: 1, pace: 1.15, stops: [[13, 4.4], [-4, 4.8, 'look', 10, Math.PI], [-14, 3.2]] },
     ])
+    m.attend(people.all.map((p) => p.who), this.man)
     return this.open('races', m.root, { ground: m.ground, start: m.start, room: room(0, 3, 0), people })
   }
   private async tables() {
@@ -316,9 +326,9 @@ export class Abroad {
   }
   /** The real streets by the harbour. */
   private async quarter() {
-    const { City } = await import('./city'), { SEATS, TABLE, out } = await import('./city/table')
+    const { taken } = await import('./city'), { SEATS, TABLE, out } = await import('./city/table')
     const player = (who: number, i: number, does: string[]) => { const { a, r } = SEATS[i], [x, z] = out(Math.sin(a) * r, Math.cos(a) * r); return { who, stops: [[x, z, 'stand', 0, a + Math.PI + TABLE.turn]] as Stop[], rest: 'sit', does } }
-    const m = new City(this.e)
+    const m = taken(this.e)
     m.who = this.man.pos
     await m.build()
     this.city = m // not before: it may be put up while he is somewhere else, and nobody may ask a half-built city for a taxi
@@ -342,11 +352,11 @@ export class Abroad {
     // and along the railing, looking across
     const { DAYLIGHT, NOISE, sky: box } = await import('./city/light'), { gallery } = await import('./gallery'), rail: { x: number; y: number; z: number; sit: boolean; light: number }[] = []
     for (let i = 0, x = -196; x < 330; i++, x += [1.1, 7, 0.9, 1, 12, 5, 0.8, 9][i % 8]) { const [u, v] = m.near(x, m.rail(x) - 0.7 - ((i * 0.618) % 1) * 1.6); if (m.level(u, v) > 3.4) rail.push({ x: u, y: m.level(u, v), z: v, sit: false, light: 1 }) }
-    m.root.add(await gallery(this.e.renderer, this.crowd, rail, { ...box, cheer: { value: 0 } }, `${NOISE} ${DAYLIGHT.replace('vec3 air(', 'vec3 mist(')} vec3 air( vec3 c, vec3 p ) { return mist( c * light( p, vec3( 0.0, 0.4, 0.92 ) ) * 1.3, p ); }`, true))
+    m.root.add(m.folk = await gallery(this.e.renderer, this.crowd, rail, { ...box, cheer: { value: 0 } }, `${NOISE} ${DAYLIGHT.replace('vec3 air(', 'vec3 mist(')} vec3 air( vec3 c, vec3 p ) { return mist( c * light( p, vec3( 0.0, 0.4, 0.92 ) ) * 1.3, p ); }`, true))
     // and a street full of people going somewhere. They are left out of the wet ground's mirror
     if (!this.calm) {
       m.shells.onBang = () => sound.bang(true)
-      m.weather.onFlash = () => sound.thunder()
+      m.weather.onFlash = m.storm.onFlash = () => sound.thunder()
       const { Strollers } = await import('./city/strollers'), small = matchMedia('(hover: none) and (pointer: coarse)').matches
       m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190], () => this.e.rest())
       m.others.beside(people.all.flatMap(({ who }) => { const pos = who.move.pos; return who.worn < 0 ? [] : [{ kind: Number(who.file[1]), dye: who.worn, get x() { return pos.x }, get z() { return pos.z } }] }))
@@ -424,6 +434,7 @@ export class Abroad {
     this.shift()
   }
   land() {
+    this.dawn?.leave() // out of the cable car, wherever he goes next
     if (!this.sailing) return
     this.sailing = false
     this.hum?.stop()
@@ -490,7 +501,7 @@ export class Abroad {
   board() {
     const { taxi } = this.city, { man } = this
     man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.root.visible = false; man.watch = null; taxi.take()
-    taxi.onKnock = (k) => sound.bump(k)
+    taxi.onKnock = (k) => sound.bump(k); this.city.crash.ear.graph = () => sound.graph()
     man.carried = () => { const p = taxi.shot(this.tick_, man.orbit, man.tilt); return this.city.fares?.shot(p, taxi) ?? p }
   }
   /** Into the helicopter on the hotel's roof; getting out puts him back where he was. */
@@ -498,7 +509,7 @@ export class Abroad {
     const { heli } = this.city, { man } = this
     this.unboard(); this.ground_ = [man.pos.x, man.pos.z, man.view]
     man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.root.visible = false; man.watch = null; heli.take()
-    heli.onKnock = (k) => sound.bump(k)
+    heli.onKnock = (k) => sound.bump(k); this.city.crash.ear.graph = () => sound.graph()
     const g = sound.graph(); if (g) this.blades = heli.rotor(g.ctx, g.room)
     man.carried = () => heli.shot(this.tick_, man.orbit, man.tilt)
   }
@@ -627,7 +638,7 @@ export class Abroad {
       const { heli } = this.city; heli.step(dt, this.man.keys)
       if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
       if (heli.driven) { this.man.pos.set(heli.x, heli.y, heli.z); if (!this.blades) { const g = sound.graph(); if (g) this.blades = heli.rotor(g.ctx, g.room) } this.blades?.work(Math.min(1, Math.abs(heli.speed) / 40 + Math.max(0, heli.vy) / 20)) }
-      this.city.step(dt); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position))
+      this.city.step(dt); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position)); sound.howl(this.city.storm.wind)
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
       sound.skid(taxi.driven ? taxi.slip : 0, sky.uRain.value)
@@ -637,7 +648,7 @@ export class Abroad {
       const s = this.city.sight; this.shop = s?.id ?? ''; this.man.watch = s && !this.city.riding && sky.uDusk.value > 0.12 ? s : null }
     else if (r === 'floor') { this.floor.step(dt); sound.bazaar(true, 0) }
     else if (r === 'market') {
-      this.market.step(dt, cam)
+      this.market.step(dt, cam, man.pos)
       this.strokes?.(dt)
       this.far_ = Math.hypot(man.pos.x - 10.5, man.pos.z + 3)
       let near = 1.75, at = ''
@@ -648,8 +659,9 @@ export class Abroad {
   }
   /** Somewhere else now: nothing here goes on running. */
   hush() {
+    this.court?.reset(); this.races?.reset()
     this.e.level = 0 // the mirror goes back to the floor; the place he comes to may set it again
     setTimeout(() => { if (this.e.room_ !== 'city') this.city?.shows.stop() }, 1500) // no films for an empty street
-    this.unboard(); sound.downpour(0); sound.skid(0, 0); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
+    this.unboard(); this.city?.crash.calm(); this.city?.storm.clear(); sound.howl(0); sound.downpour(0); sound.skid(0, 0); if (this.man.brolly) this.man.brolly.root.visible = false; this.paused = true; this.gleam(1.75); this.shop = this.stall = ''; this.e.shake = 0; sound.overhead(0, 0); if (this.night) this.windows('') }
 }
 const AWAY = new THREE.Vector3(-45, 0, 0), BACK = new THREE.Vector3(45, 0, 0)
