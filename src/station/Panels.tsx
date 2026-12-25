@@ -171,7 +171,7 @@ export function Shop({ id, act, onAct, pic, onNear, onClose }: { id: string; act
       <p className="go">
         {p.demo && <Out href={p.demo}>Open it</Out>}
         {p.repo && <Out href={p.repo}>Code</Out>}
-        <a href={`/work/${p.id}`}>How it works</a>
+        <Out href={`/work/${p.id}`}>How it works</Out>
         {onClose && <button onClick={onClose}>Close</button>}
       </p>
     </section>
@@ -200,7 +200,7 @@ export function Stall({ s, stick }: { s: { zh: string; en: string; note: string 
       <h2><span lang="zh-Hant">第{inWords(stick.n)}籤</span> Stick {stick.n}</h2>
       <p className="fig"><b>{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
       <p>{p.name}. {p.tagline}</p>
-      <p className="go">{p.demo && <Out href={p.demo}>Open it</Out>}<a href={`/work/${p.id}`}>How it works</a></p>
+      <p className="go">{p.demo && <Out href={p.demo}>Open it</Out>}<Out href={`/work/${p.id}`}>How it works</Out></p>
     </section>
   )
 }

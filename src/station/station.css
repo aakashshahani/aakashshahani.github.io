@@ -74,6 +74,7 @@
 .st-tv.full { inset: 0 0 var(--cap, 34%); }
 .st > canvas { cursor: grab; touch-action: none; }
 .st > canvas:active { cursor: grabbing; }
+.st > canvas.hot { cursor: pointer; }
 @keyframes st-on { from { opacity: 0; filter: brightness(2.4) } }
 .st-screen { display: flex; flex-direction: column; height: 100%; }
 .st-show { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #05070a; color: #fff; }
@@ -252,6 +253,9 @@
 .st-acts { position: absolute; right: clamp(16px, 4vw, 44px); bottom: 34px; z-index: 20; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .st-acts button { padding: 14px 20px; border: 0; border-radius: 4px; background: #2a3550; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
 .st-acts button:hover { background: #384668; }
+.st-acts { animation: st-in .3s both; }
+@media (hover: hover) and (pointer: fine) and (min-width: 820px) { .st-shop .act::after, .st:not(:has(.st-shop .act)) .st-acts button.main::after { content: 'E'; content: 'E' / ''; display: inline-block; margin-left: 10px; padding: 0 7px; border: 1.5px solid currentColor; border-radius: 4px; font-size: .78em; line-height: 1.45; opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .st-acts { animation: none; } }
 .st-meter { position: absolute; left: 50%; bottom: 112px; width: min(420px, 78vw); height: 22px; transform: translateX(-50%); background: #0d1420e6; border: 2px solid #fff; border-radius: 4px; overflow: hidden; }
 .st-meter i { position: absolute; top: 0; bottom: 0; left: calc(var(--a, .65) * 100%); width: calc(var(--w, .1) * 100%); background: #2fc46b; }
 .st-meter b { position: absolute; top: 0; bottom: 0; left: calc(var(--p, 0) * 100%); width: 5px; margin-left: -2px; background: #ffc23a; }
