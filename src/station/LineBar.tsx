@@ -23,7 +23,7 @@ export default function Places({ now, been, sights, done, moving, quiet, onGo }:
     const clear = () => {
       if (getComputedStyle(el).position === 'fixed') { el.style.translate = ''; return } // a phone has it at the top
       const q = el.getBoundingClientRect(), up = -(parseFloat(el.style.translate.split(' ')[1]) || 0), foot = q.bottom + up
-      const tops = [...document.querySelectorAll('.st-shop:not(.st-peek), .st-acts')].map((o) => o.getBoundingClientRect()).filter((o) => o.width && o.left < q.right && o.right > q.left && o.top < foot && o.bottom > foot - q.height).map((o) => o.top)
+      const tops = [...document.querySelectorAll('.st-shop:not(.st-peek), .st-acts, .st-credit')].map((o) => o.getBoundingClientRect()).filter((o) => o.width && o.left < q.right && o.right > q.left && o.top < foot && o.bottom > foot - q.height).map((o) => o.top)
       const to = tops.length ? Math.min(foot - Math.min(...tops) + 10, foot - q.height - 10) : 0
       if (Math.abs(to - up) > 1) el.style.translate = `0 ${-Math.max(0, to)}px`
     }
