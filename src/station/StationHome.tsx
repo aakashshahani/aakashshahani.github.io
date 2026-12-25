@@ -27,6 +27,7 @@ import * as sound from './sound'
 import { Chatter, SHOT, SOLD, TREAT, type Line, YELL } from './chatter'
 import { COUNTER, SEATS, STOPS as STANDS } from './stands'
 import { bumps } from './bump'
+import { stir } from './city/stir'
 import type { Sign } from './poses'
 import './hands.css'
 import { TOUR, along, type Shot } from './tour'
@@ -661,7 +662,7 @@ export default function StationHome() {
     const { man } = world.current!, was = risen.current
     turn.current++; risen.current = m >= 0
     if (m < 0) { if (f.city.wave?.state === 'gone') f.city.wave.ebb(); else if (f.city.wave) f.city.surge(-1); f.aloft(null) }
-    else if (f.city.lively) { if (!was || !man.carried) f.aloft(() => f.city.watch(man.orbit, man.tilt), 4.4); f.city.surge(m) }
+    else if (f.city.lively) { if (!was || !man.carried) f.aloft(() => f.city.watch(man.orbit, man.tilt), 4.4); f.city.surge(m); stir.tell('surge', -300, 480) }
     else { if (!was || !man.carried) f.aloft((t) => f.city.overlook(t, man.orbit, man.tilt)); f.city.tide = m }
     setTide(m); setLoose(false); setTyphoon(false); setFlying(false); setDriving(false)
   }, [])
@@ -893,6 +894,7 @@ export default function StationHome() {
       c.best = Number(read('station-court')) || 0
       c.show()
       c.onEnd = (points) => {
+        if (points) stir.tell('basket', 0, -8)
         try { localStorage.setItem('station-court', String(c.best)) } catch { /* private window */ }
         const all = w.far.spots.court!.people.all, pal = all[points ? 0 : 1].who.move
         if (points) { sound.chime(); all.slice(0, 2).forEach((p) => p.who.move.gesture('excited')) }
@@ -1244,6 +1246,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const crowd = r === 'city' ? w.far.city.others : null, cross = crowd?.yell
       if (crowd && cross) { crowd.yell = null; if (!speaker && w.far.city.taxi.driven && performance.now() > calmer) { calmer = performance.now() + 9000; const l = YELL.filter((q) => q.woman === cross.woman); say(l[Math.floor(Math.random() * l.length)], cross) } }
       if (!man.on || (r === 'city' && w.far.city.riding) || w.far?.dawn?.cabin?.on) return
+      const met = stir.word
+      if (met) { stir.word = null; const l = speaker ? null : chatter.meet(met.who, met.woman, (r === 'platform' ? 'stop' : r) as Parameters<Chatter['greet']>[2], w.plat?.station?.id ?? '', r === 'city' && w.far.city.pour > 0); if (l) { say(l, met.from); return } }
       const hit = bumps.word
       if (hit) { bumps.word = null; const l = speaker ? null : chatter.bump(hit); if (l) { say(l, hit.from); return } }
       const abroad = w.far?.spots[r as Far]
@@ -1376,7 +1380,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           for (const p of w.crowd.people) e.wear(p.mats, e.carRoom)
           e.wear(w.in_.mats, e.hallRoom)
           w.extras.wear()
-          harbour.shells.onBang = () => sound.bang()
+          harbour.shells.onBang = () => { sound.bang(); stir.tell('fireworks', 175, -475) }
           w.between.storm.onBolt = () => sound.thunder()
           w.extras.onLift = () => void toHall()
           w.extras.onStamp = () => {
@@ -1591,15 +1595,16 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   /** Everybody within a few steps of him. */
   const folk = () => {
     const w = world.current; if (!w?.man.on) return []
-    const r = w.e.room_, m = w.man.pos, all = (w.far?.spots[r as Far]?.people.all ?? (r === 'harbour' ? w.out?.all : r === 'hall' ? w.in_?.all : r === 'platform' && m.z > 0 ? w.extras?.people.all : null) ?? []).map(({ who }) => ({ who: who as { file: string }, woman: who.woman, pos: who.move.pos as { x: number; y: number; z: number }, wave: () => who.move.gesture('wave') }))
-    if (r === 'city') for (const q of w.far.city.others?.close(m.x, m.z) ?? []) all.push({ who: q.who as unknown as { file: string }, woman: q.woman, pos: q.who, wave: () => {} })
+    const r = w.e.room_, m = w.man.pos, lot = w.far?.spots[r as Far]?.people ?? (r === 'harbour' ? w.out : r === 'hall' ? w.in_ : r === 'platform' && m.z > 0 ? w.extras?.people : null)
+    const all = (lot?.all ?? []).map(({ who }) => ({ who: who as { file: string }, woman: who.woman, pos: who.move.pos as { x: number; y: number; z: number }, hold: () => lot?.hold(who), wave: () => lot?.answer(who) }))
+    if (r === 'city') for (const q of w.far.city.others?.close(m.x, m.z) ?? []) all.push({ who: q.who as unknown as { file: string }, woman: q.woman, pos: q.who, hold: () => w.far.city.others?.hold(q.who, m), wave: () => w.far.city.others?.answer(q.who, m) })
     return all.filter((q) => Math.hypot(q.pos.x - m.x, q.pos.z - m.z) < 9 && Math.abs(q.pos.y - m.y) < 1.5)
   }
   /** Over to somebody, a wave, and a word back. */
   const greet = useRef((_: ReturnType<typeof folk>[number]) => {})
   const hello = async (p: ReturnType<typeof folk>[number]) => {
     const w = world.current!, s = stageNow.current, m = w.man, d = Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z)
-    sound.tap()
+    sound.tap(); p.hold()
     if (d > 2.2) await m.walk([[p.pos.x + ((m.pos.x - p.pos.x) / d) * 1.5, p.pos.z + ((m.pos.z - p.pos.z) / d) * 1.5]], 1.9, true)
     if (stageNow.current !== s || !m.on || Math.hypot(p.pos.x - m.pos.x, p.pos.z - m.pos.z) > 3.6) return
     m.toward = Math.atan2(p.pos.x - m.pos.x, p.pos.z - m.pos.z)
@@ -1903,7 +1908,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (ev.key === 'Escape' && (photo || info)) { setPhoto(''); setInfo(false); return }
       if (ev.key === 'Escape' && front.current) { setPeek(''); return }
       if (ev.key === 'Escape' && stageNow.current === 'court' && world.current?.far.court?.cancel()) return
-      if (driving && (ev.key === 'h' || ev.key === 'H') && !ev.repeat && !ev.ctrlKey && !ev.metaKey) { sound.honk(); return }
+      if (driving && (ev.key === 'h' || ev.key === 'H') && !ev.repeat && !ev.ctrlKey && !ev.metaKey) { sound.honk(); const t = world.current?.far.city?.taxi; if (t) stir.tell('horn', t.x, t.z); return }
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if ((ev.key === 'e' || ev.key === 'E' || ev.key === 'Enter') && !list && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !(ev.target as HTMLElement).closest?.('button,a,input,textarea,.stop,.st-tv,.st-dir')) {
         const q = [...document.querySelectorAll<HTMLButtonElement>('.st-shop .act, .st-shop:not(.st-peek) .go a:first-child, .st-acts button.main, .st-treat')].find((b) => b.offsetParent && !b.disabled)

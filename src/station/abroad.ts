@@ -6,6 +6,7 @@ import type { Harbour } from './harbour'
 import type { Room } from './materials'
 import type { rotor } from './city/heli'
 import { sky } from './city/light'
+import { stir } from './city/stir'
 import { footing, Passers, type Crowd, type Ground, type Stop, type Walker } from './people'
 import type { Peak } from './peak'
 import type { Night } from './night'
@@ -355,8 +356,8 @@ export class Abroad {
     m.root.add(m.folk = await gallery(this.e.renderer, this.crowd, rail, { ...box, cheer: { value: 0 } }, `${NOISE} ${DAYLIGHT.replace('vec3 air(', 'vec3 mist(')} vec3 air( vec3 c, vec3 p ) { return mist( c * light( p, vec3( 0.0, 0.4, 0.92 ) ) * 1.3, p ); }`, true))
     // and a street full of people going somewhere. They are left out of the wet ground's mirror
     if (!this.calm) {
-      m.shells.onBang = () => sound.bang(true)
-      m.weather.onFlash = m.storm.onFlash = () => sound.thunder()
+      m.shells.onBang = () => { sound.bang(true); stir.tell('fireworks', -300, 520) }
+      m.weather.onFlash = m.storm.onFlash = () => { sound.thunder(); stir.tell('thunder', -200, 600) }
       const { Strollers } = await import('./city/strollers'), small = matchMedia('(hover: none) and (pointer: coarse)').matches
       m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190], () => this.e.rest())
       m.others.beside(people.all.flatMap(({ who }) => { const pos = who.move.pos; return who.worn < 0 ? [] : [{ kind: Number(who.file[1]), dye: who.worn, get x() { return pos.x }, get z() { return pos.z } }] }))
@@ -400,7 +401,7 @@ export class Abroad {
     const p = this.peak = new Peak(this.e)
     await (p as { build?: () => Promise<void> }).build?.()
     p.calm = this.calm
-    p.shells.onBang = () => sound.bang(true)
+    p.shells.onBang = () => { sound.bang(true); stir.tell('fireworks', 0, -300) }
     const people = new Passers(this.crowd, [
       { who: 2, stops: [[-5.6, -2.45, 'stand', 0, Math.PI - 0.2]], rest: 'flisten', does: ['flaugh'] },
       { who: 3, stops: [[-6.5, -2.4, 'stand', 0, Math.PI + 0.5]], rest: 'talk', does: ['look'] },
@@ -501,7 +502,7 @@ export class Abroad {
   board() {
     const { taxi } = this.city, { man } = this
     man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.root.visible = false; man.watch = null; taxi.take()
-    taxi.onKnock = (k) => sound.bump(k); this.city.crash.ear.graph = () => sound.graph()
+    taxi.onKnock = (k) => { sound.bump(k); if (k > 0.3) stir.tell('crash', taxi.x, taxi.z) }; this.city.crash.ear.graph = () => sound.graph()
     man.carried = () => { const p = taxi.shot(this.tick_, man.orbit, man.tilt); return this.city.fares?.shot(p, taxi) ?? p }
   }
   /** Into the helicopter on the hotel's roof; getting out puts him back where he was. */
