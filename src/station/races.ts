@@ -267,11 +267,24 @@ export class Races {
     tv.position.set(0, y + 2.1 - W / 8, z); strip.position.set(0, y + 2.1 + H / 2 - W / 16, z); tv.frustumCulled = strip.frustumCulled = false
     g.add(B.mesh(new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: V, fragmentShader: SOLID, side: THREE.DoubleSide })), tv, strip)
   }
+  /** The board: every row is measured first, so that no name runs into the next or off the edge. */
   private write(rows: [string, number, string][]) {
-    const key = JSON.stringify(rows); if (key === this.shown) return; this.shown = key
+    // a tall window shows only the middle of the board: there the names stand one under the other
+    const seen = THREE.MathUtils.clamp(Math.round((1.85 * this.e.camera.aspect - 0.17) * 20) / 20, 0.4, 1), stack = seen < 1 && rows.length > 1
+    const key = JSON.stringify([rows, seen]); if (key === this.shown) return; this.shown = key
     this.strip.userData.redraw((c: CanvasRenderingContext2D, w: number, h: number) => {
-      c.fillStyle = '#0a0f1a'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'
-      rows.forEach(([a, i, b], k) => { const x = 14 + (k * w) / rows.length; if (a) { c.fillStyle = '#ffc15a'; c.font = `700 46px ${SANS}`; c.textAlign = 'left'; c.fillText(a, x, h / 2) } const o = a ? 40 : 0; if (i >= 0) { c.fillStyle = SILKS[i][0]; c.fillRect(x + o, h / 2 - 22, 44, 44); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(x + o, h / 2 - 22, 44, 44) } c.fillStyle = '#fff'; c.font = `600 40px ${SANS}`; c.textAlign = 'left'; c.fillText(b, x + o + (i >= 0 ? 56 : 0), h / 2 + 1) })
+      c.fillStyle = '#0a0f1a'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.textAlign = 'left'
+      const big = `700 46px ${SANS}`, plain = `600 40px ${SANS}`, wide = (font: string, s: string) => { c.font = font; return c.measureText(s).width }
+      const place = rows.some(([a]) => a) ? 40 : 0, long = rows.map(([, i, b]) => place + (i >= 0 ? 56 : 0) + wide(plain, b)), gap = 44
+      const all = stack ? Math.max(...long) : long.reduce((a, b) => a + b, gap * (rows.length - 1)), k = Math.min(stack ? 0.86 : 1, (w * seen - 28) / all)
+      let x = 0
+      rows.forEach(([a, i, b], n) => {
+        c.save(); c.translate((w - all * k) / 2 + x * k, stack ? h * (0.5 + (n - 1) * 0.32) : h / 2); c.scale(k, k)
+        if (a) { c.fillStyle = '#ffc15a'; c.font = big; c.fillText(a, 0, 0) }
+        if (i >= 0) { const s = stack ? 34 : 44; c.fillStyle = SILKS[i][0]; c.fillRect(place, -s / 2, s, s); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(place, -s / 2, s, s) }
+        c.fillStyle = '#fff'; c.font = plain; c.fillText(b, place + (i >= 0 ? 56 : 0), 1); c.restore()
+        if (!stack) x += long[n] + gap
+      })
     })
   }
   private runners(g: THREE.BufferGeometry) {
