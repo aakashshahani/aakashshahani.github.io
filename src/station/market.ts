@@ -6,6 +6,7 @@ import { STOPS, SEATS, beenAway, still } from './stands'
 import * as sound from './sound'
 import { model } from './model'
 import { Lion } from './lion'
+import { Hung, pick } from './loose'
 import { AWNING, BAMBOO, Bag, CARTON, CLOTH, COOLER, FLAT_V, GOLDEN, GOODS, Glow, LAMP, LIGHT, METAL, NOISE, PLASTER, SANS, SEEN, SHUTTER, SIGN_V, SOLID_F, SOLID_V, TILES, WET, WHITE_TILE, breath, dice, frame, hue, put, ring, tube, words, type C, type Cell, type Three } from './night'
 
 /** A market lane at night, off the neon street: things to eat, a wall of goldfish, a game going on, and a
@@ -92,6 +93,18 @@ export class Market {
   drumAt = { x: 10.5, y: 0.95, z: -2.75 }
   private rail = new Bag()
   private shirts: { from: number; to: number; x: number; amp: number; late: number }[] = []
+  /** the red lanterns, which swing when pressed, and so do the bags of goldfish */
+  private red = new Bag()
+  private lamps: Hung[] = []
+  private lanterns!: THREE.Mesh
+  private still0!: Float32Array
+  private bagged: Hung[] = []
+  private sway!: THREE.InstancedBufferAttribute
+  /** where the finger is over the tanks, how much the fish have come to it, and how much it frightened them */
+  private school = new THREE.Vector4()
+  private down = new THREE.Vector2()
+  private tap = { x: 0, y: 0, at: -1e9 }
+  private quick = new THREE.Vector2()
   private hanging!: THREE.Mesh
   private rest!: Float32Array
   private tile = new THREE.Group()
@@ -130,6 +143,9 @@ export class Market {
     // the goldfish turn to whatever points at them
     const point = (q: PointerEvent) => { this.mouse.set((q.clientX / innerWidth) * 2 - 1, 1 - (q.clientY / innerHeight) * 2); this.moved = performance.now() }
     addEventListener('pointermove', point, { passive: true }); addEventListener('pointerdown', point, { passive: true })
+    // a press that did not turn into a drag, for whatever hangs there
+    addEventListener('pointerdown', (q: PointerEvent) => this.down.set(q.clientX, q.clientY), { passive: true })
+    addEventListener('pointerup', (q: PointerEvent) => { if (Math.hypot(q.clientX - this.down.x, q.clientY - this.down.y) < 9 && !(q.target as Element).closest?.('button, a')) this.tap = { x: (q.clientX / innerWidth) * 2 - 1, y: 1 - (q.clientY / innerHeight) * 2, at: performance.now() } }, { passive: true })
   }
 
   async build() {
@@ -155,6 +171,7 @@ export class Market {
           else { float m = max( a.r, max( a.g, a.b ) ), on = 0.96 + 0.04 * sin( t * 11.0 + k.z ); a = ( a * ( 0.5 + 2.6 * m * m ) + textureLod( uArt, u, 4.0 ).rgb * 0.16 ) * on * k.y + vec3( 0.004 ); }
           gl_FragColor = vec4( air( a, w ), 1.0 ); }`, { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { uArt: { value: art } }).material as THREE.ShaderMaterial,
       () => { this.hanging = this.add(this.rail, SOLID_V, SOLID_F); this.rest = (this.hanging.geometry.getAttribute('position').array as Float32Array).slice() },
+      () => { this.lanterns = this.add(this.red, SOLID_V, SOLID_F); this.still0 = (this.lanterns.geometry.getAttribute('position').array as Float32Array).slice() },
       () => this.floor(), () => this.sky(), () => this.cards(), () => this.bags(), () => this.dance(), () => this.loose(),
     ])
   }
@@ -230,11 +247,13 @@ export class Market {
     }
   }
   private lantern(x: number, y: number, z: number, r: number) {
+    const room = this.solid, from = this.red.v; this.solid = this.red
     const red = hue('#ff1c0a', 0.62), n = 6
     for (let i = 0; i < n; i++) { const a = -1.2 + (2.4 * i) / n, b = a + 2.4 / n; this.solid.rod([x, y + Math.sin(a) * r * 0.86, z], [x, y + Math.sin(b) * r * 0.86, z], Math.cos(a) * r, [red[0] * (0.65 + 0.35 * Math.cos(a)), red[1], red[2]], 14, LAMP, 0, Math.cos(b) * r) }
     for (const e of [-1, 1]) this.turn(x, y + e * r * 0.86, z, [[r * 0.4, -0.02], [r * 0.4, 0.03]], hue('#e0b040', 0.9), 10, LAMP)
     this.solid.rod([x, y - r * 0.9, z], [x, y - r * 0.9 - 0.24, z], 0.03, hue('#e8281a', 0.6), 5, LAMP, 0, 0.012)
     this.solid.rod([x, y + r * 0.9, z], [x, y + r + 0.4, z], 0.006, hue('#111'), 3)
+    this.solid = room; this.lamps.push(new Hung(x, y, z, r, r + 0.4, from, this.red.v))
     this.bulbs.push({ at: [x, y, z], r: r * 3.4, c: hue('#ff2a10', 0.5) })
     this.shine(x, y - 0.4, z, '#ff4a28', 0.34, 4.5)
   }
@@ -590,6 +609,9 @@ export class Market {
     this.lion.reset()
     for (const q of this.shirts) q.amp = 0
     this.swing(0)
+    for (const q of [...this.lamps, ...this.bagged]) q.stop()
+    this.dangle(0)
+    this.school.set(0, 0, 0, 0)
   }
 
   private swing(dt: number) {
@@ -603,6 +625,19 @@ export class Market {
     at.needsUpdate = true
   }
 
+  /** A press on a lantern or a bag sets it swinging. Only what is swinging is worked out again. */
+  private poke() {
+    const c = this.e.camera, to = this.eye.set(this.tap.x, this.tap.y, 0.5).unproject(c).sub(c.position).normalize()
+    this.tap.at = -1e9
+    const hit = pick([...this.lamps, ...this.bagged], c.position, to)
+    if (hit && !this.quiet) { hit.push(to.x < 0 ? -1 : 1); this.dangle(0) }
+  }
+  private dangle(dt: number) {
+    const at = this.lanterns.geometry.getAttribute('position') as THREE.BufferAttribute, p = at.array as Float32Array
+    for (const q of this.lamps) if (q.moving) { q.step(dt); q.turn(this.still0, p); at.needsUpdate = true }
+    for (let i = 0; i < this.bagged.length; i++) { const q = this.bagged[i]; if (q.moving) { this.sway.setY(i, q.step(dt)); this.sway.needsUpdate = true } }
+  }
+
   private act(dt: number, cam: THREE.Vector3, him: { x: number; z: number }) {
     const ease = THREE.MathUtils.smoothstep
     // the shirts, when he walks close along the rail
@@ -610,6 +645,8 @@ export class Market {
     this.was.set(him.x, him.z)
     if (moving && him.z < -1.75 && him.x > -15.8 && him.x < -12.2 && this.shirts.every((q) => q.amp < 0.12)) this.brush(him.x)
     if (this.shirts.some((q) => q.amp > 0)) this.swing(dt)
+    if (performance.now() - this.tap.at < 300) this.poke()
+    this.dangle(dt)
     // mahjong: a tile goes down into the middle every few seconds, or is being held up
     if (this.drawn < 3) {
       this.drawn += dt
@@ -667,6 +704,26 @@ export class Market {
     }
     this.who.z = pointing ? 1 : 0
     this.who.w = him !== cam && him.z > 0.9 ? him.x : 999
+    this.tanks(dt, pointing)
+  }
+
+  /** A finger held to the glass and the fish come to it; moved quickly, and they are off. */
+  private tanks(dt: number, pointing: boolean) {
+    const s = this.school, c = this.e.camera, q = this.quick, fast = q.x < 9 && dt > 0 && q.distanceTo(this.mouse) > dt * 1.7
+    q.copy(this.mouse)
+    if (!pointing && s.z === 0 && s.w === 0) return
+    let on = false, x = s.x, y = s.y
+    if (pointing) {
+      this.eye.set(this.mouse.x, this.mouse.y, 0.5).unproject(c).sub(c.position)
+      const k = (3.5 - c.position.z) / this.eye.z; x = c.position.x + this.eye.x * k; y = c.position.y + this.eye.y * k
+      on = k > 0 && x > -4.7 && x < -0.1 && y > 0.3 && y < 2.7
+    }
+    if (on) { const by = s.z < 0.02 ? 1 : Math.min(1, dt * 3); s.x += (x - s.x) * by; s.y += (y - s.y) * by }
+    if (on && fast && !this.quiet) s.w = 1
+    else s.w = s.w < 0.01 ? 0 : s.w * Math.exp(-dt * 1.3)
+    const want = on && y < 1.1 ? 1 : 0
+    s.z += (want - s.z) * Math.min(1, dt * 1.6)
+    if (!want && s.z < 0.01) s.z = 0
   }
 
   /** Coils of incense: each hangs as a wide cone and burns for days. The red card carries the name of whoever paid for it. */
@@ -745,7 +802,7 @@ export class Market {
     for (let i = 0; i < n; i++) { const s = set(i); a.set(s.at, i * 3); b.set(s.more, i * 4); c.set(s.c, i * 3) }
     g.setAttribute('at', new THREE.InstancedBufferAttribute(a, 3)); g.setAttribute('more', new THREE.InstancedBufferAttribute(b, 4)); g.setAttribute('tint', new THREE.InstancedBufferAttribute(c, 3)); g.instanceCount = n
     const head = 'varying vec2 u; varying vec3 c, w; varying vec4 m;'
-    const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.box, fire: this.fire, who: { value: this.who } }, vertexShader: `attribute vec3 at, tint; attribute vec4 more; ${head} uniform float t; uniform vec4 who; void main() { vec3 rx = vec3( viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0] ), ry = vec3( viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1] ); u = position.xy * 2.0; c = tint; m = more; ${v} gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`, fragmentShader: `${head} ${f}`, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }))
+    const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.box, fire: this.fire, who: { value: this.who }, school: { value: this.school } }, vertexShader: `attribute vec3 at, tint; attribute vec4 more; ${head} uniform float t; uniform vec4 who, school; void main() { vec3 rx = vec3( viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0] ), ry = vec3( viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1] ); u = position.xy * 2.0; c = tint; m = more; ${v} gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`, fragmentShader: `${head} ${f}`, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }))
     o.frustumCulled = false; o.renderOrder = order
     this.root.add(o)
     return o
@@ -774,8 +831,8 @@ export class Market {
   /** Bags of water with a fish or two in each; and the fish in the tanks, which are the ones with a minus sign. */
   private bags() {
     const H = this.hung
-    this.many(H.length, (i) => ({ at: [H[i][0], H[i][1], H[i][2]], more: [H[i][3], 0, 0, 0], c: H[i][3] < 0 || this.r() < 0.8 ? hue(['#ff5a10', '#ff7a1a', '#ff3a14'][i % 3]) : [[0.05, 0.05, 0.06], [0.9, 0.86, 0.8]][i % 2] as Three }),
-      'float s = more.x < 0.0 ? 0.12 : 0.36; vec3 q = at; if ( more.x < 0.0 ) q.x += sin( t * ( 0.25 - 0.2 * more.x ) + more.x * 40.0 ) * 0.35; m.y = more.x < 0.0 ? sign( cos( t * ( 0.25 - 0.2 * more.x ) + more.x * 40.0 ) ) : 1.0; q.x += more.x < 0.0 ? 0.0 : sin( t * 0.7 + more.x * 30.0 ) * 0.004; if ( more.x >= 0.0 ) { float by = who.z > 0.5 ? 1.0 - smoothstep( 0.45, 0.8, distance( at.xy, who.xy ) ) : 0.0, to = who.x; if ( by <= 0.0 ) { by = 1.0 - smoothstep( 0.9, 1.3, abs( who.w - at.x ) ); to = who.w; } m.z = to > at.x ? 1.0 : -1.0; m.w = by; } w = q + vec3( position.x * s, position.y * s * ( more.x < 0.0 ? 0.7 : 1.12 ), 0.0 ); u.x = -u.x;',
+    const hung = this.many(H.length, (i) => ({ at: [H[i][0], H[i][1], H[i][2]], more: [H[i][3], 0, 0, 0], c: H[i][3] < 0 || this.r() < 0.8 ? hue(['#ff5a10', '#ff7a1a', '#ff3a14'][i % 3]) : [[0.05, 0.05, 0.06], [0.9, 0.86, 0.8]][i % 2] as Three }),
+      'float s = more.x < 0.0 ? 0.12 : 0.36; vec3 q = at; if ( more.x < 0.0 ) q.x += sin( t * ( 0.25 - 0.2 * more.x ) + more.x * 40.0 ) * 0.35; m.y = more.x < 0.0 ? sign( cos( t * ( 0.25 - 0.2 * more.x ) + more.x * 40.0 ) ) : 1.0; q.x += more.x < 0.0 ? 0.0 : sin( t * 0.7 + more.x * 30.0 ) * 0.004; q.x += sin( more.y ) * 0.4 * ( 0.37 - position.y ); if ( more.x < 0.0 && school.z + school.w > 0.0 ) { float mid = -2.4 + 1.45 * floor( ( at.x + 2.4 ) / 1.45 + 0.5 ), jit = fract( more.x * 17.3 ) - 0.5, come = school.z * ( 1.0 - school.w ) * ( 1.0 - smoothstep( 0.7, 1.3, abs( mid - school.x ) ) ), off = school.w * ( 1.0 - smoothstep( 0.6, 1.6, distance( q.xy, school.xy ) ) ), side = q.x > school.x ? 1.0 : -1.0; q.x = mix( q.x, school.x + jit * 0.3, come * 0.9 ); q.y = mix( q.y, clamp( school.y, 0.5, 0.74 ) + fract( more.x * 7.7 ) * 0.1 - 0.05, come * 0.8 ); q.x = clamp( q.x + side * off * 0.55, mid - 0.56, mid + 0.56 ); q.y -= off * 0.06; if ( come > 0.35 && abs( school.x - q.x ) > 0.04 ) m.y = school.x > q.x ? 1.0 : -1.0; if ( off > 0.2 ) m.y = side; } if ( more.x >= 0.0 ) { float by = who.z > 0.5 ? 1.0 - smoothstep( 0.45, 0.8, distance( at.xy, who.xy ) ) : 0.0, to = who.x; if ( by <= 0.0 ) { by = 1.0 - smoothstep( 0.9, 1.3, abs( who.w - at.x ) ); to = who.w; } m.z = to > at.x ? 1.0 : -1.0; if ( school.w > 0.35 ) m.z = -m.z; m.w = by; } w = q + vec3( position.x * s, position.y * s * ( more.x < 0.0 ? 0.7 : 1.12 ), 0.0 ); u.x = -u.x;',
       `${LIGHT} ${NOISE}
       // one goldfish, looking left or right, about one unit long
       vec4 swim( vec2 p, float beat ) { float tail = smoothstep( 0.1, 0.9, p.x ); p.y += sin( t * 6.0 + beat - p.x * 4.0 ) * 0.10 * tail; float body = length( vec2( p.x + 0.12, p.y * 1.9 ) ) - 0.36, fan = max( abs( p.y ) - ( p.x - 0.12 ) * 0.85, max( p.x - 0.72 - 0.10 * cos( p.y * 14.0 ), 0.12 - p.x ) ), fin = max( abs( p.x + 0.05 ) - 0.16, abs( p.y - 0.26 ) - 0.08 ); float a = smoothstep( 0.04, -0.02, body ), b = smoothstep( 0.04, -0.03, min( fan, fin ) ) * 0.62; vec3 q = c * ( 1.0 + 0.7 * smoothstep( 0.2, -0.1, p.y ) ) + vec3( 0.5, 0.3, 0.1 ) * smoothstep( 0.10, 0.0, abs( p.y + 0.06 ) ) * a * 0.4; q = mix( q, vec3( 0.0 ), smoothstep( 0.055, 0.03, length( p - vec2( -0.34, -0.05 ) ) ) ); return vec4( q, max( a, b ) ); }
@@ -792,6 +849,8 @@ export class Market {
         if ( y > 0.70 && y < 0.80 ) { a = vec3( 0.8, 0.08, 0.05 ) * l; alpha = 1.0; }
         gl_FragColor = vec4( a, alpha );
       }`, THREE.NormalBlending, 5)
+    this.sway = (hung.geometry as THREE.InstancedBufferGeometry).getAttribute('more') as THREE.InstancedBufferAttribute
+    this.bagged = H.filter((h) => h[3] >= 0).map((h) => new Hung(h[0], h[1], h[2], 0.16, 0.24))
   }
 
   private dance() {

@@ -23,7 +23,7 @@ export type Dish = 'tea' | 'lemon' | 'toast' | 'bun'
 
 /** The light in here: tubes along the ceiling, and what the pale walls give back. Same names as outside, so the same shapes can be lit by it. */
 const INDOORS = `
-  precision highp float; uniform float t;
+  precision highp float; uniform float t, lamps;
   const vec3 NIGHT = vec3( 0.0 );
   vec3 lit( vec3 p ) {
     vec3 g = vec3( 0.100, 0.093, 0.080 ) * ( 0.55 + 0.38 * smoothstep( 0.0, 2.4, p.y ) );
@@ -33,7 +33,7 @@ const INDOORS = `
     // less of it reaches the corners, where two walls meet or a wall meets the ceiling
     float side = max( ${Z.toFixed(2)} - abs( p.z ), 0.0 ), top = max( ${H.toFixed(2)} - p.y, 0.0 ), end = min( max( p.x - ${X0.toFixed(2)}, 0.0 ), max( ${X1.toFixed(2)} - p.x, 0.0 ) );
     g *= ( 1.0 - 0.46 * exp( -( side + top ) * 4.2 ) ) * ( 1.0 - 0.34 * exp( -( side + end ) * 4.0 ) ) * ( 1.0 - 0.34 * exp( -( top + end ) * 4.0 ) );
-    return g * mix( 1.0, 0.72, smoothstep( 0.9, 0.2, p.y ) * smoothstep( 0.8, 1.3, abs( p.z ) ) ); // under the tables
+    return g * lamps * mix( 1.0, 0.72, smoothstep( 0.9, 0.2, p.y ) * smoothstep( 0.8, 1.3, abs( p.z ) ) ); // under the tables
   }
   vec3 way( vec3 p ) { vec3 a = vec3( 0.0 ); float s = 0.35; ${TUBES.map((x) => `{ vec3 d = vec3( ${x.toFixed(2)}, ${(H - 0.16).toFixed(2)}, 0.0 ) - p; float l = 1.0 / ( 0.75 + dot( d, d ) ); a += normalize( d ) * l; s += l; }`).join(' ')} return a / s; }
   vec3 air( vec3 c, vec3 p ) { return c + vec3( 0.010, 0.0085, 0.006 ) * min( distance( p, cameraPosition ), 14.0 ) * 0.22; }
@@ -146,9 +146,14 @@ export class Cafe {
   private set = 0
   private spin = 1
   private waved = 0
+  /** how often it has been pressed lately, how far its arm has gone round, and how long the lamps have still to blink */
+  private eager = 0
+  private swung = 0
+  private blink = 0
+  private glows: THREE.PointLight[] = []
   private seen = 0
   private m = new THREE.Matrix4()
-  private box = { t: { value: 0 } }
+  private box = { t: { value: 0 }, lamps: { value: 1 } }
   private e: Engine
   private solid = new Bag()
   private faces = new Bag()
@@ -160,6 +165,7 @@ export class Cafe {
     this.e = e
     const a = new THREE.PointLight('#ffe2b4', 7, 8, 1.4), b = new THREE.PointLight('#ffe2b4', 7, 8, 1.4)
     a.position.set(-2.4, 2.7, 0); b.position.set(3.4, 2.7, 0)
+    this.glows = [a, b]
     this.root.add(new THREE.HemisphereLight('#f4ecd4', '#5a4630', 1.15), a, b)
   }
 
@@ -315,13 +321,18 @@ export class Cafe {
     o.visible = true
     sound.plate()
   }
-  /** The gold cat, pressed: it beckons as fast as it can. */
-  pat() { this.waved = 2.4; sound.coins() }
+  /** The gold cat, pressed: it beckons faster every time, and the fifth time the lamps blink. */
+  pat() {
+    this.eager = this.waved ? this.eager + 1 : 1; this.waved = 2.4; sound.coins()
+    if (this.eager === 5) { this.eager = 0; this.blink = 1.2 }
+  }
   /** The switch by the door: the fans go faster, stop, and start again. */
   fan() { this.set = (this.set + 1) % FAN.length; sound.switchClick() }
   /** Everything as he found it. */
   reset() {
-    this.waved = this.set = this.told = 0
+    this.waved = this.set = this.told = this.eager = this.blink = 0
+    this.box.lamps.value = 1
+    for (const l of this.glows) l.intensity = 7
     this.spin = 1
     for (const o of Object.values(this.dishes)) o.visible = false
   }
@@ -368,11 +379,13 @@ export class Cafe {
     const now = performance.now()
     if (beenAway(this.seen, now)) this.reset()
     this.seen = now
-    const t = (this.box.t.value += dt)
+    this.box.t.value += dt
     this.spin += (FAN[this.set] - this.spin) * Math.min(1, dt * 1.4)
     if (!calm) for (let i = 0; i < this.fans.length; i++) this.fans[i].rotation.y += dt * (4.6 + i * 0.5) * this.spin
     this.waved = Math.max(0, this.waved - dt)
-    this.paw.rotation.z = 0.25 + (calm ? (this.waved ? 0.5 : 0) : 0.42 * Math.sin(t * (this.waved ? 13 : 3.4)))
+    this.swung += dt * (this.waved ? 9 + 4 * (this.eager || 5) : 3.4)
+    this.paw.rotation.z = 0.25 + (calm ? (this.waved ? 0.5 : 0) : 0.42 * Math.sin(this.swung))
+    if (this.blink > 0) { this.blink = Math.max(0, this.blink - dt); const on = !calm && this.blink > 0 && Math.sin(this.blink * 26) > 0.3 ? 0.35 : 1; this.box.lamps.value = on; for (const l of this.glows) l.intensity = 7 * on }
     if ((this.told += dt) > 5) { this.told = 0; this.tell() }
   }
 }
