@@ -491,7 +491,7 @@ export class Market {
     for (const z of [-3.4, -0.8, 0.5, 1.8]) B.box(x + 0.14, 1.35, z, 0.08, 2.7, 0.08, hue('#3a3c3e', 0.5), METAL)
     B.box(x + 0.5, 3.15, -0.8, 1.0, 0.7, 5.6, hue('#1a1210'), METAL); Q(2.9, 3.4, -3.5, 1.9, 1.02, hue('#2fae7a', 0.8), LAMP)
     for (const z of [-6.4, 5.2]) Q(0, 2.8, z - 2.3, z + 2.3, 0.05, hue('#4a5a5e', 0.8), SHUTTER)
-    B.box(x + 1.5, 6.6, 3.4, 2.8, 1.5, 0.16, hue('#1a1210'), METAL); this.face('mahjong', x + 1.6, 6.6, 3.0, 2.6, 1.3, 'x', 1, 2, 1.1)
+    B.box(x + 1.5, 6.6, 3.0, 0.16, 1.5, 2.8, hue('#1a1210'), METAL); B.box(x + 0.75, 6.6, 3.0, 1.5, 0.12, 0.12, hue('#1a1210'), METAL); this.face('mahjong', x + 1.6, 6.6, 3.0, 2.6, 1.3, 'x', 1, 2, 1.1)
     B.box(x + 1.5, 0.07, 0, 3.0, 0.14, 18, hue('#8a8680', 0.5), PLASTER, 1) // the pavement over there
     this.shine(x + 2.2, 1.8, -0.8, '#ffe2b0', 2.2, 9); this.shine(x + 2, 5.6, 3.2, '#ff7a90', 1.0, 7); this.shine(x + 3.5, 4.5, 0, '#ffd09a', 1.6, 12)
     this.bulbs.push({ at: [x + 0.8, 1.8, -0.8], r: 4.5, c: hue('#ffd9a0', 0.4) }, { at: [x + 1.8, 6.6, 3.0], r: 3.0, c: hue('#ff7aa0', 0.4) })
