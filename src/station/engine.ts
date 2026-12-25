@@ -544,6 +544,7 @@ export class Engine {
     this.film.setSize(s.x, s.y)
     this.lens.uniforms.px.value.set(1 / s.x, 1 / s.y)
     this.mirror.setSize(Math.max(4, Math.round(s.x / 3)), Math.max(4, Math.round(s.y / 3)))
+    this.odd = 0 // a new size empties the mirror: the next picture has to paint it
   }
 
   /** 1 is the train's lights on, 0 off: under the harbour the water lights the car. */
