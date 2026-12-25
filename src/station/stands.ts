@@ -7,17 +7,17 @@ export const STOPS: { id: string; x: number; z: number; zh: string; en: string; 
   { id: 'dimsum', x: -7.7, z: 1.9, zh: '點心', en: 'Dim sum', note: 'Prawn dumplings, pork dumplings and buns, steamed in bamboo baskets and shared.', act: 'Order one' },
   { id: 'fish', x: -2.4, z: 1.9, zh: '金魚', en: 'Goldfish', note: 'Sold in bags of water, hung up on the wall. People keep them for luck.' },
   { id: 'fruit', x: 2.8, z: 1.9, zh: '生果', en: 'Fruit', note: 'Mangoes, dragon fruit and durian. The red lampshades make everything look riper, and markets all over the city use them.', act: 'Get a cup of mango' },
-  { id: 'wok', x: 3.6, z: -1.9, zh: '大牌檔', en: 'Dai pai dong', note: 'A kitchen in the open air: folding tables, plastic stools and a very hot wok.' },
+  { id: 'wok', x: 3.6, z: -1.9, zh: '大牌檔', en: 'Dai pai dong', note: 'A kitchen in the open air: folding tables, plastic stools and a very hot wok.', act: 'Get a box of noodles' },
   { id: 'mahjong', x: 7.6, z: 1.9, zh: '麻雀', en: 'Mahjong', note: 'Four players and 144 tiles. Hong Kong lists the carving of the tiles among its traditions.' },
   { id: 'lion', x: 7.9, z: -1.5, zh: '舞獅', en: 'Lion dance', note: 'Two dancers under one lion. The drum tells them what to do, and the lion brings luck.' },
   { id: 'temple', x: 12.4, z: 0, zh: '求籤', en: 'Fortune sticks', note: 'Shake the cup until one stick falls out. The number on it is your answer.', act: 'Shake the cup' },
 ]
 
-/** What else the tea caf\u00e9 will bring him. `eat` is what he can carry away in his hand; the others are only put on the table. */
-export const CAFE_ORDERS: { id: 'tea' | 'lemon' | 'toast'; zh: string; en: string; act: string; eat?: 'tea' }[] = [
+/** What else the tea caf\u00e9 will bring him. `eat`: what of it he carries away in his hand. */
+export const CAFE_ORDERS: { id: 'tea' | 'lemon' | 'toast'; zh: string; en: string; act: string; eat: 'tea' | 'lemon' | 'toast' }[] = [
   { id: 'tea', zh: '\u7d72\u896a\u5976\u8336', en: 'Milk tea', act: 'Order milk tea', eat: 'tea' },
-  { id: 'lemon', zh: '\u51cd\u6ab8\u8336', en: 'Iced lemon tea', act: 'Order lemon tea' },
-  { id: 'toast', zh: '\u897f\u591a\u58eb', en: 'French toast', act: 'Order French toast' },
+  { id: 'lemon', zh: '\u51cd\u6ab8\u8336', en: 'Iced lemon tea', act: 'Order lemon tea', eat: 'lemon' },
+  { id: 'toast', zh: '\u897f\u591a\u58eb', en: 'French toast', act: 'Order French toast', eat: 'toast' },
 ]
 
 /** Somewhere for him to sit. He is put at x, z, turned to `heading` (0 looks along +z), on a seat `height` up; `in` is where

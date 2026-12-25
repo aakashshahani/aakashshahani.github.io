@@ -13,6 +13,7 @@ import { apart, claps, Legs, rising, SEAT, SIGN, sitting, strength, type Chair, 
 import { GRIP, Hand, HELD } from './hands'
 import { Follow } from './follow'
 import { Feet } from './feet'
+import { aim, morsel, ware } from './loose'
 import { bask, lit } from './city/light'
 import { answers, Regard, stir, type News } from './city/stir'
 import { arms, RISE, whole, type Sudden } from './city/acts'
@@ -478,10 +479,13 @@ export class Person {
     const at = Person.at.copy(top).lerp(lips, p.up / Math.max(0.001, p.dip + p.up)), { side, ahead } = this.way(), fingers = Person.to[1].copy(side).multiplyScalar(-0.75).addScaledVector(ahead, 0.35), palm = Person.to[2].copy(ahead).multiplyScalar(-0.6)
     fingers.y += 0.35 * p.up - 0.35 * p.dip; palm.y -= 0.8; fingers.normalize()
     if (p.holds) {
-      if (!this.crumb) { this.crumb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), new THREE.MeshStandardMaterial({ color: one, roughness: 0.4, emissive: one, emissiveIntensity: 0.12 })); this.root.add(this.crumb) }
+      if (this.crumb && this.crumb.userData.of !== kind) { this.crumb.removeFromParent(); this.crumb = null }
+      if (!this.crumb) { this.crumb = kind === 'noodles' ? morsel() : new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), new THREE.MeshStandardMaterial({ color: one, roughness: 0.4, emissive: one, emissiveIntensity: 0.12 })); this.crumb.userData.of = kind; this.root.add(this.crumb) }
       this.crumb.visible = true; this.crumb.position.copy(this.root.worldToLocal(Person.to[3].copy(at)))
     }
     this.reach(0, at.addScaledVector(fingers, -0.15 * size), much); hand?.close(fingers, palm, GRIP.phone, much)
+    // the chopsticks stay in the fingers all the way, wherever the arm has got to
+    if (this.crumb && kind === 'noodles' && hand && p.holds) { aim(this.crumb, fingers, this.root); this.crumb.position.copy(this.root.worldToLocal(this.body.getObjectByName('Bip01_L_Hand')!.localToWorld(hand.spot(16, 3, Person.to[3])))) }
     return took
   }
   /** Behind a counter: holding something out over it, or, `down`, having put it at the front for him to take. */
@@ -534,6 +538,8 @@ export class Person {
       const cup = Object.assign(mat('#f4f0ea', 0.15), { transparent: true, opacity: 0.32, depthWrite: false }), milk = new THREE.Mesh(new THREE.BufferGeometry(), mat('#b06a34', 0.25))
       this.left = (f) => { milk.geometry.dispose(); const h = Math.max(0.1, 12.4 * f); milk.visible = f > 0; milk.geometry = new THREE.CylinderGeometry(2.85 + 1.15 * f, 2.85, h, 18).translate(0, h / 2 - 6.3, 0) }; this.left(1)
       g.add(milk, new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.0, 13, 18), cup), new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.3, 1.6, 18).translate(0, 7, 0), mat('#efece4', 0.4)), new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 12, 8).rotateZ(0.12).translate(0.6, 11, 0), mat('#d8302a', 0.4)))
+    } else if (what === 'lemon' || what === 'toast' || what === 'noodles') {
+      this.left = ware(what, g, mat, bitten, some)
     } else if (what === 'bun') { // in a paper bag folded down, the butter showing
       g.add(new THREE.Mesh(new THREE.CylinderGeometry(6.4, 5.2, 7, 18, 1, true).translate(0, -2, 0), Object.assign(mat('#efe6d2', 0.9), { side: THREE.DoubleSide })), new THREE.Mesh(new THREE.SphereGeometry(6, 18, 10, 0, 7, 1.5, 1.7).scale(1, 0.7, 1).translate(0, 1.5, 0), mat('#d8923e', 0.6)), new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.3, 8).translate(0, 2.4, 0), mat('#ffe27a', 0.4)), new THREE.Mesh(new THREE.SphereGeometry(6.2, 20, 10, 0, 6.3, 0, 1.6).scale(1, 0.72, 1).translate(0, 3, 0), mat('#e8a63c', 0.55)))
       for (const q of [-3, -1, 1, 3]) for (const w of [0, 1]) g.add(new THREE.Mesh(new THREE.TorusGeometry(Math.sqrt(38.4 - q * q), 0.2, 5, 18, Math.PI).rotateY(w ? Math.PI / 2 : 0).scale(1, 0.72, 1).translate(w ? q : 0, 3.05, w ? 0 : q), mat('#a85c18', 0.8)))
@@ -908,7 +914,7 @@ export class Walker extends Person {
     } else if (this.food) {
       const f = this.food, calm = this.speed < 1.75 && this.shoved > 1.2 && !this.filmed
       if (f.gone > 0) { this.clearing(f, dt); return }
-      if (this.eat(f, dt, calm, !this.brolly?.root.visible)) munch(f.kind === 'tea' && !f.left ? 'last' : FOOD[f.kind].noise)
+      if (this.eat(f, dt, calm, !this.brolly?.root.visible)) munch(FOOD[f.kind].noise === 'sip' && !f.left ? 'last' : FOOD[f.kind].noise)
     }
   }
   /** Nothing is left but the paper: into a bin if one is near, or else, folded small, into his pocket. */
