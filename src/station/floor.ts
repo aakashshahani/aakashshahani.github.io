@@ -175,7 +175,7 @@ export class Floor {
   async build(crowd: Crowd) {
     this.market.onTrade = (q) => { if (this.queue.length < this.most) this.queue.push([`${q.price.toFixed(2)}${q.sell ? '\u25bc' : '\u25b2'}${q.qty}`, q.maker === 0 || q.taker === 0 ? 4 : q.sell ? 2 : 1]) }
     await this.market.start(1 + Math.floor(Math.random() * 1e6))
-    this.queue.splice(0, 18).forEach(([s, ink], i) => this.print(s, i * 14, 0, ink, 14)) // the tape is full already
+    this.queue.splice(0, 18).forEach(([s, ink], i) => this.print(s, i * 14 + 4, 0, ink, 14)) // the tape is full already, and what comes later is written over whole trades
     this.most = 4
     await breath()
     const type = this.type()
@@ -322,7 +322,9 @@ export class Floor {
     this.wrote -= dt * 5.5
     if (this.wrote < 0) {
       const q = this.queue.shift() ?? ['', 0], s = q[0].padEnd(q[0] ? 14 : 2)
-      this.print(s, Math.floor(b.uRoll.value + WIDE / 2 + 2) % WIDE, 0, q[1], s.length)
+      const x = Math.floor(b.uRoll.value + WIDE / 2 + 2) % WIDE
+      this.print(s, x, 0, q[1], s.length)
+      for (let i = x + s.length; this.text[(i % WIDE) * 4]; i++) this.text[(i % WIDE) * 4] = 0 // no end of an old trade is left standing after it
       this.wrote += s.length
     }
     if ((this.since += dt) > 0.4) { this.since = 0; this.write() }
