@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { pace } from './breath'
 import { fetched } from './people'
 import { now, place, Sight, SOLID } from './placing'
+import { Lens } from './lens'
+import { lit } from './city/light'
 import { cabMaterials, glass, lightmap, materials, patch, pictures, strips, type MaterialSet, type Room } from './materials'
 
 export const EXPOSURE = 2.15
@@ -169,7 +171,7 @@ export class Engine {
     this.scene.background = new THREE.Color('#050506')
     this.camera.layers.enable(SOLID)
     this.pm.compileCubemapShader()
-    void this.renderer.compileAsync(this.lensScene, this.lensCam) // ready by the time the first picture is
+    this.lens.ready(this.renderer) // ready by the time the first picture is
   }
 
   async load() {
@@ -544,7 +546,7 @@ export class Engine {
     const s = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     this.mirrorSize.value.copy(s)
     this.film.setSize(s.x, s.y)
-    this.lens.uniforms.px.value.set(1 / s.x, 1 / s.y)
+    this.lens.look.uniforms.px.value.set(1 / s.x, 1 / s.y)
     this.mirror.setSize(Math.max(4, Math.round(s.x / 3)), Math.max(4, Math.round(s.y / 3)))
     this.odd = 0 // a new size empties the mirror: the next picture has to paint it
   }
@@ -633,59 +635,13 @@ export class Engine {
     this.apply()
   }
 
-  /** The last step works like a camera: bright lights bleed a little, corners fall off, faint grain. */
   /** the picture's own size, in dots */
   get filmSize() { return this.film }
   private film = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
-  private lens = new THREE.ShaderMaterial({
-    uniforms: { splat: { value: 0 }, t: { value: null as THREE.Texture | null }, time: { value: 0 }, px: { value: new THREE.Vector2(1, 1) } },
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
-    fragmentShader: `
-      uniform sampler2D t; uniform vec2 px; uniform float time, splat; varying vec2 u;
-      vec2 h2( vec2 p ) { return fract( sin( vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
-      // the picture rebuilt from soft stretched blobs, each one colour, the way splatforge draws a scene
-      vec3 blobs( float size ) {
-        vec2 p = u / px / size, id = floor( p ); vec3 c = vec3( 0.0 ); float sum = 0.0, best = 0.0;
-        for ( int x = -1; x <= 1; x ++ ) for ( int y = -1; y <= 1; y ++ ) {
-          vec2 q = id + vec2( x, y ), r = h2( q + size ), o = q + 0.5 + ( r - 0.5 ) * 0.8, d = p - o; float a = r.x * 6.2832 + r.y * 3.0;
-          d = vec2( d.x * cos( a ) + d.y * sin( a ), d.y * cos( a ) - d.x * sin( a ) ) * vec2( 1.15 + r.y * 0.6, 2.3 + r.x );
-          float w = exp( -dot( d, d ) * 1.5 ); best = max( best, w ); w = w * w * ( 0.3 + r.y );
-          c += w * textureLod( t, clamp( o * size * px, 0.002, 0.998 ), max( 0.0, log2( size ) - 1.2 ) ).rgb; sum += w;
-        }
-        return c / max( sum, 1e-5 ) * ( 0.30 + 0.85 * smoothstep( 0.05, 0.75, best ) );
-      }
-      vec3 soft( float lod ) {
-        vec2 s = px * exp2( lod );
-        vec3 c = vec3( 0.0 );
-        for ( int x = -1; x <= 1; x ++ ) for ( int y = -1; y <= 1; y ++ ) {
-          float w = ( x == 0 ? 2.0 : 1.0 ) * ( y == 0 ? 2.0 : 1.0 );
-          vec3 q = textureLod( t, u + vec2( x, y ) * s * 0.75, lod ).rgb;
-          c += w * q * smoothstep( 0.55, 1.6, max( q.r, max( q.g, q.b ) ) );
-        }
-        return min( c / 16.0, vec3( 3.0 ) );
-      }
-      void main() {
-        vec3 c = texture2D( t, u ).rgb;
-        if ( splat > 0.01 ) { // whole sizes, one melting into the next, so nothing swims
-          float k = floor( splat ), f = smoothstep( 0.0, 1.0, splat - k ), one = 1.0 / ( 900.0 * px.y ); vec3 a = k < 0.5 ? c : blobs( exp2( k + 1.6 ) * one );
-          c = mix( a, blobs( exp2( k + 2.6 ) * one ), f );
-        }
-        c += soft( 2.0 ) * 0.035 + soft( 3.5 ) * 0.04 + soft( 5.0 ) * 0.05;
-        vec2 d = u - 0.5;
-        c *= 1.0 - dot( d, d ) * 0.42;
-        gl_FragColor = vec4( c, 1.0 );
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        float g = fract( sin( dot( gl_FragCoord.xy + time * 61.0, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-        gl_FragColor.rgb += ( g - 0.5 ) * 0.012;
-      }`,
-  })
+  /** public for a check of what the eye does */
+  readonly lens = new Lens()
   /** 0 is the plain picture; 1 to 5 breaks it into larger and larger splats. */
-  splat(v: number) { this.lens.uniforms.splat.value = v }
-  private lensScene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens))
-  private lensCam = new THREE.Camera()
+  splat(v: number) { this.lens.look.uniforms.splat.value = v }
 
   /** The people in each place. Each has some eighty bones to be put in their places, which nobody needs who is out of the picture. */
   bodies: Partial<Record<Place, THREE.Object3D[]>> = {}
@@ -714,6 +670,7 @@ export class Engine {
       if (eased || most !== this.most) { this.most = most; this.film.dispose(); this.resize(w, h, dpr); this.odd = 0 }
       this.finer.begin()
     }
+    lit.on = this.room_ === 'city'
     // the floor's mirror: the scene seen from under the floor, flipped back in the shader
     const c = this.camera, m = this.mirrorCam
     c.updateMatrixWorld()
@@ -763,9 +720,7 @@ export class Engine {
     this.renderer.render(this.scene, c)
     this.scene.matrixWorldAutoUpdate = true
     this.renderer.setRenderTarget(null)
-    this.lens.uniforms.t.value = this.film.texture
-    this.lens.uniforms.time.value = this.time % 10
-    this.renderer.render(this.lensScene, this.lensCam)
+    this.lens.draw(this.renderer, this.film.texture, this.time, this.room_, c, !!this.exact || pace.haste)
     for (const o of unseen) o.visible = true
     moment = 0
     this.finer?.end()

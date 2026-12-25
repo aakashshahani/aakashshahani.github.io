@@ -12,6 +12,24 @@ export const sky = {
   uTall: { value: null as THREE.Texture | null }, uLamp: { value: null as THREE.Texture | null },
 }
 
+/** The same lamps and windows, worked out once for a whole person: what comes to them from the east, west, above, below, south and north.
+ * `lit.on` is told by the engine, true while the city is on show. */
+export const lit = { on: false }
+const NEAR = [[1.5, 0.45], [3.5, 0.33], [7, 0.22]], WAYS = [[1, 0], [-1, 0], [0, 0], [0, 0], [0, 1], [0, -1]]
+export function bask(p: THREE.Vector3, out: THREE.Vector3[]) {
+  const pic = sky.uLamp.value?.image as { data?: ArrayLike<number> } | undefined, d = pic?.data, k = Math.min(1, Math.max(0, (sky.uDusk.value - 0.12) / 0.48)), dusk = k * k * (3 - 2 * k) * 3.2
+  for (const o of out) o.set(0, 0, 0)
+  if (!d || !lit.on || !dusk) return false
+  const add = (x: number, z: number, much: number, to: THREE.Vector3) => {
+    const i = Math.floor(x - FIELD.x), j = Math.floor(z - FIELD.z); if (i < 0 || j < 0 || i >= FIELD.w || j >= FIELD.d) return
+    const n = (j * FIELD.w + i) * 4, h = p.y + 1.2 - (d[n + 3] / 255) * 64, w = (h < -6 ? 0 : Math.exp(-Math.max(0, h - 3) * 0.17)) * much * dusk / 65025
+    to.x += d[n] * d[n] * w * 0.92; to.y += d[n + 1] * d[n + 1] * w * 1.02; to.z += d[n + 2] * d[n + 2] * w * 1.3
+  }
+  WAYS.forEach(([x, z], i) => { if (x || z) for (const [far, much] of NEAR) add(p.x + x * far, p.z + z * far, much, out[i]) })
+  add(p.x, p.z, 0.7, out[2]); add(p.x, p.z, 0.3, out[3]) // lamps hang above, and the pavement gives some of it back
+  return true
+}
+
 export const NOISE = `
   float h2( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
   float ns( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h2( i ), h2( i + vec2( 1, 0 ) ), f.x ), mix( h2( i + vec2( 0, 1 ) ), h2( i + vec2( 1, 1 ) ), f.x ), f.y ); }

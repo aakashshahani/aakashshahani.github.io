@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import type { Engine, Pose } from './engine'
+import { ease, type Engine, type Pose } from './engine'
 import { among, aside, blocks, pass, WEAR, WIDE, type Body, type View } from './aside'
 import { loadMoves, Mover, Stance, turnTo } from './moves'
 import { Umbrella } from './umbrella'
@@ -12,6 +12,8 @@ import { munch } from './munch'
 import { apart, claps, Legs, rising, SEAT, SIGN, sitting, strength, type Chair, type Sign } from './poses'
 import { GRIP, Hand, HELD } from './hands'
 import { Follow } from './follow'
+import { Feet } from './feet'
+import { bask, lit } from './city/light'
 
 /** The man in black, who walks through all of this, and the passengers in the train. */
 
@@ -185,6 +187,17 @@ export class Person {
    * the body's colour, see station/people.py) keep out its reflections too.
    * 1 is there, 0 is not: whoever is in the camera's way after all is out of it within a tenth of a second. */
   clear = { value: 1 }
+  /** the light round them, side by side, and how much of it reaches them */
+  private glow = { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }
+  private basks = { value: 0 }
+  private static glow = Array.from({ length: 6 }, () => new THREE.Vector3())
+  private bathe() {
+    const g = Person.glow, b = this.basks, now = lit.on && this.root.visible && bask(this.move.pos, g)
+    if (!now) { b.value = 0; return }
+    // on a lamp's own spot of light and off it again within a few steps, and only what one side has more than the darkest: the rest is there already
+    let least = Infinity; for (const v of g) least = Math.min(least, v.x + v.y + v.z)
+    this.glow.value.forEach((v, i) => { const w = g[i], all = w.x + w.y + w.z, more = all - 0.85 * least; v.lerp(w.multiplyScalar(all > 0 ? more / all / (1 + 0.2 * more) : 0), b.value ? 0.12 : 1) }); b.value = 0.5
+  }
   /** in the camera's way, and so left out for now */
   gone = false
   private melt() {
@@ -194,7 +207,7 @@ export class Person {
       m.onBeforeCompile = (s) => {
         s.uniforms.vest = this.vest; s.uniforms.frame = m.userData.box
         s.vertexShader = 'uniform vec4 frame; varying vec3 made;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n made = vec3( position.x - frame.z, position.y - frame.x, position.z ) / frame.y;')
-        s.uniforms.clear = this.clear
+        s.uniforms.clear = this.clear; s.uniforms.glow = this.glow; s.uniforms.basks = this.basks
         s.uniforms.dye = this.dye
         s.uniforms.head = { value: m.name.endsWith('body') ? 0 : 1 }
         s.uniforms.strip = { value: m.name.endsWith('opacity') ? 1 : 0 } // locks of hair, thin as paper: modelled inside out here and there: lit by the side you see
@@ -203,7 +216,7 @@ export class Person {
         s.uniforms.print = { value: one }; s.uniforms.hem = { value: two }; s.uniforms.over = { value: over }
         s.uniforms.gel = { value: this.file === 'man' ? 1 : 0 } // his hair is combed back wet
         s.uniforms.cloth = { value: m.metalnessMap ? 0 : 1 } // his leather has its own finish painted on
-        s.fragmentShader = 'uniform float clear, head, cloth, strip, gel, vest; uniform vec2 iris; uniform vec4 print, hem, over; uniform vec4 dye; varying vec3 made;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
+        s.fragmentShader = 'uniform vec3 glow[ 6 ]; uniform float basks; uniform float clear, head, cloth, strip, gel, vest; uniform vec2 iris; uniform vec4 print, hem, over; uniform vec4 dye; varying vec3 made;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
           .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
           float seen = clamp( vColor.r, 0.05, 1.0 ); // between points it can run past either end
           vec2 in_ = smoothstep( print.xy, print.xy + 0.004, vMapUv ) * smoothstep( print.zw, print.zw - 0.004, vMapUv ), low = smoothstep( hem.xy, hem.xy + 0.004, vMapUv ) * smoothstep( hem.zw, hem.zw - 0.004, vMapUv );
@@ -255,6 +268,13 @@ export class Person {
             reflectedLight.indirectSpecular = 0.74 * mix( vec3( dot( reflectedLight.indirectSpecular, Y ) ), reflectedLight.indirectSpecular, 0.38 );
             reflectedLight.directSpecular = mix( vec3( dot( reflectedLight.directSpecular, Y ) ), reflectedLight.directSpecular, 0.5 );
             reflectedLight.indirectDiffuse = 0.8 * mix( vec3( dot( reflectedLight.indirectDiffuse, Y ) ), reflectedLight.indirectDiffuse, 0.3 );
+          }
+          if ( basks > 0.0 ) { // the lamps and windows round them, each side by its own
+            vec3 gn = inverseTransformDirection( normal, viewMatrix ), gr = inverseTransformDirection( reflect( - normalize( vViewPosition ), normal ), viewMatrix ), q2 = gn * gn, r2 = gr * gr * gr * gr; r2 /= r2.x + r2.y + r2.z;
+            vec3 round_ = q2.x * glow[ gn.x > 0.0 ? 0 : 1 ] + q2.y * glow[ gn.y > 0.0 ? 2 : 3 ] + q2.z * glow[ gn.z > 0.0 ? 4 : 5 ];
+            vec3 shine_ = r2.x * glow[ gr.x > 0.0 ? 0 : 1 ] + r2.y * glow[ gr.y > 0.0 ? 2 : 3 ] + r2.z * glow[ gr.z > 0.0 ? 4 : 5 ];
+            reflectedLight.indirectDiffuse += basks * round_ * diffuseColor.rgb * mix( 1.0, 0.6, hair );
+            reflectedLight.indirectSpecular += basks * shine_ * seen * ( 0.004 + 0.13 * edge ) * mix( cloth > 0.5 || head > 0.5 ? 0.4 : 1.0, 0.4, hair );
           }
           if ( dye.w >= 12.0 ) { // a blue sky makes black hair blue, but not grey hair
             const vec3 G = vec3( 0.3, 0.59, 0.11 );
@@ -330,6 +350,14 @@ export class Person {
     p.rotation.set(...PHONE.r)
     hand.add(p)
     return this
+  }
+  /** From now on the feet stay where they are put. */
+  stands() { const f = this.move.feet = new Feet(this.root); this.move.grips.push(f); return f }
+  private tread: Feet | null = null
+  /** The same for whoever passes by, as long as they are near. */
+  treads(dt: number, near: boolean, high: Ground['height'] | null) {
+    if (near) this.tread ??= this.stands()
+    this.move.feet = near ? this.tread : null; this.tread?.step(dt, this.move, high, near)
   }
   brolly: Umbrella | null = null
   /** Put up an umbrella: of a colour, or clear. */
@@ -533,6 +561,7 @@ export class Person {
     const m = this.move
     this.root.position.copy(m.pos)
     this.root.rotation.set(0, m.heading, 0)
+    this.bathe()
   }
 }
 /** Only the first so many of these are left. */
@@ -567,6 +596,8 @@ export interface Ground {
   camera: [number, number, number, number] // the camera stays inside this
   back: number // how far behind him the camera follows
   height?: (x: number, z: number) => number
+  /** where `height` is a ramp and there are steps to be seen: the steps, for the feet */
+  tread?: (x: number, z: number) => number
   roof: number
   over?: number // how much higher than usual the camera hangs, to see past a railing
   /** keeps the camera out of walls that change with where he is: takes and gives x, z and the highest it may go */
@@ -657,6 +688,7 @@ export class Walker extends Person {
     this.root.add(footing(this))
     this.move.quick = 9
     this.move.stance = new Stance(this.move.rig)
+    this.stands()
     this.move.onStep = () => this.onStep?.()
     return this
   }
@@ -750,6 +782,7 @@ export class Walker extends Person {
       const [l, f] = SEAT.feet[i], k = h.feet[i], w = c.feet[i], x = q.x + sx * l + ax * f, z = q.z + sz * l + az * f
       this.soles[i].set(THREE.MathUtils.lerp(w.x, x, k), level + SEAT.ankle + Math.sin(Math.PI * k) * Math.min(0.09, Math.hypot(w.x - x, w.z - z) * 0.4), THREE.MathUtils.lerp(w.z, z, k))
     }
+    m.feet?.step(Math.min(0.1, dt * hurry), m, null, false) // his own hold on the ground lets go as the seat's takes over
     this.root.updateMatrixWorld(true)
     this.legs!.step(this.soles, ahead, side, [0, 0], THREE.MathUtils.clamp(c.state === 'up' ? (SEAT.up - c.t) / 0.15 : c.t / 0.15, 0, 1))
     if (over) { this.chair = null; this.sunk = 0; this.body.position.set(0, this.flat, 0); m.bow = 0; for (const f of this.risen.splice(0)) f() }
@@ -789,7 +822,7 @@ export class Walker extends Person {
     const s = this.sign; if (!s) return
     const g = SIGN[s.kind], m = this.move, size = this.size, was = s.t; s.t += dt
     if (s.off) s.k = Math.max(0, s.k - dt * (g.low ? 1.6 : 3)); else { s.k = strength(s.kind, s.t); if (s.t >= g.long) { s.off = true; s.done(true) } }
-    if (s.off && s.k <= 0) { this.sign = null; if (!this.chair) { m.bow = 0; if (g.low) { this.sunk = 0; this.body.position.set(0, this.flat, 0) } } return }
+    if (s.off && s.k <= 0) { this.sign = null; if (!this.chair) { m.bow = 0; if (g.low) { this.sunk = 0; this.body.position.set(0, this.flat, 0); m.feet?.from(this.soles, m, this.ground.tread ?? this.ground.height) } } return }
     const k = s.k, { side, ahead } = this.way(), [to, fingers, palm] = Person.to, p = this.pos
     if (g.low) {
       if (!s.feet) { this.root.updateMatrixWorld(true); s.feet = [0, 1].map((i) => this.legs!.ankle(i, new THREE.Vector3())) }
@@ -946,7 +979,7 @@ export class Walker extends Person {
     if (this.carried) { if (this.chair || this.sign) this.upright(); this.settled += dt; if (this.settled > 1.6) { this.orbit -= this.orbit * Math.min(1, dt * 2.5); this.tilt -= this.tilt * Math.min(1, dt * 2.5) } return }
     const k = this.keys, m = this.move
     const f = Number(k.has('w')) - Number(k.has('s')), r = Number(k.has('d')) - Number(k.has('a'))
-    let want = 0, aim = m.heading
+    let want = 0, aim = m.heading, brisk = 1
     const steered = this.on && (f || r)
     if (this.chair) { this.led = !!steered; bumps.him = null; this.onSeat(dt, hurry, !!steered || this.path.length > 0); this.signs(dt); this.fed(dt); return }
     if (steered || this.path.length) this.endSign()
@@ -961,7 +994,7 @@ export class Walker extends Person {
       want = k.has('shift') ? RUN : WALK
     }
     if (steered || this.path.length) this.toward = null
-    else if (this.toward !== null && Math.abs(turnTo(m.heading, this.toward)) > 0.12) { aim = this.toward; want = 0.42 } // on short steps
+    else if (this.toward !== null && Math.abs(turnTo(m.heading, this.toward)) > 0.12) { aim = this.toward; brisk = 0.62 } // on the spot, no faster than feet can follow
     this.led = !!steered
     if (bumps.him) { this.shoved = 0; this.shovedSide = bumps.him.side; bumps.him = null; m.speed *= 0.2 }
     this.shoved += dt; m.twist = this.shovedSide * 0.62 * shove(this.shoved) + m.bow * 1.1 // reaching: the shoulder goes with the arm
@@ -986,7 +1019,7 @@ export class Walker extends Person {
       if (!steered && this.path.length) follow()
       if (back) { aim = m.heading; want = back } // half a step back
       if (this.squat) { aim = m.heading; want = 0 }
-      m.steer(h, aim, want)
+      m.steer(h, aim, want, brisk)
       this.go(m.speed * h)
     }
     const level = this.ground.height?.(this.pos.x, this.pos.z) ?? 0
@@ -1016,6 +1049,7 @@ export class Walker extends Person {
     this.camera(dt, hurry)
     this.place()
     this.body.rotation.set(this.pitch, 0, this.bank)
+    m.feet?.step(Math.min(0.1, dt * hurry), m, this.ground.tread ?? this.ground.height, !this.sign || !SIGN[this.sign.kind].low)
     this.signs(dt); this.fed(dt)
   }
 
@@ -1372,6 +1406,7 @@ export class Passers {
       m.gaze = p.lens ?? (p.who.serving || p.hit < 2.4 ? man.head : p.friend && away < 3.4 ? man.head : this.eyes(p, dt, man, away))
       m.animate(dt || 0.01)
       p.who.place()
+      if (!p.sits) p.who.treads(dt, away < 12 && ease.level < 2 && p.who.root.visible, this.height)
       p.who.brolly?.hold(p.who)
       if (p.who.serving) p.who.serve()
       else if (p.meal) { p.who.eat(p.meal, dt, away < 25 && m.speed < 1.75, !p.who.brolly); if (p.meal.gone > 0) { p.meal = null; p.who.carry('') } }

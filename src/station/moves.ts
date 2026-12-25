@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { fetched } from './people'
+import { GAIT, reachOf, type Feet, type Gait } from './feet'
 
 /**
  * Everyone's movements, from one set of recordings. A walk is played at the pace it was recorded at:
@@ -258,6 +259,12 @@ export class Mover {
   /** how fast the head comes round */
   quick = 4
   onStep: (() => void) | null = null
+  /** feet that stay where they were put, for whoever is near enough to look at */
+  feet: Feet | null = null
+  /** how much of this is walking, and how far through a pair of steps: what the feet go by */
+  readonly gait = { go: 0, phase: 0, gaits: [] as Gait[], much: [] as number[], reach: 1 }
+  /** how far they still have to turn */
+  private yet = 0
 
   constructor(body: THREE.Object3D, woman = false) {
     this.body = body
@@ -275,6 +282,7 @@ export class Mover {
       a.timeScale = 0
       return { a, n, pace: PACE[n] }
     })
+    this.gait.gaits = this.legs.map((l) => GAIT[l.n])
     this.rest(woman ? 'fidle' : 'idle')
     this.mixer.update(0)
   }
@@ -341,7 +349,9 @@ export class Mover {
   /** Legs and arms for this much time at the present speed. */
   animate(dt: number) {
     const v = Math.abs(this.speed) / this.size, back = this.speed < 0 ? -1 : 1, legs = this.legs // a step back is a step forward, played backwards
-    const go = THREE.MathUtils.smoothstep(v, 0.03, 0.55)
+    const feet = this.feet, go = feet ? THREE.MathUtils.clamp(THREE.MathUtils.smoothstep(v, 0.03, 0.3), this.calm - dt / 0.12, this.calm + dt / 0.12) : THREE.MathUtils.smoothstep(v, 0.03, 0.55)
+    // from standing: the first foot is already on its way
+    if (feet && !this.calm && go > 0) this.phase = feet.first(this.yet) ? 0.165 : 0.665
     // between which two recordings does this speed fall?
     let stride = 0
     const w = legs.map(() => 0)
@@ -353,9 +363,11 @@ export class Mover {
     w[1] = up * (1 - on)
     if (legs.length > 2) w[2] = on
     legs.forEach((l, j) => { stride += w[j] * l.pace * l.a.getClip().duration })
+    const reach = feet ? reachOf(v, feet.steep) : 1; stride *= reach
     const was = this.phase
     this.phase = (((this.phase + (back * v * dt) / stride) % 1) + 1) % 1
     if (go > 0.5 && this.onStep && Math.floor(was * 2) !== Math.floor(this.phase * 2)) this.onStep()
+    this.gait.go = go; this.gait.phase = this.phase; this.gait.much = w; this.gait.reach = reach
     legs.forEach((l, j) => {
       l.a.setEffectiveWeight(w[j] * go)
       l.a.time = ((this.phase + lead[l.n]) % 1) * l.a.getClip().duration
@@ -440,14 +452,15 @@ export class Mover {
    * down to come about, lean a little into a bend.
    */
   steer(dt: number, aim: number, want: number, brisk = 1) {
-    const off = turnTo(this.heading, aim), far = Math.abs(off)
+    const off = turnTo(this.heading, aim), far = Math.abs(off); this.yet = off
     const top = (this.speed > 1.9 ? 4.6 : 6.4) * brisk
     const ask = THREE.MathUtils.clamp(off * 9 * brisk, -top, top)
     this.spin += (ask - this.spin) * (1 - Math.exp(-dt * 13 * brisk))
     if (far < 0.004 && Math.abs(this.spin) < 0.02) this.spin = 0
     this.heading += this.spin * dt
     want *= 1 - 0.8 * THREE.MathUtils.smoothstep(far, 0.5, 2.3)
-    const gain = (want > this.speed ? 4.2 : 6.5) * brisk * dt
+    // off at once and into the full pace gently, and the last bit of a stop gently too; to come about at a run he brakes hard
+    const lack = Math.abs(want - this.speed), gain = (far > 2.1 && this.speed > 1.9 ? 11 : want > this.speed ? THREE.MathUtils.clamp(lack * 9, 0.8, 5.5) : THREE.MathUtils.clamp(lack * 9, 1.5, 8)) * brisk * dt
     this.speed += THREE.MathUtils.clamp(want - this.speed, -gain, gain)
     if (Math.abs(this.speed) < 0.01 && want === 0) this.speed = 0
   }
