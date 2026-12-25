@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Engine } from './engine'
+import { Skyline } from './skyline'
 import { sign } from './signs'
 import { STATIONS } from './data'
 import { Drones } from './drones'
@@ -149,7 +150,7 @@ export class Harbour {
   drones = new Drones()
   private icons: Hero[] = []
   /** the projects, on rooftops across the water: each can be tapped */
-  private names: { x: number; y: number; z: number; w: number; h: number; id: string }[] = []
+  private names: { x: number; y: number; z: number; w: number; h: number; id: string; c: THREE.Color; face: THREE.MeshBasicMaterial }[] = []
   /** what else is on the water. Whoever sails across moves them out of the way: see ferry.ts */
   ferry = new THREE.Group()
   junk = new THREE.Group()
@@ -198,7 +199,7 @@ export class Harbour {
     if (id) m.rotation.y = Math.atan2(-x, -z) * 0.85 // turned to whoever stands on this side
     this.root.add(m)
     this.glow.push({ x, y, z: z + 4, w: id ? w * 1.9 : w * 3.4, h: id ? h * 4.4 : h * 9, c })
-    if (id) this.names.push({ x, y, z, w, h, id })
+    if (id) this.names.push({ x, y, z, w, h, id, c, face: m.material })
   }
 
   private city() {
@@ -289,18 +290,23 @@ export class Harbour {
       s.position.set(q.x, q.y, q.z).multiplyScalar(0.985); s.scale.set(q.w, q.h, 1)
       this.root.add(s)
     }
+    const cone = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), beam = (c: THREE.Color) => new THREE.Mesh(cone, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { c: { value: c } },
+      vertexShader: 'varying vec2 u; void main() { u = uv; vec3 p = position; p.x *= mix( 0.12, 1.0, uv.y ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1.0 ); }',
+      fragmentShader: 'uniform vec3 c; varying vec2 u; void main() { float a = pow( max( 0.0, 1.0 - abs( u.x * 2.0 - 1.0 ) ), 1.6 ) * pow( clamp( 1.0 - u.y, 0.0, 1.0 ), 1.7 ); gl_FragColor = vec4( c * a * 0.10, 1.0 ); }',
+    }))
     // searchlights from the roofs: the nightly light show
     for (const [la, lo, h, tilt, col] of [[22.2851, 114.1592, 405, 0.5, '#7fb0ff'], [22.2793, 114.1614, 300, -0.35, '#9dffcf'], [22.2799, 114.1736, 310, 0.3, '#ffd59a'], [22.2795, 114.1602, 283, 0.1, '#c9a0ff'], [22.2806, 114.1712, 180, -0.5, '#7fd6ff']] as [number, number, number, number, string][]) {
       const [x, z] = at(la, lo)
-      const cone = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)
-      const m = new THREE.Mesh(cone, new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(col) } },
-        vertexShader: 'varying vec2 u; void main() { u = uv; vec3 p = position; p.x *= mix( 0.12, 1.0, uv.y ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1.0 ); }',
-        fragmentShader: 'uniform vec3 c; varying vec2 u; void main() { float a = pow( max( 0.0, 1.0 - abs( u.x * 2.0 - 1.0 ) ), 1.6 ) * pow( clamp( 1.0 - u.y, 0.0, 1.0 ), 1.7 ); gl_FragColor = vec4( c * a * 0.10, 1.0 ); }',
-      }))
+      const m = beam(new THREE.Color(col))
       m.position.set(x, h, z); m.scale.set(17, 620, 1); m.userData = { tilt }
       this.beams.push(m); this.root.add(m)
     }
+    // and one on every building with a name, dark until somebody plays it
+    this.skyline = new Skyline(beam)
+    for (const q of this.names) this.skyline.add(q.id, { x: q.x, y: q.y + q.h / 2, z: q.z - 2 }, q.c, (k) => q.face.color.setScalar(2.2 + 5 * k))
+    for (const q of this.icons) this.skyline.add(q.name, { x: q.x, y: q.h, z: q.z })
+    this.root.add(this.skyline.root)
   }
 
   private sky() {
@@ -603,6 +609,8 @@ export class Harbour {
     return best
   }
 
+  /** every building with a name, to be played */
+  skyline!: Skyline
   shells = new Fireworks()
   street = new Street()
   private neon!: Neon
@@ -625,6 +633,7 @@ export class Harbour {
     this.ferry.rotation.x = Math.sin(t * 0.7) * 0.008
     this.junk.position.x = 210 - ((t * 1.7) % 420)
     this.junk.rotation.x = Math.sin(t * 0.6) * 0.02
+    this.skyline.step(dt, eye, t)
     for (const [i, b] of this.beams.entries()) {
       b.rotation.y = Math.atan2(eye.x - b.position.x, eye.z - b.position.z)
       b.rotation.z = b.userData.tilt + Math.sin(t * 0.16 + i * 1.3) * 0.42
