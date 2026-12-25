@@ -1,3 +1,4 @@
+import { shows as shown } from '../extras'
 import * as THREE from 'three'
 import { projects } from '../../data/content'
 import { STATIONS } from '../data'
@@ -91,7 +92,7 @@ export class Shows {
   }
   private tick = 0
   /** Only the two nearest films run; the others hold a frame. */
-  step(dt: number, eye: THREE.Vector3, still: boolean) {
+  step(dt: number, eye: THREE.Vector3, still: boolean, card: THREE.WebGLRenderer) {
     if ((this.tick -= dt) > 0) return
     this.tick = 0.6
     const lit = sky.uDusk.value > 0.12, order = this.films.map((f, i) => ({ f, i, d: f.at.distanceTo(eye) * (f.v ? 0.85 : 1) })).sort((a, b) => a.d - b.d)
@@ -100,7 +101,10 @@ export class Shows {
       if (on && !f.v) {
         const v = f.v = document.createElement('video')
         Object.assign(v, { crossOrigin: 'anonymous', src: `/station/live/${f.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
-        v.addEventListener('playing', () => { if (f.v !== v) return; const t = new THREE.VideoTexture(v); show.uFilm.value[i] = t }, { once: true })
+        // some browsers play a film but hand over a black picture: the wall keeps its still one until the film is seen to show
+        let tries = 0
+        const begin = () => { if (f.v !== v) return; if (!shown(card, v)) { if (tries++ < 6) setTimeout(begin, 700); return } show.uFilm.value[i] = new THREE.VideoTexture(v) }
+        v.addEventListener('playing', begin, { once: true })
         void v.play().catch(() => {})
       } else if (!on && f.v) { const t = show.uFilm.value[i]; f.v.pause(); f.v.removeAttribute('src'); f.v.load(); f.v = null; if (t !== f.still) t?.dispose(); show.uFilm.value[i] = f.still }
     })
