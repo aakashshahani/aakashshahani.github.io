@@ -3,6 +3,7 @@ import { TAXI_AXLES, BUS_AXLES, MINI_AXLES, Traffic, wheelOf, words, type Kind }
 import { DAYLIGHT, NOISE, sky } from './light'
 import type { Drive } from './drive'
 import { afloat, FLOAT } from './wave'
+import type { Sight } from '../placing'
 
 /** Traffic on the real lanes of the harbour front, traced from the road's own arrows. It keeps left. */
 
@@ -52,6 +53,8 @@ const GLASS = `varying vec3 w, n; ${NOISE} ${DAYLIGHT}
     vec3 c = mix( heaven( vec3( r.x, abs( r.y ), r.z ) ), light( w, normalize( vec3( r.x, 0.0, r.z ) ) ) * 0.22, wall * 0.8 ); gl_FragColor = vec4( c * ( f + 0.05 ), 0.34 * ( 1.0 - smoothstep( 0.1, 0.6, uDusk ) ) + 0.12 ); }`
 const GLOW = `varying vec2 q; varying vec4 k; uniform float uDusk; void main() { float r = length( q ), a = k.w > 0.5 ? pow( max( 0.0, 1.0 - r ), 2.0 ) : exp( -r * r * 40.0 ) + 0.35 * exp( -r * 6.0 ) * max( 0.0, 1.0 - r ); gl_FragColor = vec4( k.rgb * a * smoothstep( 0.08, 0.45, uDusk ), 1.0 ); }`
 
+const COATS = ['#a30f14', '#0d5a35'].map((c) => new THREE.Color(c)), OVER = new THREE.Matrix4().makeRotationY(Math.PI), TURN = new THREE.Matrix4()
+
 interface Car { kind: K; i: number; lane: number; s: number; v: number; brake: number }
 /** a lane as a smooth line, looked up by distance along it */
 class Path {
@@ -87,6 +90,8 @@ export class Cars {
   /** true while people may cross */
   walk = false
   /** where the cars are, for whoever steps into the road */
+  /** asked before a car is drawn: is it where its lane says? */
+  jolt: ((c: Car, M: THREE.Matrix4, now: (typeof this.near)[number]) => void) | null = null
   near: { x: number; z: number; v: number; kind: K; long: number; ax: number; az: number; mine: boolean }[] = []
   /** is this spot inside something on wheels? `own` leaves out the one being driven */
   inside(x: number, z: number, own: boolean) {
@@ -100,10 +105,9 @@ export class Cars {
     const paint = new THREE.ShaderMaterial({ uniforms: { ...sky, ...afloat, map: { value: map } }, vertexShader: FLOAT + VERT, fragmentShader: FRAG, side: THREE.DoubleSide })
     const pane = new THREE.ShaderMaterial({ uniforms: { ...sky, ...afloat }, vertexShader: FLOAT + 'varying vec3 w, n; void main() { mat4 M = afloat( modelMatrix * instanceMatrix ); w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: GLASS, transparent: true, depthWrite: false })
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); c.root.add(q); return q }
-    const coat = new THREE.Color()
     for (const kind of ['bus', 'minibus', 'taxi'] as K[]) {
       const { n, axles, r, w } = SPEC[kind], g = models[kind].body.build(), co = new Float32Array(n * 3), f = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2)
-      for (let i = 0; i < n; i++) { coat.set(i % 2 ? '#0d5a35' : '#a30f14'); co.set([coat.r, coat.g, coat.b], i * 3); f.setXY(i, i % 6, 0) }
+      for (let i = 0; i < n; i++) { const coat = COATS[i % 2]; co.set([coat.r, coat.g, coat.b], i * 3); f.setXY(i, i % 6, 0) }
       g.setAttribute('aCoat', new THREE.InstancedBufferAttribute(co, 3)); g.setAttribute('aCar', f); c.flags[kind] = f
       c.body[kind] = add(g, paint, n); c.glass[kind] = add(models[kind].glass.build(), pane, n); c.glass[kind].renderOrder = 6
       const wg = wheelOf(kind, r, w), m = n * axles.length * 2; wg.setAttribute('aCoat', new THREE.InstancedBufferAttribute(new Float32Array(m * 3), 3)); wg.setAttribute('aCar', new THREE.InstancedBufferAttribute(new Float32Array(m * 2), 2)); c.wheels[kind] = add(wg, paint, m)
@@ -135,8 +139,13 @@ export class Cars {
   }
 
   private P = new THREE.Vector3(); private Q = new THREE.Vector3(); private M = new THREE.Matrix4(); private N = new THREE.Matrix4(); private X = new THREE.Vector3(); private Y = new THREE.Vector3(); private Z = new THREE.Vector3()
+  /** What is in view, when that is known: a car nobody sees is driven on but not drawn. */
+  sight: Sight | null = null
+  private put: Record<K, number> = { bus: 0, minibus: 0, taxi: 0 }
+  private lit = 0
   /** `man`: cars stop for him */
   step(dt: number, man: THREE.Vector3 | null) {
+    this.put.bus = this.put.minibus = this.put.taxi = this.lit = 0
     this.clock = this.hold && this.clock > 40 ? this.clock : (this.clock + dt) % 44
     this.walk = this.clock > 28 && this.clock < 41
     const red = this.clock > 25, { P, Q, M, X, Y, Z } = this
@@ -144,13 +153,13 @@ export class Cars {
     // left somewhere in the road and walked away from, the taxi goes back to its stand, or the street would wait behind it for ever
     if (!this.mine.driven && man && Math.hypot(man.x - this.mine.x, man.z - this.mine.z) > 120) { this.mine.x = -152; this.mine.z = 21.2; this.mine.a = Math.PI }
     const me = this.mine, about = man ? [{ x: man.x, z: man.z, r: 2.1 }] : []; about.push({ x: me.x, z: me.z, r: 2.7 })
-    this.cars.forEach((c, j) => {
+    this.cars.forEach((c) => {
       const sp = SPEC[c.kind]
       if (c.lane < 0) {
         const k = Math.cos(me.a), s = Math.sin(me.a); c.s = me.rolled; c.v = me.speed; c.brake = me.driven ? me.brake : 0
         X.set(k, me.pitch, -s).normalize(); Z.set(s, -me.roll, k); Y.crossVectors(Z, X).normalize(); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z).setPosition(me.x, me.y + 0.02, me.z)
         this.near.push({ x: me.x, z: me.z, v: Math.abs(me.speed), kind: 'taxi', long: sp.long, ax: k, az: -s, mine: true })
-        this.show(c, j, M, me.steer); return
+        this.jolt?.(c, M, this.near[this.near.length - 1]); this.show(c, M, me.steer); return
       }
       const path = this.paths[c.lane], nose = c.s + sp.long / 2
       let gap = 1e9
@@ -175,16 +184,23 @@ export class Cars {
       const mid = P.add(Q).multiplyScalar(0.5); mid.y += 0.02
       M.makeBasis(X, Y, Z).setPosition(mid)
       this.near.push({ x: mid.x, z: mid.z, v: c.v, kind: c.kind, long: sp.long, ax: X.x, az: X.z, mine: false })
-      this.show(c, j, M, 0)
+      this.jolt?.(c, M, this.near[this.near.length - 1]); this.show(c, M, 0)
     })
-    for (const k of ['bus', 'minibus', 'taxi'] as K[]) { this.body[k].instanceMatrix.needsUpdate = this.glass[k].instanceMatrix.needsUpdate = this.wheels[k].instanceMatrix.needsUpdate = this.flags[k].needsUpdate = true }
+    for (const k of ['bus', 'minibus', 'taxi'] as K[]) { const n = this.put[k]; this.body[k].count = this.glass[k].count = n; this.wheels[k].count = n * SPEC[k].axles.length * 2; this.body[k].geometry.attributes.aCoat.needsUpdate = true; this.body[k].instanceMatrix.needsUpdate = this.glass[k].instanceMatrix.needsUpdate = this.wheels[k].instanceMatrix.needsUpdate = this.flags[k].needsUpdate = true }
+    this.shade.count = this.lit; this.glow.count = this.lit * 4; this.pool.count = this.lit * 2
     this.shade.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = this.pool.instanceMatrix.needsUpdate = true
   }
   /** Everything that belongs to one car, put where the car is. */
-  private show(c: Car, j: number, M: THREE.Matrix4, steer: number) {
-    const sp = SPEC[c.kind], N = this.N
-      this.body[c.kind].setMatrixAt(c.i, M); this.glass[c.kind].setMatrixAt(c.i, M); this.flags[c.kind].setY(c.i, 0.35 + 1.2 * c.brake)
-      sp.axles.forEach((x, k) => [-1, 1].forEach((side, q) => { N.makeRotationZ(-c.s / sp.r); if (side < 0) N.premultiply(new THREE.Matrix4().makeRotationY(Math.PI)); if (steer && !k) N.premultiply(new THREE.Matrix4().makeRotationY(steer)); N.setPosition(x, sp.r, side * sp.track); this.wheels[c.kind].setMatrixAt((c.i * sp.axles.length + k) * 2 + q, N.premultiply(M)) }))
+  private show(c: Car, M: THREE.Matrix4, steer: number) {
+    const sp = SPEC[c.kind], N = this.N, [x0, y0, z0] = [M.elements[12], M.elements[13] + 1.5, M.elements[14]]
+    if (this.sight && !this.sight.sees(x0, y0, z0, sp.long / 2 + 12)) return // its headlights reach further than itself
+    const j = this.lit++
+    if (!this.sight || this.sight.sees(x0, y0, z0, sp.long / 2 + 3)) {
+      const i = this.put[c.kind]++, coat = COATS[c.i % 2]
+      this.body[c.kind].geometry.attributes.aCoat.setXYZ(i, coat.r, coat.g, coat.b)
+      this.body[c.kind].setMatrixAt(i, M); this.glass[c.kind].setMatrixAt(i, M); this.flags[c.kind].setXY(i, c.i % 6, 0.35 + 1.2 * c.brake)
+      sp.axles.forEach((x, k) => [-1, 1].forEach((side, q) => { N.makeRotationZ(-c.s / sp.r); if (side < 0) N.premultiply(OVER); if (steer && !k) N.premultiply(TURN.makeRotationY(steer)); N.setPosition(x, sp.r, side * sp.track); this.wheels[c.kind].setMatrixAt((i * sp.axles.length + k) * 2 + q, N.premultiply(M)) }))
+    }
       const h = sp.long / 2
       for (let k = 0; k < 4; k++) { const f = k < 2, s = k % 2 ? 1 : -1, l = f ? sp.lamp : sp.tail, z = f ? 1.5 : 0.7 + 0.5 * c.brake; N.makeScale(f ? z : -z, z, z).setPosition(f ? h : -h, l[1], s * l[0]); this.glow.setMatrixAt(j * 4 + k, N.premultiply(M)) }
       N.makeScale(sp.long * 1.12, 1, sp.track * 2 + 1.1).setPosition(0, 0.035, 0); this.shade.setMatrixAt(j, N.premultiply(M))

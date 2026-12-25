@@ -5,10 +5,11 @@ import { MASK } from './ground'
 /** Lamp posts, standing where the light in the streets comes from (see station/city/maps.py). */
 
 type Row = [number, number, number, number]
-const VERT = `attribute vec4 where; attribute vec3 fall; attribute float part; varying vec3 w, n; varying float k; void main() { float a = where.w, c = cos( a ), s = sin( a ); mat2 R = mat2( c, s, -s, c ); vec3 p = position; p.xz = R * p.xz; n = normal; n.xz = R * n.xz; if ( fall.z > 0.0 ) { float C = cos( fall.z ), S = sin( fall.z ), d = dot( p.xz, fall.xy ), e = dot( n.xz, fall.xy ); p.xz += fall.xy * ( d * C + p.y * S - d ); p.y = p.y * C - d * S; n.xz += fall.xy * ( e * C + n.y * S - e ); n.y = n.y * C - e * S; } w = where.xyz + p; k = part; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `varying vec3 w, n; varying float k; ${NOISE} ${DAYLIGHT}
+const VERT = `attribute vec4 where; attribute vec3 fall; attribute float part; varying vec3 w, n; varying float k, over; void main() { over = fall.z; float a = where.w, c = cos( a ), s = sin( a ); mat2 R = mat2( c, s, -s, c ); vec3 p = position; p.xz = R * p.xz; n = normal; n.xz = R * n.xz; if ( fall.z > 0.0 ) { float C = cos( fall.z ), S = sin( fall.z ), d = dot( p.xz, fall.xy ), e = dot( n.xz, fall.xy ); p.xz += fall.xy * ( d * C + p.y * S - d ); p.y = p.y * C - d * S; n.xz += fall.xy * ( e * C + n.y * S - e ); n.y = n.y * C - e * S; } w = where.xyz + p; k = part; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+// a lamp on its way down flickers, and on the ground it goes out
+const FRAG = `varying vec3 w, n; varying float k, over; ${NOISE} ${DAYLIGHT}
   void main() { vec3 N = normalize( n ), a = vec3( 0.19, 0.20, 0.20 ), E = normalize( cameraPosition - w ); if ( dot( N, E ) < 0.0 ) N = -N; vec3 r = reflect( -E, N );
-    vec3 c = a * light( w, N ) + heaven( vec3( r.x, abs( r.y ), r.z ) ) * 0.10; if ( k > 0.5 ) c = mix( vec3( 0.55 ) * light( w, N ), vec3( 9.0, 6.4, 3.9 ), smoothstep( 0.12, 0.5, uDusk ) ); gl_FragColor = vec4( air( c, w ), 1.0 ); }`
+    vec3 c = a * light( w, N ) + heaven( vec3( r.x, abs( r.y ), r.z ) ) * 0.10; if ( k > 0.5 ) c = mix( vec3( 0.55 ) * light( w, N ), vec3( 9.0, 6.4, 3.9 ), smoothstep( 0.12, 0.5, uDusk ) * ( over <= 0.0 ? 1.0 : over > 1.5 ? 0.0 : step( 0.45, h2( vec2( floor( t * 24.0 ), 3.0 ) ) ) ) ); gl_FragColor = vec4( air( c, w ), 1.0 ); }`
 
 function build(parts: [THREE.BufferGeometry, number][]) {
   const p: number[] = [], n: number[] = [], k: number[] = [], idx: number[] = []
@@ -29,8 +30,10 @@ const lowPost = () => build([[tube(0.13, 0.12, 0.5, 0), 0], [tube(0.06, 0.045, 3
 
 export class Posts {
   root = new THREE.Group()
-  private all: { x: number; z: number; put: (a: number, b: number, c: number) => void; a: number; v: number; dx: number; dz: number; since: number }[] = []
+  private all: { x: number; z: number; put: (a: number, b: number, c: number) => void; a: number; v: number; dx: number; dz: number; since: number; tall: number }[] = []
   private down = new Set<Posts['all'][number]>()
+  /** told when a post begins to go over, and when its head hits the ground */
+  onFall: ((x: number, z: number, down: boolean, headX: number, headZ: number) => void) | null = null
   constructor(rows: Row[], mask: (x: number, z: number) => number) { this.build(rows, mask) }
   /** A car's outline, `long` ahead and `wide` to the side, comes this way: whatever stands in it goes over. */
   hit(x: number, z: number, a: number, vx: number, vz: number) {
@@ -38,7 +41,7 @@ export class Posts {
     if (v < 0.05) return 0
     for (const p of this.all) {
       const u = p.x - x, w = p.z - z; if (p.a > 0 || Math.abs(u) > 3 || Math.abs(w) > 3 || Math.abs(c * u - s * w) > 2.45 || Math.abs(s * u + c * w) > 0.98 || u * vx + w * vz < 0) continue
-      p.dx = vx / v; p.dz = vz / v; p.a = 0.02; p.v = 0.5 + v * 0.12; p.since = 0; this.down.add(p); n++
+      p.dx = vx / v; p.dz = vz / v; p.a = 0.02; p.v = 0.5 + v * 0.12; p.since = 0; this.down.add(p); n++; this.onFall?.(p.x, p.z, false, p.x, p.z)
     }
     return n
   }
@@ -48,7 +51,7 @@ export class Posts {
       p.since += dt
       if (p.since > 12 && (!near || Math.hypot(near.x - p.x, near.z - p.z) > 70)) { p.a = 0; p.put(0, 0, 0); this.down.delete(p); continue }
       if (p.since > 6) continue
-      p.v += Math.sin(p.a) * 3.4 * dt; p.a += p.v * dt; if (p.a > 1.545) { p.a = 1.545; p.v *= -0.22 }
+      p.v += Math.sin(p.a) * 3.4 * dt; p.a += p.v * dt; if (p.a > 1.545) { p.a = 1.545; if (p.v > 1) this.onFall?.(p.x, p.z, true, p.x + p.dx * p.tall, p.z + p.dz * p.tall); p.v *= -0.22 }
       p.put(p.dx, p.dz, p.a)
     }
   }
@@ -64,7 +67,7 @@ export class Posts {
     })
     g.setAttribute('where', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = mine.length
     const f = new THREE.InstancedBufferAttribute(new Float32Array(mine.length * 3), 3); f.setUsage(THREE.DynamicDrawUsage); g.setAttribute('fall', f)
-    mine.forEach(([x, , z], i) => this.all.push({ x, z, a: 0, v: 0, dx: 0, dz: 0, since: 0, put: (p, q, r) => { f.setXYZ(i, p, q, r); f.needsUpdate = true } }))
+    mine.forEach(([x, , z], i) => this.all.push({ x, z, a: 0, v: 0, dx: 0, dz: 0, since: 0, tall: kind ? 4 : 9, put: (p, q, r) => { f.setXYZ(i, p, q, r); f.needsUpdate = true } }))
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide })); m.frustumCulled = false; root.add(m)
   }
   }

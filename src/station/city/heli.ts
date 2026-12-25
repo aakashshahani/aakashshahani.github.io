@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { Spring } from './impact.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { DAYLIGHT, NOISE, sky } from './light'
+import { DAYLIGHT, NOISE, sky } from './light.ts'
 
 /** The helicopter on the roof of the grand hotel, which in the real city has two pads up there too. It is flown like
  * the taxi is driven: forwards, round, up and down. Walls stop it, and it can come down on any roof. */
@@ -88,6 +89,11 @@ export class Heli {
   driven = false
   knock = 0
   onKnock: ((hard: number) => void) | null = null
+  /** told when the blades touch something, or when it comes down hard, on land or water: where, which way it is pushed, how fast that was */
+  onBlow: ((what: 'blade' | 'land' | 'sea', x: number, y: number, z: number, nx: number, nz: number, hard: number) => void) | null = null
+  /** nobody wants things to shake */
+  still = false
+  private nod = new Spring(26, 3.2, 0.32); private tip = new Spring(24, 3, 0.36); private sat = 0; private hush = 0
   rotor = rotor
   private air: Air
   private turns = { value: 0 }
@@ -126,7 +132,24 @@ export class Heli {
   private round(x: number, z: number) { let h = 0; for (let k = 0; k < 8; k++) h = Math.max(h, this.air.top(x + Math.cos(k * 0.785) * 5.4, z + Math.sin(k * 0.785) * 5.4)); return h }
   take() { this.driven = true; this.fresh = true; this.look = this.a }
   /** Back on its pad for the next one. */
-  leave() { this.driven = false; this.x = PAD.x; this.z = PAD.z; this.a = -Math.PI / 2; this.vx = this.vy = this.vz = this.turn = this.pitch = this.roll = 0; this.y = this.floor(this.x, this.z); this.pose() }
+  leave() { this.driven = false; this.x = PAD.x; this.z = PAD.z; this.a = -Math.PI / 2; this.vx = this.vy = this.vz = this.turn = this.pitch = this.roll = this.knock = 0; this.nod.still(); this.tip.still(); this.y = this.floor(this.x, this.z); this.pose() }
+
+  /** The tips of the blades touch something: sparks there, and it is thrown the other way. */
+  private brush(x: number, z: number, hard: number) {
+    if (!this.where(x, z)) return
+    const { u, v } = this.at; this.hush = 0.22; const c = Math.cos(this.a), s = Math.sin(this.a), k = Math.min(1, 0.35 + hard / 26)
+    this.vx -= u * 3.5 * k; this.vz -= v * 3.5 * k; this.nod.kick((c * u - s * v) * 1.1 * k); this.tip.kick(-(s * u + c * v) * 1.2 * k); this.turn += (s * u + c * v > 0 ? 1 : -1) * 0.9 * k
+    this.knock = Math.max(this.knock, 0.35 + 0.65 * k); this.onKnock?.(this.knock); this.onBlow?.('blade', this.x + u * 5.1, this.y + 3.4, this.z + v * 5.1, -u, -v, hard)
+  }
+  /** Which way whatever the blades would touch is. */
+  private where(x: number, z: number) {
+    let u = 0, v = 0; for (let k = 0; k < 16; k++) { const a = k * 0.3927, c = Math.cos(a), s = Math.sin(a); if (this.air.top(x + c * 5.4, z + s * 5.4) >= this.y + 2.6) { u += c; v += s } }
+    const l = Math.hypot(u, v); if (l < 0.3) return false
+    this.at.u = u / l; this.at.v = v / l; return true
+  }
+  private readonly at = { u: 0, v: 0 }
+  /** Set down on its pad again without getting out. */
+  home() { const on = this.driven; this.leave(); if (on) this.take() }
 
   step(dt: number, keys: Set<string>) {
     this.turns.value = (this.turns.value + Math.min(dt, 0.05) * 17) % (Math.PI * 2)
@@ -152,9 +175,20 @@ export class Heli {
         if (go && !on('shift') && this.round(x, z) < this.y + 16) this.vy = Math.max(this.vy, 6) // over a tree or a lamp it climbs by itself
         const lost = hard - Math.hypot(this.vx, this.vz), wall = over(x, z)
         if (wall && lost > 5) { this.knock = Math.min(1, lost / 25); this.onKnock?.(this.knock) }
+        if (wall && this.hush < 0 && hard > 2.5 && this.round(x, z) >= this.y + 2.6) this.brush(x, z, hard)
+      }
+      // coming down beside something the blades would touch: one knock if it was fast, then it slides clear before it goes lower
+      if (this.vy < 0 && this.round(this.x, this.z) >= this.y + this.vy * h + 2.6) {
+        const y = this.y; this.y += this.vy * h
+        if (this.where(this.x, this.z)) { const { u, v } = this.at, fell = -this.vy; if (fell > 4 && this.hush < 0) this.brush(this.x, this.z, fell); this.y = y; this.vy = Math.max(0, this.vy); const a = this.x - u * 2.6 * h, b = this.z - v * 2.6 * h; if (over(a, b) && this.floor(a, b) < this.y + 0.9) { this.x = a; this.z = b } } else this.y = y
       }
       this.y += this.vy * h
-      const to = this.floor(this.x, this.z); if (this.y < to) { if (this.vy < -7) { this.knock = 0.4; this.onKnock?.(0.4) } this.y = to; this.vy = Math.max(0, this.vy); this.vx *= Math.exp(-3 * h); this.vz *= Math.exp(-3 * h) }
+      const to = this.floor(this.x, this.z); if (this.y < to) {
+        const fell = -this.vy, sea = to <= SEA + 0.51; this.y = to; this.vy = Math.max(0, this.vy)
+        // hard: it sits down on its skids and comes up once more. The flying itself is kind, so this is as hard as it gets
+        if (fell > 4 && this.sat <= 0) { this.sat = 0.7; this.knock = Math.min(0.6, fell / 18); this.onKnock?.(this.knock); this.vy = fell * 0.24; this.nod.kick((Math.abs(f) > 4 ? -0.05 : 0.02) * fell); this.tip.kick(0.03 * fell); this.onBlow?.(sea ? 'sea' : 'land', this.x, to, this.z, 0, 0, fell) }
+        this.vx *= Math.exp(-3 * h); this.vz *= Math.exp(-3 * h) }
+      this.sat -= h; this.hush -= h; this.nod.step(h); this.tip.step(h)
       if (this.y > HIGH) { this.y = HIGH; this.vy = Math.min(0, this.vy) }
       const still = down && !lift ? 0 : 1
       this.pitch += (still * THREE.MathUtils.clamp(0.0042 * f + 0.022 * push * (go ? 1 : 0.9), -0.30, 0.34) - this.pitch) * Math.min(1, h * 2.6)
@@ -165,7 +199,7 @@ export class Heli {
   private pose() {
     const air = this.y - this.floor(this.x, this.z), sway = Math.min(1, air / 3), t = sky.t.value, wet = this.air.level(this.x, this.z) < 1.7 && this.air.top(this.x, this.z) < 1.7
     this.root.position.set(this.x, this.y + sway * 0.12 * Math.sin(t * 1.3), this.z)
-    this.root.rotation.set(this.roll + sway * 0.012 * Math.sin(t * 1.7), this.a, -this.pitch + sway * 0.010 * Math.sin(t * 1.1 + 1))
+    this.root.rotation.set(this.roll + this.tip.x + sway * 0.012 * Math.sin(t * 1.7), this.a, -this.pitch + this.nod.x + sway * 0.010 * Math.sin(t * 1.1 + 1))
     this.under.position.set(this.x, (wet ? SEA : this.floor(this.x, this.z)) + 0.12, this.z); this.wash.wet.value = wet ? 1 : 0; this.wash.low.value = THREE.MathUtils.smoothstep(air, wet ? 26 : 14, 1); this.under.visible = this.wash.low.value > 0.01
   }
   /** Behind it and above; dragging turns the view. */
@@ -177,8 +211,8 @@ export class Heli {
     const y = Math.max(this.y + up, SEA + 1.6, this.air.top(cx, cz) + 1.2, this.air.level(cx, cz) + 1.2), to = new THREE.Vector3(cx, y, cz)
     if (this.fresh) this.eye.copy(to); else { this.eye.x += (cx - this.eye.x) * Math.min(1, dt * 12); this.eye.z += (cz - this.eye.z) * Math.min(1, dt * 12); this.eye.y += (y - this.eye.y) * Math.min(1, dt * 5) }
     this.wide += (v - this.wide) * Math.min(1, dt * 2); this.fresh = false
-    const j = this.knock * 0.3 * Math.sin(performance.now() * 0.05)
-    return { p: [this.eye.x, this.eye.y + j, this.eye.z] as [number, number, number], t: [this.x + Math.cos(b) * 7, this.y + 2.2 + j - v * 0.8, this.z - Math.sin(b) * 7] as [number, number, number], fov: 52 + 12 * this.wide * this.wide }
+    const n = performance.now() * 0.001, j = this.still ? 0 : this.knock * 0.42 * Math.sin(n * 53), q = this.still ? 0 : this.knock * 0.3 * Math.sin(n * 41 + 1)
+    return { p: [this.eye.x + Math.sin(b) * q, this.eye.y + j, this.eye.z + Math.cos(b) * q] as [number, number, number], t: [this.x + Math.cos(b) * 7, this.y + 2.2 + j - v * 0.8, this.z - Math.sin(b) * 7] as [number, number, number], fov: 52 + 12 * this.wide * this.wide }
   }
 }
 
