@@ -4,7 +4,7 @@ import { useInView } from './useInView'
 
 // NewsRec's trained user encoder and item vectors, exported for its own site:
 // the same attention pooling and dot-product scoring that serving/service.py runs,
-// over one day of MIND news (5,369 articles).
+// over a sample of one day of MIND news (the dataset's terms do not allow passing all of it on).
 interface Catalog {
   ids: string[]
   titles: string[]
@@ -131,7 +131,7 @@ export default function RecommenderTile({ className = '' }: { className?: string
       name="NewsRec"
       what="News recommendations based on what you click"
       status={engine ? 'idle' : 'connecting'}
-      statusText={engine ? (result ? `re-ranked 5,369 in ${result.ms.toFixed(1)} ms` : 'ready') : 'loading the model'}
+      statusText={engine ? (result ? `re-ranked ${engine.N} articles in ${result.ms.toFixed(1)} ms` : 'ready') : 'loading the model'}
       metric={{ value: '+0.139', label: 'AUC over the best classical recommender' }}
       demo="https://newsrec.vercel.app"
       className={className}
