@@ -425,3 +425,51 @@
 }
 /* three buttons in one row on a phone, clear of the edge */
 @media (max-width: 599px) { .st[data-stage='market'] .st-acts { left: 16px; gap: 6px; } .st[data-stage='market'] .st-acts button { padding: 12px 11px; } }
+
+/* a phone held upright: buttons sit low, where the thumb is, and cards just above them, so more of the place shows */
+@media (max-width: 819px), (max-height: 519px) {
+  .st-walls button, .st-links a, .st-links button { min-height: 40px; }
+  .st-links a { display: inline-flex; align-items: center; box-sizing: border-box; }
+  .st-shop .go { gap: 0 20px; margin: 3px 0 -8px; }
+  .st .st-shop .go :is(a, button) { min-width: 40px; min-height: 40px; padding: 10px 0; box-sizing: border-box; }
+  .st .st-pad .go:active { background: #ffd07e; }
+  .st-credit { left: 10px; bottom: 7px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 2px 6px 3px; border-radius: 3px; background: rgb(8 10 15 / .62); font-size: 12px; }
+  .st-card li button { min-height: 42px; padding: 4px 8px 5px; font-size: 15px; white-space: nowrap; }
+  .st-card li button i { margin-right: 7px; }
+  /* the list is long: the way back stays in reach */
+  .st-dir .top button { position: fixed; right: 16px; bottom: 22px; z-index: 1; padding: 13px 18px; box-shadow: 0 4px 16px rgb(0 0 0 / .4); }
+  .st-dir .inner { padding: 26px 20px 96px; }
+  .st-cap .stop { display: none; }
+  .st .st-keys.up { bottom: auto; padding: 6px 12px 7px; border-radius: 4px; background: rgb(8 10 15 / .72); }
+}
+@media (max-width: 819px) and (min-height: 520px) {
+  .st .st-acts { bottom: 26px; }
+  .st:is([data-stage='city'], [data-stage='ferry'], [data-stage='peak']) .st-acts { bottom: 40px; }
+  .st[data-stage='city']:has(.st-pad) .st-acts { bottom: auto; }
+  .st-shop:where(:not(.st-done, .st-peek)) { bottom: 86px; padding: 14px 18px 16px; }
+  .st:is([data-stage='night'], [data-stage='market'], [data-stage='cafe']) .st-shop { bottom: 140px; }
+  .st[data-stage='city']:not(:has(.st-pad)) .st-shop:not(.st-card, .st-done, .st-papers) { bottom: 100px; }
+  .st[data-stage='city']:not(:has(.st-acts, .st-pad)) .st-shop:not(.st-done, .st-papers) { bottom: 40px; }
+  .st-tale { bottom: 108px; }
+  .st-meter { bottom: 90px; }
+  .st-desk p { font-size: 16px; line-height: 1.3; }
+  .st-desk .deal { margin-top: 10px; } .st-desk .deal button { padding: 9px 10px 10px; font-size: 18px; }
+  .st[data-stage='train'][data-roam] .st-exit { top: 18px; bottom: auto; display: grid; }
+}
+/* and on its side: the same, with a card at the left and the buttons at the right, not over each other */
+@media (max-height: 519px) {
+  .st .st-acts { right: 18px; bottom: 22px; gap: 8px; }
+  .st[data-stage='city'] .st-acts { bottom: 34px; }
+  .st[data-stage='city']:has(.st-pad) .st-acts { bottom: auto; }
+  .st .st-acts button { padding: 11px 14px 12px; font-size: 15px; }
+  .st:not([data-stage='city'], [data-stage='harbour'], [data-stage='loading']) .st-shop { left: 16px; bottom: 22px; width: 350px; padding: 12px 16px 14px; }
+  .st:not([data-stage='city'], [data-stage='harbour'], [data-stage='loading']) .st-shop h2 { font-size: 23px; }
+  .st:not([data-stage='city'], [data-stage='harbour'], [data-stage='loading']) .st-shop p { font-size: 16px; line-height: 1.3; }
+  .st:not([data-stage='city']):has(.st-shop) .st-acts { max-width: calc(100vw - 396px); }
+  .st-desk .deal button { padding: 9px 10px 10px; font-size: 17px; }
+  .st-walls { top: 18px; left: 16px; max-width: calc(100vw - 270px); }
+  .st:has(.st-front) .st-quick { top: 68px; }
+  .st[data-stage='city']:not(:has(.st-pad)) .st-shop:not(.st-done, .st-papers) { left: 16px; width: 310px; bottom: 34px; }
+  .st[data-stage='city'] .st-shop:not(.st-card) > p:not(.fig, .go) { display: none; }
+  .st[data-stage='city']:has(.st-shop) .st-acts button:not(.keep) { display: none; }
+}
