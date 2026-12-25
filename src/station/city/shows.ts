@@ -15,14 +15,15 @@ export const show = {
   uName: { value: null as THREE.Texture | null },
   uBulbs: { value: null as THREE.Texture | null },
 }
-/** `w` wide and `h` high, thrown at `at` from the direction `from`; `spot` is where to stand for it. */
-interface Screen { id: string; at: [number, number, number]; from: [number, number, number]; w: number; deep: number; spot: [number, number]; face: number }
+/** `w` wide and `h` high, thrown at `at` from the direction `from`; `spot` is where to stand for it,
+ * `look` what to look at from there when it is not the middle, `name` how tall the letters of the name are. */
+interface Screen { id: string; at: [number, number, number]; from: [number, number, number]; w: number; deep: number; spot: [number, number]; face: number; look?: [number, number, number]; name?: number }
 const SCREENS: Screen[] = [
   { id: 'pokersim', at: [-103, 27, 141], from: [-0.84, 0.05, 0.54], w: 37, deep: 26, spot: [-130, 163], face: 2.2 },
   { id: 'tickforge', at: [-234, 43, 12], from: [0.21, 0.03, 0.98], w: 46, deep: 22, spot: [-210, 82], face: -2.86 },
-  { id: 'highwater', at: [72, 14.6, 40], from: [0.95, 0.16, 0.06], w: 38, deep: 40, spot: [131, 50], face: -1.62 },
+  { id: 'highwater', at: [72, 14.6, 40], from: [0.95, 0.16, 0.06], w: 38, deep: 40, spot: [131, 50], face: -1.78, look: [72, 14.6, 26], name: 68 },
   { id: 'splatforge', at: [93, 27, 94], from: [0.12, 0.08, -1], w: 24, deep: 30, spot: [97, 58], face: -0.55 },
-  { id: 'urbanflow', at: [-158, 28, 46], from: [0.05, 0.05, -1], w: 36, deep: 12, spot: [-130, -5], face: -0.5 },
+  { id: 'urbanflow', at: [-161, 28, 46], from: [0.05, 0.05, -1], w: 36, deep: 12, spot: [-130, -5], face: -0.5 },
   { id: 'scholarlens', at: [-104, 18.3, 20], from: [0.05, 0.05, -1], w: 18.8, deep: 7, spot: [-88, -9.5], face: -0.5 },
 ]
 const RATIO = 1.45 // width to height: the film with its name underneath
@@ -73,8 +74,10 @@ export class Shows {
     const g = c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'
     SCREENS.forEach((s, i) => {
       const p = projects.find((q) => q.id === s.id)!, y = i * 142
-      g.font = '700 82px "StationSans", sans-serif'; g.fillText(p.name, 34, y + 98)
-      const x = 34 + g.measureText(p.name).width + 30; g.font = '500 34px "StationSans", sans-serif'; g.fillText(WHAT[s.id], x, y + 94, 1024 - x - 24)
+      g.font = `700 ${s.name ?? 82}px "StationSans", sans-serif`; g.fillText(p.name, 34, y + 98)
+      // the line after it as large as there is room for: it is read from across a road
+      const x = 34 + g.measureText(p.name).width + 30, font = (px: number) => { g.font = `600 ${px}px "StationSans", sans-serif` }; font(46)
+      font(Math.min(s.name ? 36 : 46, (46 * (1024 - x - 34)) / g.measureText(WHAT[s.id]).width)); g.fillText(WHAT[s.id], x, y + 96)
       const at = new THREE.Vector3(...s.at), from = new THREE.Vector3(...s.from).normalize(), right = new THREE.Vector3(0, 1, 0).cross(from).normalize(), up = from.clone().cross(right), h = s.w / RATIO
       // the wall's points to a square from 0 to 1, and how deep they lie
       const m = new THREE.Matrix4().set(right.x / s.w, right.y / s.w, right.z / s.w, 0.5 - right.dot(at) / s.w, up.x / h, up.y / h, up.z / h, 0.5 - up.dot(at) / h, from.x / s.deep, from.y / s.deep, from.z / s.deep, -from.dot(at) / s.deep, 0, 0, 0, 1)
@@ -82,7 +85,7 @@ export class Shows {
       const still = new THREE.TextureLoader().load(`/station/live/${s.id}.webp`); still.generateMipmaps = true
       show.uFilm.value[i] = still
       this.films.push({ id: s.id, v: null, still, at })
-      const [x0, z0] = near(...s.spot); this.sights.push({ id: s.id, x: x0, z: z0, face: s.face, at, w: s.w })
+      const [x0, z0] = near(...s.spot); this.sights.push({ id: s.id, x: x0, z: z0, face: s.face, at: s.look ? new THREE.Vector3(...s.look) : at, w: s.w })
     })
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8; show.uName.value = t; show.uBulbs.value = bulbSheet()
   }
