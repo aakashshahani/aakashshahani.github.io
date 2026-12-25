@@ -349,7 +349,7 @@
 .st-strip .more span { color: #d6dbe4; }
 @media (max-width: 819px) { .st-shop { bottom: 150px; } .st-shop h2 { font-size: 26px; } .st[data-stage='night'] .st-shop, .st[data-stage='market'] .st-shop, .st[data-stage='cafe'] .st-shop { bottom: 206px; } .st-fare { bottom: 168px; } .st-tale { bottom: 166px; font-size: 18px; } }
 
-.st-talk { position: absolute; left: 0; top: 0; z-index: 9; margin: 0; padding: 9px 15px 10px; border-radius: 14px 14px 14px 3px; background: rgb(250 249 245 / .95); color: #15181d; font-size: 15px; line-height: 1.3; white-space: nowrap; pointer-events: none; animation: st-hear .22s ease-out; }
+.st-talk { position: absolute; left: 0; top: 0; z-index: 10; margin: 0; padding: 9px 15px 10px; border-radius: 14px 14px 14px 3px; background: rgb(250 249 245 / .95); color: #15181d; font-size: 15px; line-height: 1.3; white-space: nowrap; pointer-events: none; animation: st-hear .22s ease-out; }
 .st-talk b { display: block; font-size: 21px; font-weight: 700; }
 @keyframes st-hear { from { opacity: 0 } }
 @media (max-width: 819px), (max-height: 519px) { .st .st-acts { bottom: 78px } .st-talk { white-space: normal; width: max-content; max-width: 70vw } }

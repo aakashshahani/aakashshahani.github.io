@@ -88,6 +88,18 @@ export const YELL: Line[] = [
   { id: 'mind-car', yue: '睇車呀！', en: 'Mind that car!', woman: false, where: [] },
 ]
 
+/** What somebody says when he walks into them. */
+export const BUMP: Line[] = [
+  { id: 'bump-sorry', yue: '哎呀，唔好意思呀！', en: 'Oh! Sorry about that!', woman: true, where: [] },
+  { id: 'bump-fine', yue: '唔緊要，唔緊要！', en: 'No worries, no worries!', woman: true, where: [] },
+  { id: 'bump-cool', yue: '嘩，你件衫好有型呀！', en: 'Wow, that looks cool on you!', woman: true, where: [] },
+  { id: 'bump-okay', yue: '唔好意思呀，你冇事嘛？', en: 'Sorry! Are you all right?', woman: false, where: [] },
+  { id: 'bump-slow', yue: '慢慢行啦，後生仔！', en: 'Take your time, young man!', woman: false, where: [] },
+  { id: 'bump-room', yue: '唔使逼呀，呢度咁闊！', en: 'No need to squeeze, there is plenty of room!', woman: false, where: [] },
+  { id: 'pal-bump', by: 'f0', yue: '', en: 'Easy, man. I am on your side.', woman: false, where: [] },
+  { id: 'pal-bump-hair', by: 'f1', yue: '', en: 'Watch the hair, man.', woman: false, where: [] },
+]
+
 /** What a stall says when he orders. */
 export const SOLD: Record<string, Line> = {
   waffle: { id: 'hot-waffle', yue: '新鮮熱辣雞蛋仔！', en: 'Egg waffles, fresh and hot!', woman: false, where: [] },
@@ -107,6 +119,16 @@ export class Chatter {
   /** lines that no longer make sense */
   done = new Set<string>()
 
+  /** He has walked into somebody: now and then they say something about it, and never the same thing twice in a row. */
+  bump(who: { woman: boolean; file: string }, luck = Math.random()) {
+    if (luck > 0.5) return null
+    const fits = BUMP.filter((l) => (l.by ? l.by === who.file : !who.file.startsWith('f') && l.woman === who.woman)), last = this.said.findLast((id) => BUMP.some((l) => l.id === id))
+    const line = fits.length > 1 ? fits.filter((l) => l.id !== last)[Math.floor(luck * 2 * 0.999 * (fits.length - (fits.some((l) => l.id === last) ? 1 : 0)))] : fits[0]
+    if (!line || (fits.length < 2 && line.id === last)) return null
+    this.said.push(line.id); this.quiet = Math.max(this.quiet, 6)
+    return line
+  }
+
   step(dt: number, him: Body & { running: boolean }, people: { who: { file: string }; pos: Body; woman: boolean }[], where: Where, stop: string, wet = false) {
     this.now += dt
     if ((this.quiet -= dt) > 0) return null
@@ -116,7 +138,17 @@ export class Chatter {
       if (d < near && this.now - (this.spoke.get(p.who) ?? -99) > 24) { near = d; best = p }
     }
     if (!best) return null
-    const fits = CHATTER.filter((l) => !this.done.has(l.id) && (l.by ? l.by === best.who.file : !best.who.file.startsWith('f') && l.woman === best.woman) && l.where.includes(where) && (!l.running || him.running) && (!l.at || l.at === stop) && (!l.wet || wet) && (!l.xmas || christmas()))
+    const line = this.pick(best.who, best.woman, him.running, where, stop, wet)
+    if (!line) return null
+    this.quiet = 7 + Math.random() * 5
+    return { line, by: best }
+  }
+
+  /** Somebody he turns to on purpose has something to say, however quiet it was meant to be. */
+  greet(who: { file: string }, woman: boolean, where: Where, stop = '', wet = false) { this.quiet = Math.max(this.quiet, 6); return this.pick(who, woman, false, where, stop, wet) }
+
+  private pick(who: { file: string }, woman: boolean, running: boolean, where: Where, stop: string, wet: boolean) {
+    const fits = CHATTER.filter((l) => !this.done.has(l.id) && (l.by ? l.by === who.file : !who.file.startsWith('f') && l.woman === woman) && l.where.includes(where) && (!l.running || running) && (!l.at || l.at === stop) && (!l.wet || wet) && (!l.xmas || christmas()))
     if (!fits.length) return null
     const fresh = fits.filter((l) => !this.said.includes(l.id))
     const pool = fresh.length ? fresh : fits.filter((l) => l.id !== this.said.at(-1))
@@ -124,8 +156,7 @@ export class Chatter {
     if (!line) return null
     if (!fresh.length) this.said = this.said.filter((id) => !fits.some((l) => l.id === id))
     this.said.push(line.id)
-    this.spoke.set(best.who, this.now)
-    this.quiet = 7 + Math.random() * 5
-    return { line, by: best }
+    this.spoke.set(who, this.now)
+    return line
   }
 }
