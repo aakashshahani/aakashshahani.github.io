@@ -163,7 +163,7 @@ export const projects: Project[] = [
     blurb:
       'A shallow-water model of the Gulf of Mexico and Tampa Bay, computed live on the visitor\u2019s GPU with WebGPU. Tuned on one hurricane, then run once on eight other storms and scored against NOAA tide gauges, next to what predicting no surge would score.',
     highlights: [
-      'Built a storm-surge model in WebGPU on two nested grids (2.5 km for the Gulf, 150 m for Tampa Bay), driven by the hurricane track or by NOAA\u2019s analysed winds.',
+      'Built a storm-surge model in WebGPU on two nested grids (2.5 km for the Gulf, 150 m for Tampa Bay), driven by the hurricane track or by NOAA\u2019s analyzed winds.',
       'Tuned one number on Hurricane Helene, then ran three held-out storms once: in Idalia, Tampa Bay peaks were off by 0.09 m on average, against 1.21 m for predicting no surge.',
       'Ran a final test on five more storms, once each, with the rules fixed before downloading their data: Tampa Bay peaks were off by 0.11 to 0.20 m on average, against 0.54 to 0.99 m for predicting no surge.',
       'Published where it is weak: it predicts too little drainage when the wind blows water out of the bay (0.47 m off in Ian), and for Milton\u2019s small peaks it is no better than predicting none.',

@@ -62,7 +62,7 @@ export function Caption({ s, next, onNext, onMap, onOff, onStop, inside }: { s: 
 }
 
 /** Out in the city: the sea, raised by hand. The one mark on the scale is a level highwater was checked against. */
-export const HELENE = 1.73
+export const HELENE = 1.75
 /** Driving with two thumbs; only shown where there is no keyboard. */
 export function Pad({ press, air }: { press: (key: string, on: boolean) => void; air?: boolean }) {
   // the buttons may go away under a thumb that is still down
@@ -86,7 +86,7 @@ export function Flood({ tide, under, onTide, onDone }: { tide: number; under: nu
   return (
     <section className="st-shop st-flood" aria-label="Raise the harbour">
       <h2>{tide.toFixed(1)} m <small>above today's sea</small></h2>
-      <input type="range" min={0} max={8} step={0.1} value={tide} autoFocus aria-label="Height of the sea in metres above today" onChange={(ev) => onTide(Number(ev.target.value))} style={{ '--at': `${(tide / 8) * 100}%` } as CSSProperties} />
+      <input type="range" min={0} max={8} step={0.1} value={tide} autoFocus aria-label="Height of the sea in meters above today" onChange={(ev) => onTide(Number(ev.target.value))} style={{ '--at': `${(tide / 8) * 100}%` } as CSSProperties} />
       <p className="fig" aria-live="polite"><b>{Math.round(under * 100)}%</b> of this waterfront is under water</p>
       <p className="note">Hurricane Helene pushed the sea up {HELENE} m at St. Petersburg, Florida, in 2024. highwater computed 1.72 m. Here the water only fills to one level; highwater works out how it flows.</p>
       <p className="go"><button onClick={() => onTide(HELENE)}>Set to Helene</button><button onClick={onDone}>Back to the street</button></p>
@@ -130,11 +130,11 @@ export function Papers({ onDone }: { onDone: () => void }) {
       <blockquote>{p.b}.</blockquote>
       {!mine ? <p className="pick">{(Object.keys(VERDICT) as Verdict[]).map((v) => <button key={v} onClick={() => setMine(v)}>{VERDICT[v]}</button>)}</p> : (
         <div role="status">
-          <p className="fig">You: {VERDICT[mine].toLowerCase()}. Labelled by hand: {VERDICT[p.label].toLowerCase()}.</p>
+          <p className="fig">You: {VERDICT[mine].toLowerCase()}. Labeled by hand: {VERDICT[p.label].toLowerCase()}.</p>
           <p className="fig">ScholarLens: <b>{VERDICT[p.said].toLowerCase()}</b>{p.said === p.label ? '' : ', which is wrong'}</p>
         </div>
       )}
-      <p className="note">Pair {n + 1} of {PAIRS.length} from its test set. In this recorded run it got {RUN.right} of {RUN.of} right, on pairs also used to tune it.</p>
+      <p className="note">Pair {n + 1} of {PAIRS.length} from ScholarLens's test set. In this recorded run it got {RUN.right} of {RUN.of} right, on pairs also used to tune it.</p>
       <p className="go">{mine && <button autoFocus onClick={() => { moved.current = true; setMine(''); setN((n + 1) % PAIRS.length) }}>Next pair</button>}<button onClick={onDone}>Back to the street</button></p>
     </section>
   )
@@ -272,10 +272,13 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
     if (!el?.matches('[role=dialog]')) return
     const was = document.activeElement as HTMLElement | null
     // what lies under it cannot be reached while it is open
-    const behind = [...(el.parentElement?.children ?? [])].filter((x): x is HTMLElement => x !== el && x instanceof HTMLElement)
-    for (const x of behind) x.inert = true
+    const behind: HTMLElement[] = []
+    const cover = () => { for (const x of el.parentElement?.children ?? []) if (x !== el && x instanceof HTMLElement && !x.inert) { x.inert = true; behind.push(x) } }
+    cover()
+    const later = new MutationObserver(cover) // nor can what turns up while it is
+    if (el.parentElement) later.observe(el.parentElement, { childList: true })
     el.focus()
-    return () => { for (const x of behind) x.inert = false; was?.focus?.({ preventScroll: true }) }
+    return () => { later.disconnect(); for (const x of behind) x.inert = false; was?.focus?.({ preventScroll: true }) }
   }, [])
   return (
     <div className="st-dir" ref={ref} tabIndex={-1} role={onClose ? 'dialog' : undefined} aria-modal={onClose ? true : undefined} aria-label="All projects" data-lenis-prevent onKeyDown={(e) => { if (e.key === 'Escape' && onClose) { e.stopPropagation(); onClose() } }}>
