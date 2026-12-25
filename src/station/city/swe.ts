@@ -3,7 +3,8 @@ import * as THREE from 'three'
 /** Shallow water on the graphics card: highwater's scheme (its engine/src/swe.wgsl) written for WebGL, so that it runs
  * inside this page's own picture and in every browser. HLLC fluxes, second order in space with minmod slopes, a bed
  * treated so that still water stays still, wetting and drying, Manning friction, and two stages to a step (SSP-RK2).
- * What it leaves out is what a harbour does not need for two minutes: wind, pressure, the turning earth, nested grids. */
+ * For a storm it also has highwater's wind on the water, a sea that rises, and waves coming in from outside.
+ * What it leaves out is what a harbour does not need for two minutes: pressure, the turning earth, nested grids. */
 
 /** What comes in from outside: a long hump of water, `high` over the still sea, whose middle is at `at` and which moves
  * towards smaller z. Metres and seconds. */
@@ -12,12 +13,16 @@ export interface Hump { high: number; at: number; half: number; edge: number }
 const G = 9.81
 export const HUMP = `
   uniform vec4 uHump; // high, where its middle is, half its length, how soft its ends are
+  uniform vec4 uSurge; // a storm's: how far the sea has risen, how high its waves are, their time, and the z from which they come in
+  // three trains of waves, each a little askew, as fast as long waves are in water this deep
+  float train( vec2 p, vec2 d, float k ) { return sin( k * ( dot( p, d ) + 10.6 * uSurge.z ) ); }
+  float waves( vec2 p ) { return uSurge.y <= 0.0 ? 0.0 : uSurge.y * smoothstep( uSurge.w, uSurge.w + 100.0, p.y ) * ( 0.50 * train( p, vec2( 0.10, 0.995 ), 0.0980 ) + 0.30 * train( p, vec2( -0.24, 0.971 ), 0.1430 ) + 0.20 * train( p, vec2( 0.34, 0.940 ), 0.2050 ) ); }
   float hump( float z ) { float d = abs( z - uHump.y ); return uHump.x * ( 1.0 - smoothstep( uHump.z - uHump.w, uHump.z + uHump.w, d ) ); }`
 
 const VERT = 'in vec3 position; void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }'
 const HEAD = `precision highp float; precision highp sampler2D; precision highp int;
   const float G = 9.81, DRY = 1e-6;
-  uniform sampler2D uState; uniform ivec2 uSize; uniform float uDx, uSea, uZ0, uDeep; uniform int uOpen; ${HUMP}
+  uniform sampler2D uState; uniform ivec2 uSize; uniform float uDx, uSea, uX0, uZ0, uDeep; uniform int uOpen; ${HUMP}
   // eta, h, u, v of a cell and its bed
   struct Cell { float eta, h, u, v, z; };
   float vel( float h, float q ) { return h > DRY ? q / h : 0.0; }
@@ -29,7 +34,8 @@ const HEAD = `precision highp float; precision highp sampler2D; precision highp 
       Cell c = load( m ); if ( low.x || up.x ) c.u = -c.u; if ( low.y || up.y ) c.v = -c.v; return c; }
     // characteristics: what goes out leaves with the edge cell's own water, what comes in belongs to the sea outside
     Cell c = load( q ); bool side = p.x != q.x; float sgn = side ? ( p.x < 0 ? -1.0 : 1.0 ) : ( p.y < 0 ? -1.0 : 1.0 );
-    float a = hump( uZ0 + ( float( q.y ) + 0.5 ) * uDx ), out_ = max( uSea + a - c.z, 0.0 ), ce = sqrt( G * out_ ), north = 2.0 * ( sqrt( G * ( uDeep + a ) ) - sqrt( G * uDeep ) );
+    vec2 at = vec2( uX0, uZ0 ) + ( vec2( q ) + 0.5 ) * uDx; float up = p.y < 0 ? 0.0 : uSurge.x; // the sea has not risen behind the streets
+    float a = hump( at.y ) + waves( at ), out_ = max( uSea + up + a - c.z, 0.0 ), ce = sqrt( G * out_ ), north = 2.0 * ( sqrt( G * ( uDeep + up + a ) ) - sqrt( G * ( uDeep + up ) ) );
     float ue = side || out_ <= DRY ? 0.0 : -north * sgn, ui = sgn * ( side ? c.u : c.v ), hi = c.h > DRY ? c.h : 0.0;
     float r1 = ui + 2.0 * sqrt( G * hi ), r2 = ue - 2.0 * ce, un = 0.5 * ( r1 + r2 ), cg = max( 0.25 * ( r1 - r2 ), 0.0 ), hg = cg * cg / G;
     if ( hi <= DRY ) { hg = out_; un = min( ue, 0.0 ); }
@@ -58,7 +64,7 @@ const HEAD = `precision highp float; precision highp sampler2D; precision highp 
   vec4 X( Cell c ) { return vec4( c.eta, c.h, c.u, c.v ); }
   vec4 Y( Cell c ) { return vec4( c.eta, c.h, c.v, c.u ); }`
 const STEP = `${HEAD}
-  uniform sampler2D uOld; uniform float uDt, uRough; uniform int uSecond; out vec4 o;
+  uniform sampler2D uOld; uniform vec2 uWind; uniform float uDt, uRough; uniform int uSecond; out vec4 o;
   void main() {
     ivec2 p = ivec2( gl_FragCoord.xy ); const ivec2 I = ivec2( 1, 0 ), J = ivec2( 0, 1 );
     Cell c = cell( p ), w = cell( p - I ), e = cell( p + I ), s = cell( p - J ), n = cell( p + J ), ww = cell( p - 2 * I ), ee = cell( p + 2 * I ), ss = cell( p - 2 * J ), nn = cell( p + 2 * J );
@@ -66,6 +72,7 @@ const STEP = `${HEAD}
     vec4 xl = face( X( ww ), X( w ), X( c ), X( e ) ), xh = face( X( w ), X( c ), X( e ), X( ee ) ), yl = face( Y( ss ), Y( s ), Y( c ), Y( n ) ), yh = face( Y( s ), Y( c ), Y( n ), Y( nn ) );
     vec3 d = -vec3( xh.x - xl.x + yh.x - yl.x, xh.y - xl.z + yh.w - yl.w, yh.y - yl.z + xh.w - xl.w ) / uDx;
     d.y -= G * c.h * minmod( c.eta - w.eta, e.eta - c.eta ) / uDx; d.z -= G * c.h * minmod( c.eta - s.eta, n.eta - c.eta ) / uDx;
+    d.yz += clamp( c.h / 0.05, 0.0, 1.0 ) * uWind; // the wind's drag over the density of water
     vec4 q = texelFetch( uState, p, 0 ); vec3 r = q.xyz + uDt * d; r.x = max( r.x, c.z ); if ( r.x - c.z <= DRY ) r.yz = vec2( 0.0 );
     if ( uSecond == 1 ) {
       vec4 q0 = texelFetch( uOld, p, 0 ); r = 0.5 * ( q0.xyz + r ); r.x = max( r.x, c.z ); float h = r.x - c.z;
@@ -91,7 +98,7 @@ const VIEW = `${HEAD} uniform sampler2D uFoam; uniform float uGone; out vec4 o;
     o = vec4( eta, c.h, speed, min( max( was, made ), 1.0 ) );
   }`
 
-export interface Setting { nx: number; nz: number; dx: number; z0?: number; sea?: number; deep?: number; rough?: number; open?: boolean; bed: Float32Array; given?: boolean }
+export interface Setting { nx: number; nz: number; dx: number; x0?: number; z0?: number; sea?: number; deep?: number; rough?: number; open?: boolean; bed: Float32Array; given?: boolean }
 
 export class Water {
   time = 0
@@ -109,6 +116,10 @@ export class Water {
   private mats: Record<'step' | 'start' | 'view', THREE.RawShaderMaterial>
   private owed = 0
   readonly hump = new THREE.Vector4(0, 0, 1, 1)
+  /** see `uSurge` */
+  readonly surge = new THREE.Vector4()
+  /** what the wind adds to the flow each second, x and z */
+  readonly wind = new THREE.Vector2()
   static can(r: THREE.WebGLRenderer) { return r.extensions.has('EXT_color_buffer_float') }
 
   /** `bed` holds one height for each cell, or with `given` four numbers: bed, surface, hu, hv. `fast` is the most a wave is expected to do, in m/s. */
@@ -119,9 +130,18 @@ export class Water {
     const rt = (type: THREE.TextureDataType, f: THREE.MagnificationTextureFilter) => new THREE.WebGLRenderTarget(s.nx, s.nz, { type, minFilter: f, magFilter: f, depthBuffer: false })
     this.a = rt(THREE.FloatType, THREE.NearestFilter); this.b = rt(THREE.FloatType, THREE.NearestFilter); this.c = rt(THREE.FloatType, THREE.NearestFilter)
     this.view = rt(THREE.HalfFloatType, THREE.LinearFilter); this.last = rt(THREE.HalfFloatType, THREE.LinearFilter)
-    this.u = { uState: { value: null }, uOld: { value: null }, uBed: { value: this.bed }, uFoam: { value: null }, uSize: { value: new THREE.Vector2(s.nx, s.nz) }, uDx: { value: s.dx }, uSea: { value: s.sea ?? 0 }, uZ0: { value: s.z0 ?? 0 }, uDeep: { value: s.deep ?? 1 }, uOpen: { value: s.open ? 1 : 0 }, uGiven: { value: s.given ? 1 : 0 }, uDt: { value: this.dt }, uRough: { value: s.rough ?? 0 }, uSecond: { value: 0 }, uGone: { value: 0 }, uHump: { value: this.hump } }
+    this.u = { uState: { value: null }, uOld: { value: null }, uBed: { value: this.bed }, uFoam: { value: null }, uSize: { value: new THREE.Vector2(s.nx, s.nz) }, uDx: { value: s.dx }, uSea: { value: s.sea ?? 0 }, uX0: { value: s.x0 ?? 0 }, uZ0: { value: s.z0 ?? 0 }, uDeep: { value: s.deep ?? 1 }, uOpen: { value: s.open ? 1 : 0 }, uGiven: { value: s.given ? 1 : 0 }, uDt: { value: this.dt }, uRough: { value: s.rough ?? 0 }, uSecond: { value: 0 }, uGone: { value: 0 }, uHump: { value: this.hump }, uSurge: { value: this.surge }, uWind: { value: this.wind } }
     const mat = (f: string) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: VERT, fragmentShader: f, depthTest: false, depthWrite: false, blending: THREE.NoBlending })
     this.mats = { step: mat(STEP), start: mat(START), view: mat(VIEW) }; this.mesh.frustumCulled = false
+    void this.warm()
+  }
+  private gone = false
+  /** The step is a long shader: built at its first use it holds the picture up for most of a second, so it is built beforehand, and tried once on the spare grid. */
+  private async warm() {
+    let built: Promise<unknown> | undefined
+    this.aside(() => { this.mesh.material = this.mats.step; this.r.setRenderTarget(this.b); built = this.r.compileAsync(this.mesh, this.cam) })
+    await built; if (this.gone || this.time) return
+    this.aside(() => { const u = this.u; u.uSecond.value = 0; u.uState.value = u.uOld.value = this.a.texture; this.draw(this.mats.step, this.b) })
   }
   private draw(m: THREE.RawShaderMaterial, to: THREE.WebGLRenderTarget) { this.mesh.material = m; this.r.setRenderTarget(to); this.r.render(this.mesh, this.cam) }
   /** other pictures may be half done when this is called */
@@ -148,7 +168,7 @@ export class Water {
   }
   /** every cell's surface, hu, hv and bed, for checks */
   read() { const { width: w, height: h } = this.a, o = new Float32Array(w * h * 4); this.r.readRenderTargetPixels(this.a, 0, 0, w, h, o); return o }
-  dispose() { for (const t of [this.a, this.b, this.c, this.view, this.last]) t.dispose(); this.bed.dispose(); for (const m of Object.values(this.mats)) m.dispose(); this.mesh.geometry.dispose() }
+  dispose() { this.gone = true; for (const t of [this.a, this.b, this.c, this.view, this.last]) t.dispose(); this.bed.dispose(); for (const m of Object.values(this.mats)) m.dispose(); this.mesh.geometry.dispose() }
 }
 
 /** How fast a step of water `high` over still water `deep` moves on. */

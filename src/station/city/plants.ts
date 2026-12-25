@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { gale } from './gale'
 import { DAYLIGHT, NOISE, sky } from './light'
 
 /** Trees and palms, standing where the scan of the city has them, as tall and as wide as they are there. */
@@ -114,7 +115,7 @@ function palm(seed: number) {
   return s.done()
 }
 
-const VERT = `attribute vec2 shade; attribute vec4 where; attribute vec4 made; uniform float t; uniform float uPalm; varying vec3 w, n; varying vec2 u; varying vec2 s; varying float dice;
+const VERT = `attribute vec2 shade; attribute vec4 where; attribute vec4 made; uniform float t, uGale; uniform vec2 uBlow; uniform float uPalm; varying vec3 w, n; varying vec2 u; varying vec2 s; varying float dice;
   void main() {
     float a = made.z, c = cos( a ), z = sin( a ); mat2 R = mat2( c, z, -z, c ); vec3 p = position; dice = made.w;
     if ( uPalm > 0.5 ) { if ( shade.y > 1.5 ) p.y += made.x; else p = vec3( p.x, p.y * made.x, p.z ); }
@@ -123,6 +124,13 @@ const VERT = `attribute vec2 shade; attribute vec4 where; attribute vec4 made; u
     // the wind: the whole crown leans a little, the leaves flutter
     float up = clamp( p.y / made.x, 0.0, 1.3 ), gust = sin( t * 0.7 + where.x * 0.05 ) * 0.6 + sin( t * 1.9 + where.z * 0.11 ) * 0.4; w.xz += vec2( 0.05, 0.03 ) * gust * up * up;
     if ( abs( shade.y - 1.0 ) > 0.5 ) w += vec3( sin( t * 2.6 + p.y * 3.0 + where.x ), sin( t * 3.1 + p.x * 4.0 ) * 0.7, cos( t * 2.3 + p.z * 3.0 ) ) * ( uPalm > 0.5 ? 0.05 * uv.x : 0.022 );
+    if ( uGale > 0.0 ) {
+      // in a storm the trunk bends over and swings back in the gusts, and a palm's fronds all stream away with the wind
+      vec2 to = uBlow; float blow = uGale * ( 0.72 + 0.20 * sin( t * 1.3 - dot( where.xz, to ) * 0.12 ) + 0.12 * sin( t * 3.7 + where.x ) ), over = blow * up * up * made.x * ( uPalm > 0.5 ? 0.20 : 0.15 );
+      w.xz += to * over; w.y -= over * over / made.x * 0.55; float leaf = step( 0.5, abs( shade.y - 1.0 ) );
+      if ( uPalm > 0.5 ) { float far = leaf * uv.x * uv.x, along = dot( normalize( p.xz + 1e-4 ), to ); w.xz += to * blow * far * ( 1.7 - 1.0 * along ); w.y += blow * far * ( 0.9 * ( 1.0 - along ) + 0.35 * sin( t * 15.0 + where.x * 3.0 + p.x * 4.0 ) ); }
+      else w += leaf * blow * 0.09 * vec3( sin( t * 13.0 + p.y * 5.0 + where.x ), sin( t * 17.0 + p.x * 6.0 ), cos( t * 11.0 + p.z * 5.0 ) );
+    }
     u = uv; s = shade; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
     if ( abs( shade.y - 1.0 ) < 0.5 && distance( where.xz, cameraPosition.xz ) < 1.9 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); // a trunk right before the lens would hide everything
   }`
@@ -166,7 +174,7 @@ export class Plants {
       const n = Math.max(1, all.length)
       for (const k of ['where', 'made']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage))
       g.instanceCount = 0
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky, map: { value: isPalm ? feather : twig }, uPalm: { value: isPalm ? 1 : 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky, uGale: gale.uGale, uBlow: gale.uBlow, map: { value: isPalm ? feather : twig }, uPalm: { value: isPalm ? 1 : 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true }))
       m.frustumCulled = false; this.root.add(m); this.sets.push({ mesh: m, who: [], kind, far })
     }
     ;[3, 8, 21].forEach((s, i) => { make(tree(s, 620, 0.075), false, i, 0); make(tree(s, 170, 0.125), false, i, 1) })

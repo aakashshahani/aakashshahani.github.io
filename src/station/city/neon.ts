@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { frame, neonSheet, SIGNS, tube } from '../neon'
 import { sign } from '../signs'
+import { gale } from './gale'
 import { DAYLIGHT, NOISE, sky } from './light'
 
 /** Neon that hangs out over the road on iron arms, as it did over every street here. Some of it is this site's own. */
@@ -40,10 +41,11 @@ export function hang(hooks: Hook[]) {
   back.frustumCulled = false; root.add(back)
   lit.forEach(([p, uv, one], k) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('one', new THREE.Float32BufferAttribute(one, 1))
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: k ? names() : neonSheet() }, t: sky.t, uDusk: sky.uDusk },
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: k ? names() : neonSheet() }, t: sky.t, uDusk: sky.uDusk, uOut: gale.uOut },
       vertexShader: 'attribute float one; varying vec2 u; flat varying float i; varying float far; void main() { u = uv; i = one; vec4 v = modelViewMatrix * vec4( position, 1.0 ); far = -v.z; gl_Position = projectionMatrix * v; }',
-      fragmentShader: `uniform sampler2D map; uniform float t, uDusk; varying vec2 u; flat varying float i; varying float far;
+      fragmentShader: `uniform sampler2D map; uniform float t, uDusk, uOut; varying vec2 u; flat varying float i; varying float far;
         void main() { float on = 0.94 + 0.06 * sin( t * 9.0 + i * 2.1 ); if ( mod( i, 7.0 ) == 3.0 ) { float s = fract( t / 11.0 + i * 0.13 ); on *= 1.0 - 0.8 * step( 0.90, s ) * step( 0.45, fract( sin( floor( t * 16.0 ) ) * 437.5 ) ); }
+float gone = uOut * 1.05 - 1.35 * fract( i * 0.618 ); if ( gone > 0.0 ) on *= gone < 0.14 ? 0.15 + 0.7 * step( 0.45, fract( t * 2.3 + i * 0.37 ) ) : 0.0; // in a storm three in four lose their power, one after another
           gl_FragColor = vec4( texture2D( map, u ).rgb * on * mix( 0.35, 1.7, smoothstep( 0.05, 0.6, uDusk ) ) * exp( -far / 900.0 ), 1.0 ); }` }))
     m.frustumCulled = false; m.renderOrder = 5; root.add(m)
   })

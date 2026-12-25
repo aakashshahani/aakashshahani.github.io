@@ -1,0 +1,7 @@
+/* the typhoon's card: the signal that is up, drawn as it was hoisted */
+.st-storm h2 { display: flex; align-items: center; gap: 0.45em; font-size: 24px; line-height: 1.15; }
+.st-storm h2 svg { width: 1.1em; height: 1.1em; fill: currentColor; flex: none; }
+.st-storm .zh { margin: 2px 0 6px; font-size: 16px; opacity: 0.8; }
+/* where a small screen has no room for the whole note, this much is still said */
+.st-storm .brief { display: none; font-size: 14px; }
+@media (max-width: 819px), (max-height: 519px) { .st[data-stage='city'] .st-shop.st-storm.st-storm:not(.st-card) > p.note { display: none; } .st[data-stage='city'] .st-shop.st-storm.st-storm:not(.st-card) > p.brief { display: block; margin: 4px 0; } }
