@@ -3,6 +3,7 @@ import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
 import { BRONZE, COMMON, SEAT, SKY } from './dawn'
 import { ease as effort } from './engine'
 import { SOLID } from './placing'
+import { load } from './net'
 import { Bag, breath, dice, hue, type Three } from './night'
 import { along, BUDDHA, cabin, GAP, HANG, heading, LENGTH, MARKS, off, POSTS, read, HOURS, rope, SIDE, spot, SUN, veil } from './cableway'
 
@@ -56,7 +57,7 @@ const picture = async (url: string) => {
   return g.getImageData(0, 0, c.width, c.height).data
 }
 const raw = async (url: string) => {
-  const r = await fetch(url); if (!r.ok) throw new Error(`${url} ${r.status}`)
+  const r = await load(url)
   const b = new Uint8Array(await r.arrayBuffer())
   return b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b // a server may have unpacked it already
 }

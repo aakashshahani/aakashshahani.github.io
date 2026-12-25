@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DAYLIGHT, NOISE, sky } from './light'
 import { moments, type Hand, type Moment } from './hand'
 import { among } from '../aside'
+import { load } from '../net'
 
 /** A card table on the waterfront, in front of PokerSim's wall. The hands dealt on it are ones the simulator recorded. */
 
@@ -128,7 +129,7 @@ export class CardTable {
     this.chips = new THREE.InstancedMesh(new THREE.CylinderGeometry(CHIP[0], CHIP[0], CHIP[1] * 0.9, 20), this.paint({ CHIP: '' }), 420); this.chips.count = 0; this.chips.frustumCulled = false; g.add(this.chips)
     for (let k = 0; k < 420; k++) this.chips.setColorAt(k, C.set('#fff'))
   }
-  async open() { if (!this.hands.length) this.hands = await fetch('/demos/pokersim/hands.json').then((r) => r.json()) }
+  async open() { if (!this.hands.length) this.hands = await load('/demos/pokersim/hands.json').then((r) => r.json()) }
   /** which face, or the back: a thin card with the two sides on it */
   private side(id: string) {
     const col = id ? '23456789TJQKA'.indexOf(id[0]) : 0, row = id ? 'shdc'.indexOf(id[1]) : 4, uv = (c: number, r: number) => (q: THREE.BufferGeometry) => { const a = q.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) a.setXY(i, (c + a.getX(i)) / 13, 1 - (r + 1 - a.getY(i)) / 5); return q }

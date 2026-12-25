@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { projects } from '../../data/content'
 import { DAYLIGHT, NOISE, sky } from './light'
+import { load } from '../net'
 
 /** The names of the projects as neon letters, a row for each. */
 let rows: THREE.CanvasTexture | null = null
@@ -21,7 +22,7 @@ function names() {
  * read off the real roofs (station/city/panels.py). The ones nearest the ferry's pier over there carry the names of the
  * projects, the others only colour. */
 export async function panels(aloft?: Record<string, THREE.IUniform>) {
-  const all = (await (await fetch('/city/panels.json')).json()) as number[][], n = all.length
+  const all = (await (await load('/city/panels.json')).json()) as number[][], n = all.length
   const best = all.map((q, i) => ({ i, d: Math.hypot(q[0] + 900, q[2] - 900), k: q[6] })).filter((q) => q.k === 0).sort((a, b) => a.d - b.d).slice(0, projects.length)
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateY(Math.PI), new THREE.ShaderMaterial({ uniforms: { ...sky, ...aloft, uRows: { value: names() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `${aloft ? 'uniform mat4 uHome; ' : ''}attribute vec2 how; varying vec2 u, h; varying vec3 w; void main() { u = uv; h = how; vec4 p = modelMatrix * instanceMatrix * vec4( position, 1.0 ); w = ${aloft ? '( uHome * p )' : 'p'}.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
@@ -43,7 +44,7 @@ export async function panels(aloft?: Record<string, THREE.IUniform>) {
 /** The light show of eight in the evening: searchlights on the far shore's roofs, all following one plan. For a while
  * they fan out, then lean together, then chase one another along the shore. Only once it is dark. */
 export async function beams(aloft?: Record<string, THREE.IUniform>) {
-  const all = (await (await fetch('/city/panels.json')).json()) as number[][], roofs: number[][] = []
+  const all = (await (await load('/city/panels.json')).json()) as number[][], roofs: number[][] = []
   for (const q of all.filter((a) => a[6] === 0).sort((a, b) => b[1] - a[1])) if (roofs.length < 26 && roofs.every((r) => Math.hypot(r[0] - q[0], r[2] - q[2]) > 70)) roofs.push(q)
   roofs.sort((a, b) => a[0] - b[0])
   const n = roofs.length * 2, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 1, 1, 12).translate(0, 0.5, 0), new THREE.ShaderMaterial({ uniforms: { t: sky.t, uDusk: aloft?.uDusk ?? sky.uDusk }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,

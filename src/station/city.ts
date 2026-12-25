@@ -28,6 +28,7 @@ import { APART, RISE, Wave } from './city/wave'
 import { gale } from './city/gale'
 import { Storm } from './city/storm'
 import { BEYOND, LAST, Sight } from './placing'
+import { load } from './net'
 
 /** The real harbour front of Tsim Sha Tsui, from the clock tower to Nathan Road, to walk about in. */
 
@@ -106,7 +107,7 @@ const RUN = { at: curve([-58, 17, 192], [-72, 16, 190], [-100, 25, 186], [-150, 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 const N = FIELD.w * 2, M = FIELD.d * 2
 const unzip = async (f: string) => {
-  const r = await fetch(`/city/${f}`); if (!r.ok || !r.body) throw new Error(`${f}: ${r.status}`)
+  const r = await load(`/city/${f}`)
   const b = new Uint8Array(await r.arrayBuffer())
   // some servers send .gz files already unpacked
   return b[0] === 0x1f && b[1] === 0x8b ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : b
@@ -296,7 +297,7 @@ export class City {
     return [cx, cz, 400]
   }
   private async maps() {
-    const json = (f: string) => fetch(`/city/${f}`).then((r) => r.json())
+    const json = (f: string) => load(`/city/${f}`).then((r) => r.json())
     const [w, t, l, g, k, lamps_, quay, trees, tiles] = await Promise.all([unzip('walk.gz'), unzip('tall.gz'), unzip('lamp.gz'), unzip('ground.gz'), unzip('mask.gz'), json('lamps.json'), json('quay.json'), json('trees.json'), json('tiles.json')])
     this.walk = rows(w, N, M); this.high = rows(t, FIELD.w, FIELD.d)
     for (const p of PADS) for (let b = -10; b <= 10; b++) for (let a = -10; a <= 10; a++) if (a * a + b * b < 106) this.high[Math.floor(p.z + b - FIELD.z) * FIELD.w + Math.floor(p.x + a - FIELD.x)] = Math.round(p.y * 50)
