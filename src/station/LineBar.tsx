@@ -5,20 +5,20 @@ import './places.css'
 /** The line along the bottom: every place is a stop, and the train stands where he is. Over the stop he is at,
  * a list of what there is to do there. On a phone the same thing opens from one button. */
 export default function Places({ now, been, sights, done, moving, quiet, onGo }: { now: string; been: ReadonlySet<string>; sights: Sight[]; done: ReadonlySet<string>; moving: boolean; quiet: boolean; onGo: (id: string) => void }) {
-  const [open, setOpen] = useState(false), [here, setHere] = useState(false), shown = useRef(new Set<string>()), box = useRef<HTMLElement>(null)
+  const [open, setOpen] = useState(false), [here, setHere] = useState(false), [hint, setHint] = useState(false), shown = useRef(new Set<string>()), box = useRef<HTMLElement>(null)
   const at = Math.max(0, PLACES.findIndex((p) => p.id === now)), next = onward(now, been), left = sights.filter((s) => !done.has(s.id)).length
-  // the first time somewhere, what there is to do shows itself for a while
+  // the first time somewhere, a few things to do show themselves in a row for a while, clear of the view
   const some = sights.length > 1
   useEffect(() => {
-    setHere(false)
+    setHere(false); setHint(false)
     if (moving || !now || !some || now === 'harbour' || innerWidth < 820 || innerHeight < 520 || shown.current.has(now)) return
-    const a = setTimeout(() => { shown.current.add(now); setHere(true) }, 900), b = setTimeout(() => setHere(false), 9500)
+    const a = setTimeout(() => { shown.current.add(now); setHint(true) }, 900), b = setTimeout(() => setHint(false), 9500)
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [now, moving, some])
-  useEffect(() => { if (quiet) setHere(false) }, [quiet])
+  useEffect(() => { if (quiet) { setHere(false); setHint(false) } }, [quiet])
   // on a narrow window the list stands above the card and the buttons instead of over them; the card changes as he walks
   useLayoutEffect(() => {
-    const el = box.current?.querySelector<HTMLElement>('.here')
+    const el = box.current?.querySelector<HTMLElement>('.here, .hint')
     if (!el) return
     const clear = () => {
       if (getComputedStyle(el).position === 'fixed') { el.style.translate = ''; return } // a phone has it at the top
@@ -30,17 +30,24 @@ export default function Places({ now, been, sights, done, moving, quiet, onGo }:
     clear()
     const t = setInterval(clear, 300)
     return () => clearInterval(t)
-  }, [here])
+  }, [here, hint])
   useEffect(() => {
     if (!open && !here) return
     const out = (ev: PointerEvent) => { if (!box.current?.contains(ev.target as Node)) { setOpen(false); setHere(false) } }
     addEventListener('pointerdown', out)
     return () => removeEventListener('pointerdown', out)
   }, [open, here])
-  const go = (id: string) => { setOpen(false); if (id === now && !moving) { setHere(!here); return } setHere(false); onGo(id) }
+  const row = sights.filter((s) => !done.has(s.id)).slice(0, 3)
+  const go = (id: string) => { setOpen(false); setHint(false); if (id === now && !moving) { setHere(!here); return } setHere(false); onGo(id) }
   return (
     <nav ref={box} className="st-line" aria-label="Places" style={{ '--n': PLACES.length } as React.CSSProperties} data-open={open || undefined} onKeyDown={(ev) => { if (ev.key === 'Escape' && (open || here)) { ev.stopPropagation(); setOpen(false); setHere(false) } }}>
-      <button className="all" aria-expanded={open} onClick={() => { setHere(false); setOpen(!open) }}>{PLACES[at].name}<small>{moving ? 'On the way' : left ? `${left} to see here` : 'Places'}</small></button>
+      <button className="all" aria-expanded={open} onClick={() => { setHere(false); setHint(false); setOpen(!open) }}>{PLACES[at].name}<small>{moving ? 'On the way' : left ? `${left} to see here` : 'Places'}</small></button>
+      {hint && !here && !open && some && !moving && row.length > 0 && (
+        <section className="hint" aria-label={`To see at ${PLACES[at].name}`}>
+          {row.map((s) => <button key={s.id} onClick={(ev) => { ev.currentTarget.blur(); setHint(false); s.go() }}>{s.name}</button>)}
+          {sights.length > row.length && <button className="rest" onClick={() => { setHint(false); setHere(true) }}>All {sights.length}</button>}
+        </section>
+      )}
       {here && some && !moving && (
         <section className={sights.length > 5 ? 'here two' : 'here'} style={{ '--i': at } as React.CSSProperties} aria-label={`To see at ${PLACES[at].name}`}>
           <h2>Here</h2>
