@@ -3,6 +3,8 @@
 let ctx: AudioContext | null = null
 let out: GainNode
 let room: GainNode
+/** what belongs to the place he is in: it fades when he leaves, whatever was still to come */
+let here: GainNode
 export let on = false
 
 function start() {
@@ -28,6 +30,8 @@ function start() {
   wet.gain.value = 0.22
   room.connect(out)
   room.connect(verb).connect(wet).connect(out)
+  here = ctx.createGain()
+  here.connect(room)
   // air handling: a low, soft hiss
   const n = noise(true)
   const f = ctx.createBiquadFilter()
@@ -37,6 +41,17 @@ function start() {
   g.gain.value = 0.11
   n.connect(f).connect(g).connect(out)
   n.start()
+}
+
+/** Which of the places' own sounds are on. When that changes he is somewhere else, and voices, bells and tunes stay behind. */
+const beds = { sea: false, road: false, hill: false, fair: false }
+function bed(which: keyof typeof beds, v: boolean) {
+  if (!ctx || beds[which] === v) return
+  beds[which] = v
+  hush()
+  here.gain.setTargetAtTime(0, ctx.currentTime, 0.07)
+  here = ctx.createGain()
+  here.connect(room)
 }
 
 function noise(loop = false) {
@@ -66,7 +81,7 @@ export function setSound(v: boolean) {
 export function sleep(v: boolean) { if (ctx) void (v ? ctx.suspend() : ctx.resume()) }
 export const awake = () => ctx?.state === 'running'
 
-function tone(freq: number, at: number, dur: number, vol = 0.2, type: OscillatorType = 'sine') {
+function tone(freq: number, at: number, dur: number, vol = 0.2, type: OscillatorType = 'sine', to = room) {
   const t = ctx!.currentTime + at
   const o = ctx!.createOscillator()
   const g = ctx!.createGain()
@@ -76,7 +91,7 @@ function tone(freq: number, at: number, dur: number, vol = 0.2, type: Oscillator
   g.gain.linearRampToValueAtTime(vol, t + 0.006)
   g.gain.setValueAtTime(vol, t + dur * 0.7)
   g.gain.exponentialRampToValueAtTime(0.0008, t + dur)
-  o.connect(g).connect(room)
+  o.connect(g).connect(to)
   o.start(t)
   o.stop(t + dur + 0.02)
 }
@@ -101,8 +116,8 @@ export function danube(phrase: number, vol: number) {
   const notes: [number, number, number][] = [[a, 0, 1], [a, 1, 1], [b, 2, 1], [c, 3, 1], [d, 4, 2], [hi, 6, 1], [hi, 7, 1.6], [lo, 9, 1], [lo, 10, 1.6]]
   for (const [n, at, len] of notes) {
     const f = 440 * 2 ** ((n + 12 - 69) / 12)
-    tone(f, at * BEAT, len * BEAT * 1.5, 0.075 * vol, 'triangle')
-    tone(f * 3, at * BEAT, 0.12, 0.014 * vol)
+    tone(f, at * BEAT, len * BEAT * 1.5, 0.075 * vol, 'triangle', here)
+    tone(f * 3, at * BEAT, 0.12, 0.014 * vol, 'sine', here)
   }
 }
 export function chime() {
@@ -187,6 +202,20 @@ function level(b: AudioBuffer) {
   return g
 }
 
+/** A clip, levelled. Many begin or end in the middle of a sound, so each is eased in and out or it would click. */
+function voice(b: AudioBuffer, t: number, vol: number, rate = 1) {
+  const s = ctx!.createBufferSource(), g = ctx!.createGain(), v = vol * level(b), end = t + Math.max(0.05, b.duration - 0.12) / rate // each file has 0.12 s of silence after the last sound
+  s.buffer = b
+  s.playbackRate.value = rate
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(v, t + 0.004)
+  g.gain.setValueAtTime(v, end - 0.03)
+  g.gain.linearRampToValueAtTime(0, end + 0.004)
+  s.connect(g)
+  s.start(t)
+  return { s, g }
+}
+
 /** The murmur of other people: the passers' own lines from far off, dulled, overlapping, too soft to follow. */
 const FAR = ['eaten', 'yumcha', 'rush', 'octopus', 'tea', 'late', 'fares', 'supper', 'tired', 'photo']
 let murmur: { bus: GainNode; timer: number } | null = null, around = 0
@@ -204,13 +233,9 @@ export function crowd(vol: number) {
       if (!on || !ctx || document.hidden || ctx.state !== 'running') return
       const b = await clip(`say-${FAR[Math.floor(Math.random() * FAR.length)]}`)
       if (!b || !on) return
-      const s = ctx.createBufferSource(), p = ctx.createStereoPanner(), g = ctx.createGain()
-      s.buffer = b
-      s.playbackRate.value = 0.82 + Math.random() * 0.3
+      const p = ctx.createStereoPanner()
       p.pan.value = Math.random() * 1.8 - 0.9
-      g.gain.value = level(b) * (0.35 + Math.random() * 0.65)
-      s.connect(g).connect(p).connect(bus)
-      s.start()
+      voice(b, ctx.currentTime + 0.012, 0.35 + Math.random() * 0.65, 0.82 + Math.random() * 0.3).g.connect(p).connect(bus)
     }
     murmur = { bus, timer: window.setInterval(() => { if (murmur && murmur.bus.gain.value > 0.004) void speak() }, 620) }
   }
@@ -229,8 +254,17 @@ export function tock() {
   tone(660, 0.01, 0.06, 0.014)
 }
 
-let calling: AudioBufferSourceNode[] = [], call = 0
-const hush = () => { call++; for (const s of calling) try { s.stop() } catch { /* not begun */ } calling = [] }
+let calling: AudioBufferSourceNode[] = [], horns: GainNode | null = null, call = 0
+/** Stop the announcement, quickly but not in mid-wave: that clicks. */
+function hush() {
+  call++
+  if (!ctx || !horns) return
+  const t = ctx.currentTime
+  horns.gain.setTargetAtTime(0, t, 0.025)
+  for (const s of calling) s.stop(t + 0.2)
+  calling = []
+  horns = null
+}
 
 /** An announcement over the station's speakers, in Cantonese, then Putonghua, then English. */
 export async function announce(name: string, after = 0) {
@@ -244,16 +278,13 @@ export async function announce(name: string, after = 0) {
   hp.type = 'highpass'; hp.frequency.value = 280
   lp.type = 'lowpass'; lp.frequency.value = 5200
   g.gain.value = 1.15
-  hp.connect(lp).connect(g).connect(room)
+  hp.connect(lp).connect(g).connect(here)
+  horns = g
   let t = ctx.currentTime + 0.05 + after
   for (const b of parts) {
     if (!b) continue
-    const s = ctx.createBufferSource()
-    s.buffer = b
-    const even = ctx.createGain()
-    even.gain.value = level(b)
-    s.connect(even).connect(hp)
-    s.start(t)
+    const { s, g } = voice(b, t, 1)
+    g.connect(hp)
     calling.push(s)
     t += b.duration + 0.3
   }
@@ -264,12 +295,9 @@ export async function talk(name: string, side = 0) {
   if (!on || !ctx) return
   const b = await clip(`say-${name}`)
   if (!b) return
-  const s = ctx.createBufferSource(), p = ctx.createStereoPanner(), g = ctx.createGain()
-  s.buffer = b
+  const p = ctx.createStereoPanner()
   p.pan.value = side * 0.6
-  g.gain.value = 0.95 * level(b)
-  s.connect(g).connect(p).connect(room)
-  s.start()
+  voice(b, ctx.currentTime + 0.012, 0.95).g.connect(p).connect(here)
 }
 
 /** A shell bursting over the harbour, the sound arriving after the light. */
@@ -281,9 +309,9 @@ export function bang(far = false) {
   f.frequency.setValueAtTime(far ? 260 : 1100, t)
   f.frequency.exponentialRampToValueAtTime(90, t + 0.7)
   g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(far ? 0.3 : 0.42, t + 0.012)
+  g.gain.exponentialRampToValueAtTime(far ? 0.6 : 0.42, t + 0.012)
   g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1)
-  n.connect(f).connect(g).connect(room)
+  n.connect(f).connect(g).connect(here)
   n.start(t); n.stop(t + 1.2)
 }
 
@@ -310,6 +338,7 @@ export const graph = () => (on && ctx ? { ctx, room } : null)
 let road: { bus: GainNode; pass: GainNode; tone: BiquadFilterNode; motor: GainNode; note: OscillatorNode; pan: StereoPannerNode } | null = null
 export function street(v: boolean) {
   if (!ctx) return
+  bed('road', v)
   if (!road) {
     if (!v) return
     const bus = ctx.createGain(), pass = ctx.createGain(), tone = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), far = ctx.createGain(), motor = ctx.createGain(), note = ctx.createOscillator(), dull = ctx.createBiquadFilter(), pan = ctx.createStereoPanner(), n = noise(true)
@@ -364,6 +393,7 @@ const within = (v: number) => Math.max(-1, Math.min(1, v))
 let fair: { bus: GainNode; pan: GainNode } | null = null
 export function bazaar(v: boolean, wok = 0) {
   if (!ctx) return
+  bed('fair', v)
   if (!fair) {
     if (!v) return
     const bus = ctx.createGain(), pan = ctx.createGain(), hiss = ctx.createBiquadFilter(), n = noise(true)
@@ -465,7 +495,7 @@ export function bell() {
     const o = ctx.createOscillator(), g = ctx.createGain()
     o.frequency.value = hz
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + secs)
-    o.connect(g).connect(room); o.start(t); o.stop(t + secs + 0.05)
+    o.connect(g).connect(here); o.start(t); o.stop(t + secs + 0.05)
   }
 }
 /** Sticks shaken in a bamboo cup, then one on the floor. */
@@ -484,6 +514,7 @@ export function rattle() {
 let breeze: GainNode | null = null
 export function hill(v: boolean) {
   if (!ctx) return
+  bed('hill', v)
   if (!breeze) {
     if (!v) return
     breeze = ctx.createGain()
@@ -511,6 +542,7 @@ export function hill(v: boolean) {
 let sea: GainNode | null = null
 export function harbour(v: boolean) {
   if (!ctx) return
+  bed('sea', v)
   if (!sea) {
     if (!v) return
     sea = ctx.createGain()
@@ -530,7 +562,7 @@ export function harbour(v: boolean) {
 }
 export function horn() {
   if (!on || !ctx) return
-  for (const [f, v] of [[138, 0.05], [174, 0.035]]) tone(f, 0, 2.2, v, 'sawtooth')
+  for (const [f, v] of [[138, 0.05], [174, 0.035]]) tone(f, 0, 2.2, v, 'sawtooth', here)
 }
 /** Tyres sliding: `v` from nothing to all of it; on a wet road it is more of a hiss. */
 let squeal: { g: GainNode; f: BiquadFilterNode; h: GainNode } | null = null
@@ -549,7 +581,7 @@ export function bump(hard: number) {
   if (!on || !ctx) return
   const t = ctx.currentTime, n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain()
   f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(80, t + 0.18)
-  g.gain.setValueAtTime(0.5 * hard, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28)
+  g.gain.setValueAtTime(1.4 * hard, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28)
   n.connect(f).connect(g).connect(out); n.start(); n.stop(t + 0.3)
 }
 /** A card sliding over felt. */
