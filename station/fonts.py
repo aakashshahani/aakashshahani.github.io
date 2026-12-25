@@ -23,6 +23,6 @@ def get(name, family, text):
     print(name, len(data) // 1024, "KB")
 
 
-get("song", "Noto+Serif+TC:wght@700", cjk + "0123456789")
+get("song", "Noto+Serif+HK:wght@700", cjk + "0123456789")
 get("sans", "Source+Sans+3:wght@400..700", latin)
 print(len(cjk), "Chinese characters")
