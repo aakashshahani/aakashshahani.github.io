@@ -691,13 +691,13 @@ export class Engine {
   eyes: ((cam: THREE.Camera) => void) | null = null
   private cut = new THREE.Plane()
   private q = new THREE.Vector4()
-  private odd = false
+  private odd = 0
   private before: number[] = []
   render() {
     if (this.window_[0] && !this.exact) {
       this.finer ??= new Finer(this.renderer.getContext() as WebGL2RenderingContext)
       const [w, h, dpr] = this.window_, eased = this.effort.next(this.room_, pace.haste, this.finer.light), most = this.finer.next(this.room_, w * h * dpr * dpr, pace.haste)
-      if (eased || most !== this.most) { this.most = most; this.film.dispose(); this.resize(w, h, dpr); this.odd = false }
+      if (eased || most !== this.most) { this.most = most; this.film.dispose(); this.resize(w, h, dpr); this.odd = 0 }
       this.finer.begin()
     }
     // the floor's mirror: the scene seen from under the floor, flipped back in the shader
@@ -706,7 +706,8 @@ export class Engine {
     // on a slow card every other time, but only while the view stands still: with the view moving, a mirror one picture old would shake
     const calm = ease.level > 0 && (this.room_ === 'city' || this.room_ === 'peak') && c.matrixWorld.elements.every((v, i) => Math.abs(v - this.before[i]) < 0.0015)
     this.before = c.matrixWorld.toArray()
-    const mirrored = !calm || (this.odd = !this.odd)
+    const mirrored = !calm || this.odd-- <= 0
+    if (mirrored) this.odd = ease.level === 3 ? 3 : 1
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion)
     m.position.set(c.position.x, 2 * this.level - c.position.y, c.position.z)
     m.up.set(0, -1, 0)
