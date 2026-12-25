@@ -94,13 +94,31 @@ export function Flood({ tide, under, onTide, onDone }: { tide: number; under: nu
   )
 }
 
+/** The sea, let loose. `now` reads how far it has come. */
+export function Surge({ high, gone, now, onHigh, onGo, onDone }: { high: number; gone: boolean; now: () => number; onHigh: (m: number) => void; onGo: () => void; onDone: () => void }) {
+  const [so, setSo] = useState(0), ask = useRef(now)
+  useEffect(() => { ask.current = now })
+  useEffect(() => { if (!gone) return; const t = setInterval(() => setSo(ask.current()), 500); return () => clearInterval(t) }, [gone])
+  return (
+    <section className="st-shop st-flood" aria-label="Send a wave through the city">
+      <h2>{high.toFixed(1)} m <small>wave</small></h2>
+      {gone ? <p className="fig"><b>{Math.round(so * 100)}%</b> of this waterfront reached</p>
+        : <input type="range" min={1} max={8} step={0.5} value={high} autoFocus aria-label="Height of the wave in meters" onChange={(ev) => onHigh(Number(ev.target.value))} style={{ '--at': `${((high - 1) / 7) * 100}%` } as CSSProperties} />}
+      <p className="note">Computed live on your graphics card with highwater's equations, over the measured streets of this city. A demonstration, not a forecast: the depth of the harbour is assumed.</p>
+      {gone ? <button className="act" onClick={() => { setSo(0); onHigh(high) }}>Pull it up again</button> : <button className="act" onClick={onGo}>Let it go</button>}
+      <p className="go"><button onClick={onDone}>Back to the street</button></p>
+    </section>
+  )
+}
+
 /** The card table on the waterfront: what is happening in the hand. */
-export function Table({ m, n, of, seed, onNext, onDone }: { m: Moment | null; n: number; of: number; seed: number; onNext: () => void; onDone: () => void }) {
+export function Table({ m, n, of, seed, onSeat, onNext, onDone }: { m: Moment | null; n: number; of: number; seed: number; onSeat: () => void; onNext: () => void; onDone: () => void }) {
   return (
     <section className="st-shop" aria-label="A recorded hand of poker">
       <h2 aria-live="polite">{m?.say ?? 'A new hand'}</h2>
       <p className="fig">{m?.end ? <>End of the hand</> : <><b>{m ? m.pot + m.bets.reduce((a, b) => a + b, 0) : 0}</b> in the pot</>}</p>
       <p className="note">Hand {n + 1} of {of}, played by three PokerSim bots and recorded with seed {seed}. The record only shows the winner's cards.</p>
+      <button className="act" onClick={onSeat}>Take a seat</button>
       <p className="go"><button onClick={onNext}>Next hand</button><button onClick={onDone}>Back to the waterfront</button></p>
     </section>
   )
@@ -208,7 +226,7 @@ export function RaceCard({ stage, mine, order, colors, runners, onPick, onAgain,
 }
 
 /** The visitor's desk on the trading floor. */
-export function Desk({ market, onDeal }: { market: () => Market | undefined; onDeal: (sell: boolean) => void }) {
+export function Desk({ market, onDeal, onRound }: { market: () => Market | undefined; onDeal: (sell: boolean) => void; onRound: () => void }) {
   const [now, setNow] = useState({ price: '', position: 0, pnl: 0 })
   useEffect(() => {
     const look = () => { const m = market(); if (m) setNow({ price: ((m.bid + m.ask) / 2).toFixed(2), position: m.position, pnl: Math.round(m.pnl) }) }
@@ -221,9 +239,10 @@ export function Desk({ market, onDeal }: { market: () => Market | undefined; onD
   return (
     <section className="st-shop st-desk" aria-label="Your desk">
       <h2>{now.price}</h2>
-      <p>Buyers in green, sellers in red. My C++ exchange matches your orders against trading bots, live in this page.</p>
+      <p>Buyers in green, sellers in red. The exchange I wrote in C++ matches your orders against trading bots, live in this page.</p>
       <p className="deal"><button className="buy" disabled={n >= MOST} onClick={() => deal(false)}>Buy {LOT}</button><button className="sell" disabled={n <= -MOST} onClick={() => deal(true)}>Sell {LOT}</button></p>
       <p className="held" role="status">{n === 0 && pnl === 0 ? 'You hold nothing yet.' : <>You {n < 0 ? 'owe' : 'hold'} {Math.abs(n)} shares, <b className={pnl < 0 ? 'down' : 'up'}>{pnl < 0 ? `down $${-pnl}` : `up $${pnl}`}</b></>}</p>
+      <button className="act" onClick={onRound}>Trade for 60 seconds</button>
       <p className="go">{p.demo && <Out href={p.demo}>Open tickforge</Out>}{p.repo && <Out href={p.repo}>Code</Out>}</p>
     </section>
   )
@@ -291,15 +310,6 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
           {onClose && <button onClick={onClose}>Back to the station</button>}
         </div>
         <Reach />
-        <section id="experience" className="cv" aria-labelledby="st-cv">
-          <h2 id="st-cv">Experience and education</h2>
-          {experience.map((x) => <p key={x.role}><b>{x.role}</b> {x.org} <span>{x.period}</span></p>)}
-          <p><b>{education.degree}</b> {education.school} <span>{education.period}</span></p>
-        </section>
-        <section className="skills" aria-labelledby="st-skills">
-          <h2 id="st-skills">Skills</h2>
-          <dl>{skills.map((g) => <div key={g.group}><dt>{g.group}</dt><dd>{g.items.join(', ')}</dd></div>)}</dl>
-        </section>
         <h2 className="built">Projects</h2>
         {Object.values(LINES).map((l) => (
           <section key={l.id} style={paint(l.color)} className="line" aria-label={l.en}>
@@ -341,6 +351,15 @@ export function Directory({ onRide, onClose }: { onRide?: (id: string) => void; 
             </li>
           ))}
         </ul>
+        <section id="experience" className="cv" aria-labelledby="st-cv">
+          <h2 id="st-cv">Experience and education</h2>
+          {experience.map((x) => <p key={x.role}><b>{x.role}</b> {x.org} <span>{x.period}</span></p>)}
+          <p><b>{education.degree}</b> {education.school} <span>{education.period}</span></p>
+        </section>
+        <section className="skills" aria-labelledby="st-skills">
+          <h2 id="st-skills">Skills</h2>
+          <dl>{skills.map((g) => <div key={g.group}><dt>{g.group}</dt><dd>{g.items.join(', ')}</dd></div>)}</dl>
+        </section>
       </div>
     </div>
   )

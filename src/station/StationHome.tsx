@@ -17,7 +17,7 @@ import { FIR } from './street'
 import { mapSvg } from './map'
 import { newYork } from './city/meter'
 import type { Moment } from './city/hand'
-import { Caption, Desk, Directory, Finish, Hello, Flood, Menu, Pad, Papers, Passage, RaceCard, Screen, Shop, Splats, Stall, Table, type Fortune } from './Panels'
+import { Caption, Desk, Directory, Finish, Hello, Flood, Menu, Pad, Papers, Passage, RaceCard, Screen, Shop, Splats, Stall, Surge, Table, type Fortune } from './Panels'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
@@ -27,6 +27,10 @@ import { Chatter, SHOT, SOLD, TREAT, type Line, YELL } from './chatter'
 import { COUNTER, STOPS as STANDS } from './stands'
 import { TOUR, along, type Shot } from './tour'
 import './station.css'
+import Clip from './Clip'
+import { Seat } from './Seat'
+import { Duel } from './Duel'
+import { isTrade } from './tickforge/duel'
 
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'tour' | 'flat' | Far
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
@@ -38,7 +42,7 @@ const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 /** Is there memory to spare for a city nobody has asked for yet? Browsers that do not say are taken to have it. */
 const roomy = () => { const n = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } }; return (n.deviceMemory ?? 16) > 8 && !n.connection?.saveData }
-const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
+const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : isTrade(what) ? 'floor' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
 /** The map, all of it. The engine widens the view for narrow windows, up to 1.75 times; an upright tablet needs a little more. */
 const mapView = () => ({ ...POSES.map, fov: Math.max(POSES.map.fov, 2 * Math.atan((0.62 * innerHeight) / (1.75 * innerWidth)) * (180 / Math.PI)) })
@@ -205,6 +209,7 @@ export default function StationHome() {
   const seenNow = useRef(walls); useEffect(() => { seenNow.current = walls }, [walls])
   const job = useRef<HTMLElement>(null)
   const [done, setDone] = useState(false)
+  const [loose, setLoose] = useState(false) // the wave has been let go
   const [tide, setTide] = useState(-1) // how far the sea is raised by hand; below nought, not at all
   const dial = useRef<HTMLElement>(null) // how fast
   const [stall, setStall] = useState('') // where he is standing in the market
@@ -230,11 +235,15 @@ export default function StationHome() {
   /** at the ice cream van's hatch, and whether the round has been bought */
   const [van, setVan] = useState(false)
   const [treated, setTreated] = useState(false)
+  const deal = (sell: boolean) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }
   const treat = useRef(() => {})
   /** beside the friends, and the photo taken with them */
   const [pals, setPals] = useState(false)
   const [fir, setFir] = useState(false) // by the Christmas tree
   const [photo, setPhoto] = useState('')
+  /** the 60 second round on the trading floor: a link to somebody's round, '' for one of your own, null for none */
+  const [trade, setTrade] = useState<string | null>(() => (isTrade(location.hash) ? location.hash : null))
+  useEffect(() => { if (stage === 'floor') return () => setTrade(null) }, [stage])
   const postcard = useRef(async () => {})
   const snap = useRef(async (_tree?: boolean) => {})
   /** which button was pressed before there was anything to walk into */
@@ -535,7 +544,7 @@ export default function StationHome() {
       e.pose(() => man.shot()); to(where)
     }
     if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.pour ? 'rain' : w.far.city.hour === 1 ? 'night' : 'dusk'); if (!wall) void w.man.walk(what === 'stairs' ? [[w.far.city.stairs.x + 0.4, w.far.city.stairs.z + 4]] : [[-172.6, 177.6]], 1.35) }
-    if (where === 'floor') void w.man.walk([[0, 6.05]], 1.45)
+    if (where === 'floor') void w.man.walk([[1.1, 6.05]], 1.45)
     if (where === 'races') { race(); void w.man.walk([[1.3, -1.7]], 1.5) }
     if (where === 'dawn') { sound.hill(true); void w.man.walk([[0.4, 22.6]], 1.35) }
     if (where === 'court') { sound.hill(true); void w.man.walk([[1.1, -2.6]], 1.6) }
@@ -585,9 +594,10 @@ export default function StationHome() {
     const f = world.current?.far; if (!f?.city) return
     const { man } = world.current!, was = risen.current
     turn.current++; risen.current = m >= 0
-    if (m < 0) f.aloft(null)
+    if (m < 0) { if (f.city.wave?.state === 'gone') f.city.wave.ebb(); else if (f.city.wave) f.city.surge(-1); f.aloft(null) }
+    else if (f.city.lively) { if (!was || !man.carried) f.aloft(() => f.city.watch(man.orbit, man.tilt)); f.city.surge(m) }
     else { if (!was || !man.carried) f.aloft((t) => f.city.overlook(t, man.orbit, man.tilt)); f.city.tide = m }
-    setTide(m); setFlying(false); setDriving(false)
+    setTide(m); setLoose(false); setFlying(false); setDriving(false)
   }, [])
   /** Up close to the card table or the truck, and back. */
   const [close, setClose] = useState<'' | 'table' | 'truck' | 'papers'>('')
@@ -608,8 +618,10 @@ export default function StationHome() {
     table.playing = true; f.aloft(() => table.shot(man.orbit, man.tilt), 1.8)
   }, [])
   useEffect(() => { if (shop !== 'scholarlens') setClose((c) => (c === 'papers' ? '' : c)) }, [shop]) // he walked away from it
+  /** the wall he has not been to yet, in the order they are listed */
+  const next_ = STATIONS.find((q) => !walls.includes(q.id) && q.id !== shop)
   const deed: Record<string, [string, () => void]> = {
-    highwater: ['Raise the harbour', () => { sound.tap(); raise(0) }], pokersim: ['Watch a hand', () => void lean('table')], splatforge: ['See the splats', () => void lean('truck')],
+    highwater: ['Send a wave through the city', () => { sound.tap(); raise(world.current?.far.city.lively ? 4 : 0) }], pokersim: ['Watch a hand', () => void lean('table')], splatforge: ['See the splats', () => void lean('truck')],
     urbanflow: ['Drive a taxi', () => void drive()], tickforge: ['Go to the trading floor', () => void travel('floor')], scholarlens: ['Compare two findings', () => void lean('papers')],
   }
 
@@ -695,7 +707,8 @@ export default function StationHome() {
           stop(); c.dusk(s.dusk ?? c.hour); if (s.rain) c.soak(); c.still = false
           if (s.act === 'taxi') { Object.assign(c.taxi, { x: -152, z: 21.2, a: Math.PI, vx: -5, vz: 0, steer: 0 }); w.far.board(); man.keys.add('w'); see = man.carried }
           else if (s.act === 'heli') { w.far.fly(); const [x, z, y, a, o0, o1, t0, t1] = s.fly!; Object.assign(c.heli, { x, z, y, a, vx: 40 * Math.cos(a), vz: -40 * Math.sin(a) }); man.keys.add('w'); const from = man.carried!; see = () => { man.orbit = o0 + (o1 - o0) * k; man.tilt = t0 + (t1 - t0) * k; return from() } }
-          else if (s.act === 'flood') { c.tide = 4.2; see = () => c.overlook(5 + k * 13, 0, 0) }
+          else if (s.act === 'wave' && c.lively) { c.surge(5); c.wave!.go(); for (let i = 0; i < 48; i++) c.wave!.step(0.1); c.wave!.pace = 2.3; see = () => c.watch(0, 0) }
+          else if (s.act === 'wave') { c.tide = 4.2; see = () => c.overlook(5 + k * 13, 0, 0) }
           else if (s.act === 'table') { await c.table.open(); c.table.deal(2); c.table.playing = true; for (let i = 0; i < 110; i++) c.table.step(0.05); see = () => c.table.shot(0.5 - k * 0.7, 0.06) }
           else if (s.act === 'truck') see = () => c.truck.shot(k * 9, 0.4, 0)
           if (s.act) man.root.visible = false
@@ -1611,7 +1624,7 @@ export default function StationHome() {
 
   /** An address put in by hand while already here: the page does not load again for that. */
   useEffect(() => {
-    const go = () => { const h = location.hash.slice(1); if (stageNow.current !== 'flat' && (byId(h) || faraway(h))) { setList(false); want(h) } }
+    const go = () => { const h = location.hash.slice(1); if (isTrade(h)) setTrade(h); if (stageNow.current !== 'flat' && (byId(h) || faraway(h))) { setList(false); want(h) } }
     addEventListener('hashchange', go)
     return () => removeEventListener('hashchange', go)
   })
@@ -1688,8 +1701,9 @@ export default function StationHome() {
       {stage === 'cafe' && stall === COUNTER.id && <Menu />}
       {stage === 'cafe' && <div className="st-acts"><button onClick={() => void travel('night')}>Neon street</button><button onClick={() => void travel('market')}>Night market</button>{stall === COUNTER.id && <button className="main" onClick={() => ask(COUNTER.id)}>{COUNTER.act}</button>}</div>}
       {stage === 'city' && shop && tide < 0 && !close && <Shop key={shop} id={shop} act={driving || flying ? undefined : deed[shop]?.[0]} onAct={deed[shop]?.[1]} />}
-      {stage === 'city' && tide >= 0 && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
-      {stage === 'city' && close === 'table' && <Table m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}
+      {stage === 'city' && tide >= 0 && world.current?.far.city.lively && <Surge high={tide} gone={loose} now={() => world.current?.far.city.wave?.reached ?? 0} onHigh={raise} onGo={() => { sound.tap(); world.current?.far.city.wave?.go(); setLoose(true) }} onDone={() => raise(-1)} />}
+      {stage === 'city' && tide >= 0 && !world.current?.far.city.lively && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
+      {stage === 'city' && close === 'table' && <Seat table={world.current?.far.city.table} onTap={() => sound.tap()}>{(take) => <Table onSeat={take} m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}</Seat>}
       {stage === 'city' && close === 'papers' && <Papers onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} className={walls.includes(s.id) ? 'seen' : undefined} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
@@ -1701,8 +1715,8 @@ export default function StationHome() {
       {flying && <Pad air press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}
-      {stage === 'city' && tide < 0 && !close && <div className="st-acts">{flying ? <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : !driving && <button className={shop ? undefined : 'main'} onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Fly a helicopter</button>}{!flying && <button className={driving ? 'main keep' : ''} onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button>}<button onClick={() => { const c = world.current?.far.city; if (c) { const next = hour === 'night' ? 'rain' : hour === 'rain' ? 'sunset' : 'night'; c.hour = next === 'sunset' ? (flying ? 0.42 : 0) : 1; c.pour = next === 'rain' ? 1 : 0; setHour(next) } }}>{hour === 'night' ? 'Let it rain' : hour === 'rain' ? 'Back to sunset' : 'Wait for night'}</button>{!driving && !flying && <><button onClick={() => void travel('ferry')}>Take the ferry</button><button className="keep" onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></>}</div>}
-      {stage === 'floor' && <Desk market={pitMarket} onDeal={(sell) => { sound.tap(); world.current?.man.move.gesture(sell ? 'talk' : 'excited') }} />}
+      {stage === 'city' && tide < 0 && !close && <div className="st-acts">{!flying && !driving && next_ && next_.id !== shop && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void beside(next_.id) }}>{walls.length ? 'Next' : 'First'}: {next_.project}</button>}{flying ? <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : !driving && <button className={shop || next_ ? undefined : 'main'} onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Fly a helicopter</button>}{!flying && <button className={driving ? 'main keep' : ''} onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>{driving ? 'Get out' : 'Drive a taxi'}</button>}<button onClick={() => { const c = world.current?.far.city; if (c) { const next = hour === 'night' ? 'rain' : hour === 'rain' ? 'sunset' : 'night'; c.hour = next === 'sunset' ? (flying ? 0.42 : 0) : 1; c.pour = next === 'rain' ? 1 : 0; setHour(next) } }}>{hour === 'night' ? 'Let it rain' : hour === 'rain' ? 'Back to sunset' : 'Wait for night'}</button>{!driving && !flying && <button className="keep" onClick={() => void toMap()}>Map</button>}</div>}
+      {stage === 'floor' && (trade === null ? <Desk market={pitMarket} onDeal={deal} onRound={() => { sound.tap(); setTrade('') }} /> : <Duel key={trade} link={trade} onDeal={deal} onDone={() => setTrade(null)} />)}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void toMap()}>Map</button><button onClick={() => void toHall()}>Down to the station</button></div>}
       {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
       {stage === 'races' && <div className="st-acts"><button onClick={() => void toHall()}>Down to the station</button></div>}
@@ -1752,38 +1766,42 @@ export default function StationHome() {
         {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? late || 'Opening the station' : <><b>{linked.project}</b> {linked.what}</>}</span>}</div>}
       </div>
 
-      {((stage === 'loading' && still) || opening || stage === 'harbour') && <nav className="st-walls st-front" aria-label="Projects"><b>Projects</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={peek === s.id} title={s.what} onPointerEnter={(ev) => { if (ev.pointerType === 'mouse' && stage === 'harbour') world.current?.harbour.skyline.play(s.id) }} onClick={() => { sound.tap(); setPeek(peek === s.id ? '' : s.id) }}>{s.project}</button>)}</nav>}
       {((stage === 'loading' && still) || opening || stage === 'harbour') && peek && <Shop key={peek} id={peek} pic act={asked === `wall:${peek}` && stage === 'loading' ? 'One moment' : 'See it in the city'} onNear={early} onAct={() => { const id = peek; want(`wall:${id}`); if (stageNow.current === 'loading') setPeek(id) }} onClose={() => setPeek('')} />}
-      {(stage === 'loading' || opening || stage === 'harbour') && <button className="st-quick" onClick={() => setList(true)}>In a hurry? See it all on one page</button>}
-      {stage === 'harbour' && !reduced && !narrow && <button className="st-quick two" onClick={() => { sound.tap(); void tour() }}>Sit back and take the tour</button>}
 
       {((stage === 'loading' && still) || opening || stage === 'harbour') && (
         <>
-          <div className="st-who"><p>{profile.name}</p><p>{profile.role}</p></div>
-          {!walked && stage === 'harbour' && <p className="st-keys"><span>Or walk him yourself: W A S D or the arrow keys. Drag to look around. Point at the skyline to play it.</span><span>Or tap where he should go. Drag to look around.</span></p>}
+          <div className="st-who st-front"><p>{profile.name}</p><p>{profile.role}</p><p>{CLAIM}</p></div>
+          {!walked && stage === 'harbour' && <p className="st-keys"><span>Press a name on the skyline to see that project.<br />W&nbsp;A&nbsp;S&nbsp;D to walk, drag to look around.</span><span>Tap a name on the skyline to see that project.</span></p>}
         </>
       )}
       {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
         <div className="st-go">
-          {narrow && stage === 'harbour' && <button className="map" onClick={() => void travel('city')}>Walk into the city</button>}
-          {stage === 'harbour' && <button className="map" onClick={() => void travel('ferry')}>Take the ferry</button>}
-          {stage === 'hall' ? <button className="map" onClick={() => void toStreet()}>Go outside</button> : <button className="map" onClick={() => want('map')}>{asked === 'map' && stage === 'loading' ? 'One moment' : 'Straight to the map'}</button>}
-          <button className={narrow || stage === 'hall' ? undefined : 'map'} onClick={() => (stage === 'hall' ? void tapIn() : want('in'))}>{stage === 'hall' ? 'Go to the map' : asked === 'in' && stage === 'loading' ? 'One moment' : 'Walk into the station'}</button>
-          {!narrow && stage !== 'hall' && <button onPointerEnter={early} onFocus={early} onClick={() => want('city')}>{asked === 'city' && stage === 'loading' ? 'One moment' : 'Walk into the city'}</button>}
+          {stage === 'hall' ? (
+            <>
+              <button className="map" onClick={() => void toStreet()}>Go outside</button>
+              <button onClick={() => void tapIn()}>Go to the map</button>
+            </>
+          ) : (
+            <>
+              <button className="map" onClick={() => setList(true)}>See the projects</button>
+              <button onPointerEnter={early} onFocus={early} onClick={() => want('city')}>{asked === 'city' && stage === 'loading' ? 'One moment' : 'Walk into the city'}</button>
+            </>
+          )}
         </div>
       )}
-      {(fir || pals) && !(van && !treated) && !photo && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current(fir)}>{fir ? 'Take a Christmas photo' : 'Take a photo together'}</button>}
+      {(fir || pals) && !(van && !treated) && !photo && walked && stage === 'harbour' && <button className="st-treat" onClick={() => void snap.current(fir)}>{fir ? 'Take a Christmas photo' : 'Take a photo together'}</button>}
       {photo && (
         <div className="st-photo" role="dialog" aria-label="Your photo" onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setPhoto('') } }}>
           <img src={photo} alt={stage === 'dawn' ? 'He smiles at the camera, the Big Buddha at sunrise behind him' : stage === 'peak' ? 'He smiles at the camera on the Peak, Hong Kong at night below him' : stage === 'ferry' ? 'He smiles at the camera on the deck of a ferry, the harbour behind him' : fir ? 'He stands before a Christmas tree on the waterfront; his two friends either side of him wave at the camera' : 'He stands at the railing, the harbour at night behind him; his two friends either side of him wave at the camera'} />
           <div><a href={photo} download="hong-kong.jpg">Save the photo</a><button autoFocus onClick={() => setPhoto('')}>Close</button></div>
         </div>
       )}
-      {van && !treated && stage === 'harbour' && <button className="st-treat" onClick={() => { setTreated(true); treat.current() }}>Buy your friends an ice cream</button>}
+      {van && !treated && walked && stage === 'harbour' && <button className="st-treat" onClick={() => { setTreated(true); treat.current() }}>Buy your friends an ice cream</button>}
       {tag && (stage === 'harbour' || stage === 'ferry') && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
       {talk && <p ref={bubble} key={talk.id} className="st-talk">{talk.yue && <b lang="zh-Hant">{talk.yue}</b>}{talk.en}</p>}
       {says && <p className={says === LOST ? 'st-says lost' : 'st-says'} role="status">{says}</p>}
 
+      <Clip source={world.current?.e} show={!['loading', 'moving', 'map', 'train', 'tour'].includes(stage) && (stage !== 'harbour' || walked) && !list && !photo && !info} />
       {(stage !== 'loading' || still) && (
         <nav className="st-exit" aria-label="Resume and contact" onKeyDown={(ev) => { if (ev.key === 'Escape' && info) { ev.stopPropagation(); ev.currentTarget.querySelector('button')!.focus(); setInfo(false) } }}>
           <button className="sign" aria-expanded={info} onClick={() => setInfo(!info)}><b lang="zh-Hant">出</b><span>Resume<i> and contact</i></span></button>
@@ -1794,6 +1812,8 @@ export default function StationHome() {
               <li><a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>
               <li><a href={profile.github} target="_blank" rel="noreferrer">GitHub</a></li>
               <li><button onClick={(ev) => { ev.currentTarget.closest('nav')!.querySelector('button')!.focus(); setInfo(false); setList(true) }}>Everything on one page</button></li>
+              {stage === 'harbour' && !reduced && !narrow && <li><button onClick={() => { setInfo(false); void tour() }}>Watch the tour</button></li>}
+              {stage === 'harbour' && <li><button onClick={() => { setInfo(false); want('map') }}>Map of every place</button></li>}
               <li><button onClick={() => { sound.setSound(!noise); write('station-sound', noise ? 'off' : 'on'); setNoise(!noise) }}>{noise ? 'Turn sound off' : 'Turn sound on'}</button></li>
             </ul>
           )}
@@ -1834,6 +1854,8 @@ function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
 }
 /** Said by a screen reader on arriving somewhere. */
 const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', cafe: 'In a tea café. The menu over the counter lists what he works with.', city: 'On the harbour front, by the clock tower. Six projects are shown on the walls of the buildings around it.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
+/** What makes this city his. index.html says the same before any code is there. */
+const CLAIM = 'The exchange, the poker table and the 3D truck in this city come from projects I built.'
 const LOST = 'That did not load. Check your connection and try again.'
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
