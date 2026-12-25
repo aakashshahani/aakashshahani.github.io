@@ -10,6 +10,7 @@ import { now, orderAt } from '../placing'
 import { levelled } from './pads'
 import { show, BULB_GLSL, SHOW_GLSL } from './shows'
 import { FAMOUS } from './famous'
+import { slow, TOUCH_GLSL, touched } from './touch'
 
 /** The streets themselves: real buildings, bridges, trees and ground, from the Lands Department's open 3D map of
  * Hong Kong, repacked in blocks of 125 metres (see station/city). A block near the camera is drawn in full; one
@@ -25,14 +26,14 @@ const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; faces = wall; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL}
+const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
     float turn_ = floor( atan( n.x, n.z ) * 64.0 + 0.5 ) / 64.0;
     if ( faces > 1.0 ) { vec2 f_ = vec2( sin( faces - 10.0 ), cos( faces - 10.0 ) ); float d_ = dot( normalize( n.xz + 1e-6 ), f_ ); if ( abs( d_ ) > 0.989 ) { turn_ = faces - ( d_ < 0.0 ? 13.14159265 : 10.0 ); if ( abs( n.y ) < 0.3 ) n = normalize( vec3( sin( turn_ ) , n.y, cos( turn_ ) ) ); } }
     vec2 along = vec2( cos( turn_ ), -sin( turn_ ) );
-    vec3 a = texture2D( map, u ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), dist = distance( w, cameraPosition ); bool plain_ = dist > uPlain && ( kind < 0.5 || kind == 8.0 );
+    vec3 a = texture2D( map, u ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), dist = distance( w, cameraPosition ); bool book_ = uDeal.z > 0.0 && kind == 8.0 && w.z > 1000.0, plain_ = dist > uPlain && ( kind < 0.5 || kind == 8.0 ) && !book_;
     if ( kind == 4.0 ) n = normalize( n + vec3( 0.0, 0.7, 0.0 ) );
     if ( dist < 60.0 ) lum = mix( dot( textureLod( map, u, 2.0 ).rgb, vec3( 0.3, 0.59, 0.11 ) ), lum, smoothstep( 20.0, 60.0, dist ) ); // grain in the picture must not cut holes in the windows
     a = mix( vec3( lum ), a, 1.12 ); // the photographs were taken through haze
@@ -60,28 +61,29 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
     // museum walls are clad in small tiles; the ferry pier, the bus station and the painted hoardings are not
     if ( kind == 7.0 && abs( n.y ) < 0.6 && dist < 30.0 && w.x > -192.0 && a.b < a.g * 1.25 + 0.02 ) { vec2 q = vec2( dot( w.xz, along ), w.y ) / vec2( 0.24, 0.12 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); vec2 f = fract( q ), px = fwidth( q ); float j = 1.0 - smoothstep( 0.03, 0.06 + px.x, min( f.x, 1.0 - f.x ) ) * smoothstep( 0.06, 0.12 + px.y, min( f.y, 1.0 - f.y ) ); a *= mix( 1.0, ( 0.90 + 0.2 * h2( mod( floor( q ), 512.0 ) ) ) * ( 1.0 - 0.26 * j ), smoothstep( 30.0, 14.0, dist ) * smoothstep( 1.2, 0.4, max( px.x, px.y ) ) ); }
     vec3 shine_ = vec3( 0.0 ); float glassy = -1.0; if ( kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0 && !( w.x > -218.0 && w.x < -192.0 && w.z > 107.0 && w.z < 136.0 ) ) shopfront( w, E, along, dist, dice, n, a, shine_, glassy );
-    vec3 c = a * light( w, n ), glow = vec3( 0.0 );
+    vec3 c = a * light( w, n ), glow = vec3( 0.0 ); float mirrors = 0.0; bool named = false, flat_ = false;
     // rain on paving, decks and roofs: darker, and it throws back the sky and the lamps
     if ( uRain > 0.01 && n.y > 0.9 && kind != 8.0 && tall( w.xz, 0.0 ) < w.y + 1.5 ) {
       float pud = smoothstep( 0.30, 0.62, ns( w.xz * 1.3 ) * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 ); float fr = min( 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 ), 0.6 ), here = smoothstep( 1.6, 0.4, abs( w.y - uLevel ) );
       c *= 1.0 - uRain * mix( 0.42, 0.66, pud ); c = mix( c, c / ( 1.0 + 1.5 * max( c.r, max( c.g, c.b ) ) ), uRain );
       vec4 s_ = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v_ = s_.xy / s_.w * 0.5 + 0.5; v_.x = 1.0 - v_.x; v_ += ( vec2( ns( w.xz * 9.0 + t * 2.0 ), ns( w.zx * 9.0 - t * 2.0 ) ) - 0.5 ) * mix( 0.03, 0.008, pud ) / ( 1.0 + dist * 0.05 );
       float lod_ = mix( 3.2, 0.8, pud ); vec3 m_ = textureLod( uMirror, clamp( v_, 0.002, 0.998 ), lod_ ).rgb * 0.4 + textureLod( uMirror, clamp( v_ + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod_ + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v_ - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod_ + 1.0 ).rgb * 0.3;
-      vec3 r = reflect( -E, vec3( 0.0, 1.0, 0.0 ) ); c += uRain * mix( 0.5, 0.95, pud ) * fr * mix( heaven( vec3( r.x, abs( r.y ), r.z ) ), min( m_, vec3( 5.0 ) ), here );
+      flat_ = true; mirrors = uRain * mix( 0.5, 0.95, pud ) * fr; c += mirrors * here * min( m_, vec3( 5.0 ) ); mirrors *= 1.0 - here;
     }
-    if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_ + heaven( vec3( r.x, abs( r.y ), r.z ) ) * f * glassy * ( 0.25 + 0.75 * sky_ ); }
+    if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_; mirrors = f * glassy * ( 0.25 + 0.75 * sky_ ); }
     if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) && !plain_ ) {
       // windows: whatever is dark in the photograph is glass. It mirrors the sky, and after sunset some of it is lit from inside
       vec3 around = textureLod( map, u, 5.0 ).rgb; float ar = dot( around, vec3( 0.3, 0.59, 0.11 ) ), glass = max( smoothstep( 0.03, 0.12, ar - lum ), smoothstep( 0.10, 0.04, ar ) ) * smoothstep( 0.24, 0.10, lum ); vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 );
       float away = tall( w.xz + r.xz * 30.0, 4.0 ), clear = smoothstep( away + 6.0, away - 14.0, w.y + r.y * 30.0 ); clear = 1.0 - clear;
-      c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * ( glass * ( 0.16 + f ) + 0.02 ) * clear; c += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear;
+      mirrors = ( glass * ( 0.16 + f ) + 0.02 ) * clear; c += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear;
       vec2 side = normalize( vec2( -n.z, n.x ) ); vec2 g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ); float k = h2( id + dice * 1.7 ), whole = h2( vec2( id.y, dice ) );
       float on = step( k, 0.30 + 0.25 * step( 0.86, whole ) ) * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ); vec2 px = fwidth( g ); float blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) );
       float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), some = h2( floor( g / many ) + dice * 3.1 ); on = mix( on, 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ), blur ); // too small to tell apart: here a bright handful, there a dark one
+      if ( uPress.x > 0.0 && ( kind < 0.5 || kind == 8.0 ) && max( glass, blur ) > 0.01 ) { vec2 m_ = ( floor( g / many ) + 0.5 ) * many; on = max( on, stir( vec3( w.x + side.x * ( m_.x * 2.7 - dot( w.xz, side ) ), m_.y * 3.3, w.z + side.y * ( m_.x * 2.7 - dot( w.xz, side ) ) ), h2( floor( g / many ) + dice * 1.7 + 0.5 ), dice ) ); }
       // behind the glass: a ceiling lamp, darker below, and in many a curtain drawn part of the way
       float h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * smoothstep( 0.0, 0.04, h5 * 0.8 - abs( q.x - 0.5 ) * 1.4 + 0.1 ); float room = mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + k * 40.0, q.y * 4.0 + id.y ) ) ); room = mix( room, 0.62, drawn * 0.7 );
       // near enough to look in: the room itself, found by following the line of sight into a box
-      float peek_ = smoothstep( 130.0, 80.0, dist ) * ( 1.0 - blur );
+      float lit_ = 0.0, peek_ = smoothstep( 130.0, 80.0, dist ) * ( 1.0 - blur );
       if ( peek_ > 0.0 && on > 0.0 ) {
         vec3 at = vec3( q * vec2( 2.7, 3.3 ), 0.0 ), dir = vec3( dot( -E.xz, side ), -E.y, max( dot( E, n ), 0.03 ) ), box = vec3( 2.7, 2.95, 3.2 + 2.0 * h2( id + 51.0 ) ); at.y = min( at.y, 2.9 ); vec3 hit = ( step( vec3( 0.0 ), dir ) * box - at ) / ( dir + ( step( vec3( 0.0 ), dir ) - 0.5 ) * 1e-4 );
         float d_ = min( hit.x, min( hit.y, hit.z ) ); vec3 p = at + dir * d_; float lamp_ = length( ( p - vec3( 1.35, 2.7, box.z * 0.5 ) ) * vec3( 1.0, 0.7, 0.8 ) ), v_ = 0.95 / ( 0.5 + lamp_ * lamp_ * 0.42 );
@@ -89,20 +91,26 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
         else if ( d_ == hit.z ) { float w_ = 0.5 + 1.2 * h2( id + 61.0 ), x_ = 0.3 + 0.9 * h2( id + 63.0 ); v_ *= p.x > x_ && p.x < x_ + w_ && p.y < 0.9 + 1.3 * step( 0.5, h2( id + 67.0 ) ) ? 0.34 : p.y > 1.45 && p.y < 2.05 && abs( p.x - x_ - w_ * 0.5 ) < 0.35 ? 0.6 : 1.0; }
         else v_ *= 0.8;
         float hang = drawn * ( 0.70 + 0.16 * sin( q.x * 95.0 ) ); v_ = mix( v_, hang, step( 0.001, drawn ) * 0.9 );
-        vec2 bar_ = smoothstep( vec2( 0.012 ) + px * 0.5, vec2( 0.018 ) + px * 1.5, abs( vec2( q.x - 0.5, q.y - 0.70 ) ) ); v_ *= mix( 0.12, 1.0, min( bar_.x, bar_.y ) ); room = mix( room, v_, peek_ );
+        vec2 bar_ = smoothstep( vec2( 0.012 ) + px * 0.5, vec2( 0.018 ) + px * 1.5, abs( vec2( q.x - 0.5, q.y - 0.70 ) ) ); bar_.x = mix( 0.12, 1.0, min( bar_.x, bar_.y ) ); v_ *= bar_.x; room = mix( room, v_, peek_ ); lit_ = on * pane * bar_.x * peek_ * glass * 1.25;
       }
       pane *= mix( room, 0.8, blur );
       vec3 warm = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) );
       if ( kind < 0.5 || kind > 7.5 ) glow = warm * on * pane * mix( glass, 0.45 * smoothstep( 0.42, 0.12, ar ), blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
-      if ( kind == 8.0 ) glow += famous( w, n, side ) * smoothstep( 0.15, 0.55, uDusk );
+      if ( lit_ > 0.01 && uPress.y > 0.0 ) glow = home( w, n, dice, lit_, glow );
+      if ( book_ ) glow = ledger( w, n, dice, glow );
+      named = kind == 8.0;
     }
     if ( plain_ && LEAFLESS && abs( n.y ) < 0.35 ) {
       vec2 side = normalize( vec2( -n.z, n.x ) ), g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ), px = fwidth( g ); float glass = smoothstep( 0.24, 0.10, lum ), blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) ), late_ = h2( id + 3.0 );
       float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), some = h2( floor( g / many ) + dice * 3.1 ), on = step( h2( id + dice * 1.7 ), 0.33 ) * smoothstep( 0.1 + 0.5 * late_, 0.25 + 0.55 * late_, uDusk ), pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y );
-      on = mix( on, 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ), blur ); pane = mix( pane, 0.55, blur ) * 0.8; vec3 r = reflect( -E, n ); c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * ( glass * 0.2 + 0.01 );
+      on = mix( on, 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ), blur ); if ( uPress.x > 0.0 && max( glass, blur ) > 0.01 ) { vec2 m_ = ( floor( g / many ) + 0.5 ) * many; on = max( on, stir( vec3( w.x + side.x * ( m_.x * 2.7 - dot( w.xz, side ) ), m_.y * 3.3, w.z + side.y * ( m_.x * 2.7 - dot( w.xz, side ) ) ), h2( floor( g / many ) + dice * 1.7 + 0.5 ), dice ) ); }
+      pane = mix( pane, 0.55, blur ) * 0.8; mirrors += glass * 0.2 + 0.01; // a shop has its own already
       glow = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) ) * on * pane * mix( glass, 0.3, blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
-      if ( kind == 8.0 ) glow += famous( w, n, side ) * smoothstep( 0.15, 0.55, uDusk );
+      named = kind == 8.0;
     }
+    // written once for every kind of wall: a longer shader is a slower one, also where it is skipped
+    if ( mirrors > 0.0 ) { vec3 r = reflect( -E, flat_ ? vec3( 0.0, 1.0, 0.0 ) : n ); c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * mirrors; }
+    if ( named ) glow += famous( w, n, normalize( vec2( -n.z, n.x ) ) ) * smoothstep( 0.15, 0.55, uDusk );
     if ( kind == 8.0 ) { c *= 1.0 - 0.45 * smoothstep( 0.4, 1.0, uDusk ); FAR_LIGHT }
     // the clock tower stands in floodlight, brightest at the foot
     if ( kind == 6.0 ) glow += a * vec3( 1.0, 0.70, 0.40 ) * smoothstep( 0.1, 0.6, uDusk ) * ( 0.35 + 1.5 * exp( -max( w.y - 5.0, 0.0 ) * 0.05 ) ) * ( 0.7 + 0.3 * abs( n.x ) );
@@ -149,7 +157,7 @@ export class Blocks {
   private single: boolean
   private from: string
   private going = 0
-  private shared = { ...sky, ...show, uPlain: plain.uPlain }
+  private shared = { ...sky, ...show, ...touched, uPlain: plain.uPlain }
   private aloft = false
   private walls = new Walls()
   constructor(renderer: THREE.WebGLRenderer, from: string, single = false, aloft?: Record<string, THREE.IUniform>) {
@@ -217,7 +225,7 @@ export class Blocks {
   step(cam: THREE.PerspectiveCamera) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     let best = null as Blocks['list'][number] | null, gap = 1e9
-    plain.from = [1e9, 70, 45, 45][ease.level]
+    plain.from = [1e9, 70, 45, 45][ease.level]; slow(ease.level > 1)
     const now = performance.now()
     for (const q of this.list) {
       const d = q.box.distanceToPoint(cam.position), seen = this.frustum.intersectsBox(q.box), want = this.single || d < this.near ? 0 : 1, far = q.have[want] ? want : 1 - want
@@ -229,4 +237,28 @@ export class Blocks {
     if (best && this.going < 2) { const q = best; q.busy = true; this.going++; void this.get(q, 0).finally(() => { q.busy = false; this.going-- }) }
   }
   get waiting() { return this.going }
+  /** The first thing of the city a line of sight meets: where, how far off, which way it faces and what it is (0 and 8 are houses). Every
+   * triangle on the way is tried, which is for a press and not for every picture. */
+  hit(o: THREE.Vector3, d: THREE.Vector3, far = 6000) {
+    const ray = new THREE.Ray(o, d), at = new THREE.Vector3(); let best = null as { at: THREE.Vector3; far: number; up: number; kind: number } | null
+    const on = this.list.flatMap((q) => { const l = q.have.find((l) => l?.meshes[0]?.visible); if (!l) return []; const k = q.box.containsPoint(o) ? 0 : ray.intersectBox(q.box, at)?.distanceTo(o) ?? 1e9; return k < far ? [{ q, l, k }] : [] }).sort((a, b) => a.k - b.k)
+    for (const { q: { e }, l, k } of on) {
+      if (best && k > best.far) break
+      // in the block's own measure, so that its corners can be read as they are
+      const ox = (o.x - e.o[0]) / e.s, oy = (o.y + OY) / SY, oz = (o.z - e.o[1]) / e.s, dx = d.x / e.s, dy = d.y / SY, dz = d.z / e.s
+      for (const m of l.meshes) {
+        const v = (m.geometry.getAttribute('position') as THREE.InterleavedBufferAttribute).data.array as Uint16Array, I = m.geometry.index!.array
+        for (let i = 0; i < I.length; i += 3) {
+          const a = I[i] * 6, b = I[i + 1] * 6, c = I[i + 2] * 6, ax = v[a], ay = v[a + 1], az = v[a + 2], ux = v[b] - ax, uy = v[b + 1] - ay, uz = v[b + 2] - az, wx = v[c] - ax, wy = v[c + 1] - ay, wz = v[c + 2] - az
+          const px = dy * wz - dz * wy, py = dz * wx - dx * wz, pz = dx * wy - dy * wx, det = ux * px + uy * py + uz * pz; if (det === 0) continue
+          const tx = ox - ax, ty = oy - ay, tz = oz - az, r = (tx * px + ty * py + tz * pz) / det; if (r < 0 || r > 1) continue
+          const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, s = (dx * qx + dy * qy + dz * qz) / det; if (s < 0 || r + s > 1) continue
+          const t = (wx * qx + wy * qy + wz * qz) / det; if (t < 0.05 || t >= (best?.far ?? far)) continue
+          const nx = (uy * wz - uz * wy) * SY * e.s, ny = (uz * wx - ux * wz) * e.s * e.s, nz = (ux * wy - uy * wx) * SY * e.s
+          best = { at: o.clone().addScaledVector(d, t), far: t, up: Math.abs(ny) / Math.hypot(nx, ny, nz), kind: v[a + 3] & 255 }
+        }
+      }
+    }
+    return best
+  }
 }
