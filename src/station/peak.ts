@@ -312,7 +312,12 @@ export class Peak {
   /** all that lies far below, with the sea at its y = 0 */
   city = new THREE.Group()
   ground: Ground = {
-    edges: [-9, 9, -2.8, 3.5], camera: [-9.2, 9.2, -3.0, 6.2], back: 3.2, roof: 4.2, over: 0.62,
+    edges: [-9, 9, -2.8, 3.5], camera: [-9.2, 9.2, -3.12, 6.2], back: 3.2, roof: 4.2, over: 0.62,
+    // turned round, with the railing close behind it, it hangs no higher than anywhere else, or it would look down on his head
+    lens: (cx, cz, x, z) => {
+      const ease = THREE.MathUtils.smoothstep, k = cz < z ? Math.max(ease(z - cz, 0.4, 1.3), ease(3.2 - Math.hypot(cx - x, cz - z), 0.3, 1.5)) : 0
+      this.ground.over = 0.62 * (1 - k); return [cx, cz, 4.2]
+    },
     blocks: [[-4.0, -3.2, -3.0, -2.35], [4.6, 5.4, -3.0, -2.35], [-2.0, 0.2, 3.1, 4.2], [7.85, 8.25, -3.0, -2.5], [-5.4, -5.0, 3.3, 4.2]],
     height: () => 0,
   }
