@@ -71,7 +71,7 @@ export const quiet = () => { taps.fill(-1e6) }
 
 /** From where the towers across the water are read as a chart (x, z), how wide one price is there and how high the
  * whole book, both seen from there at a distance of a kilometre. */
-const EYE = { x: -150, z: 178 }, STEP = 62, MIDDLE = -130, HIGH = 175
+const EYE = { x: -150, z: 178 }, STEP = 40, MIDDLE = -130, HIGH = 175
 /** The ten best prices a side as heights: how much is on offer up to and including each price, the best first. It is
  * the sum of the engine's own ladder and nothing else; `most` is what stands for full height. */
 export function depth(ladder: ArrayLike<number>) {
@@ -97,6 +97,12 @@ export class Ledger {
   /** Put it away; `at_once` when he leaves, since nobody is there to fade it. */
   hide(at_once = false) { this.want = false; if (at_once) this.on = deal.z = 0 }
   get shown() { return this.want }
+  /** The best prices, and where on the screen the middle between them is: from the water up to over the towers. */
+  quote(cam: THREE.Camera) {
+    if (!this.market || this.on < 0.6) return null
+    const at = (y: number) => { const v = new THREE.Vector3(EYE.x + MIDDLE, y, EYE.z + 1000).project(cam); return [50 + v.x * 50, 50 - v.y * 50] }, [x, foot] = at(6), [, top] = at(HIGH + 26), l = this.market.ladder
+    return { bid: l[0], ask: l[2 * LEVELS], x, top, foot }
+  }
   /** Your own order. */
   trade(sell: boolean) { this.market?.trade(sell) }
   /** `run`: move the market on as well, which the trading floor does itself while he is there. */

@@ -133,16 +133,30 @@ function useOnce<T>(ask: () => T): T {
   return v
 }
 
-export function Skyline({ ready, onTrade, onDone }: { ready: () => boolean; onTrade: (sell: boolean) => void; onDone: () => void }) {
-  const off = !useOnce(ready)
-  return (
+type Quote = { bid: number; ask: number; x: number; top: number; foot: number } | null
+export function Skyline({ ready, quote, onTrade, onDone }: { ready: () => boolean; quote: () => Quote; onTrade: (sell: boolean) => void; onDone: () => void }) {
+  const off = !useOnce(ready), box = useRef<HTMLDivElement>(null), ask = useRef(quote)
+  useEffect(() => { ask.current = quote })
+  useEffect(() => {
+    let raf = 0, seen = ''
+    const go = () => {
+      raf = requestAnimationFrame(go); const el = box.current, q = ask.current(); if (!el) return
+      el.style.opacity = q ? '1' : '0'; if (!q) return
+      el.style.left = `${q.x}%`; el.style.top = `${q.top}%`; el.style.height = `${q.foot - q.top}%`
+      const now = `${q.bid.toFixed(2)} ${q.ask.toFixed(2)}`; if (now === seen) return
+      seen = now; el.children[0].lastChild!.textContent = q.bid.toFixed(2); el.children[1].lastChild!.textContent = q.ask.toFixed(2)
+    }
+    go(); return () => cancelAnimationFrame(raf)
+  }, [])
+  return (<>
+    <div className="st-quote" ref={box} style={{ opacity: 0 }} aria-hidden><p>Best buyer<b>0</b></p><p>Best seller<b>0</b></p></div>
     <section className="st-shop st-flood" aria-label="The order book on the skyline">
       <h2>Order book <small>on the skyline</small></h2>
       <p>Buyers in green, sellers in red, the best prices in the middle. The taller the towers, the more shares are waiting there.</p>
       <p className="note">A simulated market, matched by tickforge's engine in your browser. Your own orders light up in white.</p>
       <p className="go"><button disabled={off} onClick={() => onTrade(false)}>Buy 100</button><button disabled={off} onClick={() => onTrade(true)}>Sell 100</button><button onClick={onDone}>Back to the street</button></p>
     </section>
-  )
+  </>)
 }
 
 export function Splats({ size, count: ask, onSize, onDone }: { size: number; count: () => number; onSize: (k: number) => void; onDone: () => void }) {

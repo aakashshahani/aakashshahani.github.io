@@ -501,7 +501,7 @@ export class City {
   ledger = new Ledger()
   private spill = new Spill()
   /** From above the railing, the whole row of them. */
-  skyline(orbit: number, tilt: number): Pose { V.set(-172, 24, 172); W.set(-30, 60, 900).sub(V).applyAxisAngle(UP, -orbit).add(V); return { p: [V.x, V.y + tilt * 20, V.z], t: W.toArray(), fov: 50 } }
+  skyline(orbit: number, tilt: number): Pose { V.set(-172, 24, 172); W.set(-206, 74, 1172).sub(V).applyAxisAngle(UP, -orbit).add(V); return { p: [V.x, V.y + tilt * 20, V.z], t: W.toArray(), fov: 29 } }
   /** A press on a house, above its shops: the windows answer. False where there is no window to answer. */
   press(ray: THREE.Ray) {
     let best = null as ReturnType<Blocks['hit']>

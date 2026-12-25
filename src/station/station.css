@@ -315,6 +315,11 @@
 .st-shop .act { display: block; margin-top: 14px; padding: 11px 18px 12px; border: 0; border-radius: 4px; background: var(--lamp, #ffc15a) !important; color: #14161c !important; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
 .st-shop .act:hover { filter: brightness(1.1); }
 .st-shop .go button { padding: 0; border: 0; background: none !important; color: var(--lamp, #ffc15a) !important; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* the best prices, over the middle of the order book on the skyline */
+.st-quote { position: absolute; z-index: 18; width: 0; border-left: 2px dashed rgb(255 255 255 / .75); pointer-events: none; transition: opacity .3s; }
+.st-quote p { position: absolute; bottom: 100%; margin: 0 0 4px; padding: 6px 12px 8px; border-radius: 4px; background: rgb(12 17 28 / .88); color: #dfe5ef; font-size: 15px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.st-quote p:first-child { right: 5px; text-align: right; } .st-quote p:last-child { left: 3px; }
+.st-quote b { display: block; font-size: 27px; font-variant-numeric: tabular-nums; color: #57e08d; } .st-quote p:last-child b { color: #ff8873; }
 /* the sea, raised by hand */
 .st-flood h2 { font-size: 44px; font-variant-numeric: tabular-nums; } .st-flood h2 small { font-size: 18px; font-weight: 500; }
 .st-papers { width: min(520px, calc(100vw - 32px)); }
