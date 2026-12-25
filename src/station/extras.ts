@@ -25,6 +25,7 @@ export function shows(r: THREE.WebGLRenderer, v: HTMLVideoElement) {
   if (proven) return true
   const gl = r.getContext() as WebGL2RenderingContext, id = gl.createTexture(), fb = gl.createFramebuffer(), px = new Uint8Array(4)
   let light = 0
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null) // the wave may be waiting for its numbers
   r.state.bindTexture(gl.TEXTURE_2D, id)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v)
   r.state.bindFramebuffer(gl.FRAMEBUFFER, fb)
