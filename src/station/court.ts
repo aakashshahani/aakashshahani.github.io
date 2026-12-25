@@ -368,7 +368,8 @@ export class Court {
     if (this.state === 'held') { this.state = 'aim'; this.aimed = 0; this.room = Math.min(0.13, 0.27 / Math.max(1.6, this.away(him))) }
     else if (this.state === 'aim' && this.aimed > 0.25) this.throw(him)
   }
-  drop() { if (this.state === 'aim') this.state = 'held' }
+  /** Walking off ends it, but not his last step as he comes to a stop, or Shoot would do nothing when pressed on the move. */
+  drop() { if (this.state === 'aim' && this.aimed > 0.5) this.state = 'held' }
   private throw(him: THREE.Vector3) {
     const p = this.ball.position, dx = HOOP.x - p.x, dz = HOOP.z - p.z, d = Math.max(0.3, Math.hypot(dx, dz)), h = HOOP.y - p.y
     // how far past the middle it comes down, in metres: next to nothing if he let go in the green
