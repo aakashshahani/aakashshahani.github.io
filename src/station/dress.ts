@@ -111,7 +111,7 @@ export class Platform {
     swap(this.strip, S.strip(s))
     this.e.mats.tile.color.set(s.tile).lerp(new THREE.Color('#8a8782'), 0.14).multiplyScalar(0.92)
     this.picture.color.setScalar(0)
-    if (s.project) void S.poster(s.id).then((t) => { if (this.station === s) { swap(this.picture, t); this.picture.color.setScalar(0.62) } })
+    if (s.project) void S.poster(s.id).then((t) => { if (this.station === s) { swap(this.picture, t); this.picture.color.setScalar(0.62) } }).catch(() => {}) // without it the screen stays dark
     this.ends.color.set(s.tile).multiplyScalar(0.55)
     this.e.accent(LINES[s.line].color)
     // adverts for the other projects, nearest first the ones on this line

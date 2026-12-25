@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { breath } from './breath'
-import { sign } from './signs'
+import { patch, sign } from './signs'
 import { STATIONS } from './data'
 
 /**
@@ -984,7 +984,7 @@ export class Traffic {
     this.lights.forEach((l, i) => this.tint.setW(i, l.kind))
     card.setAttribute('aTint', this.tint)
     this.cards = instanced(card, glows(), this.lights.length, 7)
-    const dark = sign(128, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.filter = 'blur(6px)'; c.fillStyle = '#000'; c.fillRect(12, 12, w - 24, h - 24) })
+    const dark = sign(128, 64, (c, w, h) => { c.clearRect(0, 0, w, h); patch(c, 12, 12, w - 24, h - 24) })
     this.shade = instanced(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dark, transparent: true, opacity: 0.88, depthWrite: false }), this.cars.length, 1)
     this.unmirrored(this.shade)
     this.begin()

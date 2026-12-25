@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { christmas } from './neon'
-import { sign } from './signs'
+import { patch, sign } from './signs'
 import * as sound from './sound'
 
 /** What stands along the promenade besides the water: the old railway's clock tower at the Star Ferry
@@ -235,7 +235,7 @@ export class Street {
     add(box(0.02, 0.12, 0.52, 2.765, 0.42, 0), glow('#e8b62a', 0.7)) // yellow behind, white in front, as here
     add(box(0.02, 0.12, 0.52, -2.785, 0.42, 0), glow('#e8e6df', 0.7))
     // its shadow on the ground
-    const dark = sign(128, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.filter = 'blur(6px)'; c.fillStyle = '#000'; c.fillRect(11, 11, w - 22, h - 22) })
+    const dark = sign(128, 64, (c, w, h) => { c.clearRect(0, 0, w, h); patch(c, 11, 11, w - 22, h - 22) })
     const under = add(new THREE.PlaneGeometry(6.4, 2.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dark, transparent: true, opacity: 0.86, depthWrite: false }))
     under.position.y = 0.012
     // the hatch's lid, held open, with a lamp under it

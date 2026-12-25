@@ -303,15 +303,15 @@ export function noDogs() {
 
 const ART: Record<string, string> = {
   highwater: '/demos/posters/highwater.webp', pokersim: '/demos/posters/pokersim.webp', scholarlens: '/demos/posters/scholarlens.webp', splatforge: '/demos/posters/splatforge.webp',
-  tickforge: '/projects/tickforge.webp', urbanflow: '/projects/urbanflow.png',
+  tickforge: '/projects/tickforge.webp', urbanflow: '/projects/urbanflow_dark.webp',
 }
 /** A project's picture, for the train's screen when nobody is using it. */
 export async function poster(id: string) {
   const pic = await img(ART[id] ?? `/station/live/${id}.webp`)
-  return sign(1240, 700, (c, w, h) => { const k = Math.max(w / pic.width, h / pic.height); dim(c, id); c.drawImage(pic, (w - pic.width * k) / 2, (h - pic.height * k) / 2, pic.width * k, pic.height * k) })
+  return sign(1240, 700, (c, w, h) => { const k = Math.max(w / pic.width, h / pic.height); c.drawImage(pic, (w - pic.width * k) / 2, (h - pic.height * k) / 2, pic.width * k, pic.height * k) })
 }
-/** UrbanFlow's screenshot is a white page; a lit sign needs it dark. */
-const dim = (c: CanvasRenderingContext2D, id: string) => { c.filter = id === 'urbanflow' ? 'invert(0.93) hue-rotate(180deg) saturate(1.5)' : 'none' }
+/** A soft dark patch, for under a car. Drawn as the shadow of something out of the picture, since Safari has no canvas filters. */
+export const patch = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => { const far = c.canvas.width * 2; c.shadowColor = '#000'; c.shadowBlur = 12; c.shadowOffsetX = far; c.fillStyle = '#000'; c.fillRect(x - far, y, w, h) }
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 
 /** A lit advert for one project, 1.76 m by 1.7 m. */
@@ -326,7 +326,6 @@ export function advert(s: Station) {
       const k = Math.max(W / pic.width, top / pic.height)
       c.save()
       c.beginPath(); c.rect(0, 0, W, top); c.clip()
-      dim(c, s.id)
       c.drawImage(pic, (W - pic.width * k) / 2, Math.min(0, (top - pic.height * k) * 0.35), pic.width * k, pic.height * k)
       c.restore()
     } else text(c, p.name, W / 2, 440, fit(c, p.name, 900, 200), SANS, s.ink, 700, 'center')
