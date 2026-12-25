@@ -1910,7 +1910,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'market' && stand && <Stall key={stand.id} s={stand} stick={stand.id === 'temple' ? stick : null} />}
       {stage === 'market' && (
         <div className="st-acts">
-          {stand?.act && <button className="main" disabled={shakes} onClick={() => ask(stand.id)}>{shakes ? 'Shaking…' : stick && stand.id === 'temple' ? 'Shake it again' : stand.act}</button>}
+          {stand?.act && <button className="main" disabled={shakes} onClick={() => ask(stand.id)}>{shakes ? 'Shaking' : stick && stand.id === 'temple' ? 'Shake it again' : stand.act}</button>}
         </div>
       )}
       {stage === 'cafe' && stall === COUNTER.id && <Menu />}
