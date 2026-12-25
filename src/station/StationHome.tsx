@@ -17,7 +17,7 @@ import { FIR } from './street'
 import { mapSvg } from './map'
 import { newYork } from './city/meter'
 import type { Moment } from './city/hand'
-import { Caption, Desk, Directory, Finish, Hello, Flood, Menu, Pad, Papers, Passage, RaceCard, Screen, Shop, Splats, Stall, Surge, Table, type Fortune } from './Panels'
+import { Caption, Desk, Directory, Finish, Hello, Flood, Menu, Pad, Papers, Passage, RaceCard, Screen, Shop, Skyline, Splats, Stall, Surge, Table, type Fortune } from './Panels'
 import { Typhoon } from './Typhoon'
 import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './people'
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
@@ -672,15 +672,20 @@ export default function StationHome() {
     sound.tap(); const from = man.shot(); man.orbit = man.tilt = 0; storm.start({ p: [...from.p], t: [...from.t], fov: from.fov }); setTyphoon(true)
   }, [])
   /** Up close to the card table or the truck, and back. */
-  const [close, setClose] = useState<'' | 'table' | 'truck' | 'papers'>('')
+  const [close, setClose] = useState<'' | 'table' | 'truck' | 'papers' | 'book'>('')
   const [move, setMove] = useState<Moment | null>(null)
   const [grain, setGrain] = useState(1)
-  const lean = useCallback(async (to: '' | 'table' | 'truck' | 'papers') => {
+  const lean = useCallback(async (to: '' | 'table' | 'truck' | 'papers' | 'book') => {
     const w = world.current, f = w?.far; if (!w || !f?.city) return
     const { man } = w, { table, truck } = f.city
     const mine = ++turn.current
     sound.tap(); setClose(to); setGrain(1); setFlying(false); setDriving(false)
+    f.city.ledger.hide()
     if (!to) { f.aloft(null, 1.6); return }
+    if (to === 'book') { // on the market of the trading floor, if he has been there
+      if (f.city.hour < 0.62) { f.city.hour = 1; setHour('night') }
+      f.aloft(() => f.city.skyline(man.orbit, man.tilt), 2.4); await f.city.ledger.show(f.floor?.market).catch(() => { if (mine === turn.current) { setClose(''); f.aloft(null, 1.6) } }); return
+    }
     if (to === 'papers') return // he stays where he is, in front of the wall
     if (to === 'truck') { f.aloft((t) => truck.shot(t, man.orbit, man.tilt), 2.4); return }
     await table.open().catch(() => {})
@@ -710,7 +715,7 @@ export default function StationHome() {
     await cut(() => { w.far.unboard(); w.e.show('city'); w.man.put(-189.4, 169.5, -0.62, c.ground); w.e.pose(() => w.man.shot()) })
     if (!calm.current) c.shells.start(75)
   }, [cut])
-  useEffect(() => { if (stage !== 'city') { setDone(false); setDriving(false); setFlying(false); setTide(-1); setClose('') } }, [stage])
+  useEffect(() => { if (stage !== 'city') { world.current?.far?.city?.ledger.hide(true); setDone(false); setDriving(false); setFlying(false); setTide(-1); setClose('') } }, [stage])
   // the meter in the taxi counts New York's pickups instead of money
   const fare = useRef<HTMLElement>(null)
   const [hurt, setHurt] = useState<'' | 'taxi' | 'heli'>('')
@@ -1546,6 +1551,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         { id: 'table', name: 'Watch a poker hand', x: t.x, y: t.y + 0.8, z: t.z, r: 1.7, go: () => void lean('table') },
         { id: 'truck', name: 'See the 3D truck', x: q.x, y: q.y + 1.2, z: q.z, r: 2.4, go: () => void lean('truck') },
         { id: 'floor', name: 'Go to the trading floor', go: () => void travel('floor') },
+        { id: 'book', name: 'Show an order book on the skyline', go: () => void lean('book') },
         { id: 'papers', name: 'Compare two papers', go: () => void beside('scholarlens').then(() => wait(0.6)).then(() => { if (stageNow.current === 'city') void lean('papers') }) },
       ]
     }
@@ -1679,6 +1685,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (named) { if (ev.pointerType !== 'mouse') w.harbour.skyline.play(named); sound.tap(); setPeek(named); return }
       const q = over(ev)
       if (q) { setTag(null); q.go(); return }
+      if (stageNow.current === 'city' && w.far.city.press(ray.ray)) { sound.tap(); return }
       const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -w.man.pos.y), new THREE.Vector3())
       if (hit && hit.distanceTo(w.man.pos) < 30) {
         if (w.man.root.parent) (ring.current ??= new Mark()).show(w.man.root.parent, hit.x, w.man.ground.height?.(hit.x, hit.z) ?? w.man.pos.y, hit.z, w.man.free(hit.x, hit.z))
@@ -1982,6 +1989,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'city' && tide >= 0 && !world.current?.far.city.lively && <Flood tide={tide} under={world.current?.far.city.under(tide) ?? 0} onTide={raise} onDone={() => raise(-1)} />}
       {stage === 'city' && close === 'table' && <Seat table={world.current?.far.city.table} onTap={() => sound.tap()}>{(take) => <Table onSeat={take} m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}</Seat>}
       {stage === 'city' && close === 'papers' && <Papers onDone={() => void lean('')} />}
+      {stage === 'city' && close === 'book' && <Skyline onTrade={(sell) => { sound.tap(); world.current?.far.city.ledger.trade(sell) }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} className={walls.includes(s.id) ? 'seen' : undefined} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}

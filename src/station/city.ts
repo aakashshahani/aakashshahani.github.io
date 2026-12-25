@@ -20,6 +20,7 @@ import type { Fares } from './city/fares'
 import { Heli, hinterland } from './city/heli'
 import { Rain } from './city/rain'
 import { Tyres } from './city/tyres'
+import { homes, hush, Ledger, tap } from './city/touch'
 import { PADS, pads } from './city/pads'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
@@ -187,7 +188,7 @@ export class City {
     shine.uMirror = e.mirrorTex
     this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z),
       tread: (x, z) => (inStairs(x, z) ? this.level(STAIRS.x, STAIRS.z + 0.6) - stairStep(z) : this.level(x, z)), out: (x, z) => this.inside(x, z), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z), under: (cx, cz, x, z) => (inStairs(x, z) ? this.level(cx, cz) + 1.35 : 0.35) }
-    this.weather = new Rain(matchMedia('(hover: none) and (pointer: coarse)').matches ? 2200 : 6500); this.weather.on = (p) => this.tall(p.x, p.z) < p.y + 2.4
+    homes(!matchMedia('(hover: none) and (pointer: coarse)').matches); this.weather = new Rain(matchMedia('(hover: none) and (pointer: coarse)').matches ? 2200 : 6500); this.weather.on = (p) => this.tall(p.x, p.z) < p.y + 2.4
     this.root.add(this.round, this.sun, this.lamp, this.shells.points, this.weather.root); e.floor.push(this.weather.root)
     this.root.add(this.tyres.root); e.floor.push(this.tyres.root)
   }
@@ -494,6 +495,17 @@ export class City {
     this.e.level = shine.uLevel.value = this.heli.driven ? SEA : this.wet.uWave.value ? SEA : Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
     shine.uWet.value = THREE.MathUtils.lerp(0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8), 1, Math.max(sky.uRain.value, this.storm.wet))
   }
+  /** the order book on the towers across the water */
+  ledger = new Ledger()
+  /** From above the railing, the whole row of them. */
+  skyline(orbit: number, tilt: number): Pose { V.set(-172, 24, 172); W.set(-30, 60, 900).sub(V).applyAxisAngle(UP, -orbit).add(V); return { p: [V.x, V.y + tilt * 20, V.z], t: W.toArray(), fov: 50 } }
+  /** A press on a house, above its shops: the windows answer. False where there is no window to answer. */
+  press(ray: THREE.Ray) {
+    let best = null as ReturnType<Blocks['hit']>
+    for (const b of [this.blocks, this.isle, this.west, this.north]) best = b.hit(ray.origin, ray.direction, best?.far) ?? best
+    if (!best || best.up > 0.35 || (best.kind !== 0 && best.kind !== 8) || best.at.y < this.level(best.at.x, best.at.z) + 4.4) return false
+    tap(best.at); return true
+  }
   /** 1 while it is meant to be raining */
   pour = 0
   weather: Rain
@@ -505,5 +517,5 @@ export class City {
   private sees = new Sight()
   /** Raining, and has been for a while. */
   soak() { this.pour = sky.uRain.value = 1 }
-  step(dt: number) { if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  step(dt: number) { hush(this.still); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }
