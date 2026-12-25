@@ -1737,6 +1737,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   useEffect(() => { if (['#work', '#experience', '#journey', '#contact'].includes(hash)) setList(true) }, [hash])
   useEffect(() => { const show = () => setList(true); addEventListener('open-list', show); return () => removeEventListener('open-list', show) }, [])
 
+  const rides = useRef(0)
   const ride = useCallback(async (id: string, straight = false) => {
     const w = world.current
     const s = byId(id)
@@ -1746,6 +1747,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     const from = boarded ? w.plat.station : START
     const out = roamNow.current && man.pos.z > -0.6
     const walking = roamNow.current
+    const again = rides.current++ > 0, k = again ? 0.5 : 0.72 // how much of the ride is shown: the first is the long one
     to('moving')
     sound.harbour(false)
     mark(id, id)
@@ -1761,7 +1763,15 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       })
     } else {
       setNext(s)
-      if (!boarded) {
+      if (!boarded && again) {
+        // he has seen the platform: on the train already, and it is leaving
+        await cut(async () => {
+          await built()
+          extras.set(null); e.setDoors(0); e.show('platform'); e.train.add(man.root); e.wear(man.mats, e.carRoom); man.carry('')
+          e.train.position.x = 0; man.put(-0.28, -0.9, 0, CAR); man.ground = CAR; e.pose(POSES.window)
+        })
+        sound.train(1.2, true)
+      } else if (!boarded) {
         // the platform at Tsim Sha Tsui: the train comes in and he gets on
         await cut(async () => {
           await built()
@@ -1773,7 +1783,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           e.platform.add(man.root)
           e.wear(man.mats, e.room)
           man.carry('')
-          e.train.position.x = 62
+          e.train.position.x = 40
           man.put(-0.9, 1.75, Math.PI / 2 + 0.12, PLATFORM)
           e.pose(() => man.shot())
         })
@@ -1783,12 +1793,12 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         void sound.announce(way.en === 'Central' ? 'to-central' : 'to-tsuenwan', 0.7)
         void man.walk([[-0.25, 1.65]], 0.9)
         eta.current = 'Arriving'
-        sound.train(3)
-        await slide(e, 62, 0, 3)
+        sound.train(1.9)
+        await slide(e, 40, 0, 1.9)
         sound.doorChime()
-        void slideDoors(e, 0, 1, 1.1)
-        await wait(0.55)
-        const board = man.walk([[0, 1.0], [0, -1.25]], 1.5)
+        void slideDoors(e, 0, 1, 0.8)
+        await wait(0.4)
+        const board = man.walk([[0, 1.0], [0, -1.25]], 1.9)
         await board
         void sound.announce('doors', 0.4)
         // the doors close behind him and the train takes him away
@@ -1796,9 +1806,9 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         e.wear(man.mats, e.carRoom)
         void e.go({ ...man.shot() }, 0.1)
         sound.doorChime()
-        await slideDoors(e, 1, 0, 0.8)
+        await slideDoors(e, 1, 0, 0.6)
         sound.train(1.6, true)
-        await Promise.all([during(2.1, (k) => { e.train.position.x = -34 * k ** 2.4 }), wait(1.75).then(() => setDark(true))])
+        await Promise.all([during(1.5, (k) => { e.train.position.x = -34 * k ** 2.4 }), wait(1.2).then(() => setDark(true))])
         await wait(0.2)
         e.train.position.x = 0
         man.put(-0.28, -1.0, 0, CAR)
@@ -1819,7 +1829,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       // under the harbour, or under Nathan Road
       const what = id === 'highwater' ? 'storm' : southOf(s) || southOf(from) ? 'sea' : 'neon'
       void man.walk([[-0.28, -0.86], [-0.27, -0.8]], 0.5)
-      void sound.announce(`next-${id}`, boarded ? 2.2 : 0.9)
+      void sound.announce(`next-${id}`, boarded ? 2.2 : again ? 0.3 : 0.9)
       if (boarded) sound.train(1.6, true)
       e.shake = 1
       if (boarded) await wait(0.7)
@@ -1828,14 +1838,14 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const lights = (a: number, b: number, s: number) => during(s, (k) => { if (under) e.carLight(a + (b - a) * k) })
       await flash(async () => between.show(what, id))
       const low = what === 'sea' ? 0.035 : what === 'storm' ? 0.1 : 0.12
-      void wait(0.9).then(() => lights(1, low, 1.1))
-      sound.deep(what, what === 'storm' ? 10 : 7)
+      void wait(0.6 * k).then(() => lights(1, low, 1.1 * k))
+      sound.deep(what, (what === 'storm' ? 9.4 : 7) * k)
       // the ride starts to turn into where it is going
       const tide = (a: number, b: number, s: number) => during(s, (k) => between.storm.rise(a + (b - a) * k * k * (3 - 2 * k)))
       const blur = (a: number, b: number, s: number) => during(s, (k) => { if (under) e.splat(a + (b - a) * k) })
-      if (id === 'highwater') void wait(1.2).then(() => tide(0, 1, 6.2))
-      if (id === 'splatforge') void wait(0.9).then(() => blur(0, 4.6, 1.5)).then(() => wait(0.7)).then(() => blur(4.6, 1, 4.6)).then(() => blur(1, 0, 1.6))
-      await wait(id === 'highwater' ? 9.2 : 6.4)
+      if (id === 'highwater') void wait(1.2 * k).then(() => tide(0, 1, 6.2 * k))
+      if (id === 'splatforge') void wait(0.9 * k).then(() => blur(0, 4.6, 1.5 * k)).then(() => wait(0.5 * k)).then(() => blur(4.6, 0, 3 * k))
+      await wait((id === 'highwater' ? 8.6 : 6.2) * k)
       await lights(low, 1, 0.35)
       sound.train(1.8)
       under = false
@@ -1846,7 +1856,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       sound.doorChime()
       void sound.announce('gap', 0.7)
       void slideDoors(e, 0, 1, 1.2)
-      await e.go(POSES.inside, 1.3)
+      await e.go(POSES.inside, again ? 0.9 : 1.3)
       man.put(-1.0, -1.62, Math.PI, CAR)
     }
     setAt(s)
