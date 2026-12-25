@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOT, MOST } from './data'
 import type { SimModule } from './tickforge/sim.js'
 import { ORDERS, Round, SEEDS, STEP, STEPS, engine, parse, write, type Order } from './tickforge/duel'
+import * as sound from './sound'
 import './duel.css'
 
 /** Sixty seconds on the trading floor in a market of its own, and a link with which somebody else can try to do
@@ -114,6 +115,15 @@ export function Duel({ link = '', onDeal, onDone }: { link?: string; onDeal?: (s
     return () => cancelAnimationFrame(id)
   }, [phase, show])
   useEffect(() => { if (phase === 'end') { show(); title.current?.focus({ preventScroll: true }) } }, [phase, show])
+  // a tick for each of the last ten seconds, the closing bell, and then the pit: it claps for money made and groans for money lost
+  useEffect(() => { if (phase === 'play' && now.left > 0 && now.left <= 10) sound.tick(1) }, [phase, now.left])
+  useEffect(() => {
+    const q = round.current
+    if (phase !== 'end' || !q) return
+    sound.closing()
+    const made = q.profit[q.n], t = setTimeout(() => { if (made > 0) sound.applause(); else if (made < 0) sound.groan() }, 1300)
+    return () => clearTimeout(t)
+  }, [phase])
   useEffect(() => {
     const again = () => show()
     addEventListener('resize', again)

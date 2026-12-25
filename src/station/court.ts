@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
+import * as sound from './sound'
 import { Bag, SANS, breath, dice, hue, put, type C, type Three } from './night'
 
 /** A basketball court on a car park roof, under a housing estate painted like a rainbow, with Lion Rock behind.
@@ -162,9 +163,19 @@ const SKY = `varying vec3 d; uniform float t;
 
 export type Heard = 'floor' | 'rim' | 'board' | 'net'
 
+/** How high a dribbled ball is, 1 in his hand and 0 on the ground, this far through one bounce: it falls faster and faster, and comes up slower and slower. */
+export const bounce = (phase: number) => 1 - (1 - Math.abs(2 * (phase % 1) - 1)) ** 2
+/** What a shot from here is worth: three from outside the arc, which runs straight along the sides. */
+export const points = (x: number, z: number) => (Math.hypot(x, z + 8) > 6.75 || Math.abs(x) > 6.6 ? 3 : 2)
+/** The dribble, a frame on: walking or running it goes round; standing, the bounce under way is finished and it stays in his hand (0). */
+export const dribbled = (phase: number, dt: number, speed: number) => {
+  if (speed > 0.3) return (phase + dt / (speed > 2.2 ? 0.42 : 0.6)) % 1 || 1e-6
+  return phase > 0 && phase + dt / 0.5 < 1 ? phase + dt / 0.5 : 0
+}
+
 export class Court {
   root = new THREE.Group()
-  ground: Ground = { edges: [-8.4, 8.4, -7.8, 6.4], camera: [-9.2, 9.2, -10.4, 7.2], back: 3.1, roof: 5, blocks: [[-8.8, -7.7, -4.2, 0.8]] }
+  ground: Ground = { bins: [[-9.2, 2.6]], edges: [-8.4, 8.4, -7.8, 6.4], camera: [-9.2, 9.2, -10.4, 7.2], back: 3.1, roof: 5, blocks: [[-8.8, -7.7, -4.2, 0.8]] }
   start = { x: 2.6, z: 5.8, heading: Math.PI - 0.3 }
   /** places on the bench */
   seats = [{ x: -8.15, z: -2.5, face: Math.PI / 2 }, { x: -8.15, z: -1.7, face: Math.PI / 2 }]
@@ -177,6 +188,26 @@ export class Court {
   room = 0.05
   streak = 0
   best = 0
+  /** points since he came up here */
+  total = 0
+  /** a pass to his friend is on its way, or on its way back */
+  passing = false
+  private flash = 0
+  private phase = 0
+  private was = new THREE.Vector3()
+  private friend = new THREE.Vector3()
+  private met = false // abroad asks where his hand goes: until it does, no dribbling, or the arm would chase the ball to the floor
+  private out = 0.5
+  /** where he stands for the drinks machine, and for the bin */
+  readonly machine = { x: -8.2, z: 4.4 }
+  readonly bin = { x: -8.2, z: 2.6 }
+  private can = new THREE.Group()
+  private drink: 'none' | 'drop' | 'tray' | 'his' | 'toss' = 'none'
+  private since = 0
+  private turned = [1, 0] // cos and sin of the way he faces, worked out from where he holds the ball
+  private lift = 0
+  /** what there is to do about a drink has changed: the words for its button, or none */
+  onOffer: ((what: string) => void) | null = null
   onHit: ((what: Heard, how: number) => void) | null = null
   /** a shot is over: what it was worth, 0 for a miss */
   onEnd: ((points: number) => void) | null = null
@@ -202,7 +233,7 @@ export class Court {
 
   async build() {
     const jobs = [() => this.flats(), () => this.mast(), () => this.edge(), () => this.palms(), () => this.hills(), () => this.hoop(), () => this.odds(),
-      () => this.mesh(this.solid, SOLID), () => this.floor(), () => this.sky(), () => this.score(), () => this.leather()]
+      () => this.mesh(this.solid, SOLID), () => this.floor(), () => this.sky(), () => this.score(), () => this.leather(), () => this.tin()]
     let since = performance.now()
     for (const j of jobs) { j(); if (performance.now() - since > 12) { await breath(); since = performance.now() } }
   }
@@ -327,6 +358,7 @@ export class Court {
     S.box(-8.05, 0.2, 1.2, 0.3, 0.4, 0.42, hue('#2a4a9a', 0.7)); S.rod([-7.7, 0, 1.6], [-7.7, 0.22, 1.6], 0.035, hue('#6ac8f0', 0.9), 9, SHINY); S.rod([-7.7, 0.22, 1.6], [-7.7, 0.25, 1.6], 0.02, hue('#f4f4f4'), 8)
     S.rod([-9.2, 0, 2.6], [-9.2, 0.9, 2.6], 0.27, hue('#e07a1e', 0.75), 14, SHINY); S.rod([-9.2, 0.9, 2.6], [-9.2, 1.02, 2.6], 0.29, hue('#e07a1e', 0.6), 14, SHINY, 0, 0.12)
     S.box(-9.2, 0.95, 4.4, 0.75, 1.9, 1.05, hue('#c81e2a', 0.8), SHINY); S.box(-8.82, 1.18, 4.4, 0.02, 1.1, 0.9, hue('#e8f4ff', 1.1), GLOW)
+    S.box(-8.815, 0.42, 4.4, 0.02, 0.2, 0.5, hue('#14181c', 0.7)); S.box(-8.76, 0.33, 4.4, 0.12, 0.02, 0.54, hue('#8a9094', 0.6), SHINY) // the tray a can drops into
     for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) S.rod([-8.79, 0.72 + j * 0.27, 4.05 + i * 0.14], [-8.79, 0.90 + j * 0.27, 4.05 + i * 0.14], 0.042, hue(['#d8302a', '#2a8a4a', '#e8a01e', '#2a5ab8', '#f4f0e4', '#7a3a9a'][(i + j * 2) % 6], 0.9), 8, GLOW)
   }
   /** The scoreboard on the fence. */
@@ -340,7 +372,8 @@ export class Court {
   show() {
     const c = this.board.c; if (!c || !this.board.tex) return
     c.fillStyle = '#050607'; c.fillRect(0, 0, 768, 384)
-    for (const [x, zh, en, v, col] of [[192, '連中', 'IN A ROW', this.streak, '#ff4a2a'], [576, '最高', 'BEST', this.best, '#ffc23a']] as const) { put(c, zh, x, 52, 62, '#dfe6ea'); put(c, String(v), x, 192, 210, col, SANS); put(c, en, x, 338, 46, '#9fb0b8', SANS) }
+    if (this.flash > 0) { put(c, `+${this.worth}`, 384, 176, 280, '#ffc23a', SANS); put(c, 'SCORE', 384, 338, 50, '#dfe6ea', SANS) }
+    else for (const [x, zh, en, v, col] of [[128, '連中', 'IN A ROW', this.streak, '#ff4a2a'], [384, '得分', 'POINTS', this.total, '#dfe6ea'], [640, '最高', 'BEST', this.best, '#ffc23a']] as const) { put(c, zh, x, 52, 56, '#dfe6ea'); put(c, String(v), x, 192, 160, col, SANS); put(c, en, x, 338, 38, '#9fb0b8', SANS) }
     this.board.tex.needsUpdate = true
   }
   private sky() {
@@ -359,6 +392,62 @@ export class Court {
     this.root.add(this.ball)
   }
 
+  /** A can out of the machine: red, with a silver top and foot. */
+  private tin() {
+    const red = new THREE.MeshStandardMaterial({ color: '#c81e2a', roughness: 0.35, metalness: 0.4, emissive: '#3a0608' }), silver = new THREE.MeshStandardMaterial({ color: '#cfd4d8', roughness: 0.3, metalness: 0.7, emissive: '#22262a' })
+    this.can.add(new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.105, 18), red))
+    for (const y of [-0.057, 0.057]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.009, 18), silver); m.position.y = y; this.can.add(m) }
+    this.can.visible = false
+    this.root.add(this.can)
+  }
+
+  // -------------------------------------------------------------- a drink
+  private set(to: Court['drink']) {
+    this.drink = to; this.since = 0; this.can.visible = to !== 'none'
+    this.onOffer?.(this.offer)
+  }
+  /** The words for the button, or none while the can is on its way. */
+  get offer() { return this.drink === 'none' ? 'Buy a drink' : this.drink === 'his' ? 'Throw the can away' : '' }
+  /** A can drops into the tray. He takes it when he is beside the machine. */
+  vend() {
+    if (this.drink !== 'none') return
+    this.can.position.set(-8.78, 0.9, 4.4); this.can.rotation.set(Math.PI / 2, 0, 0); this.set('drop'); sound.vended()
+  }
+  toss() {
+    if (this.drink !== 'his') return
+    this.tossed.copy(this.can.position); this.set('toss')
+  }
+  private tossed = new THREE.Vector3()
+  /** Where his left hand goes while he has the can; false when he has none. */
+  canHand(out: THREE.Vector3) { if (this.drink !== 'his') return false; out.copy(this.can.position).y -= 0.03; return true }
+  private sip(dt: number, him: THREE.Vector3, hands: THREE.Vector3) {
+    if (this.drink === 'none') return
+    this.since += dt
+    const p = this.can.position
+    if (this.drink === 'drop') { p.y = Math.max(0.385, 0.9 - 2.6 * this.since * this.since); if (this.since > 0.55) this.set('tray') }
+    else if (this.drink === 'tray') { if (Math.hypot(him.x - p.x, him.z - p.z) < 1.5) { this.set('his'); sound.opened() } }
+    else if (this.drink === 'toss') {
+      const k = Math.min(1, this.since / 0.6)
+      p.set(this.tossed.x + (-9.2 - this.tossed.x) * k, this.tossed.y + (0.95 - this.tossed.y) * k + Math.sin(k * Math.PI) * 0.6, this.tossed.z + (2.6 - this.tossed.z) * k)
+      this.can.rotation.z += dt * 9
+      if (k >= 1) { this.onHit?.('rim', 0.15); this.set('none') }
+    } else {
+      // hands is him, 0.30 to his right and 0.13 ahead: from that, which way he faces; the can goes in the other hand
+      if (this.state === 'held') { const dx = hands.x - him.x, dz = hands.z - him.z, c = (-0.3 * dx + 0.13 * dz) / 0.1069, n = (0.13 * dx + 0.3 * dz) / 0.1069, l = Math.hypot(c, n); if (l > 0.5) { this.turned[0] = c / l; this.turned[1] = n / l } }
+      // three sips, then only the empty can
+      const t = this.since % 3.4, up = this.since < 10.2 && this.state === 'held' && t > 1.8 ? 1 : 0, [c, n] = this.turned
+      this.lift += (up - this.lift) * (1 - Math.exp(-dt * 8))
+      const side = 0.27 - 0.23 * this.lift, ahead = 0.16 + 0.02 * this.lift
+      p.set(him.x + c * side + n * ahead, him.y + 1.0 + 0.53 * this.lift, him.z - n * side + c * ahead)
+      this.can.rotation.set(-0.9 * this.lift * c, 0, 0.9 * this.lift * n)
+    }
+  }
+  /** He has gone: the ball is back in his hands, and nothing is left half done. */
+  reset() {
+    this.state = 'held'; this.passing = false; this.phase = 0; this.flash = 0; this.total = this.streak = 0
+    this.set('none'); this.show()
+  }
+
   // -------------------------------------------------------------- the game
   /** How far he is from the hoop, along the ground. */
   away(p: { x: number; z: number }) { return Math.hypot(p.x - HOOP.x, p.z - HOOP.z) }
@@ -370,6 +459,25 @@ export class Court {
   }
   /** Walking off ends it, but not his last step as he comes to a stop, or Shoot would do nothing when pressed on the move. */
   drop() { if (this.state === 'aim' && this.aimed > 0.5) this.state = 'held' }
+  /** He changes his mind: the ball comes down. False if he was not aiming. */
+  cancel() { if (this.state !== 'aim') return false; this.state = 'held'; return true }
+  /** To the friend under the hoop, off the floor once on the way, and back over to him. */
+  pass(him: THREE.Vector3) {
+    if (this.state !== 'held' && this.state !== 'aim') return
+    this.state = 'back'; this.passing = true; this.phase = 0; this.flown = 0; this.turn = 7
+    this.from.copy(this.ball.position)
+    this.out = 0.3 + Math.hypot(him.x - this.friend.x, him.z - this.friend.z) / 16
+    const dx = this.friend.x - him.x, dz = this.friend.z - him.z, d = Math.hypot(dx, dz) || 1
+    this.spin.set(dz / d, 0, -dx / d)
+  }
+  get dribbling() { return this.phase > 0 }
+  /** Where his right hand goes: on top of a ball that is bouncing, following it part of the way down, and otherwise to the ball itself. */
+  palm(hands: THREE.Vector3, out: THREE.Vector3) {
+    this.met = true
+    out.copy(this.ball.position)
+    if (this.phase > 0) out.y = Math.max(out.y, hands.y - 0.3) + BALL + 0.05
+    return out
+  }
   private throw(him: THREE.Vector3) {
     const p = this.ball.position, dx = HOOP.x - p.x, dz = HOOP.z - p.z, d = Math.max(0.3, Math.hypot(dx, dz)), h = HOOP.y - p.y
     // how far past the middle it comes down, in metres: next to nothing if he let go in the green
@@ -378,8 +486,8 @@ export class Court {
     const a = Math.atan((2 * h) / l + 1.2), c = Math.cos(a), v = Math.sqrt((G * l * l) / (2 * c * c * (l * Math.tan(a) - h)))
     this.vel.set((dx / d) * c * v, Math.sin(a) * v, (dz / d) * c * v)
     this.spin.set(-dz / d, 0, dx / d); this.turn = 9
-    this.worth = this.away(him) > 6.75 || Math.abs(him.x) > 6.6 ? 3 : 2
-    this.state = 'air'; this.flown = 0; this.scored = this.told = false
+    this.worth = points(him.x, him.z)
+    this.phase = 0; this.flash = 0; this.state = 'air'; this.flown = 0; this.scored = this.told = false
   }
   private fly(dt: number) {
     const p = this.ball.position, v = this.vel, was = p.y
@@ -409,7 +517,18 @@ export class Court {
   step(dt: number, him: THREE.Vector3, hands: THREE.Vector3, people: { x: number; y: number; z: number }[], pal: THREE.Vector3) {
     this.box.t.value += dt; this.box.swish.value += dt
     const p = this.ball.position
-    if (this.state === 'held' || this.state === 'aim') p.lerp(hands, 1 - Math.exp(-dt * 26))
+    this.friend.copy(pal)
+    if (this.flash > 0 && (this.flash -= dt) <= 0) this.show()
+    // how fast he is going; a jump from one place to another is not walking
+    const by = Math.hypot(him.x - this.was.x, him.z - this.was.z), speed = dt > 0 && by < 1 ? by / dt : 0, fx = by > 1e-4 ? (him.x - this.was.x) / by : 0, fz = by > 1e-4 ? (him.z - this.was.z) / by : 0
+    this.was.copy(him)
+    const last = this.phase
+    this.phase = this.state === 'held' && this.met ? dribbled(this.phase, dt, speed) : 0
+    if (this.phase > 0) { // bounced a little ahead of him, at his right side
+      const top = hands.y - 0.12, k = 1 - Math.exp(-dt * 30), lead = speed > 0.3 ? 0.2 : 0.08
+      p.x += (hands.x + fx * lead - p.x) * k; p.z += (hands.z + fz * lead - p.z) * k; p.y = BALL + (top - BALL) * bounce(this.phase)
+      if (last < 0.5 && this.phase >= 0.5) this.onHit?.('floor', 0.22)
+    } else if (this.state === 'held' || this.state === 'aim') p.lerp(hands, 1 - Math.exp(-dt * 26))
     if (this.state === 'aim') { this.aimed += dt; const q = (this.aimed / 1.05) % 2; this.power = q < 1 ? q : 2 - q }
     if (this.state === 'air') {
       for (let left = dt; left > 0; left -= 1 / 240) this.fly(Math.min(left, 1 / 240))
@@ -419,16 +538,25 @@ export class Court {
         this.told = true
         this.streak = this.scored ? this.streak + 1 : 0
         this.best = Math.max(this.best, this.streak)
+        if (this.scored) { this.total += this.worth; this.flash = 2.2 }
         this.show(); this.onEnd?.(this.scored ? this.worth : 0)
       }
       if ((this.told && p.y < 1.4 && this.vel.y < 1 && this.flown > 2.0) || this.flown > 5) { this.state = 'back'; this.flown = 0; this.from.copy(p) }
     }
     if (this.state === 'back') { // to the friend under the hoop, and from there to him
+      const was = this.flown, go = this.passing ? this.out : 0.45
       this.flown += dt
-      const a = Math.min(1, this.flown / 0.45), b = Math.min(1, Math.max(0, (this.flown - 0.6) / 0.75)), chest = this.to.copy(pal).setY(1.25).lerp(hands, 0.06)
-      if (b <= 0) p.copy(this.from).lerp(chest, a * a * (3 - 2 * a)); else { p.copy(chest).lerp(hands, b); p.y += Math.sin(b * Math.PI) * 0.75 }
-      if (b >= 1) this.state = 'held'
+      const a = Math.min(1, this.flown / go), b = Math.min(1, Math.max(0, (this.flown - go - 0.15) / 0.75)), chest = this.to.copy(pal).setY(1.25).lerp(hands, 0.06)
+      if (b <= 0) {
+        p.copy(this.from).lerp(chest, this.passing ? a : a * a * (3 - 2 * a))
+        if (this.passing) { // down to the floor six tenths of the way there, and up again
+          p.y = a < 0.6 ? this.from.y + (BALL - this.from.y) * (a / 0.6) ** 2 : chest.y + (BALL - chest.y) * ((1 - a) / 0.4) ** 2
+          if (was < go * 0.6 && this.flown >= go * 0.6) this.onHit?.('floor', 0.5)
+        }
+      } else { p.copy(chest).lerp(hands, b); p.y += Math.sin(b * Math.PI) * 0.75 }
+      if (b >= 1) { this.state = 'held'; this.passing = false }
     }
+    this.sip(dt, him, hands)
     if (this.state === 'air' || this.state === 'back') this.ball.rotateOnWorldAxis(this.spin, -this.turn * dt)
     const u = this.box.uWho.value
     u[0].set(him.x, him.y, him.z, 1.78); people.slice(0, 4).forEach((q, i) => u[i + 1].set(q.x, q.y, q.z, 1.75)); u[5].set(p.x, p.y, p.z, -1)

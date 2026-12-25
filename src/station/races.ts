@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Engine } from './engine'
-import type { Crowd, Ground } from './people'
+import type { Crowd, Ground, Person } from './people'
+import * as sound from './sound'
 import { gallery } from './gallery'
 import { sign } from './signs'
 import { Bag, SANS, breath, dice, hue, type Three } from './night'
@@ -119,6 +120,12 @@ const RUNNER_F = `varying vec3 w; varying vec3 n; varying vec3 o; flat varying f
   }`
 
 export type Stage = 'pick' | 'race' | 'done'
+/** The number on the card while nobody has picked: whole seconds, never less than none. */
+export const secondsLeft = (wait: number) => Math.max(0, Math.ceil(wait))
+/** How the race went for him: nothing to feel if he picked no horse. */
+export const outcome = (order: number[], mine: number) => (mine < 0 || !order.length ? '' : order[0] === mine ? 'won' : 'lost')
+/** A pose that comes on in a fifth of a second and leaves in a quarter: how much of it there is `t` seconds into `secs`. */
+export const swell = (t: number, secs: number) => Math.max(0, Math.min(1, t * 5, (secs - t) * 4))
 export class Races {
   root = new THREE.Group()
   ground: Ground = { edges: [-15, 15, -2.4, 7.4], camera: [-16.4, 16.4, -2.9, 10.2], back: 3.2, roof: 9, blocks: [[-7.4, -5.8, 2.4, 4.0], [5.4, 7.0, 3.2, 4.8]] }
@@ -159,6 +166,18 @@ export class Races {
   private r = dice(77)
   private at = new THREE.Vector4()
   private look = new THREE.Vector3()
+  // the people standing near him, and him: they cheer, and take the result to heart
+  private folk: Person[] = []
+  private him: Person | null = null
+  private right: THREE.Object3D | undefined
+  private shouted = 9 // seconds since he last called out
+  private since = 9 // seconds since the result
+  private how: '' | 'won' | 'lost' = ''
+  private posed = false
+  private slip = new THREE.Group()
+  private face: THREE.CanvasTexture | null = null
+  private to = new THREE.Vector3()
+  private held = new THREE.Vector3()
 
   constructor(e: Engine, names: string[]) { this.e = e; this.names = names; this.line() }
 
@@ -168,6 +187,7 @@ export class Races {
     for (const j of jobs) { j(); await breath() }
     this.put(await gallery(this.e.renderer, crowd, this.seats, this.box, COMMON))
     this.runners(await horse)
+    this.ticket()
     this.move(0)
   }
   private put<T extends THREE.Object3D>(o: T) { o.frustumCulled = false; this.root.add(o); return o }
@@ -302,7 +322,87 @@ export class Races {
   /** Everybody back to the start. */
   private line() {
     this.stage = 'pick'; this.mine = -1; this.wait = 16; this.clock = 0; this.said = 0; this.order = []
+    this.reset()
     this.gaps = Array.from({ length: 10 }, (_, i) => [0, 0, 0, 0, (i % 4) * 0.12])
+  }
+  /** Seconds until they go off by themselves, or null when they will not or already have. */
+  get left() { return this.stage === 'pick' && !this.calm ? secondsLeft(this.wait) : null }
+  /** Who is standing about, and which of them is him. */
+  attend(folk: Person[], him: Person) { this.folk = folk; this.him = him; this.right = him.root.getObjectByName('Bip01_R_Hand') }
+  /** He calls the field home, and whoever is at the rail with him does too. */
+  cheer() {
+    if (this.shouted < 0.6) return
+    this.shouted = 0; sound.shout()
+    for (const p of this.folk) if (this.atRail(p)) p.move.gesture('excited')
+  }
+  /** Arms down, slip away. */
+  reset() {
+    this.how = ''; this.since = this.shouted = 9; this.slip.visible = false
+    if (this.posed) { this.posed = false; for (const p of this.folk) p.move.bow = 0; if (this.him) this.him.move.bow = 0 }
+  }
+  private atRail(p: Person) { return p !== this.him && p.move.pos.z < -1.5 && Math.abs(p.move.pos.x) < 12 }
+  /** His slip: the number he picked, on a piece of paper in two halves, so that it can be torn. */
+  private ticket() {
+    this.face = sign(128, 192, () => {}) as THREE.CanvasTexture
+    const paper = new THREE.MeshBasicMaterial({ map: this.face, color: '#d8d8d8', side: THREE.DoubleSide })
+    for (const half of [1, 0]) {
+      const g = new THREE.PlaneGeometry(0.09, 0.07), uv = g.getAttribute('uv')
+      for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) + half) / 2)
+      const m = new THREE.Mesh(g, paper); m.frustumCulled = false; this.slip.add(m)
+    }
+    this.slip.visible = false
+    this.put(this.slip)
+  }
+  private print(i: number) {
+    this.face?.userData.redraw((c: CanvasRenderingContext2D, w: number, h: number) => {
+      c.fillStyle = '#f4f1e6'; c.fillRect(0, 0, w, h); c.fillStyle = SILKS[i][0]; c.fillRect(0, 0, w, 34)
+      c.fillStyle = '#14161c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 96px ${SANS}`; c.fillText(String(i + 1), w / 2, h * 0.58)
+    })
+  }
+  /** One hand of somebody's to a place beside him: `out` to that hand's side, `on` ahead, `up` from the ground. */
+  private arm(p: Person, i: number, out: number, on: number, up: number, much: number) {
+    const m = p.move, s = Math.sin(m.heading), c = Math.cos(m.heading), k = i ? -out : out
+    p.reach(i, this.to.set(m.pos.x + c * k + s * on, m.pos.y + up, m.pos.z - s * k + c * on), much)
+  }
+  /** Laid over what the crowd and he are doing, so it has to come after they have moved. */
+  private act(dt: number) {
+    this.shouted += dt; this.since += dt
+    const call = swell(this.shouted, 1.8), win = this.how === 'won' ? swell(this.since, 3.2) : 0, down = this.how === 'lost' ? swell(this.since, 2.8) : 0
+    const up = Math.max(call, win), bob = this.calm ? 0 : 0.11
+    const lean = up || down
+    if (lean || this.posed) {
+      this.posed = lean > 0
+      for (let n = 0; n < this.folk.length; n++) {
+        const p = this.folk[n]
+        if (!this.atRail(p)) continue
+        p.move.bow = up * 0.14 + down * 0.2
+        if (up) for (let i = p.ware(this.held) ? 0 : 1; i >= 0; i--) this.arm(p, i, 0.26 * p.size, 0.12, (1.95 + bob * Math.sin(this.box.t.value * 9 + n * 2 + i)) * p.size, up)
+      }
+    }
+    const him = this.him
+    if (!him) return
+    if (lean || this.posed) him.move.bow = down * 0.24
+    else him.move.bow = 0
+    const still = him.move.speed < 0.25, punch = bob * Math.sin(this.box.t.value * 10)
+    const slip = this.mine >= 0 && (this.stage === 'race' || (this.how === 'won' && this.since < 3.2) || (this.how === 'lost' && this.since < 2.2))
+    this.slip.visible = slip
+    const tear = this.how === 'lost' ? THREE.MathUtils.clamp((this.since - 0.9) / 0.25, 0, 1) : 0
+    if (still) {
+      if (this.how === 'lost' && down) { this.arm(him, 1, 0.2 + tear * 0.18, 0.3, 1.22, down); this.arm(him, 0, -0.06 + tear * 0.3, 0.3, 1.22, down) }
+      else if (up) { this.arm(him, 0, 0.3, 0.1, 2.05 + punch, up); if (win || !slip) this.arm(him, 1, 0.3, 0.1, 2.05 - punch, up) }
+      else if (slip) this.arm(him, 1, 0.36, 0.2, 1.22, 1)
+    }
+    if (!slip || !this.right) return
+    this.right.getWorldPosition(this.held)
+    this.slip.position.copy(this.held).y += 0.07
+    this.slip.rotation.y = him.move.heading + Math.PI
+    // torn across: the halves part, and then fall
+    const fall = this.how === 'lost' && !this.calm ? Math.max(0, this.since - 1.15) : 0
+    for (let i = 0; i < 2; i++) {
+      const h = this.slip.children[i], way = i ? -1 : 1
+      h.position.set(way * tear * 0.05 + way * fall * 0.12, way * 0.035 - fall * fall * (i ? 1.1 : 0.8), 0)
+      h.rotation.z = way * (tear * 0.3 + fall * 2.4)
+    }
   }
   /** Somebody is reading the card: no hurry. */
   hold() { this.wait = Math.max(this.wait, 12) }
@@ -316,6 +416,7 @@ export class Races {
     let gap = 0
     deck.forEach((who, k) => { if (k) gap += k === 1 ? 0.35 + Math.random() * 0.9 : 0.4 + Math.random() * 1.7; const any = () => Math.random() * 9; this.gaps[who] = [0, any(), any(), gap * 0.55 + Math.random() * 5, gap] })
     this.order = deck
+    if (mine >= 0) this.print(mine)
     this.stage = 'race'; this.onStage?.('race'); this.onCall?.('race-off')
   }
   /** As if they had been off for a while: so many seconds from the post. */
@@ -347,17 +448,22 @@ export class Races {
       if (first > 0) { if (Math.floor(this.clock * 2) !== Math.floor((this.clock - dt) * 2)) this.write(rank.slice(0, 3).map((h, i) => [String(i + 1), h, this.names[h]])) }
       if (this.said < 1 && first < X1 + 20) { this.said = 1; this.onCall?.('race-home') }
       if (this.said < 2 && first <= 0) { this.said = 2; this.onCall?.(`win-${this.order[0]}`); this.write(this.order.slice(0, 3).map((h, i) => [String(i + 1), h, this.names[h]])) }
-      if (last < -3) { this.stage = 'done'; this.onStage?.('done') }
+      if (last < -3) {
+        this.stage = 'done'; this.how = outcome(this.order, this.mine); this.since = 0; this.onStage?.('done')
+        if (this.how === 'lost') sound.groan()
+        if (this.how) for (const p of this.folk) if (this.atRail(p)) p.move.gesture(this.how === 'won' ? 'excited' : p.woman ? 'fthink' : 'scratch')
+      }
     }
     spot(mid, 7, this.at)
     const far = Math.hypot(this.at.x - him.x, this.at.z - him.z), live = this.stage === 'race' || (this.stage === 'done' && mid > -140)
     this.near = live ? 1 / (1 + (far / 26) ** 2) : 0; this.side = THREE.MathUtils.clamp((this.at.x - him.x) / 40, -1, 1)
     const loud = this.stage === 'race' ? THREE.MathUtils.smoothstep(X1 + 40 - mid, 0, X1) : this.stage === 'done' ? Math.max(0, 1 + (mid + 3) / 60) : 0
-    this.roar += (loud - this.roar) * Math.min(1, dt * 2); this.box.cheer.value = this.calm ? 0 : this.roar
+    this.roar += (loud - this.roar) * Math.min(1, dt * 2); this.box.cheer.value = this.calm ? 0 : Math.max(this.roar, swell(this.shouted, 1.8), this.how === 'won' ? swell(this.since, 3.2) : 0)
     this.follow = !this.calm && live && mid < 125 && mid > -75 ? THREE.MathUtils.clamp(Math.atan2(him.x - this.at.x, him.z - this.at.z), -0.95, 0.95) : null
     // the screen is drawn less often where drawing is hard work
     this.took += (Math.min(dt, 0.1) - this.took) * 0.05
     if (++this.odd >= (this.took > 0.03 ? 5 : this.took > 0.021 ? 3 : 2)) { this.odd = 0; this.film(mid) }
+    this.act(dt)
   }
   /** What the camera car sees, drawn small, every other frame. */
   private film(mid: number) {

@@ -7,6 +7,7 @@ import { COUNTER } from './stands'
 import { PAIRS, RUN, VERDICT, type Verdict } from './pairs'
 import { PLAIN } from '../data/plain'
 import { Show } from './Show'
+import * as sound from './sound'
 
 const paint = (color: string) => ({ '--line-c': color }) as CSSProperties
 
@@ -95,7 +96,7 @@ export function Flood({ tide, under, onTide, onDone }: { tide: number; under: nu
 }
 
 /** The sea, let loose. `now` reads how far it has come. */
-export function Surge({ high, gone, now, onHigh, onGo, onDone }: { high: number; gone: boolean; now: () => number; onHigh: (m: number) => void; onGo: () => void; onDone: () => void }) {
+export function Surge({ high, gone, now, onHigh, onGo, onStorm, onDone }: { high: number; gone: boolean; now: () => number; onHigh: (m: number) => void; onGo: () => void; onStorm: () => void; onDone: () => void }) {
   const [so, setSo] = useState(0), ask = useRef(now)
   useEffect(() => { ask.current = now })
   useEffect(() => { if (!gone) return; const t = setInterval(() => setSo(ask.current()), 500); return () => clearInterval(t) }, [gone])
@@ -106,7 +107,7 @@ export function Surge({ high, gone, now, onHigh, onGo, onDone }: { high: number;
         : <input type="range" min={1} max={8} step={0.5} value={high} autoFocus aria-label="Height of the wave in meters" onChange={(ev) => onHigh(Number(ev.target.value))} style={{ '--at': `${((high - 1) / 7) * 100}%` } as CSSProperties} />}
       <p className="note">Computed live on your graphics card with highwater's equations, over the measured streets of this city. A demonstration, not a forecast: the depth of the harbour is assumed.</p>
       {gone ? <button className="act" onClick={() => { setSo(0); onHigh(high) }}>Pull it up again</button> : <button className="act" onClick={onGo}>Let it go</button>}
-      <p className="go"><button onClick={onDone}>Back to the street</button></p>
+      <p className="go"><button onClick={onStorm}>Typhoon: Signal No. 10</button><button onClick={onDone}>Back to the street</button></p>
     </section>
   )
 }
@@ -119,7 +120,7 @@ export function Table({ m, n, of, seed, onSeat, onNext, onDone }: { m: Moment | 
       <p className="fig">{m?.end ? <>End of the hand</> : <><b>{m ? m.pot + m.bets.reduce((a, b) => a + b, 0) : 0}</b> in the pot</>}</p>
       <p className="note">Hand {n + 1} of {of}, played by three PokerSim bots and recorded with seed {seed}. The record only shows the winner's cards.</p>
       <button className="act" onClick={onSeat}>Take a seat</button>
-      <p className="go"><button onClick={onNext}>Next hand</button><button onClick={onDone}>Back to the waterfront</button></p>
+      <p className="go"><button onClick={onNext}>Next hand</button><button onClick={onDone}>Back to the street</button></p>
     </section>
   )
 }
@@ -131,7 +132,7 @@ export function Splats({ size, count, onSize, onDone }: { size: number; count: n
       <input type="range" min={2} max={100} step={1} value={Math.round(size * 100)} aria-label="Size of each splat, in percent" onChange={(ev) => onSize(Number(ev.target.value) / 100)} style={{ '--at': `${((size * 100 - 2) / 98) * 100}%` } as CSSProperties} />
       <p className="fig"><b>{Math.round(size * 100)}%</b> of their trained size</p>
       <p className="note">splatforge learned this truck from 219 photos in 121 minutes on a laptop GPU. The photos are from the Tanks and Temples dataset; here the truck is cut out of its scene.</p>
-      <p className="go"><button onClick={onDone}>Back to the square</button></p>
+      <p className="go"><button onClick={onDone}>Back to the street</button></p>
     </section>
   )
 }
@@ -142,11 +143,12 @@ export function Papers({ onDone }: { onDone: () => void }) {
   const head = useRef<HTMLHeadingElement>(null), moved = useRef(false)
   useEffect(() => { if (moved.current) head.current?.focus({ preventScroll: true }) }, [n])
   return (
-    <section className="st-shop st-papers" aria-label="Two findings to compare" key={n}>
+    // the card's edge lights green or red with the answer, as the label has it
+    <section className="st-shop st-papers" aria-label="Two findings to compare" key={n} style={mine ? { borderLeftColor: mine === p.label ? '#5fe0a4' : '#ff6a4a' } : undefined}>
       <h2 ref={head} tabIndex={-1}>Do these two findings disagree?</h2>
       <blockquote>{p.a}.</blockquote>
       <blockquote>{p.b}.</blockquote>
-      {!mine ? <p className="pick">{(Object.keys(VERDICT) as Verdict[]).map((v) => <button key={v} onClick={() => setMine(v)}>{VERDICT[v]}</button>)}</p> : (
+      {!mine ? <p className="pick">{(Object.keys(VERDICT) as Verdict[]).map((v) => <button key={v} onClick={() => { sound.answer(v === p.label); setMine(v) }}>{VERDICT[v]}</button>)}</p> : (
         <div role="status">
           <p className="fig">You: {VERDICT[mine].toLowerCase()}. Labeled by hand: {VERDICT[p.label].toLowerCase()}.</p>
           <p className="fig">ScholarLens: <b>{VERDICT[p.said].toLowerCase()}</b>{p.said === p.label ? '' : ', which is wrong'}</p>
@@ -182,12 +184,30 @@ export type Fortune = { n: number; id: string }
 const DIGITS = '〇一二三四五六七八九'
 const inWords = (n: number) => (n > 9 ? `${n > 19 ? DIGITS[Math.floor(n / 10)] : ''}十${n % 10 ? DIGITS[n % 10] : ''}` : DIGITS[n])
 /** A stall in the market; at the temple, the stick that fell out, which answers with a number from one of the projects. */
-/** The menu in the tea café, for reading: the same five sets as over the counter. */
-export function Menu() {
-  return (
+/** The menu in the tea café: the same five sets as over the counter. With `onOrder`, pressing a set orders it. */
+export function Menu({ onOrder }: { onOrder?: (set: number) => void }) {
+  const [had, setHad] = useState(-1)
+  // where the painted board can be read, the buttons are only the names, so that they do not hide him
+  const [wide] = useState(() => matchMedia('(min-width: 820px) and (min-height: 520px)').matches)
+  const head = <h2><span lang="zh-Hant">{COUNTER.zh}</span> {COUNTER.en}</h2>
+  if (!onOrder) return (
     <section className="st-shop st-menu" aria-label={COUNTER.en}>
-      <h2><span lang="zh-Hant">{COUNTER.zh}</span> {COUNTER.en}</h2>
+      {head}
       <dl>{skills.map((g, i) => <div key={g.group}><dt>{'ABCDE'[i]} {g.group}</dt><dd>{g.items.join(', ')}</dd></div>)}</dl>
+    </section>
+  )
+  // on a wide screen the sheet hides the written menu, as the board says the same: with something to press it has to be seen
+  return (
+    <section className="st-shop st-menu" aria-label={COUNTER.en} style={{ clipPath: 'none', width: wide ? 250 : 'min(430px, calc(100vw - 32px))', height: 'auto', maxHeight: 'calc(100dvh - 190px)', overflowY: 'auto', padding: '12px 16px 14px' }}>
+      {head}
+      <p className="note" role="status">{had < 0 ? 'Press a set to order it.' : `You ordered set ${'ABCDE'[had]}, ${skills[had].group}${wide ? `: ${skills[had].items.join(', ')}` : ''}.`}</p>
+      <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>{skills.map((g, i) => (
+        <li key={g.group}>
+          <button aria-label={`Order set ${'ABCDE'[i]}, ${g.group}: ${g.items.join(', ')}`} onClick={() => { sound.tap(); setHad(i); onOrder(i) }} style={{ display: 'block', width: '100%', marginTop: 4, padding: '5px 10px 6px', border: 0, borderRadius: 4, background: had === i ? '#3a4a70' : '#26314a', color: '#fff', font: 'inherit', fontSize: 14, lineHeight: 1.3, textAlign: 'left', cursor: 'pointer' }}>
+            <b style={{ color: '#ffd48a' }}>{'ABCDE'[i]} {g.group}</b>{wide ? '' : ` ${g.items.join(', ')}`}
+          </button>
+        </li>
+      ))}</ul>
     </section>
   )
 }
@@ -206,21 +226,34 @@ export function Stall({ s, stick }: { s: { zh: string; en: string; note: string 
 }
 
 /** On the ferry there is time for where he has worked, one place at a time. */
+/** How long until they go, asked of the track a few times a second. Nothing when no clock is running. */
+function Off({ left }: { left: () => number | null }) {
+  const [n, setN] = useState<number | null>(null), ask = useRef(left)
+  useEffect(() => { ask.current = left })
+  useEffect(() => { const look = () => setN(ask.current()); look(); const t = setInterval(look, 250); return () => clearInterval(t) }, [])
+  return n === null ? null : <p className="fig">They go in <b>{n}</b> s</p>
+}
 /** The race card: ten runners. Nothing is staked; it is only for watching. */
-export function RaceCard({ stage, mine, order, colors, runners, onPick, onAgain, onLook }: { stage: 'pick' | 'race' | 'done'; mine: number; order: number[]; colors: string[]; runners: { id: string; name: string }[]; onPick: (i: number) => void; onAgain: () => void; onLook: () => void }) {
+export function RaceCard({ stage, mine, order, colors, runners, onPick, onAgain, onLook, left, onCheer }: { stage: 'pick' | 'race' | 'done'; mine: number; order: number[]; colors: string[]; runners: { id: string; name: string }[]; onPick: (i: number) => void; onAgain: () => void; onLook: () => void; left?: () => number | null; onCheer?: () => void }) {
   if (stage === 'pick') return (
     <section className="st-shop st-card" aria-label="Race card" onPointerMove={onLook} onFocus={onLook}>
       <h2>Pick a horse</h2>
+      {left && <Off left={left} />}
       <ol>{runners.map((r, i) => <li key={r.id}><button onClick={() => onPick(i)}><i style={{ background: colors[i] }} />{i + 1} {r.name}</button></li>)}</ol>
     </section>
   )
-  if (stage === 'race') return mine < 0 ? <section className="st-shop st-card" aria-live="polite"><p>They are off. You can pick a horse for the next race.</p></section> : <section className="st-shop st-card" aria-live="polite"><p><i style={{ background: colors[mine] }} />Your horse is number {mine + 1}, {runners[mine].name}.</p></section>
+  if (stage === 'race') return (
+    <section className="st-shop st-card">
+      <p aria-live="polite">{mine < 0 ? 'They are off. You can pick a horse for the next race.' : <><i style={{ background: colors[mine] }} />Your horse is number {mine + 1}, {runners[mine].name}.</>}</p>
+      {onCheer && <button className="act" onClick={onCheer}>Cheer</button>}
+    </section>
+  )
   const first = runners[order[0]], place = order.indexOf(mine)
   return (
     <section className="st-shop st-card" aria-live="polite">
       <h2><i style={{ background: colors[order[0]] }} />{first.name} wins</h2>
-      {place === 0 ? <p>You picked the winner.</p> : place > 0 && <p>{runners[mine].name} came {['', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'last'][place]}.</p>}
-      <p className="go"><button onClick={onAgain}>Race again</button></p>
+      {place === 0 ? <p>You picked the winner.</p> : place > 0 && <p>Not this time: {runners[mine].name} came {['', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'last'][place]}.</p>}
+      <button className="act" onClick={onAgain}>Race again</button>
     </section>
   )
 }
@@ -235,12 +268,22 @@ export function Desk({ market, onDeal, onRound }: { market: () => Market | undef
     return () => clearInterval(t)
   }, [market])
   const deal = (sell: boolean) => { market()?.trade(sell); onDeal(sell); const m = market(); if (m) setNow((q) => ({ ...q, position: m.position, pnl: Math.round(m.pnl) })) }
+  /** Sell what he holds, or buy back what he owes, a lot at a time. */
+  const close = () => {
+    const m = market()
+    if (!m) return
+    const sell = m.position > 0
+    for (let i = MOST / LOT; i > 0 && Math.abs(m.position) >= LOT; i--) m.trade(m.position > 0)
+    onDeal(sell); setNow((q) => ({ ...q, position: m.position, pnl: Math.round(m.pnl) }))
+  }
   const { position: n, pnl } = now, p = projects.find((x) => x.id === 'tickforge')!
   return (
     <section className="st-shop st-desk" aria-label="Your desk">
       <h2>{now.price}</h2>
       <p>Buyers in green, sellers in red. The exchange I wrote in C++ matches your orders against trading bots, live in this page.</p>
       <p className="deal"><button className="buy" disabled={n >= MOST} onClick={() => deal(false)}>Buy {LOT}</button><button className="sell" disabled={n <= -MOST} onClick={() => deal(true)}>Sell {LOT}</button></p>
+      {Math.abs(n) >= MOST && <p className="note" role="status">Limit reached: you can {n > 0 ? 'hold' : 'owe'} {MOST.toLocaleString('en-US')} shares at most.</p>}
+      {Math.abs(n) >= LOT && <p className="go"><button onClick={close}>Close position</button></p>}
       <p className="held" role="status">{n === 0 && pnl === 0 ? 'You hold nothing yet.' : <>You {n < 0 ? 'owe' : 'hold'} {Math.abs(n)} shares, <b className={pnl < 0 ? 'down' : 'up'}>{pnl < 0 ? `down $${-pnl}` : `up $${pnl}`}</b></>}</p>
       <button className="act" onClick={onRound}>Trade for 60 seconds</button>
       <p className="go">{p.demo && <Out href={p.demo}>Open tickforge</Out>}{p.repo && <Out href={p.repo}>Code</Out>}</p>

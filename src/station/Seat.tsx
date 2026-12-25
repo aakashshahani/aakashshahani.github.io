@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { choices, Sitting, YOU, type Round, type View } from './city/seat'
 import type { CardTable } from './city/table'
+import * as sound from './sound'
 import './seat.css'
 
 const SUIT: Record<string, [string, string]> = { s: ['♠', 'spades'], h: ['♥', 'hearts'], d: ['♦', 'diamonds'], c: ['♣', 'clubs'] }
@@ -37,6 +38,14 @@ export function Seat({ table, onTap, children }: { table: CardTable | undefined;
     if (!el || (at && at !== document.body && !el.contains(at))) return
     ;(el.querySelector<HTMLElement>('[data-first]') ?? el).focus({ preventScroll: true })
   }, [on, turn, ready, failed])
+  // a hand is over: the chips are swept across, then the table claps or groans. `net` is what he is up or down on it
+  const r0 = v?.r, at = r0 ? r0.names.indexOf(YOU) : -1, done = !!r0?.end, net = done && at >= 0 ? r0!.stacks[at] - r0!.start[at] : 0
+  useEffect(() => {
+    if (!done || !net) return
+    sound.chips()
+    const t = setTimeout(net > 0 ? sound.applause : sound.groan, 450)
+    return () => clearTimeout(t)
+  }, [done, net])
   if (!v) return children(take)
 
   if (v.phase !== 'play' || !v.r) {
@@ -53,7 +62,7 @@ export function Seat({ table, onTap, children }: { table: CardTable | undefined;
   return (
     <section className={`st-shop st-seat${r.end ? ' end' : ''}`} aria-label="Your hand of poker" ref={box} tabIndex={-1}>
       <h2 role="status">{over === 'lost' ? `${r.say}. You are out of chips.` : over === 'won' ? `${r.say}. You have every chip.` : r.say}</h2>
-      <p className="fig pot">{r.end ? 'End of the hand' : <><b>{r.pot + r.bets.reduce((a, b) => a + b, 0)}</b> in the pot</>}</p>
+      <p className="fig pot">{r.end ? (net > 0 ? <>You take it: <b>{net}</b> up on this hand</> : net < 0 ? <>This one costs you <b>{-net}</b></> : 'End of the hand') : <><b>{r.pot + r.bets.reduce((a, b) => a + b, 0)}</b> in the pot</>}</p>
       <div className="lie">
         <div className={r.out[mine] ? 'dim' : ''}><span>You</span><Cards of={r.cards} name="Your cards" /></div>
         <div><span>Table</span>{r.board.length ? <Cards of={r.board} name="On the table" /> : <em>No cards yet</em>}</div>
