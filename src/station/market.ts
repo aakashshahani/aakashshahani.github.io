@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { poster } from './poster'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
@@ -138,7 +139,7 @@ export class Market {
 
   constructor(e: Engine) {
     this.e = e
-    this.root.add(new THREE.HemisphereLight('#6a5048', '#4a3020', 1.3), this.lamp, this.flare)
+    this.root.add(new THREE.HemisphereLight('#6a5048', '#4a3020', 1.3), this.lamp, this.flare, poster('market'))
     this.flare.position.set(4.6, 1.6, -4.4)
     // the goldfish turn to whatever points at them
     const point = (q: PointerEvent) => { this.mouse.set((q.clientX / innerWidth) * 2 - 1, 1 - (q.clientY / innerHeight) * 2); this.moved = performance.now() }

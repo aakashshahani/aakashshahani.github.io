@@ -45,6 +45,7 @@ import { Mark } from './mark'
 import { under, type Thing } from './near'
 import LineBar from './LineBar'
 import { apart, placeOf, type Sight } from './places'
+import { POSTERS } from './poster'
 
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'tour' | 'flat' | Far
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
@@ -506,7 +507,8 @@ export default function StationHome() {
     setAt(null)
     mark('hall')
     to('hall')
-    void w.man.walk([[-4.2, -6.6], [-3.4, -4.6]], 1.4)
+    w.hall.arrive() // the lift's doors part in front of him
+    void wait(0.9).then(() => w.man.walk([[-4.2, -6.6], [-3.4, -4.6]], 1.4))
   }, [built, cut, mark, to])
   useEffect(() => { below.current = toHall }, [toHall])
   // the street goes up while a project has the screen: anywhere else the work would show as a stutter
@@ -740,6 +742,8 @@ export default function StationHome() {
   const [telly, setTelly] = useState<string | null>(null) // what the flat's television shows
   const gaze = useRef(0) // the look he is taking at something, counted
   useEffect(() => { if (stage !== 'rooms') { gaze.current++; setTelly(null) } }, [stage])
+  const [poster, setPoster] = useState<string | null>(null) // the project whose board he has pressed
+  useEffect(() => { setPoster(null) }, [stage])
   useEffect(() => { if (stage !== 'city') { world.current?.far?.city?.ledger.hide(true); setDone(false); setDriving(false); setFlying(false); setTide(-1); setClose('') } }, [stage])
   // the meter in the taxi counts New York's pickups instead of money
   const fare = useRef<HTMLElement>(null)
@@ -1617,7 +1621,20 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     if (stall === 'temple') return b('Light incense', () => f.market.light())
     return null
   }
+  /** Ringing the great bell at the Buddha, and the project boards hung in four of the places. */
   const sights = (s = stageNow.current): (Sight & { r?: number })[] => {
+    const list = placeSights(s), w = world.current
+    if (!w) return list
+    const over = async (x: number, z: number, deed: () => void, first?: [number, number]) => { sound.tap(); await w.man.walk(first ? [first, [x, z]] : [[x, z]], 1.9, true); if (stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < 1.4) deed() }
+    const dawn = s === 'dawn' && !cable ? w.far?.dawn : null
+    if (dawn) { const a = dawn.belfryAt; list.push({ id: 'bell', name: 'Ring the bell', x: a.x - 0.95, y: 1.7, z: a.z - 2.6, r: 0.8, go: () => over(a.x, a.z, () => { did('bell'); w.man.toward = a.heading; dawn.ring(calm.current) }, [a.x, a.z + 2.2]) }) } // round to the south of it first, so that he, and the eye behind him, come at it head on
+    if (s === 'market' || s === 'court' || s === 'races' || s === 'peak') {
+      const q = POSTERS[s]
+      list.push({ id: 'poster', name: 'Read the project board', x: q.at[0], y: q.at[1], z: q.at[2], r: 0.8, go: () => over(q.stand[0], q.stand[1], () => { did('poster'); setPoster(q.id) }) })
+    }
+    return list
+  }
+  const placeSights = (s = stageNow.current): (Sight & { r?: number })[] => {
     const own = ownSights(s), w = world.current, f = w?.far
     if (!w) return own
     const act = (id: string, name: string, go: () => unknown) => ({ id, name, go: () => { sound.tap(); did(id); void go() } })
@@ -2045,7 +2062,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'city' && close === 'table' && <Seat table={world.current?.far.city.table} onTap={() => sound.tap()}>{(take) => <Table onSeat={take} m={move} n={Math.max(0, world.current?.far.city.table.hand ?? 0)} of={world.current?.far.city.table.hands.length ?? 0} seed={world.current?.far.city.table.hands[world.current.far.city.table.hand]?.seed ?? 0} onNext={() => { sound.tap(); world.current?.far.city.table.deal() }} onDone={() => void lean('')} />}</Seat>}
       {stage === 'city' && close === 'papers' && <Papers onDone={() => void lean('')} />}
       {stage === 'rooms' && telly && !chair && <Shop key={telly} id={telly} onClose={() => setTelly(null)} />}
-      {stage === 'city' && close === 'book' && <Skyline ready={() => !!world.current?.far.city.ledger.market} onTrade={(sell) => { sound.tap(); world.current?.far.city.ledger.trade(sell) }} onDone={() => void lean('')} />}
+      {poster && <Shop key={poster} id={poster} onClose={() => setPoster(null)} />}
+      {stage === 'city' && close === 'book' && <Skyline ready={() => !!world.current?.far.city.ledger.market} quote={() => { const w = world.current; return w?.far?.city?.ledger.quote(w.e.camera) ?? null }} onTrade={(sell) => { sound.tap(); world.current?.far.city.ledger.trade(sell) }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={() => world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} className={walls.includes(s.id) ? 'seen' : undefined} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
@@ -2059,10 +2077,10 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'city' && tide < 0 && !close && <div className="st-acts">{!flying && !driving && next_ && next_.id !== shop && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void beside(next_.id) }}>{walls.length ? 'Next' : 'First'}: {next_.project}</button>}{hurt && <button className="keep" onClick={(ev) => { ev.currentTarget.blur(); const k = world.current?.far?.city?.crash; if (hurt === 'taxi') k?.mend(); else k?.home(); setHurt('') }}>{hurt === 'taxi' ? 'Repair the taxi' : 'Back to the pad'}</button>}{flying ? <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : null}{driving && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>Get out</button>}<button onClick={() => { sound.tap(); const c = world.current?.far.city; if (c) { const next = hour === 'night' ? 'rain' : hour === 'rain' ? 'sunset' : 'night'; c.hour = next === 'sunset' ? (flying ? 0.42 : 0) : 1; c.pour = next === 'rain' ? 1 : 0; setHour(next) } }}>{hour === 'night' ? 'Let it rain' : hour === 'rain' ? 'Back to sunset' : 'Wait for night'}</button></div>}
       {stage === 'floor' && (trade === null ? <Desk market={pitMarket} onDeal={deal} onRound={() => { sound.tap(); setTrade('') }} /> : <Duel key={trade} link={trade} onDeal={deal} onDone={() => setTrade(null)} />)}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void travel('city')}>Back to the city</button></div>}
-      {stage === 'races' && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} left={() => world.current?.far.races?.left ?? null} onCheer={() => world.current?.far.races.cheer()} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
+      {stage === 'races' && !poster && <RaceCard {...card} colors={COLOURS} runners={RUNNERS} left={() => world.current?.far.races?.left ?? null} onCheer={() => world.current?.far.races.cheer()} onPick={(i) => world.current?.far.races.go(i)} onLook={() => world.current?.far.races?.hold()} onAgain={() => { world.current?.far.races.again() }} />}
       {stage === 'dawn' && cable && world.current?.far.dawn.cabin && <Cable cabin={world.current.far.dawn.cabin} onSkip={() => world.current?.far.dawn.cabin?.skip()} />}
       {stage === 'dawn' && onTop && <Hello />}
-      {stage === 'dawn' && !photo && !cable && <div className="st-acts"><button className="main" onClick={() => postcard.current()}>Take a photo</button></div>}
+      {stage === 'dawn' && !photo && !cable && <div className="st-acts"><button className="main" onClick={() => postcard.current()}>Take a photo</button><button onClick={() => sights().find((q) => q.id === 'bell')?.go()}>Ring the bell</button></div>}
       {stage === 'court' && aiming && <div className="st-meter" ref={meter} aria-hidden><i /><b /></div>}
       {stage === 'court' && (
         <div className="st-acts">

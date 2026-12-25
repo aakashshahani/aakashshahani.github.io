@@ -128,6 +128,9 @@ export class Platform {
 
 export class Hall {
   gate: THREE.CanvasTexture
+  /** the lift's doors, there only while he steps out of it */
+  private lift: THREE.Mesh[] = []
+  private opening = 9
   tia!: THREE.Mesh
   constructor(e: Engine) {
     const g = e.hall
@@ -169,6 +172,13 @@ export class Hall {
     g.add(under)
     plane(g, 0.42, 0.56, lit(S.noDogs(), 0.9), [-0.82, 1.0, 9.772])
     this.addGateLights(g)
+    for (const s of [-1, 1]) {
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.0, 0.03), steel)
+      leaf.position.set(-4.3 + s * 0.603, 1.5, -8.3) // just ahead of the eye, which the passage holds back at -8.6; leaf.visible = false
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.008, 3.0, 0.04), new THREE.MeshBasicMaterial({ color: '#08090a' })) // the rubber where the two meet
+      seam.position.x = -s * 0.596; leaf.add(seam)
+      g.add(leaf); this.lift.push(leaf)
+    }
     this.tia = this.wake(g.children.find((o) => o.name.startsWith('tia')) as THREE.Mesh)
   }
 
@@ -276,9 +286,16 @@ export class Hall {
     this.tia.position.set(px - (px * Math.cos(a) + pz * Math.sin(a)), 0, pz - (-px * Math.sin(a) + pz * Math.cos(a)))
   }
   /** Tia flicks an ear now and then, and when you say hello. */
+  /** He has come up in the lift: its doors are shut in front of him, and then they part. */
+  arrive() { this.opening = 0; for (const q of this.lift) q.visible = true; this.part() }
+  private part() {
+    const open = THREE.MathUtils.smoothstep(this.opening, 0.55, 1.6)
+    this.lift.forEach((q, i) => { const s = i ? 1 : -1; q.scale.x = 1 - 0.97 * open; q.position.x = -4.3 + s * (0.603 + 1.17 * open); q.visible = this.opening < 2.4 })
+  }
   pat() { this.flick = 1 }
   step(dt: number) {
     this.uTime.value += dt
+    if (this.opening < 2.4) { this.opening += dt; this.part() }
     this.run(dt)
     if (Math.random() < dt / 11) this.flick = 1
     this.flick = Math.max(0, this.flick - dt * 0.9)

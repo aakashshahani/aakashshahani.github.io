@@ -59,9 +59,22 @@ export class Extras {
   onStamp: (() => void) | null = null
   private inked = false
   private left = false
+  /** the doors are closing on him, or have closed, for the way up */
+  private lifting = false
+  private crowd: Crowd
+  private sway = { value: 0 }
+  private hung = false
+  private since = 9 // since the train stopped
+  private shook = 0
+  private trainAt = 0
+  private fast = 0
+  private called = false
+  private calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
   constructor(e: Engine, crowd: Crowd) {
     this.e = e
+    this.crowd = crowd
+    this.hang()
     const g = e.platform
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, into: THREE.Object3D = g) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)
@@ -218,18 +231,50 @@ export class Extras {
     this.people.step(dt, man)
     const p = man.pos
     this.roll(p.z > -0.9 && (man.on || this.watched))
-    const near = p.z > 1.0 && Math.abs(p.x - LIFT.x) < 2 && man.on
+    this.ride(dt)
+    const inside = man.on && p.z > 3.9 && Math.abs(p.x - LIFT.x) < 0.7
+    if (inside && !this.left) this.lifting = true
+    if (!inside) this.lifting = this.called = false
+    this.left = inside
+    const near = p.z > 1.0 && Math.abs(p.x - LIFT.x) < 2 && man.on && !this.lifting
     this.ajar += ((near ? 1 : 0) - this.ajar) * Math.min(1, dt * 3.2)
     this.leaves[0].position.x = LIFT.x - 0.32 - 0.6 * this.ajar
     this.leaves[1].position.x = LIFT.x + 0.32 + 0.6 * this.ajar
-    const inside = man.on && p.z > 3.9 && Math.abs(p.x - LIFT.x) < 0.7
-    if (inside && !this.left) this.onLift?.()
-    this.left = inside
+    // the doors shut on him before the lift goes
+    if (this.lifting && !this.called && this.ajar < 0.05) { this.called = true; this.onLift?.() }
     const at = man.on && Math.hypot(p.x - STAMP.x, p.z - 4.2) < 0.55
     if (at && !this.inked) { this.press = 1; this.onStamp?.() }
     this.inked = at
     this.press = Math.max(0, this.press - dt * 2.2)
     this.ink.position.y = 1.03 + Math.sin(Math.min(1, this.press) * Math.PI) * 0.16
+  }
+
+  /** The hand straps in the car hang from their tops, and can swing. */
+  private hang() {
+    const straps = this.e.train.getObjectByName('train__handle') as THREE.Mesh | undefined
+    if (!straps || this.hung) return
+    this.hung = true
+    const mat = straps.material as THREE.Material, was = mat.onBeforeCompile, key = mat.customProgramCacheKey
+    mat.onBeforeCompile = (s, r) => {
+      was.call(mat, s, r)
+      s.uniforms.uSway = this.sway
+      s.vertexShader = `uniform float uSway;\n${s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += uSway * ( 1.862 - transformed.y );')}`
+    }
+    mat.customProgramCacheKey = () => `${key.call(mat)}|strap`
+    mat.needsUpdate = true
+  }
+  /** When the train brakes, pulling in or at the end of a ride, the straps swing and whoever is aboard gives with it. */
+  private ride(dt: number) {
+    this.hang()
+    const x = this.e.train.position.x, v = dt > 0 ? Math.abs(x - this.trainAt) / dt : 0
+    this.trainAt = x
+    const pulledUp = this.fast > 4 && v < 4 && Math.abs(x) < 6, arrived = this.shook > 0 && this.e.shake === 0
+    if (pulledUp || arrived) this.since = 0
+    this.fast = v; this.shook = this.e.shake
+    this.since += dt
+    const t = this.since, after = t < 4 ? 0.55 * Math.sin(t * 5.2) * Math.exp(-t * 1.0) : 0
+    this.sway.value = this.calm ? 0 : after + (this.e.shake > 0 ? 0.07 * Math.sin(performance.now() / 260) : 0)
+    this.crowd.pull = !this.calm && t < 0.8 ? 1.7 : 0
   }
 
   /** The end gates open for whoever comes to them. */

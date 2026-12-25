@@ -10,6 +10,7 @@ import { Below, ON_MAP } from './below'
 import { landmarks } from './landmarks'
 import { patch } from './materials'
 import { sign } from './signs'
+import { poster } from './poster'
 
 /**
  * The lookout on Victoria Peak at night: a small stone terrace, and all of the city under it.
@@ -350,7 +351,7 @@ export class Peak {
     this.city.position.y = -SEA
     const ifc = this.names[1].at, pier = this.names[10].at
     this.shells = new Fireworks(() => { const k = 0.3 + Math.random() * 0.45, a = (Math.random() - 0.5) * 1100, dx = pier.x - ifc.x, dz = pier.z - ifc.z, l = Math.hypot(dx, dz); return [ifc.x + dx * k - (dz / l) * a, 210 + Math.random() * 190 - SEA, ifc.z + dz * k + (dx / l) * a] }, 1.7, -SEA)
-    this.root.add(this.shells.points)
+    this.root.add(this.shells.points, poster('peak'))
     this.root.add(this.city)
   }
 
