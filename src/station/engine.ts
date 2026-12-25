@@ -690,6 +690,8 @@ export class Engine {
   level = 0
   /** told of each camera just before it takes its picture: the mirror's, then ours */
   eyes: ((cam: THREE.Camera) => void) | null = null
+  /** told when a picture is finished, while it can still be copied from the canvas */
+  after: (() => void) | null = null
   private cut = new THREE.Plane()
   private q = new THREE.Vector4()
   private odd = 0
@@ -752,5 +754,6 @@ export class Engine {
     this.renderer.render(this.lensScene, this.lensCam)
     moment = 0
     this.finer?.end()
+    this.after?.()
   }
 }

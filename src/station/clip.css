@@ -1,0 +1,31 @@
+/* "Save a clip": the button beside the exit sign, and the finished clip */
+.st .st-clip { position: absolute; top: 18px; right: 244px; z-index: 19; display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 15px; border: 0; border-radius: 4px; background: rgb(12 17 28 / .78); color: #fff; font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.st .st-clip:hover { background: #384668; }
+.st-clip i { width: 11px; height: 11px; border-radius: 50%; background: #ff4b3e; }
+.st-clip.on i { border-radius: 2px; background: #fff; }
+.st-clip span { min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; }
+.st .st-clip.on { z-index: 29; background: #b3161c; }
+.st .st-clip.on:hover { background: #cc2229; }
+.st-clip-card { position: absolute; top: 72px; right: 18px; z-index: 31; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 16px 16px; background: #0a0d13; color: #fff; border-left: 7px solid var(--lamp); box-shadow: 0 10px 26px rgb(0 0 0 / .45); animation: st-in .25s; }
+.st-clip-card video { display: block; width: 100%; max-height: min(46dvh, 420px); background: #000; }
+.st-clip-card p { margin: 10px 0 12px; font-size: 16px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.st-clip-card div { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-clip-card :is(a, button) { padding: 10px 17px 11px; border: 0; border-radius: 4px; background: #2a3550; color: #fff; font: inherit; font-size: 17px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
+.st-clip-card :is(a, button):hover { background: #384668; }
+.st-clip-card a.main { background: var(--lamp, #ffc15a); color: #14161c; }
+.st-clip-card a.main:hover { background: #ffd07e; }
+.st-clip-wrong { position: absolute; top: 72px; right: 18px; z-index: 31; max-width: calc(100vw - 32px); box-sizing: border-box; margin: 0; padding: 10px 14px 11px; background: rgb(8 10 15 / .94); color: #fff; font-size: 16px; }
+/* no room beside the sign: under it, and what else hangs in that corner a little lower */
+@media (max-width: 1219px) {
+  .st .st-clip { top: 66px; right: 18px; height: 38px; }
+  .st:has(.st-clip) :is(.st-fare, .st-done) { top: 112px; }
+}
+/* a phone: the other corner */
+@media (max-width: 819px), (max-height: 519px) {
+  .st .st-clip { top: 18px; left: 16px; right: auto; height: 42px; padding: 0 12px; font-size: 15px; }
+  .st:has(.st-clip) .st-fare { top: 84px; } .st:has(.st-clip) .st-done { top: 92px; }
+  .st-clip-card { right: 16px; }
+}
+/* driving or flying by touch: that corner has the button to get out, so it sits over the pad */
+@media (hover: none) and (pointer: coarse) { .st:has(.st-pad) .st-clip { top: auto; right: auto; bottom: 118px; left: 16px; } }
+@media (prefers-reduced-motion: reduce) { .st-clip-card { animation: none; } }

@@ -5,6 +5,8 @@ let out: GainNode
 let room: GainNode
 /** what belongs to the place he is in: it fades when he leaves, whatever was still to come */
 let here: GainNode
+/** the last step before the loudspeaker */
+let last: GainNode
 export let on = false
 
 function start() {
@@ -16,6 +18,7 @@ function start() {
   roof.threshold.value = -8; roof.knee.value = 6; roof.ratio.value = 20; roof.attack.value = 0.002; roof.release.value = 0.18
   trim.gain.value = 0.74 // the limiter turns itself up; this turns it back
   out.connect(roof).connect(trim).connect(ctx.destination)
+  last = trim
   // a tiled hall: a short, bright echo
   const len = ctx.sampleRate * 1.7
   const ir = ctx.createBuffer(2, len, ctx.sampleRate)
@@ -80,6 +83,8 @@ export function setSound(v: boolean) {
 /** Nothing plays in a tab nobody is looking at, or on a page that has no way to turn it off. */
 export function sleep(v: boolean) { if (ctx) void (v ? ctx.suspend() : ctx.resume()) }
 export const awake = () => ctx?.state === 'running'
+/** All there is to hear, for a clip to listen in on; nothing while the sound is off. */
+export const heard = () => (on && awake() ? last : null)
 
 function tone(freq: number, at: number, dur: number, vol = 0.2, type: OscillatorType = 'sine', to = room) {
   const t = ctx!.currentTime + at
