@@ -15,6 +15,10 @@ export const PANE = [2.7, 3.3] as const
 const taps = new Float32Array(4 * PRESSES).fill(-1e6)
 const state = { still: false, homes: true, slow: false }
 const press = new THREE.Vector4()
+/** The shops: where he is, a little late, because a door takes a moment to see somebody, and since when there is anything to see inside. */
+export const inside = { from: 1e9 }
+export const SHUTTERS = 3
+const at = { x: 1e6, z: 1e6 }, guest = new THREE.Vector4(), shut = new Float32Array(4 * SHUTTERS)
 export const LEVELS = 10
 const book = new Float32Array(8 * LEVELS), deal = new THREE.Vector4()
 /** x: how many presses still show, the newest first; y: does anybody live there; z: 1 where light may run, 0 for people who asked for less movement */
@@ -25,6 +29,7 @@ export const touched = {
     return press.set(on, state.homes && !state.slow ? 1 : 0, state.still ? 0 : 1, 0)
   } },
   uBook: { value: book }, uDeal: { value: deal },
+  uGuest: { get value() { return guest.set(at.x, at.z, 0, Math.min(1, Math.max(0, (sky.t.value - inside.from) / 1.2))) } }, uShut: { value: shut },
 }
 /** Less movement: a press only puts the lights on and off again, and those at home stand still. */
 export const hush = (still: boolean) => { state.still = still }
@@ -32,6 +37,30 @@ export const hush = (still: boolean) => { state.still = still }
 export const homes = (on: boolean) => { state.homes = on }
 /** Told by the blocks when the graphics card has trouble keeping up. */
 export const slow = (on: boolean) => { state.slow = on }
+/** Every step: the doors of the shops look who is there, and shutters go up or come down. A shutter that was sent up stays up while he
+ * is about, and at least long enough to look. */
+const slots = Array.from({ length: SHUTTERS }, () => ({ want: 0, since: 0, up: 0 }))
+export function visit(who: { x: number; z: number } | null | undefined, dt: number) {
+  if (!who) at.x = at.z = 1e6
+  else { const k = Math.hypot(who.x - at.x, who.z - at.z) > 12 ? 1 : 1 - Math.exp(-dt / 0.3); at.x += (who.x - at.x) * k; at.z += (who.z - at.z) * k }
+  slots.forEach((s, i) => {
+    if (!s.want && !s.up) return
+    s.since += dt; const far = who ? Math.hypot(who.x - shut[4 * i], who.z - shut[4 * i + 2]) : 1e6
+    if (s.want && (s.since > 40 || (s.since > 12 && far > 14) || far > 70)) s.want = 0
+    // slat after slat over the roller, so it does not run evenly; without that for people who asked for less movement
+    const pace = (s.want ? 0.44 : 0.36) * (state.still ? 1 : 0.55 + 0.9 * Math.abs(Math.sin(s.up * 46)))
+    s.up = s.want ? Math.min(1, s.up + pace * dt) : Math.max(0, s.up - pace * dt); shut[4 * i + 3] = s.up
+  })
+}
+/** A press on a shop front, at that spot of the wall: a shutter rattles up, or comes down again; a glass door opens. */
+export function knock(p: { x: number; y: number; z: number }) {
+  let i = slots.findIndex((s, i) => (s.want || s.up) && Math.hypot(shut[4 * i] - p.x, shut[4 * i + 2] - p.z) < 1.8)
+  if (i >= 0) { slots[i].want = slots[i].want ? 0 : 1; slots[i].since = 0; return slots[i].want === 1 }
+  i = slots.findIndex((s) => !s.want && !s.up); if (i < 0) i = slots.reduce((b, s, k) => (s.since > slots[b].since ? k : b), 0)
+  Object.assign(slots[i], { want: 1, since: 0, up: 0.001 }); shut.set([p.x, p.y, p.z, 0.001], 4 * i); return true
+}
+/** All shut, and nobody there. */
+export const closed = () => { for (const s of slots) s.want = s.up = 0; shut.fill(0); at.x = at.z = 1e6 }
 /** Whoever wants to know that a wall was pressed, the people in the street say. */
 export const told: { press: ((p: { x: number; y: number; z: number }) => void) | null } = { press: null }
 /** A press on a wall. */

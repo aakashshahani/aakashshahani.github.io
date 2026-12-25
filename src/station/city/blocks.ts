@@ -1,4 +1,4 @@
-import { SHOP_GLSL, shopSigns } from './shops'
+import { SHOP_GLSL, shopSigns, stock, shelves } from './shops'
 import * as THREE from 'three'
 import { ease } from '../engine'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
@@ -173,7 +173,7 @@ export class Blocks {
     for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], due: [null, null], wait: 0, busy: false, shown: -1 }) }
     await MeshoptDecoder.ready
   }
-  private paint(map: THREE.Texture | null) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() } }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
+  private paint(map: THREE.Texture | null) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() }, uRooms: map && !this.aloft ? stock((url, sharp) => this.picture(url, sharp)) : shelves.uRooms }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
   private moved = false
   /** There are hundreds and they stand still: each is put in its place only when new ones have come or all of them move. */
   private settle() {

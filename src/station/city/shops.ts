@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { sign } from '../signs'
+import { inside, SHUTTERS } from './touch.ts'
+import { sky } from './light.ts'
 
 /**
  * The ground floors of the streets. From the air they are a smear, so within some fifty metres they are
@@ -27,51 +29,56 @@ export const shopSigns = () => (boards ??= sign(1024, 1024, (c) => {
 }))
 const KINDS = TRADES.map((t) => t[4])
 
+/** The sheet of what is inside, rendered from models (station/city/shops.py): for each trade the back wall with one side wall, what
+ * stands in the window, the counter; and people. Sizes in dots and metres. */
+export const SHEET = { size: 4096, room: [1024, 440, 7.1, 3.05], window: [512, 540, 1.9, 2.0], mid: [682, 288, 3.2, 1.35], body: [128, 392, 0.64, 1.96], tops: [0, 1760, 2840, 3704], across: [4, 8, 6, 32] } as const
+export const shelves = { uRooms: { value: null as THREE.Texture | null } }
+let asked = false
+/** Fetched once, when the first piece of a street is here. A phone gets it at half the size. */
+export function stock(get: (url: string, sharp: number) => Promise<THREE.Texture>) {
+  if (!asked) { asked = true; void get('/city/shops.ktx2', 4).then((t) => { if (matchMedia('(hover: none) and (pointer: coarse)').matches && t.mipmaps!.length > 1) { t.mipmaps!.shift(); t.image = { width: SHEET.size / 2, height: SHEET.size / 2 } } shelves.uRooms.value = t; inside.from = sky.t.value }).catch(() => { setTimeout(() => { asked = false }, 20000) }) }
+  return shelves.uRooms
+}
+const f = (x: number) => (Number.isInteger(x) ? `${x}.0` : `${x}`)
+const cell = (k: 'room' | 'window' | 'mid' | 'body', i: number) => { const [w, h, a, b] = SHEET[k], n = f(SHEET.across[i]), row = `floor( k / ${n} + 0.01 )`; return `vec2( ( k - ${row} * ${n} ) * ${f(w)}, ${f(SHEET.tops[i])} + ${row} * ${f(h)} ), vec2( ${f(w)}, ${f(h)} ), vec2( ${f(a)}, ${f(b)} )` }
+
 export const SHOP_GLSL = `
-  uniform sampler2D uBoards;
+  uniform sampler2D uBoards, uRooms; uniform vec4 uGuest, uShut[ ${SHUTTERS} ];
   float ground_( vec3 p, vec3 n ) { vec2 u = ( p.xz + n.xz * 1.8 - AREA.xy ) / AREA.zw; if ( u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ) return -99.0; return textureLod( uLamp, u, 0.0 ).a * 64.0; }
-  // somebody standing in there, or a dummy in the window: a head, shoulders and what they wear
-  vec4 figure( vec2 q, float k, float px ) {
-    float tall_ = 1.58 + 0.2 * h2( vec2( k, 1.0 ) ); q.y *= 1.7 / tall_; float d = length( ( q - vec2( 0.0, 1.57 ) ) / vec2( 0.85, 1.08 ) ) - 0.105; vec3 c = vec3( 0.55, 0.38, 0.28 ); if ( q.y > 1.60 + 0.03 * sin( q.x * 30.0 ) ) c = vec3( 0.03, 0.025, 0.02 );
-    float w = q.y > 0.85 ? mix( 0.17, 0.225, smoothstep( 0.9, 1.35, q.y ) ) * smoothstep( 1.50, 1.36, q.y ) : 0.165 - 0.03 * ( 0.85 - q.y ), b = max( abs( q.x ) - w, q.y - 1.46 ); if ( q.y < 0.78 ) b = max( b, 0.018 - abs( q.x ) );
-    if ( b < d ) { d = b; float m = h2( vec2( k, 7.0 ) ); c = q.y > 0.86 ? mix( vec3( 0.10, 0.12, 0.17 ), mix( vec3( 0.62, 0.60, 0.56 ), vec3( 0.36, 0.13, 0.12 ), step( 0.7, m ) ), step( 0.4, m ) ) : vec3( 0.05, 0.055, 0.075 ); c *= 0.75 + 0.4 * smoothstep( 0.2, -0.2, abs( q.x ) - 0.1 ); }
-    return vec4( c, smoothstep( px, -px, d ) );
+  // one picture off the sheet: q in metres from its lower left corner, px how many metres one dot of the screen covers there
+  vec4 pic( vec2 at, vec2 dots, vec2 size, vec2 q, float px ) {
+    float lod = clamp( log2( px * dots.x / size.x ), 0.0, 4.0 ), e = exp2( lod ) * 0.5 + 0.5; vec2 p = clamp( vec2( q.x, size.y - q.y ) * dots / size, vec2( e ), dots - e ); return textureLod( uRooms, ( at + p ) / ${f(SHEET.size)}, max( lod + log2( float( textureSize( uRooms, 0 ).x ) / ${f(SHEET.size)} ), 0.0 ) );
   }
-  // one bay's room: at is where the glass is looked through, dir which way (across, up, in)
-  vec3 room( vec3 at, vec3 dir, float wide, vec2 id, float trade, float style, float px ) {
-    float deep = 3.4 + 1.8 * h2( id + 5.0 ), high = 3.05; vec3 inv = 1.0 / ( abs( dir ) + 1e-4 ) * sign( dir + 1e-6 );
-    vec3 far = ( vec3( dir.x > 0.0 ? wide : 0.0, dir.y > 0.0 ? high : 0.0, deep ) - at ) * inv; float d = min( far.x, min( far.y, far.z ) ); vec3 p = at + dir * d; float tone = h2( vec2( trade, 11.0 ) ), pp = px * ( 1.0 + d * 0.15 );
-    vec3 wall = style < 0.5 ? vec3( 0.66, 0.65, 0.60 ) : style < 1.5 ? vec3( 0.58, 0.54, 0.49 ) : style < 2.5 ? vec3( 0.30, 0.17, 0.10 ) : vec3( 0.68, 0.64, 0.58 ), light_ = style > 1.5 && style < 2.5 ? vec3( 1.0, 0.74, 0.46 ) : style < 0.5 ? vec3( 0.95, 1.0, 0.98 ) : vec3( 1.0, 0.90, 0.74 ), c;
-    if ( d == far.y ) {
-      if ( dir.y > 0.0 ) { vec2 l = abs( fract( vec2( p.x / wide * 2.0, p.z / 1.3 ) ) - 0.5 ); float on = style < 0.5 ? step( l.x, 0.06 ) * step( l.y, 0.40 ) : smoothstep( 0.10, 0.07, length( l * vec2( 1.4, 1.0 ) ) ); return mix( wall * 0.55, light_ * 4.5, on ); }
-      vec2 f = fract( p.xz / vec2( 0.6, style > 0.5 && style < 2.5 ? 0.14 : 0.6 ) ); c = style > 0.5 && style < 2.5 ? vec3( 0.26, 0.16, 0.09 ) : vec3( 0.46, 0.44, 0.40 ); c *= 0.86 + 0.14 * step( 0.04, min( f.x, f.y ) );
+  vec4 inroom( float k, vec2 q, float px ) { return pic( ${cell('room', 0)}, q, px ); }
+  vec4 inwindow( float k, vec2 q, float px ) { return q.x < 0.0 || q.y < 0.0 || q.x > 1.9 || q.y > 2.0 ? vec4( 0.0 ) : pic( ${cell('window', 1)}, q, px ); }
+  vec4 inmiddle( float k, vec2 q, float px ) { return q.x < 0.0 || q.y < 0.0 || q.x > 3.2 || q.y > 1.35 ? vec4( 0.0 ) : pic( ${cell('mid', 2)}, q, px ); }
+  // somebody in there, out of focus: k is who, turned how far they have turned to the glass
+  vec3 body( vec3 c, float k, vec2 q, float turned, float px ) {
+    q.x += 0.32; if ( q.x < 0.0 || q.y < 0.0 || q.x > 0.64 || q.y > 1.96 ) return c; k = floor( k ) * 2.0; vec4 a = vec4( 0.0 ), b = a; px = max( px, 0.011 );
+    if ( turned < 1.0 ) a = pic( ${cell('body', 3)}, q, px ); if ( turned > 0.0 ) { k += 1.0; b = pic( ${cell('body', 3)}, q, px ); } a = mix( a, b, turned ); return mix( c, mix( vec3( dot( a.rgb, vec3( 0.3, 0.6, 0.1 ) ) ), a.rgb, 0.75 ) * mix( 0.22, 0.42, smoothstep( 0.2, 1.7, q.y ) ), a.a );
+  }
+  // one bay's room: at is where the glass is looked through, dir which way (across, up, in); the door is at its left
+  vec3 room( vec3 at, vec3 dir, float wide, vec2 id, float trade, float style, float dist, float open_ ) {
+    const float deep = 3.5, high = 3.05; vec2 to = vec2( ( dir.x > 0.0 ? wide - at.x : at.x ) / max( abs( dir.x ), 1e-4 ), deep / dir.z ); float d = min( to.x, to.y ), dy = ( dir.y > 0.0 ? high - at.y : at.y ) / max( abs( dir.y ), 1e-4 ); bool back = to.y < to.x, over = dy < d;
+    vec3 p = at + dir * d, c, warm = style > 1.5 && style < 2.5 ? vec3( 1.0, 0.80, 0.56 ) : style < 0.5 ? vec3( 0.96, 1.0, 0.98 ) : vec3( 1.0, 0.92, 0.80 ); float each = 0.0012 / sqrt( clamp( dir.z, 0.06, 1.0 ) ), px = ( dist + d ) * 0.0012, slant = sqrt( max( back ? dir.z : abs( dir.x ), 0.04 ) );
+    if ( over && dir.y > 0.0 ) { // the ceiling with its lamps
+      vec3 q = at + dir * dy; vec2 l = abs( fract( vec2( q.x / wide * 2.0, q.z / 1.17 ) ) - 0.5 ); float on = style < 0.5 ? smoothstep( 0.09, 0.05, l.x ) * smoothstep( 0.42, 0.38, l.y ) : smoothstep( 0.11, 0.06, length( l * vec2( 1.5, 1.0 ) ) ), halo = exp( -9.0 * dot( l, l ) );
+      c = warm * ( mix( 0.15, 0.34, halo ) + 3.0 * on );
     } else {
-      bool back = d == far.z; vec2 q = back ? p.xy : p.zy; c = wall;
-      if ( style < 0.5 ) { // shelves, full of boxes, bottles and books
-        float row = floor( q.y / 0.36 ), off = h2( vec2( row, tone * 40.0 ) ) * 3.0, cell = 0.10 + 0.08 * h2( vec2( row + 2.0, trade ) ), col = floor( q.x / cell + off ), k = h2( vec2( floor( col / 3.0 ), row ) + id * 7.0 ), k2 = h2( vec2( col, row ) + 3.0 ); vec2 f = vec2( fract( q.x / cell + off ), fract( q.y / 0.36 ) );
-        vec3 thing = mix( vec3( 0.62, 0.58, 0.50 ), mix( vec3( 0.30, 0.07, 0.06 ), mix( vec3( 0.08, 0.12, 0.21 ), mix( vec3( 0.11, 0.20, 0.13 ), vec3( 0.46, 0.33, 0.12 ), step( 0.75, k ) ), step( 0.5, k ) ), step( 0.3, k ) ), 0.75 ) * ( 0.7 + 0.5 * k2 );
-        float in_ = step( 0.36, q.y ) * step( q.y, 2.52 ), up = 0.45 + 0.35 * h2( vec2( floor( col / 3.0 ), row ) + 3.0 ); c = mix( c, mix( vec3( 0.10 ), thing, step( f.y, up ) * step( 0.06, f.x ) * step( f.x, 0.94 ) ), in_ ); c = mix( c, vec3( 0.55 ), in_ * step( 0.92, f.y ) );
-        c *= 1.0 + 0.5 * in_ * smoothstep( 0.4, 0.95, f.y );
-      } else if ( style < 1.5 ) { // a rail of clothes, and folded ones above
-        float g = q.x / 0.085, k = h2( vec2( floor( g ), 2.0 ) + id ), len = 0.95 + 0.35 * h2( vec2( floor( g / 4.0 ), 5.0 ) + id ), hung = step( 1.95 - len, q.y ) * step( q.y, 1.95 ) * step( 0.25, fract( q.x / 1.8 + tone ) );
-        vec3 cloth = mix( vec3( 0.07, 0.07, 0.09 ), mix( vec3( 0.55, 0.50, 0.42 ), mix( vec3( 0.18, 0.22, 0.30 ), vec3( 0.38, 0.14, 0.11 ), step( 0.85, k ) ), step( 0.6, k ) ), step( 0.35, k ) ) * ( 0.7 + 0.5 * abs( fract( g ) - 0.5 ) * 2.0 ); c = mix( c, cloth, hung ); if ( abs( q.y - 1.98 ) < 0.014 ) c = vec3( 0.12 );
-        float r2 = step( 2.2, q.y ) * step( q.y, 2.5 ); c = mix( c, mix( vec3( 0.62, 0.58, 0.52 ), vec3( 0.20, 0.23, 0.28 ), step( 0.5, h2( vec2( floor( q.x / 0.33 ), 9.0 ) + id ) ) ) * ( 0.8 + 0.2 * step( 0.3, fract( q.y / 0.06 ) ) ), r2 );
-      } else if ( style < 2.5 ) { // wood below, tiles above, and the menu lit up over the counter
-        c = q.y < 1.1 ? vec3( 0.20, 0.11, 0.06 ) * ( 0.85 + 0.15 * step( 0.06, fract( q.x / 0.18 ) ) ) : vec3( 0.52, 0.50, 0.43 ) * ( 0.86 + 0.14 * step( 0.07, min( fract( q.x / 0.15 ), fract( q.y / 0.15 ) ) ) );
-        if ( back && q.y > 1.95 && q.y < 2.65 ) { vec2 m = vec2( fract( q.x / 0.9 ), ( q.y - 1.95 ) / 0.7 ); if ( m.x > 0.04 && m.x < 0.96 ) return mix( vec3( 1.25, 1.10, 0.85 ), vec3( 0.35, 0.05, 0.03 ), step( 0.5, fract( m.y * 6.0 ) ) * step( h2( vec2( floor( m.y * 6.0 ), floor( m.x * 9.0 ) ) + id ), 0.62 ) * step( 0.1, m.x ) ); }
-      } else if ( back && q.y > 0.9 && q.y < 2.3 ) { vec2 m = abs( fract( vec2( q.x / 1.2, ( q.y - 0.9 ) / 0.7 ) ) - 0.5 ); c = mix( c, vec3( 0.95, 0.88, 0.74 ) * ( 0.5 + 0.9 * smoothstep( 0.5, 0.1, m.y ) ), step( m.x, 0.44 ) * step( m.y, 0.42 ) ); }
+      // where the floor is looked at, the walls are seen in it, upside down
+      vec2 q = vec2( back ? p.x : 3.6 + ( dir.x > 0.0 ? deep - p.z : p.z ), min( abs( p.y ), high ) ); vec4 a = inroom( trade, q, px / slant * ( over ? 5.0 : 1.0 ) ); c = a.rgb * ( 1.0 + 2.2 * smoothstep( 0.72, 1.0, max( a.r, max( a.g, a.b ) ) ) ) * ( back ? 0.92 : 1.0 ) * mix( 1.06, 0.74, clamp( p.z / deep, 0.0, 1.0 ) );
+      if ( over ) {
+        vec3 g = at + dir * dy; bool wood = style > 0.5 && style < 1.5 || trade == 10.0 || trade == 6.0; vec2 s = g.xz / ( wood ? vec2( 0.13, 1.1 ) : vec2( 0.6 ) ); s.y += wood ? 0.37 * mod( floor( s.x ), 3.0 ) : 0.0; vec2 e = fract( s ), w_ = max( vec2( 0.02, wood ? 0.004 : 0.02 ), ( dist + dy ) * vec2( 0.0016 ) ); float line = max( smoothstep( w_.x, 0.0, min( e.x, 1.0 - e.x ) ), smoothstep( w_.y, 0.0, min( e.y, 1.0 - e.y ) ) ) * smoothstep( 0.10, 0.04, w_.x );
+        vec3 tile = wood ? vec3( 0.20, 0.12, 0.065 ) : trade == 3.0 || trade == 9.0 ? vec3( 0.12, 0.10, 0.09 ) : trade == 4.0 ? ( mod( floor( s.x ) + floor( s.y ), 2.0 ) < 0.5 ? vec3( 0.30, 0.28, 0.24 ) : vec3( 0.10, 0.17, 0.13 ) ) : vec3( 0.31, 0.29, 0.26 ); tile *= ( 0.85 + 0.3 * h2( floor( s ) + trade ) ) * ( 1.0 - 0.35 * line ) * ( 1.0 - 0.42 * exp( -7.0 * ( g.z - 2.05 ) * ( g.z - 2.05 ) ) ) * ( 1.0 - 0.45 * smoothstep( 1.4, 1.75, g.x ) * smoothstep( 1.05, 0.45, g.z ) );
+        c = tile * warm * ( 0.55 + 0.35 * smoothstep( 0.0, 1.4, min( g.x, min( wide - g.x, deep - g.z ) ) ) ) + c * ( 0.10 + 0.55 * pow( 1.0 - min( abs( dir.y ), 1.0 ), 4.0 ) );
+      }
     }
-    c *= light_ * ( 0.60 + 0.45 * smoothstep( 0.0, 3.0, p.y ) ) * mix( 1.0, 0.66, p.z / deep );
-    // things that stand in the room, nearest last
-    for ( int i = 1; i >= 0; i-- ) {
-      float z = i == 1 ? deep * 0.62 : 0.55, dz = z / max( dir.z, 0.02 ); if ( dz > d ) continue; vec3 q = at + dir * dz; float who = h2( id + vec2( 31.0 + float( i ), trade ) ), x0 = wide * ( 0.2 + 0.6 * h2( id + vec2( 37.0, float( i ) ) ) );
-      if ( i == 1 ) { // a counter, or a table with its lamp
-        if ( style > 1.5 ) { float t = abs( q.x - wide * 0.5 ) - wide * 0.34; if ( t < 0.0 && q.y < 0.98 ) c = q.y > 0.93 ? vec3( 0.75, 0.70, 0.62 ) * light_ : ( style > 2.5 ? ( q.y > 0.62 ? vec3( 1.5, 1.35, 1.05 ) * ( 0.55 + 0.45 * step( 0.6, h2( floor( q.xy * vec2( 14.0, 18.0 ) ) + id ) ) ) : vec3( 0.16, 0.12, 0.10 ) ) : vec3( 0.16, 0.08, 0.04 ) ); }
-        if ( who > 0.35 ) { vec4 f = figure( vec2( q.x - x0, q.y ), who * 50.0 + trade, pp ); if ( !( style > 1.5 && q.y < 0.98 ) ) c = mix( c, f.rgb * light_ * 0.75, f.a ); }
-      } else if ( style > 0.5 && style < 1.5 ) { for ( int j = 0; j < 2; j++ ) { vec4 f = figure( vec2( q.x - wide * ( 0.27 + 0.46 * float( j ) ), q.y - 0.18 ), who * 90.0 + float( j ), pp ); if ( q.y > 1.62 ) f.rgb = vec3( 0.62, 0.58, 0.54 ); c = mix( c, f.rgb * light_ * 1.05, f.a ); } if ( q.y < 0.18 ) c = vec3( 0.55, 0.52, 0.47 ) * light_; }
-      else if ( style < 0.5 ) { if ( q.y < 0.95 && abs( q.x - wide * 0.5 ) < wide * 0.36 ) { vec2 f = fract( q.xy / vec2( 0.16, 0.235 ) ); float k = h2( floor( q.xy / vec2( 0.16, 0.235 ) ) + id ); c = mix( vec3( 0.50, 0.45, 0.36 ), mix( vec3( 0.33, 0.10, 0.08 ), vec3( 0.12, 0.17, 0.22 ), step( 0.5, k ) ), step( 0.45, k ) ) * light_ * ( 0.6 + 0.4 * step( 0.05, min( f.x, f.y ) ) ); } }
-    }
-    return c;
+    if ( px > 0.055 ) return c;
+    // what stands in the room, the nearest last. Between two places one looks past it, which is what makes a room of the pictures
+    float who = h2( id + 31.0 ), z = 2.55; vec3 q = at + dir * ( z / dir.z ); if ( who > 0.18 ) c = body( c, who * 3.99, vec2( q.x - 0.9 - 1.7 * h2( id + 37.0 ), q.y ), open_, ( dist + z ) * each );
+    z = 1.95; q = at + dir * ( z / dir.z ); vec4 m = inmiddle( trade, vec2( q.x - 0.2, q.y ), ( dist + z ) * each ); c = mix( c, m.rgb * mix( 0.5, 0.95, smoothstep( 0.0, 0.95, q.y ) ) * ( 1.0 + 1.5 * smoothstep( 0.75, 1.0, m.g ) ), m.a );
+    who = h2( id + 33.0 ); if ( who > 0.45 ) { z = 1.25; q = at + dir * ( z / dir.z ); c = body( c, 4.0 + ( who - 0.45 ) * 21.0, vec2( q.x - 1.5 - 1.6 * h2( id + 39.0 ), q.y ), open_, ( dist + z ) * each ); }
+    z = 0.42; q = at + dir * ( z / dir.z ); m = inwindow( trade, vec2( q.x - 1.56, q.y ), ( dist + z ) * each ); return mix( c, m.rgb * mix( 0.5, 1.05, smoothstep( 0.0, 1.0, q.y ) ) * ( 1.0 + 1.5 * smoothstep( 0.75, 1.0, m.g ) ), m.a );
   }
   const int DEAR[8] = int[8]( 3, 7, 9, 11, 8, 3, 2, 10 ); // the smarter streets: jewels, clothes, watches; never two alike side by side
   const float STYLE[16] = float[16]( ${KINDS.map((k) => k.toFixed(1)).join(', ')} );
@@ -91,11 +98,26 @@ export const SHOP_GLSL = `
     if ( h > 3.12 && h < 3.96 && in_ > -0.12 ) { // the board over the shop
       vec2 q = vec2( ( x - 0.10 ) / ( wide - 0.20 ), ( h - 3.12 ) / 0.84 ); vec3 t_ = textureLod( uBoards, ( vec2( float( trade % 2 ), float( 7 - trade / 2 ) ) + clamp( q, 0.01, 0.99 ) ) / vec2( 2.0, 8.0 ), max( 0.0, log2( px * 150.0 ) ) ).rgb; c = t_ * 0.7; g = t_ * 0.55 * night * step( 0.17, kind ); gl = 0.10;
     } else if ( in_ > 0.0 && h > 0.0 && h <= 3.05 ) {
-      if ( kind < 0.17 ) { float r = fract( h / 0.095 ), soft = smoothstep( 0.06, 0.02, px ); c = vec3( 0.36, 0.37, 0.38 ) * ( 0.72 + 0.35 * mix( 0.5, r, soft ) ); n = normalize( n + vec3( 0.0, ( r - 0.5 ) * 0.8 * soft, 0.0 ) ); gl = 0.12; }
+      // the shutter, as far as it is down; then the glass, the frames and the door that slides aside for him
+      float to_ = 0.0, turn_ = step( 0.5, h2( id + 23.0 ) ) * step( trade == 13 ? 1.0 : 0.0, 0.5 ), q = turn_ > 0.5 ? wide - x : x, first = ( turn_ > 0.5 ? wide - 0.87 : 0.87 ) - x;
+      for ( int i = 0; i < ${SHUTTERS}; i++ ) { vec2 v = uShut[ i ].xz - w.xz; if ( uShut[ i ].w > 0.0 && abs( dot( v, n.xz ) ) < 1.0 && abs( uShut[ i ].y - w.y ) < 4.0 && floor( dot( uShut[ i ].xz, side ) / wide ) == id.x ) to_ = uShut[ i ].w; }
+      float rise = kind < 0.17 ? to_ * 2.78 : 9.0;
+      if ( h > rise ) { float v = h - rise, r = fract( v / 0.095 ), soft = smoothstep( 0.06, 0.02, px ); c = vec3( 0.36, 0.37, 0.38 ) * ( 0.72 + 0.35 * mix( 0.5, r, soft ) ) * ( 0.82 + 0.36 * ns( vec2( s * 1.7, v * 0.6 ) + id ) ); if ( v < 0.09 ) c *= 0.45; n = normalize( n + vec3( 0.0, ( r - 0.5 ) * 0.8 * soft, 0.0 ) ); gl = 0.12; }
       else {
-        float door = step( 0.55, h2( id + 23.0 ) ), pane = abs( fract( x / wide * 3.0 ) - 0.5 ) * wide / 3.0, bar = door > 0.5 ? wide / 6.0 - pane : 9.0, frame = min( min( in_, 3.05 - h ), min( bar, h - 0.12 ) );
-        if ( frame < 0.045 ) { c = vec3( 0.05, 0.05, 0.055 ); gl = 0.16; }
-        else { vec3 v = -E, dir = vec3( dot( v.xz, side ), v.y, max( -dot( v, n ), 0.02 ) ); c = vec3( 0.01 ); g = room( vec3( x, h, 0.0 ), dir, wide, id, float( trade ), style, px ) * ( 0.42 + 0.22 * h2( id + 29.0 ) ) * night; gl = 0.8; }
+        float open_ = max( kind < 0.17 ? smoothstep( 0.9, 1.0, to_ ) : to_, smoothstep( 2.5, 1.95, distance( w.xz + side * first, uGuest.xy ) ) ), leaf = q - 0.22 - open_ * 1.20;
+        float bars = min( min( in_, 3.05 - h ), min( abs( q - 1.555 ) - 0.012, abs( h - 2.46 ) - 0.012 ) ); if ( q > 1.555 ) bars = min( min( in_, 3.05 - h ), min( q - 1.567, h - 0.10 ) );
+        bool door = h < 2.46 && leaf > 0.0 && leaf < 1.31; float rail = door ? min( min( leaf, 1.31 - leaf ), min( h - 0.05, 2.46 - h ) ) : 9.0, pull = door ? max( abs( leaf - 1.21 ) - 0.010, abs( h - 1.08 ) - 0.20 ) : 9.0; if ( q > 1.555 ) rail += 0.012;
+        // the frames and the handle are laid over the glass by how much of a dot they cover, so they do not crawl from far off
+        float soft = px * 0.6, bar = max( smoothstep( 0.040 + soft, 0.040 - soft, bars ), smoothstep( 0.034 + soft, 0.034 - soft, rail ) ), grip = smoothstep( soft, -soft, pull ) * min( 1.0, 0.02 / px );
+        if ( bar < 1.0 ) {
+          vec3 v = -E, dir = vec3( dot( v.xz, side ), v.y, max( -dot( v, n ), 0.02 ) ); if ( turn_ > 0.5 ) dir.x = -dir.x; bool bare = q < 1.52 && h < 2.42 && leaf < 0.0; c = vec3( 0.01 );
+          g = ( uGuest.w > 0.0 ? room( vec3( q, h, 0.0 ), dir, wide, id, float( trade ), style, dist, open_ ) * uGuest.w : vec3( 0.0 ) ) * ( 0.62 + 0.30 * h2( id + 29.0 ) ) * ( bare ? 1.12 : 1.0 ) * night; gl = bare ? 0.0 : door && q > 1.52 ? 1.0 : 0.8;
+          // the houses and shops over the road, on the glass
+          if ( gl > 0.0 && uDusk > 0.05 ) { vec3 r = reflect( v, n ); float far = 15.0 / max( dot( r, n ), 0.12 ), up = h + r.y * far, along = s + dot( r.xz, side ) * far, shut_ = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), b_ = h2( vec2( floor( along / wide ), 7.0 ) ); vec2 pane = abs( fract( vec2( along / 2.7, up / 3.3 ) ) - 0.5 );
+            vec3 o = mix( vec3( 1.0, 0.80, 0.56 ), vec3( 0.80, 0.95, 1.0 ), step( 0.6, b_ ) ) * ( 0.2 + 0.6 * b_ ) * smoothstep( 0.5, 0.30, abs( fract( along / wide ) - 0.5 ) ) * smoothstep( -0.4, 1.2, up ) * smoothstep( 4.4, 2.8, up );
+            o += vec3( 1.0, 0.68, 0.38 ) * step( 0.68, h2( floor( vec2( along / 2.7, up / 3.3 ) ) + 3.0 ) ) * smoothstep( 0.45, 0.22, pane.x ) * smoothstep( 0.42, 0.20, pane.y ) * smoothstep( 40.0, 15.0, up ) * step( 4.4, up ) * 0.4; g += o * shut_ * night * 0.55 * gl; }
+        }
+        c = mix( mix( c, vec3( 0.20, 0.20, 0.21 ), grip ), vec3( 0.055, 0.055, 0.06 ), bar ); g *= ( 1.0 - grip ) * ( 1.0 - bar ); gl = mix( mix( gl, 0.3, grip ), 0.16, bar );
       }
     }
     a = mix( a, c, k ); glow = mix( glow, g, k ); glassy = mix( max( glassy, 0.0 ), gl, k );

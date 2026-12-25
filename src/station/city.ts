@@ -20,7 +20,9 @@ import type { Fares } from './city/fares'
 import { Heli, hinterland } from './city/heli'
 import { Rain } from './city/rain'
 import { Tyres } from './city/tyres'
-import { homes, hush, Ledger, tap } from './city/touch'
+import { homes, hush, knock, Ledger, tap, visit } from './city/touch'
+import { Spill } from './city/spill'
+import { roller } from './shopsounds'
 import { PADS, pads } from './city/pads'
 import { Posts } from './city/street'
 import { Plants, type Plant } from './city/plants'
@@ -385,7 +387,7 @@ export class City {
     this.root.add(this.hills())
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.wet, uMirror: this.e.mirrorTex }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
     sea.position.y = SEA; sea.renderOrder = BEYOND; this.e.floor.push(sea); this.sea = sea
-    this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root)
+    this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root, this.spill.root)
     this.shows.build((x, z) => this.near(x, z))
     this.taxi = new Drive({ tall: (x, z) => this.tall(x, z), fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi)
@@ -497,12 +499,14 @@ export class City {
   }
   /** the order book on the towers across the water */
   ledger = new Ledger()
+  private spill = new Spill()
   /** From above the railing, the whole row of them. */
   skyline(orbit: number, tilt: number): Pose { V.set(-172, 24, 172); W.set(-30, 60, 900).sub(V).applyAxisAngle(UP, -orbit).add(V); return { p: [V.x, V.y + tilt * 20, V.z], t: W.toArray(), fov: 50 } }
   /** A press on a house, above its shops: the windows answer. False where there is no window to answer. */
   press(ray: THREE.Ray) {
     let best = null as ReturnType<Blocks['hit']>
     for (const b of [this.blocks, this.isle, this.west, this.north]) best = b.hit(ray.origin, ray.direction, best?.far) ?? best
+    if (best && best.kind === 0 && best.up <= 0.35 && best.far < 40 && best.at.y < this.level(best.at.x, best.at.z) + 4.4) { roller(knock(best.at), Math.min(1, 8 / best.far)); return false }
     if (!best || best.up > 0.35 || (best.kind !== 0 && best.kind !== 8) || best.at.y < this.level(best.at.x, best.at.z) + 4.4) return false
     tap(best.at); return true
   }
@@ -517,5 +521,5 @@ export class City {
   private sees = new Sight()
   /** Raining, and has been for a while. */
   soak() { this.pour = sky.uRain.value = 1 }
-  step(dt: number) { hush(this.still); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  step(dt: number) { hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }
