@@ -1,0 +1,79 @@
+/* the line along the bottom, as over the doors of a train: a stop for every place */
+.st-line { position: absolute; inset: auto 0 0; z-index: 27; padding: 34px clamp(14px, 2.4vw, 44px) 13px; background: linear-gradient(transparent, rgb(6 8 12 / .74) 55%); color: #fff; pointer-events: none; animation: st-in .4s both; }
+.st-line ol { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); margin: 0; padding: 0; list-style: none; }
+.st-line ol::before { content: ''; position: absolute; top: 9px; left: calc(50% / var(--n)); right: calc(50% / var(--n)); height: 4px; border-radius: 2px; background: #e0202c; }
+.st-line li { position: relative; }
+.st-line .train { position: absolute; top: 0; left: calc((var(--at) + .5) * 100% / var(--n)); width: 38px; height: 22px; margin-left: -19px; border-radius: 11px; background: var(--lamp, #ffc15a); box-shadow: 0 0 18px rgb(255 193 90 / .75); transition: left 1.5s cubic-bezier(.45, .05, .25, 1); }
+.st-line li button { position: relative; display: grid; justify-items: center; gap: 5px; width: 100%; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; pointer-events: auto; }
+.st-line li i { width: 14px; height: 14px; margin: 4px 0; box-sizing: border-box; border-radius: 50%; background: #10151f; border: 3px solid #fff; transition: transform .16s; }
+.st-line .been i { background: #fff; }
+.st-line [aria-current] i { background: #1c1a16; border-color: #1c1a16; transform: scale(.72); }
+.st-line li b { font-size: clamp(13px, 1.02vw, 17px); font-weight: 600; line-height: 1.15; white-space: nowrap; text-shadow: 0 1px 4px #000; }
+.st-line li [aria-current] b { color: var(--lamp, #ffc15a); }
+.st-line li [aria-current] small { display: block; }
+.st-line li small { display: none; margin-top: -3px; font-size: 13px; font-weight: 500; line-height: 1.2; color: #d5dbe6; white-space: nowrap; }
+.st-line li img { position: absolute; bottom: calc(100% + 10px); left: 50%; width: 210px; height: auto; border: 3px solid #f4f1e8; border-radius: 3px; box-shadow: 0 8px 22px rgb(0 0 0 / .5); opacity: 0; transform: translate(-50%, 8px) scale(.96); transform-origin: 50% 100%; transition: opacity .14s, transform .18s ease-out; pointer-events: none; }
+.st-line li:nth-child(2) img { left: 0; transform: translate(-6px, 8px) scale(.96); }
+.st-line li:last-child img { left: auto; right: -6px; transform: translate(0, 8px) scale(.96); }
+.st-line li button:not([aria-current]):is(:hover, :focus-visible) img { opacity: 1; transform: translate(-50%, 0); }
+.st-line li:nth-child(2) button:not([aria-current]):is(:hover, :focus-visible) img { transform: translate(-6px, 0); }
+.st-line li:last-child button:not([aria-current]):is(:hover, :focus-visible) img { transform: none; }
+.st-line li button:hover i { transform: scale(1.3); }
+.st-line [data-next] i { animation: st-next 2.4s ease-out infinite; }
+@keyframes st-next { 0% { box-shadow: 0 0 0 0 rgb(255 193 90 / .85) } 60%, 100% { box-shadow: 0 0 0 13px rgb(255 193 90 / 0) } }
+.st-line > .all { display: none; }
+.st-line .here { position: absolute; bottom: calc(100% - 22px); left: clamp(16px, calc((var(--i) + .5) * 100% / 11 - 130px), calc(100% - 276px)); width: 260px; box-sizing: border-box; padding: 12px 8px 8px; border-radius: 5px; background: rgb(12 17 28 / .93); box-shadow: 0 10px 30px rgb(0 0 0 / .5); animation: st-in .2s both; pointer-events: auto; }
+.st-line .here.two { width: 456px; left: clamp(16px, calc((var(--i) + .5) * 100% / 11 - 228px), calc(100% - 472px)); }
+.st-line .here.two ul { columns: 2; column-gap: 6px; }
+.st-line .here li { break-inside: avoid; }
+.st-line .here h2 { margin: 0 0 6px 10px; font-size: 15px; font-weight: 600; color: var(--lamp, #ffc15a); }
+.st-line .here ul { margin: 0; padding: 0; list-style: none; }
+.st-line .here button { display: flex; align-items: center; gap: 10px; justify-items: start; padding: 8px 10px; border-radius: 3px; font-size: 17px; font-weight: 600; text-align: left; }
+.st-line .here button::before { content: ''; flex: none; width: 9px; height: 9px; background: var(--lamp, #ffc15a); transform: rotate(45deg); }
+.st-line .here button.done { color: #b9c1cf; }
+.st-line .here button.done::before { height: 5px; width: 10px; background: none; border: solid #7fcf9b; border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); }
+.st-line .here button:hover { background: #26324a; }
+.st-line button:focus-visible { outline: 3px solid var(--lamp, #ffc15a); outline-offset: 3px; border-radius: 4px; }
+
+/* what else stands at the bottom moves up over the line */
+@media (min-width: 820px) and (min-height: 520px) {
+  .st:has(.st-line) .st-credit { translate: 0 -76px; }
+  .st:has(.st-line) .st-dark .st-load span { translate: 0 -66px; }
+  .st:has(.st-line .here) .st-who { visibility: hidden; }
+  .st:has(.st-line) :is(.st-acts, .st-shop:not(.st-peek), .st-fare, .st-says:not(.lost), .st-keys, .st-ticket, .st-treat, .st-meter, .st-who, .st-go, .st-tale, .st-skip) { translate: 0 -62px; }
+}
+
+/* signs on the things to do that he has not tried yet */
+.st-signs { position: absolute; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; }
+.st-signs button { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 9px; padding: 6px 12px 6px 9px; border: 0; border-radius: 4px; background: rgb(12 17 28 / .78); color: #fff; font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; cursor: pointer; will-change: transform; }
+.st-signs button::before { content: ''; width: 9px; height: 9px; background: var(--lamp, #ffc15a); transform: rotate(45deg); }
+.st-signs button.on { opacity: 1; visibility: visible; pointer-events: auto; }
+.st-signs button:hover { background: #26324a; }
+
+@media (max-width: 819px), (max-height: 519px) {
+  .st-line { inset: 18px auto auto 18px; padding: 0; background: none; }
+  .st-line > .all { display: grid; justify-items: start; min-height: 42px; padding: 4px 14px 5px; border: 0; border-radius: 4px; background: var(--navy, #14203a); color: #fff; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.15; text-align: left; box-shadow: 0 4px 14px rgb(0 0 0 / .35); pointer-events: auto; }
+  .st-line > .all small { font-size: 12px; font-weight: 500; color: var(--lamp, #ffc15a); }
+  .st-line ol { display: none; }
+  .st-line[data-open] ol { position: fixed; inset: 70px 12px auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; max-height: calc(100dvh - 90px); padding: 10px; overflow-y: auto; border-radius: 6px; background: rgb(12 17 28 / .95); pointer-events: auto; }
+  .st-line ol::before, .st-line .train, .st-line li i, .st-line li small { display: none !important; }
+  .st-line li img, .st-line li button:is(:hover, :focus-visible) img, .st-line li:nth-child(n) button:nth-child(n) img { position: static; width: 100%; opacity: 1; transform: none; box-sizing: border-box; border-width: 2px; }
+  .st-line li.been img { filter: saturate(.55) brightness(.8); }
+  .st-line li [aria-current] img { border-color: var(--lamp, #ffc15a); filter: none; }
+  .st-line .here, .st-line .here.two { position: fixed; inset: 70px auto auto 18px; width: 260px; max-height: calc(100dvh - 90px); overflow-y: auto; }
+  .st-line .here.two ul { columns: 1; }
+  .st:has(.st-pad, .st-photo, .st-scope) .st-line { display: none; }
+  .st-signs button { font-size: 14px; padding: 6px 10px 6px 7px; }
+}
+@media (prefers-reduced-motion: reduce) { .st-line, .st-line .here, .st-line [data-next] i { animation: none; } .st-line .train, .st-line li img, .st-signs button { transition: none; } }
+
+/* over the plain page, when the picture broke off */
+.st-gone { position: sticky; top: 0; z-index: 40; margin: 0; padding: 12px 18px; background: #14203a; color: #fff; font-size: 17px; font-weight: 600; text-align: center; }
+.st-gone button { margin-left: 10px; padding: 7px 14px; border: 0; border-radius: 4px; background: #ffc15a; color: #1c1a16; font: inherit; cursor: pointer; }
+
+/* E opens the site of the shop he stands at, where there is nothing else to do with it */
+@media (hover: hover) and (pointer: fine) and (min-width: 820px) { .st-shop:not(.st-peek, :has(.act)) .go a:first-child::after { content: 'E'; content: 'E' / ''; display: inline-block; margin-left: 7px; padding: 0 6px; border: 1.5px solid currentColor; border-radius: 4px; font-size: .78em; line-height: 1.35; } }
+.st-acts button:disabled { opacity: .65; cursor: default; }
+/* the clip button is only its red dot on a phone, between the places and the exit sign */
+@media (max-width: 819px) and (min-height: 520px) { .st:has(.st-line) .st-clip { left: auto; right: 200px; } .st:has(.st-line) .st-clip:not(.on) { width: 42px; padding: 0; justify-content: center; font-size: 0; } }
+@media (max-width: 389px) { .st:has(.st-line) .st-clip:not(.on) { display: none; } }
