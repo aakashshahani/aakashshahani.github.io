@@ -430,7 +430,7 @@ export class Harbour {
     const J = this.junk
     const jh = new THREE.Shape([[-13, 4.4], [-11, 0.4], [9, 0], [14, 3.2], [9, 2.6], [-7, 2.6]].map(([x, y]) => new THREE.Vector2(x, y)))
     put(J, new THREE.ExtrudeGeometry(jh, { depth: 5, bevelEnabled: false }).translate(0, 0, -2.5), lampM('#4a2412', 0.5), 0, 0, 0)
-    for (let i = 0; i < 9; i++) put(J, new THREE.SphereGeometry(0.16, 8, 6), lampM('#ffc06a', 3), -8 + i * 2, 3.3, 2.5)
+    for (let i = 0; i < 18; i++) put(J, new THREE.SphereGeometry(0.16, 8, 6), lampM('#ffc06a', 3), -8 + (i % 9) * 2, 3.3, i < 9 ? 2.5 : -2.5)
     const sail = (x: number, w: number, h: number) => {
       const s = new THREE.Shape([[0, 0], [w, 0.8], [w * 0.92, h * 0.55], [w * 0.55, h], [-w * 0.08, h * 0.86]].map(([a, b]) => new THREE.Vector2(a, b)))
       const g = new THREE.ShapeGeometry(s, 8)
@@ -628,10 +628,12 @@ export class Harbour {
     this.neon.step(dt)
     this.drones.step(dt)
     const t = this.time.value
-    this.ferry.position.x = -210 + ((t * 5.2 + 130) % 460)
+    this.ferry.position.x = 20 - 230 * Math.cos(t * 0.0226 + 1.12) // over and back: she is the same at both ends
     this.ferry.position.y = -2.5 + Math.sin(t * 0.9) * 0.08
     this.ferry.rotation.x = Math.sin(t * 0.7) * 0.008
-    this.junk.position.x = 210 - ((t * 1.7) % 420)
+    const a = t * 0.0081 + 0.6 // out and back on a long loop, the bow first
+    this.junk.position.x = 210 * Math.cos(a); this.junk.position.z = -230 + 22 * Math.sin(a)
+    this.junk.rotation.y = Math.atan2(-22 * Math.cos(a), -210 * Math.sin(a))
     this.junk.rotation.x = Math.sin(t * 0.6) * 0.02
     this.skyline.step(dt, eye, t)
     for (const [i, b] of this.beams.entries()) {
