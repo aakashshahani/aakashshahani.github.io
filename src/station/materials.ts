@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { Jobs, load } from './net'
 
 /**
  * Materials lit by the baked light. Three's standard material is kept, with two changes to its
@@ -85,12 +86,12 @@ export function patch(mat: THREE.MeshStandardMaterial, { room, mirror, mirrorSiz
   return mat
 }
 
-const coming: Promise<void>[] = []
+const coming = new Jobs()
 /** A picture file as a texture, unpacked away from the main thread: a large one would hold up a frame. */
 export function picture(url: string, flip = true) {
   const t = new THREE.Texture()
   t.flipY = false // done while unpacking
-  coming.push(fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((im) => { t.image = im; t.needsUpdate = true }).catch(() => {}))
+  coming.add(() => load(url).then((r) => r.blob()).then((b) => createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((im) => { t.image = im; t.needsUpdate = true }).catch((err) => console.warn('a surface stays plain:', err)))
   return t
 }
 /** The same for the baked light, whose pictures are so large that even handing one to the graphics card
@@ -100,8 +101,8 @@ function pour(url: string) {
   const t = new THREE.Texture()
   t.flipY = false
   t.source.dataReady = false // room for it first, the strips after
-  coming.push((async () => {
-    const b = await (await fetch(url)).blob()
+  coming.add(async () => {
+    const b = await (await load(url)).blob()
     const all = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
     const n = Math.ceil(all.height / 256)
     const cut = await Promise.all(Array.from({ length: n }, (_, i) => createImageBitmap(all, 0, i * 256, all.width, Math.min(256, all.height - i * 256), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))
@@ -109,11 +110,11 @@ function pour(url: string) {
     all.close()
     t.needsUpdate = true
     strips.set(t, cut)
-  })())
+  })
   return t
 }
 /** Every picture asked for so far is here. */
-export const pictures = () => Promise.all(coming)
+export const pictures = () => coming.done()
 const cache = new Map<string, THREE.Texture>()
 export function tex(name: string, metres: number, srgb = false) {
   const key = `${name}@${metres}`
