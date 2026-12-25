@@ -17,6 +17,11 @@ export const rise = (z: number) => {
   const run = FOOT - HEAD - REST, k = z > MID ? (FOOT - z) / run : z > MID - REST ? (FOOT - MID) / run : (FOOT - z - REST) / run
   return Math.max(0, Math.min(1, k)) * TOP
 }
+/** The steps themselves, for feet. */
+export const tread = (z: number) => {
+  const run = (FOOT - HEAD - REST) / STEPS, up = (from: number) => Math.min(STEPS / 2, Math.max(0, Math.floor((from - z) / run) + 1))
+  return ((up(FOOT) + up(MID - REST)) * TOP) / STEPS
+}
 const STONE = 0, MARBLE = 1, GRASS = 2, PLAIN = 3, GLOW = 4
 const LAMPS = 3.8 // metres between the lamps set low in the balustrade
 const AZ = -0.62 // which way the sun comes up, from straight ahead
@@ -116,6 +121,7 @@ export class Dawn {
     edges: [-9.2, 9.2, -25, 29], camera: [-9.6, 9.6, -26, 34], back: 3.4, roof: 40,
     blocks: [[-12, -3.7, HEAD + 0.2, 25], [3.7, 12, HEAD + 0.2, 25], [-7.2, -4.4, -21.4, -18.6], [4.4, 7.2, -21.4, -18.6]],
     height: (_x, z) => rise(z),
+    tread: (_x, z) => tread(z),
   }
   start = { x: 0.4, z: 27.6, heading: Math.PI }
   /** 0 before the sun is up, 1 when it is well clear of the clouds */

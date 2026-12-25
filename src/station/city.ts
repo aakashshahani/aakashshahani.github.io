@@ -7,7 +7,7 @@ import { Cars } from './city/cars'
 import { Crash } from './city/crash'
 import { Drive } from './city/drive'
 import { Truck } from './city/splat'
-import { GANGWAY, gates, inStairs, PIER, STAIRS, sunk } from './city/gate'
+import { GANGWAY, gates, inStairs, PIER, STAIRS, sunk, step as stairStep } from './city/gate'
 import { beams, panels } from './city/panels'
 import { CardTable, TABLE } from './city/table'
 import { hang, type Hook } from './city/neon'
@@ -184,7 +184,8 @@ export class City {
     this.north = new Blocks(e.renderer, '/city/north', true)
     this.floor = new Pavement(this.blocks, '/city')
     shine.uMirror = e.mirrorTex
-    this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z), out: (x, z) => this.inside(x, z), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z), under: (cx, cz, x, z) => (inStairs(x, z) ? this.level(cx, cz) + 1.35 : 0.35) }
+    this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z),
+      tread: (x, z) => (inStairs(x, z) ? this.level(STAIRS.x, STAIRS.z + 0.6) - stairStep(z) : this.level(x, z)), out: (x, z) => this.inside(x, z), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z), under: (cx, cz, x, z) => (inStairs(x, z) ? this.level(cx, cz) + 1.35 : 0.35) }
     this.weather = new Rain(matchMedia('(hover: none) and (pointer: coarse)').matches ? 2200 : 6500); this.weather.on = (p) => this.tall(p.x, p.z) < p.y + 2.4
     this.root.add(this.round, this.sun, this.lamp, this.shells.points, this.weather.root); e.floor.push(this.weather.root)
     this.root.add(this.tyres.root); e.floor.push(this.tyres.root)

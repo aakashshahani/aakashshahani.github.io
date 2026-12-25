@@ -13,6 +13,8 @@ export const GANGWAY = { x: -253.1, z: 116.65, turn: 2.475 }
 export const inStairs = (x: number, z: number) => Math.abs(x - STAIRS.x) < STAIRS.half && z < STAIRS.z && z > STAIRS.z - STAIRS.run
 /** how far below the pavement the steps are here */
 export const sunk = (z: number) => Math.min(STAIRS.deep, ((STAIRS.z - z) / (STAIRS.run - 0.5)) * STAIRS.deep)
+/** The steps themselves, for feet: how far below the street. */
+export const step = (z: number) => Math.min(STAIRS.deep, (Math.floor(((STAIRS.z - z) / (STAIRS.run - 0.5)) * 22) + 1) * (STAIRS.deep / 22) - 0.165)
 export const HOLE = `if ( abs( w.x - ( ${STAIRS.x.toFixed(2)} ) ) < ${STAIRS.half.toFixed(2)} && w.z < ${STAIRS.z.toFixed(2)} && w.z > ${(STAIRS.z - STAIRS.run).toFixed(2)} ) discard;`
 
 const PAINT = 0, TILE = 1, LAMP = 2, STEP = 3
