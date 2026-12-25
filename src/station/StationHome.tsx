@@ -348,7 +348,7 @@ export default function StationHome() {
   const mark = useCallback((where: string, hash = '') => {
     const url = (h: string) => location.pathname + (h ? `#${h}` : ''), { st: _, h, ...rest } = (history.state ?? {}) as { st?: string; h?: string }
     if (location.hash === '#work') history.replaceState(history.state, '', url(h ?? '')) // the list lay over it
-    const same = here.current === where || returning.current === where
+    const same = here.current === where || !!returning.current // on the way back: the entry is there already
     here.current = where; returning.current = ''
     history[same ? 'replaceState' : 'pushState']({ ...rest, st: where, h: hash }, '', url(hash))
   }, [])
@@ -445,6 +445,7 @@ export default function StationHome() {
     if (!w || stageNow.current !== 'hall') return
     to('moving')
     await cut(async () => {
+      await built() // by a direct link the station may still be going up
       const { e, man, plat, between, extras } = w
       between.show(null)
       plat.set(START)
@@ -466,13 +467,13 @@ export default function StationHome() {
     roamNow.current = true
     setRoam(true)
     w.man.on = true
-  }, [cut, mark, to])
+  }, [built, cut, mark, to])
 
   /** Up in the lift, back to the entrance hall. */
   const below = useRef(async () => {})
   const toHall = useCallback(async () => {
     const w = world.current
-    if (!w || (!roamNow.current && !['train', 'night', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city'].includes(stageNow.current))) return
+    if (!w || (!roamNow.current && !['train', 'night', 'peak', 'market', 'court', 'ferry', 'dawn', 'races', 'cafe', 'floor', 'city'].includes(stageNow.current))) return
     if (!roamNow.current) street.current = stageNow.current === 'city'
     sound.street(false)
     sound.hill(false)
@@ -480,7 +481,8 @@ export default function StationHome() {
     to('moving')
     sound.chime()
     await wait(0.35)
-    await cut(() => {
+    await cut(async () => {
+      await built()
       const { e, man } = w
       e.setDoors(0)
       e.show('hall')
@@ -494,7 +496,7 @@ export default function StationHome() {
     mark('hall')
     to('hall')
     void w.man.walk([[-4.2, -6.6], [-3.4, -4.6]], 1.4)
-  }, [cut, mark, to])
+  }, [built, cut, mark, to])
   useEffect(() => { below.current = toHall }, [toHall])
   // the street goes up while a project has the screen: anywhere else the work would show as a stutter
   useEffect(() => {
@@ -531,7 +533,7 @@ export default function StationHome() {
       return x === undefined ? null : { x: x - 2.2, z: 8.2, heading: 0.5 }
     }
     if (from !== where) setBound(placeOf(where))
-    if (from === where) { const to = door(); if (to) void w.man.walk([[to.x, 8.2], [to.x + 2.1, 8.9]], 2.4); return }
+    if (from === where) { const hash = SHOPS.includes(what) ? what : FAR[where].hash; if (returning.current) mark(hash, hash); const to = door(); if (to) void w.man.walk([[to.x, 8.2], [to.x + 2.1, 8.9]], 2.4); return }
     to('moving')
     sound.harbour(false)
     sound.street(false)
@@ -1236,7 +1238,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       // from behind the wheel he hears only what people think of his driving
       const crowd = r === 'city' ? w.far.city.others : null, cross = crowd?.yell
       if (crowd && cross) { crowd.yell = null; if (!speaker && w.far.city.taxi.driven && performance.now() > calmer) { calmer = performance.now() + 9000; const l = YELL.filter((q) => q.woman === cross.woman); say(l[Math.floor(Math.random() * l.length)], cross) } }
-      if (!man.on || (r === 'city' && w.far.city.riding)) return
+      if (!man.on || (r === 'city' && w.far.city.riding) || w.far?.dawn?.cabin?.on) return
       const hit = bumps.word
       if (hit) { bumps.word = null; const l = speaker ? null : chatter.bump(hit); if (l) { say(l, hit.from); return } }
       const abroad = w.far?.spots[r as Far]
@@ -1527,9 +1529,9 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     /** over there first, then the deed, unless he was sent elsewhere on the way */
     const then = (x: number, z: number, near: number, go?: () => void) => async () => { sound.tap(); await w.man.walk([[x, z]], 1.9, true); if (go && stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < near) go() }
     if (s === 'harbour') return [
-      ...(treated ? [] : [{ id: 'ice', name: 'Buy your friends an ice cream', x: 8.6, y: 3.1, z: 7.4, r: 1.3, go: then(8.2, 4.6, 1.6, () => { setTreated(true); w.harbour.street.ringVan(); treat.current() }) }]),
+      ...(treated || !w.out ? [] : [{ id: 'ice', name: 'Buy your friends an ice cream', x: 8.6, y: 3.1, z: 7.4, r: 1.3, go: then(8.2, 4.6, 1.6, () => { setTreated(true); w.harbour.street.ringVan(); treat.current() }) }]),
       ...(christmas() ? [{ id: 'tree', name: 'Take a Christmas photo', x: FIR.x, y: 3.4, z: FIR.z, r: 1.4, go: () => void snap.current(true) }] : []),
-      { id: 'pals', name: 'Take a photo with two friends', go: () => void snap.current(false) },
+      ...(w.out ? [{ id: 'pals', name: 'Take a photo with two friends', go: () => void snap.current(false) }] : []),
       { id: 'down', name: 'Go down into the station', go: () => void goIn() },
     ]
     if (s === 'hall') return [{ id: 'map', name: 'Look at the map', x: 1.75, y: 3, z: -8, r: 1, go: () => void toMap() }, { id: 'platform', name: 'Take a train', go: () => void toPlatform() }]
@@ -1606,9 +1608,11 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   const signs = useRef<HTMLDivElement>(null), hang = useRef((_: World) => {})
   useEffect(() => {
     const at = new THREE.Vector3()
+    const listed = { t: 0, all: [] as ReturnType<typeof sights> } // made again four times a second, not for every frame
     hang.current = (w) => {
-      const box = signs.current; if (!box) return
-      const all = sights(), man = w.man, free = man.on && !man.carried && !busy.current && !posing.current && !grab.current
+      const box = signs.current; if (!box?.childElementCount) return
+      const now = performance.now(); if (now - listed.t > 250) { listed.t = now; listed.all = sights() }
+      const all = listed.all, man = w.man, free = man.on && !man.carried && !busy.current && !posing.current && !grab.current
       const near = !free ? [] : all.flatMap((q) => {
         if (q.x === undefined || triedNow.current.has(q.id)) return []
         const far = Math.hypot(q.x - man.pos.x, q.z! - man.pos.z); if (far < 1.9 || far > 34 || Math.abs(q.y! - man.pos.y) > 9) return []
@@ -2069,7 +2073,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           <div><a href={photo} download="hong-kong.jpg">Save the photo</a><button autoFocus onClick={() => setPhoto('')}>Close</button></div>
         </div>
       )}
-      {(meal || chair || (onTop && stage === 'dawn')) && !photo && <div className="st-hands">
+      {(meal || chair || (onTop && stage === 'dawn')) && !photo && !driving && !flying && !close && tide < 0 && <div className="st-hands">
         {meal && <button onClick={() => meal.bite()}>{meal.sip ? 'Take a sip' : 'Take a bite'}</button>}
         {meal && <button onClick={() => void world.current?.man.drop()}>Throw it away</button>}
         {chair && <button onClick={chair.go}>{chair.sat ? 'Stand up' : 'Sit down'}</button>}
