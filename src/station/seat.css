@@ -1,0 +1,40 @@
+/* a seat at the card table */
+.st-seat { max-height: calc(100vh - 114px); overflow-y: auto; font-variant-numeric: tabular-nums; }
+.st-seat:focus { outline: none; }
+.st-seat h2 { font-size: 27px; min-height: 1.15em; }
+.st-seat .load { height: 4px; margin-top: 14px; background: linear-gradient(90deg, #39465f 0 35%, var(--lamp, #ffc15a) 35% 65%, #39465f 65%) 0 0 / 300% 100%; animation: st-seat 1.6s linear infinite; }
+@keyframes st-seat { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.st-seat .lie { display: grid; gap: 6px; margin-top: 8px; }
+.st-seat .lie > div { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 15px; }
+.st-seat .lie > div > span:first-child { flex: none; width: 78px; color: #cfd6e2; }
+.st-seat em { font-style: normal; color: #cfd6e2; }
+.st-seat .dim { opacity: .62; }
+.st-seat .pot { min-height: 33px; }
+.st-seat .hand { display: flex; gap: 5px; }
+.st-seat .hand i { display: inline-flex; align-items: center; justify-content: center; gap: 1px; min-width: 38px; height: 32px; padding: 0 4px; box-sizing: border-box; border-radius: 4px; background: #fbfaf6; color: #17191d; font-size: 19px; font-style: normal; font-weight: 700; line-height: 1; }
+.st-seat .hand b { font-size: 17px; font-weight: 400; }
+.st-seat .hand .red { color: #b3261e; }
+.st-seat .who { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.st-seat .who li { min-height: 62px; padding: 5px 8px 6px; box-sizing: border-box; border-top: 3px solid transparent; border-radius: 4px; background: #26314a; line-height: 1.2; }
+.st-seat .who li.now { border-top-color: var(--lamp, #ffc15a); }
+.st-seat .who span, .st-seat .who em { display: block; font-size: 13px; white-space: nowrap; }
+.st-seat .who b { font-size: 19px; font-weight: 600; }
+.st-seat .deal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 96px; margin-top: 12px; align-content: flex-start; }
+.st-seat .deal button { min-height: 44px; padding: 9px 14px 10px; border: 0; border-radius: 4px; background: var(--lamp, #ffc15a) !important; color: #14161c !important; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.st-seat .deal button:hover { filter: brightness(1.1); }
+.st .st-seat .deal button:focus-visible { outline: 3px solid #fff; }
+.st-seat .deal p { margin: 10px 0 0; font-size: 16px; color: #cfd6e2; }
+@media (prefers-reduced-motion: reduce) { .st-seat .load { animation: none; } }
+/* a phone: as low as it goes, so that the table shows above it */
+@media (max-width: 819px), (max-height: 519px) {
+  .st-seat h2 { font-size: 21px !important; }
+  .st-seat .pot { min-height: 26px; margin-top: 0; font-size: 15px !important; } .st-seat .fig b { font-size: 19px; }
+  .st-seat.end .pot { display: none; } .st-seat.end .deal { min-height: 0; }
+  .st-seat .lie { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .st-seat .lie > div > span:first-child { width: auto; } .st-seat .lie > div { gap: 7px; font-size: 13px; }
+  .st-seat .hand { gap: 3px; } .st-seat .hand i { min-width: 31px; height: 28px; font-size: 16px; } .st-seat .hand b { font-size: 14px; }
+  .st-seat .who { margin-top: 8px; gap: 4px; } .st-seat .who li { min-height: 0; padding: 3px 6px 4px; } .st-seat .who em { min-height: 1.2em; }
+  .st-seat .deal { gap: 6px; margin-top: 8px; } .st-seat .deal button { padding: 8px 11px 9px; font-size: 16px; }
+}
+/* a phone on its side: beside the table, and as wide as it needs */
+@media (max-height: 519px) { .st .st-seat.st-shop { left: 16px !important; bottom: 34px !important; width: min(400px, 50vw) !important; max-height: calc(100vh - 44px); z-index: 19; } .st-seat .deal { min-height: 0; } }
