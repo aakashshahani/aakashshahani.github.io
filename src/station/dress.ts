@@ -226,7 +226,7 @@ export class Hall {
   private flick = 0
   private blink = 3
   private wake(m: THREE.Mesh) {
-    const map = picture('/station/tia.webp')
+    const map = picture('/station/tia.webp', false) // her shape was cut from the photo as it lies in the file
     map.colorSpace = THREE.SRGBColorSpace
     map.anisotropy = 8
     map.flipY = false
