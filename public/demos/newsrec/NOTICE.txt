@@ -1,0 +1,4 @@
+Article titles and categories: MIND, the Microsoft News Dataset (https://msnews.github.io/), under the Microsoft
+Research License Terms (https://github.com/msnews/MIND/blob/master/MSR%20License_Data.pdf).
+They are here for a non-commercial public demonstration only. This is not a copy of the data set: get it from Microsoft.
+The vectors and the model were trained for the NewsRec project.
