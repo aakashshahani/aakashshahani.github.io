@@ -1,0 +1,117 @@
+# Architecture
+
+A static React app. Routes are in `src/App.tsx`: `/` is the city (`src/station/`), `/globe` the earlier globe
+(`src/views/WorldHome.tsx`, `src/world/`), `/work/:id` a project page (`src/views/CaseStudy.tsx`, with the live
+tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.ts`.
+
+## Which file does what (`src/station/`)
+
+**The core**
+
+| File | Job |
+|---|---|
+| `StationHome.tsx` | The page: which stage you are in, travel between places, input, the frame loop, the interface on top |
+| `engine.ts` | The renderer: scene, camera moves, floor mirror, reflections, shader warm-up, the last lens pass, adapting to the graphics card |
+| `abroad.ts` | The places further off: builds each one once, moves you in, runs its frame logic |
+| `places.ts` | The list of places, the line at the bottom, the next place to suggest |
+| `people.ts`, `moves.ts`, `poses.ts`, `hands.ts`, `food.ts`, `munch.ts` | The man you steer, passers-by, their animation, sitting, gestures, and food eaten bite by bite |
+| `aside.ts`, `bump.ts`, `follow.ts`, `near.ts`, `placing.ts`, `breath.ts` | People keeping out of the view, bumps, the camera coming round, picking things, updating only what is seen, building in small pieces |
+| `materials.ts`, `signs.ts` | Lit materials and texture loading; every sign drawn on a canvas |
+| `net.ts` | Asking again for a download that was dropped |
+| `sound.ts`, `skyline.ts`, `chatter.ts` | Sounds made in the browser, the skyline's notes, what people say |
+| `Panels.tsx`, `LineBar.tsx`, `Show.tsx`, `Seat.tsx`, `Duel.tsx`, `Clip.tsx`, `Cable.tsx`, `Typhoon.tsx` | The interface panels |
+| `record.ts`, `tour.ts`, `map.ts` | Video clips, the tour's shots, the subway map |
+
+**Places**
+
+| File | Place |
+|---|---|
+| `harbour.ts`, `street.ts`, `drones.ts`, `fireworks.ts`, `landmarks.ts`, `neon.ts` | The waterfront you start on |
+| `dress.ts`, `between.ts`, `extras.ts`, `omens.ts`, `data.ts` | Entrance hall, platforms, train, and which project lives at which stop |
+| `night.ts`, `traffic.ts`, `above.ts` | Neon street |
+| `market.ts`, `lion.ts`, `goddess.ts`, `stands.ts`, `cafe.ts` | Night market and tea café |
+| `court.ts`, `races.ts`, `horse.ts`, `runners.ts` | Basketball and racing |
+| `ferry.ts`, `crossing.ts`, `peak.ts`, `below.ts` | Ferry and the Peak |
+| `dawn.ts`, `cabin.ts`, `cableway.ts`, `island.ts` | Cable car and Big Buddha |
+| `floor.ts`, `tickforge/` | Trading floor; `sim.js` is tickforge's C++ engine compiled to WebAssembly |
+| `model.ts`, `sculptor.ts`, `sculpt.ts`, `shapes.ts` | Sculpted shapes, worked out in a web worker |
+
+**The city (`city.ts` and `city/`)**
+
+| File | Job |
+|---|---|
+| `blocks.ts`, `walls.ts`, `shops.ts`, `ground.ts`, `light.ts` | The streets, shop fronts, ground and daylight |
+| `cars.ts`, `drive.ts`, `fares.ts`, `meter.ts`, `tyres.ts`, `crash.ts`, `impact.ts`, `crunch.ts` | Traffic, the taxi, collisions, dents and their sound |
+| `heli.ts`, `pads.ts`, `boats.ts`, `gate.ts`, `chart.ts` | Helicopter, boats, ways out, corner map |
+| `swe.ts`, `wave.ts`, `bed.ts`, `storm.ts`, `gale.ts`, `rain.ts`, `route.ts` | Water and weather |
+| `shows.ts`, `neon.ts`, `panels.ts`, `famous.ts`, `plants.ts`, `street.ts` | Light shows, signs, trees, lamps |
+| `strollers.ts`, `acts.ts` | Crowds in the streets |
+| `splat.ts`, `table.ts`, `seat.ts`, `hand.ts` | The truck of points and the card table |
+
+## Stages, loading and putting away
+
+`StationHome` holds one `Stage` (loading, harbour, hall, moving, map, train, tour, a far place, or `flat`, the
+plain list). `to()` changes it and resets what belongs to the old one. `cut()` fades to black, makes the change,
+waits for the first frames and fades back.
+
+Start: `index.html` shows a still picture, then `StationHome` creates the `Engine`, builds the harbour, and
+builds the station (hall, platform, people) in the background.
+
+A far place:
+
+1. `Abroad.raise(where)` calls that place's builder once; a second call gets the same promise, a failed one is
+   forgotten so it can be tried again.
+2. The builder imports the module (its own chunk), builds it, adds people and calls `open()`, which compiles
+   shaders ahead of time (`Engine.warm`), takes the reflection picture and registers ground, start and people.
+3. `travel()` shows it (`Engine.show`), moves the man in and poses the camera.
+
+Putting away is hiding. `Engine.show` leaves only one place visible; places are not disposed, so returning is
+instant and memory grows with each place visited. The exception is the city: `city/blocks.ts` frees the detailed
+version of a block once it is far away, and fetches it again when near. Leaving the page stops the loop, silences
+sound and disposes the renderer.
+
+## The frame loop
+
+In `StationHome`, one `requestAnimationFrame` loop:
+
+1. Stop if the page is the plain list; skip if the tab is hidden or a cut is holding the last picture.
+2. On the map or sitting in the train, draw every third or second frame.
+3. Step the man, then the camera (`engine.step`), then only the current place (people, traffic, weather, sound).
+4. Adjust sharpness if frames are slow (before drawing, because resizing clears the canvas).
+5. `engine.render()`: cull people out of view, draw the floor mirror, draw the scene to an off-screen target,
+   then the lens pass (glow, vignette, grain).
+
+Two quality controls live in `engine.ts`: `Effort` drops detail on slow machines, `Finer` raises resolution
+when the graphics card has time to spare.
+
+## Where the city's data comes from
+
+The source is the Lands Department's 3D Visualisation Map (CSDI Portal). The scripts in `station/city/` turn
+map sheets into what the page fetches, roughly in this order: `pull.py` (download), `undraco.mjs`, `bake.py`
+(125 m blocks with packed textures), `seal.mjs` (near and far meshes, `.hk` and `.ktx2`), `maps.py` (walking,
+height, lamp and ground maps), then `kerbs.py`, `beds.py`, `quaylamps.py`, `ground.py`. `sky.py`, `cross.sh`
+and `peak.sh` make the far views; `truck.py` packs the splat.
+
+These scripts are not yet runnable from a fresh clone: `pull.py` imports a module that is not in the
+repository, and there is no list of Python packages.
+
+Rooms and light: `station/hall.py`, `bay.py`, `light.py` (Blender), `textures.py`, `people.py`, `voices.py`,
+`fonts.py`, `pack.mjs`. The poker engine: `scripts/poker-engine.py`.
+
+## Adding a place
+
+1. Write `src/station/<name>.ts` with a class that has `root`, `build()`, `ground`, `start` and `step(dt)`.
+2. `abroad.ts`: add the name to `Far`, map it in `raise()`, write the builder ending in `this.open(...)`, and
+   call its `step` in `Abroad.step`.
+3. `engine.ts`: add it to `Place`.
+4. `StationHome.tsx`: add it to `FAR` (loading text and address), `AFOOT`, `WHERE`, `CARDS`, the place cards in
+   the list on small screens, and `ambience()` for its sound.
+5. `places.ts`: add an entry to `PLACES` and map the stage in `OF`.
+6. Add the pictures `public/station/wait/<name>.webp` and `public/station/cards/<pic>.webp`.
+7. New Chinese text: run `python station/fonts.py`.
+8. `npm test`: it fails for a stage missing from the line, a missing picture or a missing character.
+
+## Things to know before upgrading three.js
+
+`engine.ts` replaces `Skeleton.prototype.update` and a built-in shader chunk, and `placing.ts` replaces
+`Object3D.prototype.updateMatrixWorld`. Check all three after any version change.

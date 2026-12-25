@@ -2,115 +2,165 @@
 
 [![ci](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml)
 
-My portfolio, live at [aakashshahani.github.io](https://aakashshahani.github.io): a night out in Hong
-Kong that runs in the browser. You walk from the harbour into the real waterfront, where the projects play on
-the walls and each has something to do: send a wave through the streets, sit down at a poker table, or drive a taxi
-whose passengers ask to be taken to a project. See all six walls and there are fireworks. Take the
-helicopter from the hotel's roof across the harbour, where every project has its name on a building. Or go down into
-the subway and take the train from project to project. The street, the night market, the tea café, the
-ferry, the races, the Peak, the basketball court and the Big Buddha are all there to walk around.
+My portfolio is a night in Hong Kong that runs in the browser. You walk from the harbour into the real
+waterfront, where my projects play on the walls and each one has something to do.
+
+**[Open it](https://aakashshahani.github.io)** · [35 second tour](https://aakashshahani.github.io/#tour) ·
+[Resume](https://aakashshahani.github.io/resumes/Aakash_Shahani_Resume.pdf)
 
 ![The harbour at night, with the skyline of Hong Kong Island](public/og.jpg)
 
-- **The projects** are lit up on the skyline across the water: press a name for what it is, its site and its code, or
-  to be taken to its wall. "See the projects" has them all on one page.
-- **In a hurry?** [The tour](https://aakashshahani.github.io/#tour) takes about 35 seconds once the city has loaded,
-  and "Resume and contact" is on every screen.
-- **The wave:** highwater's equations, worked out on your graphics card over the measured streets
-  (`src/station/city/swe.ts`). The depth of the harbour is assumed, so it is a demonstration and not a forecast.
-- **The card table:** "Take a seat" loads Python in the page (about 6 MB) and deals you in against PokerSim's own
-  engine and bots, for play chips. `scripts/poker-engine.py` packs that engine from the PokerSim repository.
-- **The trading floor:** 60 seconds against tickforge's engine. The link at the end lets somebody else try to beat you.
-- **Clips:** "Save a clip" records up to 15 seconds of what you see. Nothing is uploaded.
-- **Keys:** W A S D or the arrows to walk, drive or fly (Space climbs, Shift comes down), drag to look around (all the way round him, if you like), Esc for the map.
-- **Weather:** in the city, "Wait for night" and then "Let it rain".
-- **Lights:** at night the fronts by the water carry pictures in bulbs, for Christmas in December and of the city otherwise.
-- **Postcards:** "Take a photo" on the ferry, at the Peak and at the Buddha makes one to keep.
+## What you can do
 
-Built with **React, Vite, TypeScript, Tailwind CSS and Three.js**. The earlier version, a globe, is still at
-[`/globe`](https://aakashshahani.github.io/globe).
+- **See the projects.** Their names are on the skyline across the water. "Resume and contact", on every
+  screen, also opens them as one plain page.
+- **Send a wave through the streets.** highwater's shallow water equations, worked out on your graphics card
+  over the measured streets.
+- **Sit out a typhoon.** The storm signals go up from No. 1 to No. 10, the eye passes over, and the same equations bring
+  the sea over the promenade.
+- **Play poker** against PokerSim's own Python engine and bots, loaded into the page (about 6 MB), for play chips.
+- **Trade for 60 seconds** against tickforge's matching engine, then send a link so somebody can try to beat you.
+- **Drive a taxi, fly a helicopter, or ride the subway** from project to project. The taxi and the helicopter can be damaged,
+  and repaired.
+- **Ride the cable car** with a glass floor up to the Big Buddha.
+- **Eat, sit down and say hello.** Buy something at the market and finish it, take a seat, press somebody to greet them.
+- **Visit** the neon street, night market, tea café, ferry, races, the Peak, a basketball court and the Big Buddha.
+- **Save** a clip of up to 15 seconds, or a postcard. Nothing is uploaded.
 
-## Structure
+The line along the bottom goes to every place, and lists what there is to do where you are.
 
-- `src/station/`: the city. `StationHome.tsx` decides where you are, `engine.ts` draws it, and each place has
-  its own file (`night.ts`, `market.ts`, `peak.ts` and so on). `tour.ts` is the list of the tour's shots.
-- `station/`: the scripts that make the files the city is built from
-- `src/world/`: the globe
-- `src/views/`: the project pages
-- `src/live/`: the live tiles on the project pages
+Keys: W A S D or the arrows to walk, drive or fly (Space climbs, Shift comes down), E for the main button, H for the
+taxi's horn, 1 to 3 to wave, clap and point, drag to look around, Esc for the map. In the city, "Wait for night" and then "Let it rain". At night the fronts by the water carry
+pictures in lights.
 
-### How it is made
+## Run it
 
-- The station is modelled and its light worked out ahead of time in Blender (`station/hall.py`,
-  `station/bay.py`, `station/light.py`), so the page only has to show it.
-- Everything outside the station is built by the page itself from code: buildings, signs, trams, boats,
-  weather, fireworks. The surface textures come from `station/textures.py`.
-- The harbour front you can walk and drive around is the real one, and so are the harbour the ferry crosses and the city below the Peak. All of it is made from the 3D Visualisation Map of
-  the Lands Department, Government of the Hong Kong Special Administrative Region, downloaded from the
-  [CSDI Portal](https://portal.csdi.gov.hk). The Government of the Hong Kong SAR owns the intellectual property
-  rights in that data. `station/city/` holds the scripts that repack it for the browser; the shops, railings,
-  lights, trees, traffic, the crowd, the light show and the helicopter are added by this site, and the lit streets
-  on the far shore are invented where the map has none.
-- The people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars (MIT licence),
-  reworked in `station/people.py`.
-- The voices are made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both
-  Apache 2.0) by `station/voices.py`. Every other sound is made by the browser as you hear it (`src/station/sound.ts`).
-
-Project and job details live in [`src/data/content.ts`](src/data/content.ts).
-
-## Develop
+Needs Node 22.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-```
-
-## Build & preview
-
-```bash
-npm run build      # type-checks then builds to dist/
+npm run dev       # http://localhost:5173
+npm test          # Python 3.11 or later for the poker test
+npm run lint
+npm run build     # type check, then build into dist/
 npm run preview
 ```
 
-## Deploy
+## How it is built
 
-A push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/pages.yml`).
-`scripts/spa-routes.mjs` writes a real file for each route, because Pages has no rewrites.
+React, Vite, TypeScript, Tailwind CSS and three.js. There is no server: the site is static files.
 
-## The project sites
+```mermaid
+flowchart LR
+  subgraph made["Made ahead of time (station/, scripts/)"]
+    gov["Government 3D map"] --> city["public/city: 125 m blocks"]
+    blender["Blender rooms and baked light"] --> rooms["public/station: models, light, voices"]
+    poker["PokerSim source"] --> zip["engine.zip"]
+  end
+  subgraph page["In the browser (src/)"]
+    home["StationHome: where you are"] --> engine["engine: draws each frame"]
+    home --> places["places, built when first visited"]
+    places --> engine
+    home --> worker["worker: Python poker (Pyodide)"]
+  end
+  city --> places
+  rooms --> places
+  zip --> worker
+```
 
-Eight of the projects have a static site on Vercel. `ops/sites.json` lists them, and one command
-releases any of them from a computer that has its repo next to this one:
+More in [ARCHITECTURE.md](ARCHITECTURE.md). The tests are described in [TESTING.md](TESTING.md). The earlier
+version of the site, a globe, is at [`/globe`](https://aakashshahani.github.io/globe).
+
+## What is real and what is not
+
+**Real**
+
+- The waterfront, the harbour the ferry crosses and the city below the Peak come from the Hong Kong
+  government's 3D map.
+- The cable car's towers are where the true ones stand, over the true ground.
+- The subway stops and lines are real MTR names.
+- The poker engine and the trading engine are the ones from those projects.
+- The taxi meter's pickup counts are UrbanFlow's January 2024 table.
+- The truck on the square is splatforge's reconstruction from 219 photographs.
+
+**Added or invented**
+
+- Shops, railings, lights, trees, traffic, crowds, light shows and the helicopter are added by this site.
+  Trees stand where the map's scan has them.
+- Lit streets on the far shore are invented where the map has none.
+- The depth of the harbour is assumed, so the wave and the typhoon are demonstrations and not forecasts.
+- The cable car's cabin, ropes and clouds are modelled by eye, and its 25 minutes are cut to one.
+- Voices are synthetic.
+
+## Tests
+
+`npm test` checks the game logic (driving, collisions, flight, the cable car ride, poker, shared trade links,
+clips) and the files the site asks for (present, spelled right, not cut short, every character in the fonts).
+It does not start a browser: pictures, sound and feel are checked by hand. See [TESTING.md](TESTING.md).
+
+## Download sizes
+
+Compressed with gzip from the build of 24 December 2026:
+
+| File | Size |
+|---|---|
+| three.js | 182 kB |
+| City walk code (`StationHome`) | 153 kB |
+| App and React | 90 kB |
+| Harbour front code (`city`, `blocks`), on demand | 89 kB |
+
+The city's data is much larger (`public/city` is 128 MB in all) and is fetched block by block as needed.
+Frame rate and load time have not been measured formally, so none are quoted here.
+
+## Browsers and limits
+
+- Needs WebGL 2. Without it, or if the browser drops the graphics context, you get the plain list of projects.
+- The storm surge and 3D scene sites shown inside the page need WebGPU.
+- Weak machines get a coarser picture, fewer people and fewer reflections automatically.
+- With reduced motion switched on, the camera cuts instead of flying.
+- Places stay in memory once visited, so a long visit uses more of it.
+- The poker table, the project sites, live prices and the contact form need outside services
+  (jsDelivr, Vercel, Coinbase, FormSubmit). Fonts on the project pages come from Google Fonts.
+
+## Deploy and undo
+
+A push to `main` runs the tests, builds the site and publishes it to GitHub Pages
+(`.github/workflows/pages.yml`). `scripts/spa-routes.mjs` writes a real file for each route, because Pages has
+no rewrites. To undo a release, revert the commit and push.
+
+Eight projects have static sites on Vercel, listed in `ops/sites.json`:
 
 ```bash
 node ops/release.mjs tickforge --dry-run   # check and build only
-node ops/release.mjs tickforge             # and deploy, then check the live site
+node ops/release.mjs tickforge             # deploy, then check the live site
 ```
 
-It stops unless the commit is pushed and its CI is green, the pages are there, and every large data
-file kept out of Git matches the list in its repo. To undo a release, run `npx vercel rollback` in a
-folder linked to that project, or use Instant Rollback in the dashboard.
+It stops unless the commit is pushed and CI is green. To undo, run `npx vercel rollback` in a folder linked to
+that project. `ops/check.mjs` runs daily and fails, which emails me, when a project site is down, incomplete or
+out of date, or a project link is broken.
 
-`ops/check.mjs` runs every day in `.github/workflows/sites.yml`. It fails, which emails the owner, when
-a site is down, is missing files or headers, or has been behind its repo for more than two days. It
-also checks that ScholarLens' database answers and that every project link works.
+## Editing content
 
-## Resume
+Project and job details are in [`src/data/content.ts`](src/data/content.ts). To update the resume, replace
+`public/resumes/Aakash_Shahani_Resume.pdf`.
 
-[`public/resumes/Aakash_Shahani_Resume.pdf`](public/resumes). Replace the file under the same name to update it.
+## Credits and licences
 
-## Assets
+- **3D city data:** 3D Visualisation Map, Lands Department, Government of the Hong Kong Special Administrative
+  Region, from the [CSDI Portal](https://portal.csdi.gov.hk). The Government of the Hong Kong SAR owns the
+  intellectual property rights in that data.
+- **Cable car terrain:** [5 m terrain model](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-5m-grid-dtm), Lands
+  Department, HKSAR Government.
+- **Cable car towers, trails, buildings and runways:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- **People:** [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars (MIT), reworked in
+  `station/people.py`.
+- **Voices:** made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both Apache
+  2.0). Other sounds are made by the browser as you hear them.
+- **Fonts:** Noto Serif HK, Source Sans 3 and Bricolage Grotesque.
+- **Poker:** PokerSim, pokerkit and treys (MIT), licences inside `public/station/poker/engine.zip`. Python runs
+  through Pyodide.
+- **Project pages:** Earth imagery from NASA; a sample of 644 news titles from the MIND data set, for
+  non-commercial demonstration; 3Dmol.js.
 
-- `public/og.jpg` is the social share image, a picture taken from the site itself.
-- `npm run gen:og` draws the earlier text-only card (`public/og.png`).
-- `node scripts/gen-icons.mjs` — re-renders app icons from `public/favicon.svg`.
-
-## Accessibility & performance
-
-- Places are built only when they are needed, and the picture gets simpler by itself when a computer struggles.
-- With reduced motion switched on, the camera cuts instead of flying.
-- "Resume and contact" also opens every project as a plain list, for a phone or a screen reader.
-
----
-
-The code is under the MIT licence. The writing, resume and personal images are © Aakash Shahani.
+The code written for this site is under the MIT licence. The writing, resume and personal images are
+© Aakash Shahani. Map data, avatars, fonts, data sets and other third party files keep their own terms.

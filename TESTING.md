@@ -1,0 +1,69 @@
+# Testing
+
+```bash
+npm test        # node --test "test/*.test.mts"
+npm run lint
+npm run build   # includes the type check
+```
+
+The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
+build on every push to `main` and on pull requests; the release workflow runs tests and build again.
+
+On 25 December 2026, with work in progress in the tree, there were 111 tests: 106 passed and 5 failed (font
+coverage and asset checks for files added but not finished). The run took about 21 seconds.
+
+The poker test starts the real Python engine and needs Python 3.11 or later. Without it the test is skipped on
+your own machine and fails in CI.
+
+## Covered by the tests
+
+| Area | What is checked | Files |
+|---|---|---|
+| Files the site asks for | present with the same capitals, tracked in Git, not empty or cut short, not too large; textures and models the right way up | `world.test.mts` |
+| Words | every character is in the shipped fonts; no banned text; resume has no phone number; map credit is shown where the city is | `text.test.mts` |
+| Content | unique project ids, images exist, counts agree with the text | `content.test.mts` |
+| Taxi, crashes, helicopter | collisions, springs, dents, loose objects, getting free, nobody on foot is touched | `crash.test.mts` |
+| People | keeping out of the camera, passing each other, bumps, outfits, timed actions | `aside`, `pass`, `bump`, `acts`, `food` |
+| Camera and picking | coming round behind the man, what is under the pointer | `follow`, `near` |
+| Updating only what is seen | hidden things, draw order, mirror visibility | `placing.test.mts` |
+| Places | every stage is on the line, has an address and a picture | `places.test.mts` |
+| Cable car | length, tower heights, smooth ride, clears the ground, download size | `cable.test.mts` |
+| Weather and water | storm begins and ends cleanly, no more than three flashes a second, wave runs over real streets | `storm`, `wave` |
+| Poker | recorded hands add up; many hands against the real engine with legal moves and no leaked cards | `seat.test.mts` |
+| Trading round | the same link gives the same result; broken or hostile links are refused | `duel.test.mts` |
+| Video clips | size, format choice, frame pacing, credit line | `clip.test.mts` |
+
+Several tests read source files as text to pull out lists (`test/kit.mts`, `constant()`). Renaming one of those
+lists fails the test with a message saying so.
+
+## Checked only by hand, in a browser
+
+- How every place looks, and the light, reflections and shaders
+- Frame rate, memory and loading on real graphics cards
+- Walking, driving and flying feel; touch controls
+- Sound and voices
+- The clip recorder's real output, photos and postcards
+- The poker table's download through Pyodide
+- Project sites shown in frames
+
+## Release check by hand
+
+1. A fresh visit: the first picture, the opening, walking.
+2. Every place from the line at the bottom, then Back.
+3. Resume, email, GitHub and LinkedIn links.
+4. A phone, and a narrow window.
+5. Reduced motion on.
+6. WebGL off: the plain list appears.
+7. One poker hand, one trading round opened from its link, one saved clip.
+
+## Not covered
+
+- No test renders a component or loads the page, so `StationHome.tsx`, `engine.ts`, `abroad.ts` and
+  `people.ts` can break without a failing test.
+- The project pages, live tiles and the globe.
+- The contact form.
+- Behaviour when a download fails or the graphics context is lost.
+- Accessibility (no automated checks, contrast not measured).
+- Browsers other than by hand; no list of tested versions is kept.
+- The Python and Blender scripts in `station/`.
+- Code coverage is not measured.
