@@ -185,11 +185,11 @@ export class Feet {
       const low = Math.min(f.ball.y, f.back.y) - floor - SOLE * size
       f.off.y = f.ground - floor - (low < 0 ? low : low * f.much) + (f.t >= 0 ? 0.055 * Math.sin(Math.PI * Math.min(1, f.t)) * Math.min(1, Math.hypot(f.from.x, f.from.z) / 0.1 + Math.abs(f.was) / 0.3 + (turning ? 1 : 0)) : 0)
     })
-    // the hips: over uneven ground at the height of all of it together, and low enough for both feet to reach
+    // the hips: over uneven ground at the height of all of it together, standing at that of the lower foot, and low enough for both feet to reach
     let base = 0, need = 0
     if (high) {
       let sum = 0; for (const d of [-0.31, -0.17, -0.02, 0.13, 0.26]) { const y = level(m.pos.x + s * (d + m.speed * 0.125), m.pos.z + c * (d + m.speed * 0.125)); sum += y }
-      settle(this.hips, sum / 5, 16, dt); if (Math.abs(this.hips.ground - floor) > 0.35) { this.hips.ground = floor; this.hips.rise = 0 }
+      settle(this.hips, THREE.MathUtils.lerp(Math.min(...this.feet.map((f) => f.ground)), sum / 5, Math.min(1, go * 2)), go < 0.5 ? 9 : 16, dt); if (Math.abs(this.hips.ground - floor) > 0.35) { this.hips.ground = floor; this.hips.rise = 0 }
       base = this.hips.ground - floor
       const rise = Math.abs(level(m.pos.x + s * 0.45, m.pos.z + c * 0.45) - level(m.pos.x - s * 0.45, m.pos.z - c * 0.45)) / 0.9
       this.steep += ((rise < 1 ? rise : 0) - this.steep) * Math.min(1, dt * 8)
