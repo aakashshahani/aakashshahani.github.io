@@ -3,6 +3,7 @@ import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
 import * as sound from './sound'
+import { poster } from './poster'
 import { Bag, SANS, breath, dice, hue, put, type C, type Three } from './night'
 
 /** A basketball court on a car park roof, under a housing estate painted like a rainbow, with Lion Rock behind.
@@ -71,6 +72,7 @@ const FLATS = `${COMMON}
       float man = min( length( ( m - vec2( 0.0, 1.55 ) ) * vec2( 1.15, 0.9 ) ) - 0.11, max( abs( m.x ) - 0.21 + 0.06 * m.y, abs( m.y - 0.7 ) - 0.70 ) ); if ( z / v.z < d ) c *= mix( 0.10, 1.0, smoothstep( -0.01, 0.02, man ) ); }
     return c;
   }
+  uniform float lit; uniform float party;
   void main() {
     vec2 cell = floor( u ), q = fract( u ), px = fwidth( u ); float seed = h1( cell + k.y * 17.0 ), far = smoothstep( 0.05, 0.35, max( px.x, px.y ) );
     vec3 N = normalize( n ), T = vec3( N.z, 0.0, -N.x ), V = normalize( w - cameraPosition );
@@ -97,6 +99,13 @@ const FLATS = `${COMMON}
     vec3 glass = mix( vec3( 0.010, 0.013, 0.022 ) + 0.25 * inside( q, cell, v, vec3( 0.05, 0.06, 0.09 ), seed ), room, on ) + mix( vec3( 0.13, 0.08, 0.11 ), vec3( 0.02, 0.02, 0.05 ), smoothstep( 0.0, 0.5, R.y ) ) * fr;
     vec3 a = mix( paint * g * shade, mix( glass, vec3( 0.34, 0.36, 0.37 ) * g * 0.8, bar ), win );
     a += lamp * on * ( 1.0 - win ) * 0.16 * exp( -max( edge, 0.0 ) * 11.0 ) * mix( 0.5, 1.0, step( q.y, 0.4 ) ) * paint; // light spilling on the wall and the sill
+    // the block behind the hoop answers him: a column of windows for each basket, and a show for five in a row
+    if ( k.y < 1.5 && cell.x >= 7.0 && ( lit > 0.0 || party >= 0.0 ) ) {
+      float back = 19.0 - cell.x, rank = cell.x == 21.0 ? 7.0 : mod( back, 2.0 ) == 0.0 ? back * 0.5 : 99.0;
+      vec3 tint = vec3( 1.55, 1.02, 0.36 ); float glow = rank < lit ? 1.0 : 0.0;
+      if ( party >= 0.0 ) { float h = cell.x * 0.075 + cell.y * 0.055 - party * 0.45; tint = 0.75 + 0.7 * cos( 6.2832 * ( h + vec3( 0.0, 0.67, 0.33 ) ) ); glow = smoothstep( 0.0, 0.5, party ) * smoothstep( 6.0, 4.5, party ); }
+      a = mix( a, tint * mix( 1.0 - 0.45 * bar, 0.8, far ), glow * win ); a += tint * glow * 0.07 * exp( -max( edge, 0.0 ) * 6.0 ) * ( 1.0 - win );
+    }
     gl_FragColor = vec4( air( a, w ), 1.0 );
   }`
 
@@ -193,6 +202,8 @@ export class Court {
   /** a pass to his friend is on its way, or on its way back */
   passing = false
   private flash = 0
+  private still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  private partied = 0
   private phase = 0
   private was = new THREE.Vector3()
   private friend = new THREE.Vector3()
@@ -211,7 +222,7 @@ export class Court {
   onHit: ((what: Heard, how: number) => void) | null = null
   /** a shot is over: what it was worth, 0 for a miss */
   onEnd: ((points: number) => void) | null = null
-  private box = { t: { value: 0 }, swish: { value: 9 }, uWho: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } }
+  private box = { t: { value: 0 }, swish: { value: 9 }, lit: { value: 0 }, party: { value: -1 }, uWho: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } }
   private solid = new Bag()
   private vel = new THREE.Vector3()
   private spin = new THREE.Vector3(1, 0, 0)
@@ -227,7 +238,7 @@ export class Court {
   private r = dice(77)
 
   constructor(_e: Engine) {
-    this.root.add(new THREE.HemisphereLight('#6a66a0', '#4a3a40', 0.9))
+    this.root.add(new THREE.HemisphereLight('#6a66a0', '#4a3a40', 0.9), poster('court'))
     for (const [x, y, z] of LAMPS) { const l = new THREE.PointLight('#ffeed0', 46, 46, 1.5); l.position.set(x, y, z); this.root.add(l) }
   }
 
@@ -445,7 +456,7 @@ export class Court {
   /** He has gone: the ball is back in his hands, and nothing is left half done. */
   reset() {
     this.state = 'held'; this.passing = false; this.phase = 0; this.flash = 0; this.total = this.streak = 0
-    this.set('none'); this.show()
+    this.set('none'); this.show(); this.box.lit.value = 0; this.box.party.value = -1
   }
 
   // -------------------------------------------------------------- the game
@@ -516,6 +527,11 @@ export class Court {
   /** `hands` is where he holds the ball; `pal` is whoever stands under the hoop and sends it back. */
   step(dt: number, him: THREE.Vector3, hands: THREE.Vector3, people: { x: number; y: number; z: number }[], pal: THREE.Vector3) {
     this.box.t.value += dt; this.box.swish.value += dt
+    const party = this.box.party
+    if (party.value >= 0) { // held still for whoever asked for less motion
+      this.partied += dt; if (!this.still) party.value += dt
+      if (this.partied > 6) { party.value = -1; this.partied = 0 }
+    }
     const p = this.ball.position
     this.friend.copy(pal)
     if (this.flash > 0 && (this.flash -= dt) <= 0) this.show()
@@ -539,6 +555,8 @@ export class Court {
         this.streak = this.scored ? this.streak + 1 : 0
         this.best = Math.max(this.best, this.streak)
         if (this.scored) { this.total += this.worth; this.flash = 2.2 }
+        this.box.lit.value = THREE.MathUtils.clamp(this.box.lit.value + (this.scored ? 1 : -1), 0, 8)
+        if (this.scored && this.streak % 5 === 0) this.box.party.value = this.still ? 2.5 : 0
         this.show(); this.onEnd?.(this.scored ? this.worth : 0)
       }
       if ((this.told && p.y < 1.4 && this.vel.y < 1 && this.flown > 2.0) || this.flown > 5) { this.state = 'back'; this.flown = 0; this.from.copy(p) }

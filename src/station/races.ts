@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { poster } from './poster'
 import type { Engine } from './engine'
 import type { Crowd, Ground, Person } from './people'
 import * as sound from './sound'
@@ -179,7 +180,7 @@ export class Races {
   private to = new THREE.Vector3()
   private held = new THREE.Vector3()
 
-  constructor(e: Engine, names: string[]) { this.e = e; this.names = names; this.line() }
+  constructor(e: Engine, names: string[]) { this.e = e; this.names = names; this.line(); this.root.add(poster('races')) }
 
   async build(crowd: Crowd) {
     const horse = model('horse') // under way while the course goes up
@@ -338,7 +339,8 @@ export class Races {
   /** Arms down, slip away. */
   reset() {
     this.how = ''; this.since = this.shouted = 9; this.slip.visible = false
-    if (this.posed) { this.posed = false; for (const p of this.folk) p.move.bow = 0; if (this.him) this.him.move.bow = 0 }
+    this.watch = this.hot = 0
+    if (this.posed) { this.posed = false; for (const p of this.folk) p.move.bow = p.move.twist = 0; if (this.him) this.him.move.bow = 0 }
   }
   private atRail(p: Person) { return p !== this.him && p.move.pos.z < -1.5 && Math.abs(p.move.pos.x) < 12 }
   /** His slip: the number he picked, on a piece of paper in two halves, so that it can be torn. */
@@ -369,14 +371,26 @@ export class Races {
     this.shouted += dt; this.since += dt
     const call = swell(this.shouted, 1.8), win = this.how === 'won' ? swell(this.since, 3.2) : 0, down = this.how === 'lost' ? swell(this.since, 2.8) : 0
     const up = Math.max(call, win), bob = this.calm ? 0 : 0.11
-    const lean = up || down
+    // they lean on the rail and follow the field, and are up on their toes for the last of it
+    const ease = Math.min(1, dt * 2.5), racing = this.stage === 'race'
+    this.watch += ((racing && this.clock > 0.3 ? 1 : 0) - this.watch) * ease
+    this.hot += (((racing && this.said >= 1) || (this.stage === 'done' && !this.how && this.since < 3) ? 1 : 0) - this.hot) * ease
+    if (this.watch < 0.01) this.watch = 0
+    if (this.hot < 0.01) this.hot = 0
+    const lean = up || down || this.watch || this.hot
     if (lean || this.posed) {
       this.posed = lean > 0
       for (let n = 0; n < this.folk.length; n++) {
         const p = this.folk[n]
         if (!this.atRail(p)) continue
-        p.move.bow = up * 0.14 + down * 0.2
-        if (up) for (let i = p.ware(this.held) ? 0 : 1; i >= 0; i--) this.arm(p, i, 0.26 * p.size, 0.12, (1.95 + bob * Math.sin(this.box.t.value * 9 + n * 2 + i)) * p.size, up)
+        const full = p.ware(this.held), wave = bob * Math.sin(this.box.t.value * 9 + n * 2)
+        const turn = Math.atan2(this.at.x - p.move.pos.x, this.at.z - p.move.pos.z) - p.move.heading
+        p.move.twist = THREE.MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -0.55, 0.55) * this.watch
+        p.move.bow = Math.max(up * 0.14, down * 0.22, this.watch * (0.14 + 0.07 * (n % 2)) * (1 - this.hot * 0.5))
+        if (up) for (let i = full ? 0 : 1; i >= 0; i--) this.arm(p, i, 0.26 * p.size, 0.12, (1.95 + bob * Math.sin(this.box.t.value * 9 + n * 2 + i)) * p.size, up)
+        else if (down && n % 2 === 0) for (let i = full ? 0 : 1; i >= 0; i--) this.arm(p, i, 0.13 * p.size, 0.05, 1.66 * p.size, down) // hands to the head
+        else if (this.hot && n % 2 === 0) this.arm(p, 0, 0.22 * p.size, 0.2, (1.78 + wave) * p.size, this.hot) // a fist going
+        else if (this.watch) for (let i = full ? 0 : 1; i >= 0; i--) this.arm(p, i, 0.2 * p.size, 0.34, 1.08 * p.size, this.watch * 0.9)
       }
     }
     const him = this.him
@@ -404,6 +418,8 @@ export class Races {
       h.rotation.z = way * (tear * 0.3 + fall * 2.4)
     }
   }
+  private watch = 0
+  private hot = 0
   /** Somebody is reading the card: no hurry. */
   hold() { this.wait = Math.max(this.wait, 12) }
   /** Another race, from the card. */

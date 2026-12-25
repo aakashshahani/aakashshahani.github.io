@@ -144,6 +144,8 @@ const TRADE_V = `attribute vec4 deal; uniform float uNow, uMid, uHead, uPart; va
 const WIDE = 256, TALL = 16
 const CODE = (s: string) => { const c = s.charCodeAt(0); return s === '\u25b2' ? 94 : s === '\u25bc' ? 95 : c >= 32 && c < 126 ? c - 32 : 0 }
 
+/** a move in two seconds, in dollars, that turns heads */
+const JUMP = 0.1
 export class Floor {
   root = new THREE.Group()
   market = new Market()
@@ -168,6 +170,15 @@ export class Floor {
   private wrote = 0
   private most = 18
   private since = 0
+  /** Those on their feet, once somebody has handed them over: they look up and take it to heart when the price jumps. */
+  traders: { woman: boolean; move: { gesture: (name: string, now?: boolean) => void } }[] = []
+  /** 1 the price has just leapt, -1 it has just dropped, 0 nothing lately */
+  jumped = 0
+  private still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  private past: number[] = []
+  private ticked = 0
+  private stirred = 99
+  private sat: { mesh: THREE.InstancedMesh; at: [number, number, number, number][] } | null = null
 
   constructor(e: Engine) {
     this.e = e
@@ -210,6 +221,7 @@ export class Floor {
     const sat = await riders(this.e.renderer, crowd, seats.length, true), m = new THREE.Matrix4()
     seats.forEach(([x, y, z, a], i) => sat.setMatrixAt(i, m.makeRotationY(a).setPosition(x, y, z)))
     add(sat)
+    this.sat = { mesh: sat, at: seats }
   }
 
   /** The letters the boards are made of. */
@@ -313,10 +325,36 @@ export class Floor {
     return out
   }
 
+  private m4 = new THREE.Matrix4()
+  /** The price now against two seconds ago: a tenth of a dollar is more than it does in an ordinary minute. */
+  private watch(dt: number, mid: number) {
+    this.stirred += dt
+    if ((this.ticked += dt) >= 0.25) {
+      this.ticked = 0
+      this.past.push(mid)
+      if (this.past.length > 9) this.past.shift()
+      const by = mid - this.past[0]
+      if (this.stirred > 7 && Math.abs(by) >= JUMP) {
+        this.stirred = 0; this.jumped = Math.sign(by); this.past.length = 0
+        this.traders.forEach((p, i) => p.move.gesture(by > 0 ? (i % 2 ? (p.woman ? 'flaugh' : 'excited') : 'look') : p.woman ? 'fthink' : i % 2 ? 'scratch' : 'think', true))
+      }
+    }
+    if (this.jumped && this.stirred > 3) this.jumped = 0
+    // one in three of those at the desks comes up out of his chair, not all at once
+    const s = this.sat
+    if (!s || this.still || this.stirred > 4.5) return
+    for (let i = 0; i < s.at.length; i += 3) {
+      const [x, y, z, a] = s.at[i], t = this.stirred - (i % 7) * 0.09, up = THREE.MathUtils.smoothstep(t, 0, 0.35) * (1 - THREE.MathUtils.smoothstep(t, 2.2, 3.2))
+      s.mesh.setMatrixAt(i, this.m4.makeRotationY(a).setPosition(x, y + 0.2 * up, z))
+    }
+    s.mesh.instanceMatrix.needsUpdate = true
+  }
+
   step(dt: number) {
     const m = this.market, b = this.box
     b.t.value += dt
     m.step(dt)
+    this.watch(dt, (m.bid + m.ask) / 2)
     b.uHead.value = m.head; b.uPart.value = m.part; b.uNow.value = m.now + m.part * EVERY
     const mid = ((m.bid + m.ask) / 2) * 100
     b.uMid.value += (mid - b.uMid.value) * (1 - Math.exp(-dt * 0.7))

@@ -397,6 +397,7 @@ export class Abroad {
       { who: 7, stops: [[-0.4, -5.65, 'stand', 0, 0.15]], rest: 'idle', does: ['look', 'excited', 'talk'] },
     ])
     for (const p of people.all) p.who.waistcoat()
+    m.traders = people.all.map((p) => p.who)
     return this.open('floor', m.root, { ground: m.ground, start: m.start, room: room(0, 1.7, 7), people })
   }
   private rung = 0

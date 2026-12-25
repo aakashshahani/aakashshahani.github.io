@@ -260,6 +260,8 @@ const SLOW = 0.2 // the share of the time spent getting under way, and as much o
 const gone = (k: number) => { k = Math.min(1, Math.max(0, k)); const a = (q: number) => q * q * q * (1 - 0.5 * q) * SLOW, full = 1 - SLOW; return (k < SLOW ? a(k / SLOW) : k > 1 - SLOW ? full - a((1 - k) / SLOW) : a(1) + k - SLOW) / full }
 const pace = (k: number) => { const q = Math.min(1, Math.max(0, Math.min(k, 1 - k) / SLOW)); return q * q * (3 - 2 * q) }
 
+/** how many of the projects are named across the water: the first ones in content.ts */
+const NAMED = 2
 export class Ferry {
   root = new THREE.Group()
   /** what rolls: the boat without its water */
@@ -312,7 +314,11 @@ export class Ferry {
     height: (x, z) => -Math.sin(this.deck.rotation.x) * z + Math.sin(this.deck.rotation.z) * x,
   }
 
+  private engine: Engine
+  private named = false
+  private looked = 0
   constructor(e: Engine) {
+    this.engine = e
     const print = this.print()
     this.boat = boatMaterial(print)
     this.root.add(this.deck)
@@ -676,8 +682,28 @@ export class Ferry {
     by(junk, 1, 0.66, -84, 26, -40)
   }
 
+  /** Across the water the names are lost among the lamps: fewer of them, and large enough to read. They are on the
+   * far shore's own panels (city/panels.ts), which are only there once the real shores have arrived. */
+  private names() {
+    this.engine.scene.traverse((o) => {
+      const m = o as THREE.InstancedMesh
+      if (this.named || !m.isInstancedMesh || !m.userData.signs || !(m.material as THREE.ShaderMaterial).uniforms?.uHome) return
+      this.named = true
+      const how = m.geometry.getAttribute('how'), M = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
+      for (let i = 0; i < m.count; i++) {
+        const row = how.getY(i) - 2
+        if (row < 0) continue
+        m.getMatrixAt(i, M); M.decompose(at, q, s)
+        if (row < NAMED) { at.y += s.y * (row === 1 ? 1.8 : 0.5); s.multiplyScalar(2.3) } // the second is lifted clear of the tower before it
+        else { how.setY(i, 0); s.set(s.x * 0.2, s.y * 0.68, 1) } // only colour, like its neighbours
+        m.setMatrixAt(i, M.compose(at, q, s))
+      }
+      how.needsUpdate = m.instanceMatrix.needsUpdate = true
+    })
+  }
   step(dt: number, k: number, cam: THREE.Vector3) {
     this.t += dt
+    if (!this.named && (this.looked += dt) > 0.5) { this.looked = 0; this.names() }
     for (let i = 0; i < 4; i++) if (this.over[i] !== this.going[i]) { this.over[i] = this.going[i] ? Math.min(1, this.over[i] + dt * 2.6) : Math.max(0, this.over[i] - dt * 2.6); this.lay(i) }
     if (this.rung < 2.2) { this.rung += dt; this.hang(this.quiet || this.rung >= 2.2 ? 0 : Math.sin(this.rung * 9) * 0.55 * Math.exp(-this.rung * 1.8)) }
     const t = this.t, fast = pace(k), u = this.boat.uniforms, w = this.wake.uniforms
