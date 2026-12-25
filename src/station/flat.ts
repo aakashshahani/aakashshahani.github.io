@@ -3,6 +3,7 @@ import type { Engine } from './engine'
 import type { Ground } from './people'
 import * as sound from './sound'
 import { beenAway, still } from './stands'
+import { prints } from './flatprints'
 import { BAYS, BLOCKS, DEEDS, EDGES, EXIT, FLAT_SEATS, LIGHT, ROOMS, START, TALL, follow, roomAt, type Deed, sees } from './flatplan'
 import { BRONZE, CLOTH, GLASS, GLOW, GRILLE, LACQUER, LEAF, LEATHER, PANEL, PRINT, RUG, SHADE, SHEET, STEEL, STONE, TILE, WOOD, Shape, furnish, lay, lit, type Furnished, type Glass } from './flatshape'
 
@@ -263,7 +264,7 @@ export class Flat {
     // what turns on a hinge: its points are moved so that the hinge is the middle
     const hung = (i: number, x: number, z: number) => { const m = mesh(found[i].shape, found[i].at, ''); (m.material as THREE.Material).dispose(); m.material = still.material; const h = new THREE.Group(); h.position.set(x, 0, z); m.position.set(-x, 0, -z); h.add(m); this.root.add(h); return h as unknown as THREE.Mesh }
     this.door = hung(2, -0.035, 0.514); this.fridge = hung(3, 0.6, -0.018)
-    this.panes(all, mesh); this.drapes(); this.television(); this.mirrors(all.mirrors)
+    this.panes(all, mesh); this.drapes(); this.television(); this.root.add(prints(this.use.on)); this.mirrors(all.mirrors)
     // wine glasses and a vase
     const clear = mesh(all.clear, null, `${HEAD} void main() { vec3 V = normalize( cameraPosition - w ), N = normalize( n ); if ( dot( N, V ) < 0.0 ) N = -N; float fr = 0.05 + 0.85 * pow( 1.0 - dot( N, V ), 3.0 ); vec3 r = room( w, reflect( -V, N ), 0.5 ); gl_FragColor = vec4( r * 1.3 + 0.01, fr * 0.85 ); }`, { transparent: true, depthWrite: false })
     clear.renderOrder = 4; this.root.add(clear)

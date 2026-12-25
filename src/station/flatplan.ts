@@ -98,6 +98,7 @@ export const DEEDS = {
   tv: { name: 'Switch the television on', at: [8.3, 0.6] as [number, number], heading: -0.4, sign: [7.55, 1.02, 1.36] },
   fridge: { name: 'Take a drink from the fridge', at: [1.42, -0.32] as [number, number], heading: -E, sign: [0.68, 1.05, -0.32] },
   view: { name: 'Look out of the window', at: [8.55, 0.72] as [number, number], heading: 0.42, sign: [8.6, 1.5, 2.0] },
+  prints: { name: 'Look at the pictures', at: [4.42, -0.12] as [number, number], heading: 0, sign: [4.42, 1.82, 1.66] },
   sofa: { name: 'Sit on the sofa', at: [6.18, -0.52] as [number, number], heading: 0, sign: [6.6, 0.7, -1.2] },
   out: { name: 'Go out', at: [0.66, 0.95] as [number, number], heading: -E, sign: [0.05, 1.3, 0.95] },
 } satisfies Record<string, { name: string; at: [number, number]; heading: number; sign: number[] }>

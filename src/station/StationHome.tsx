@@ -26,6 +26,7 @@ import { drawBoard, drawGate, loadFonts } from './signs'
 import * as sound from './sound'
 import { Chatter, SHOT, SOLD, TREAT, type Line, YELL } from './chatter'
 import { DEEDS, FLAT_SEATS, route, type Deed } from './flatplan'
+import { PRINTS_VIEW } from './flatprints'
 import { COUNTER, SEATS, STOPS as STANDS } from './stands'
 import { bumps } from './bump'
 import { stir } from './city/stir'
@@ -1575,10 +1576,10 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const { name, at: [x, z], sign: [sx, sy, sz] } = DEEDS[k], { flat } = f
       const look = async (v: { p: [number, number, number]; t: [number, number, number]; fov: number }, secs: number) => {
         const n = ++gaze.current; void w.e.go(v, 1)
-        for (let t = 0; t < secs && w.man.speed < 0.05 && !w.man.keys.size; t += 0.1) { await wait(0.1); if (n !== gaze.current) return }
+        for (let t = 0; t < secs && (t < 0.8 || w.man.speed < 0.05) && !w.man.keys.size; t += 0.1) { await wait(0.1); if (n !== gaze.current) return }
         if (stageNow.current === s) void w.e.go(() => w.man.shot(), 1) // done looking, or on his way already
       }
-      const act = () => { did(k); if (k === 'sofa') void w.man.sit(FLAT_SEATS[0]); else if (k === 'view') void look(flat.view, 6); else if (k === 'fridge') void flat.chill().then(() => { if (stageNow.current === s) w.man.carry('lemon') }); else { const shows = flat.act(k); if (k === 'tv') { void look(flat.screen, 5); void Promise.resolve(shows).then((id) => setTelly(id ?? null)) } } }
+      const act = () => { did(k); if (k === 'sofa') void w.man.sit(FLAT_SEATS[0]); else if (k === 'view') void look(flat.view, 6); else if (k === 'prints') void look(PRINTS_VIEW, 7); else if (k === 'fridge') void flat.chill().then(() => { if (stageNow.current === s) w.man.carry('lemon') }); else { const shows = flat.act(k); if (k === 'tv') { void look(flat.screen, 5); void Promise.resolve(shows).then((id) => setTelly(id ?? null)) } } }
       const go = async () => { sound.tap(); if (w.man.seated) await w.man.stand(); await w.man.walk(route(w.man.pos.x, w.man.pos.z, [x, z]), 1.6, true); if (stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < 0.6) act() }
       return { id: k, name: k === 'tv' && telly ? 'Next channel' : name, x: sx, y: sy, z: sz, r: 0.35, go }
     })
