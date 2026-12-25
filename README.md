@@ -100,16 +100,16 @@ It does not start a browser: pictures, sound and feel are checked by hand. See [
 
 ## Download sizes
 
-Compressed with gzip from the build of 24 December 2026:
+Compressed with gzip from the build of 25 December 2026:
 
 | File | Size |
 |---|---|
-| three.js | 182 kB |
-| City walk code (`StationHome`) | 153 kB |
-| App and React | 90 kB |
-| Harbour front code (`city`, `blocks`), on demand | 89 kB |
+| three.js | 185 kB |
+| City walk code (`StationHome`) | 182 kB |
+| App and React | 91 kB |
+| Harbour front code (`city`, `blocks`), on demand | 114 kB |
 
-The city's data is much larger (`public/city` is 128 MB in all) and is fetched block by block as needed.
+The city's data is much larger (`public/city` is about 130 MB in all) and is fetched block by block as needed.
 Frame rate and load time have not been measured formally, so none are quoted here.
 
 ## Browsers and limits
@@ -117,7 +117,8 @@ Frame rate and load time have not been measured formally, so none are quoted her
 - Needs WebGL 2. Without it, or if the browser drops the graphics context, you get the plain list of projects.
 - The storm surge and 3D scene sites shown inside the page need WebGPU.
 - Weak machines get a coarser picture, fewer people and fewer reflections automatically.
-- With reduced motion switched on, the camera cuts instead of flying.
+- With reduced motion switched on, most camera moves become cuts and nothing sways or shakes. The wave, the typhoon and the
+  cable car still move.
 - Places stay in memory once visited, so a long visit uses more of it.
 - The poker table, the project sites, live prices and the contact form need outside services
   (jsDelivr, Vercel, Coinbase, FormSubmit). Fonts on the project pages come from Google Fonts.

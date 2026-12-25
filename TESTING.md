@@ -9,8 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 25 December 2026, with work in progress in the tree, there were 111 tests: 106 passed and 5 failed (font
-coverage and asset checks for files added but not finished). The run took about 21 seconds.
+On 25 December 2026 there were 137 tests and all of them passed, in about half a minute.
 
 The poker test starts the real Python engine and needs Python 3.11 or later. Without it the test is skipped on
 your own machine and fails in CI.
@@ -62,7 +61,8 @@ lists fails the test with a message saying so.
   `people.ts` can break without a failing test.
 - The project pages, live tiles and the globe.
 - The contact form.
-- Behaviour when a download fails or the graphics context is lost.
+- Behaviour when the graphics context is lost. Asking again for a dropped download is tested (`net.test.mts`), the message shown
+  when it fails for good is not.
 - Accessibility (no automated checks, contrast not measured).
 - Browsers other than by hand; no list of tested versions is kept.
 - The Python and Blender scripts in `station/`.
