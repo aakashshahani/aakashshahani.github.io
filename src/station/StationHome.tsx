@@ -1535,7 +1535,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       { id: 'down', name: 'Go down into the station', go: () => void goIn() },
     ]
     if (s === 'hall') return [{ id: 'map', name: 'Look at the map', x: 1.75, y: 3, z: -8, r: 1, go: () => void toMap() }, { id: 'platform', name: 'Take a train', go: () => void toPlatform() }]
-    if (s === 'train' && roamNow.current && !stampsNow.current.includes(w.plat?.station.id ?? '') && byId(w.plat?.station.id ?? '')) return [{ id: `stamp:${w.plat.station.id}`, name: 'Stamp your ticket', x: STAMP.x, y: 1.2, z: STAMP.z, r: 0.5, go: then(STAMP.x, 4.2, 1) }]
+    if (s === 'train' && roamNow.current && !stampsNow.current.includes(w.plat?.station.id ?? '') && byId(w.plat?.station.id ?? '')) return [{ id: `stamp:${w.plat.station.id}`, name: 'Stamp your ticket', x: STAMP.x, y: 1.2, z: STAMP.z, r: 0.5, go: () => { sound.tap(); void w.man.walk([[w.man.pos.x, AISLE], [STAMP.x, AISLE], [STAMP.x, 4.2]], 1.9, true) } }] // along the clear way by the doors, round the benches and the bins
     if (s === 'city' && f?.city) {
       const { taxi, truck, table, heli } = f.city, q = truck.root.position, t = table.root.position
       return [
@@ -1931,6 +1931,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   useEffect(() => { if (photo) did(stage === 'harbour' ? (fir ? 'tree' : 'pals') : `${stage}-photo`) }, [photo, stage, fir, did])
   useEffect(() => { if (stage === 'night' && shop) did(shop) }, [stage, shop, did])
   useEffect(() => { if (stage === 'market' && stand && !stand.act) did(stand.id) }, [stage, stand, did])
+  const unstamped = stage === 'train' && roam && sights('train').length > 0
   const todo = sights(stage).filter((q, i, all) => all.findIndex((p) => p.id === q.id) === i)
   /** the line is out of the way where something else has the whole picture */
   const lined = (['hall', 'city', 'floor', 'night', 'market', 'cafe', 'court', 'ferry', 'peak', 'dawn', 'races'].includes(stage) || (stage === 'harbour' && walked) || (stage === 'moving' && !riding && been.size > 0 && bound_ !== '')) && !photo && !scope && !driving && !flying && !close && tide < 0 && !aiming && !list && !next
@@ -2073,7 +2074,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           <div><a href={photo} download="hong-kong.jpg">Save the photo</a><button autoFocus onClick={() => setPhoto('')}>Close</button></div>
         </div>
       )}
-      {(meal || chair || (onTop && stage === 'dawn')) && !photo && !driving && !flying && !close && tide < 0 && <div className="st-hands">
+      {(meal || chair || unstamped || (onTop && stage === 'dawn')) && !photo && !driving && !flying && !close && tide < 0 && <div className="st-hands">
+        {unstamped && <button onClick={() => sights()[0]?.go()}>Stamp your ticket</button>}
         {meal && <button onClick={() => meal.bite()}>{meal.sip ? 'Take a sip' : 'Take a bite'}</button>}
         {meal && <button onClick={() => void world.current?.man.drop()}>Throw it away</button>}
         {chair && <button onClick={chair.go}>{chair.sat ? 'Stand up' : 'Sit down'}</button>}
@@ -2144,6 +2146,8 @@ const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outsid
 const CLAIM = 'The exchange, the poker table and the 3D truck in this city come from projects I built.'
 /** Seen from the aisle: the benches in the café have high backs. */
 const inBooth = (q: (typeof SEATS)['cafe'][number]) => ({ ...q, view: -Math.sign(q.z) * Math.sign(q.heading) * 2.2 })
+/** The clear way along a platform. */
+const AISLE = 1.6
 const LOST = 'That did not load. Check your connection and try again.'
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
