@@ -5,6 +5,7 @@ import type { Room } from './materials'
 import type { Cabin } from './cabin'
 import { Bag, breath, dice, hue, type Three } from './night'
 import { model } from './model'
+import * as sound from './sound'
 
 /** The Big Buddha, above the clouds, as the sun comes up. The way up runs along -z, which is south: he faces
  * north, towards whoever climbs, and the sun rises to the left. It rises as fast as the visitor climbs. */
@@ -25,6 +26,7 @@ export const tread = (z: number) => {
 const STONE = 0, MARBLE = 1, GRASS = 2, PLAIN = 3, GLOW = 4
 const LAMPS = 3.8 // metres between the lamps set low in the balustrade
 const AZ = -0.62 // which way the sun comes up, from straight ahead
+const BELL = { x: -5.3, z: 23.8 } // the great bell, left of the foot of the steps
 
 export const COMMON = `
   uniform float t, up; uniform vec3 S;
@@ -56,6 +58,8 @@ export const SKY = `vec3 v = normalize( d ), c = sky( v ); float y = max( v.y, 0
         float a = acos( clamp( dot( v, S ), -1.0, 1.0 ) ); c += vec3( 5.2, 3.3, 1.7 ) * smoothstep( 0.0225, 0.0195, a ) * smoothstep( -0.012, 0.012, v.y ) * ( 0.35 + 0.65 * up );`
 const V = `attribute vec3 color; attribute vec4 look; varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k;
   void main() { w = position; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+const MOVED = `attribute vec3 color; attribute vec4 look; varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k;
+  void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; n = normalize( mat3( modelMatrix ) * normal ); c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
 const SOLID = `varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; flat varying vec4 k; ${COMMON}
   void main() {
     int kind = int( k.x + 0.5 ); vec3 N = normalize( n ), E = normalize( cameraPosition - w ), a = c; if ( dot( N, E ) < 0.0 ) N = -N; float gloss = 0.0;
@@ -71,7 +75,8 @@ const SOLID = `varying vec3 w; varying vec3 n; varying vec3 c; varying vec2 u; f
       for ( int i = -1; i < 2; i++ ) for ( int s = -1; s < 2; s += 2 ) { float z = ( floor( w.z / ${LAMPS.toFixed(1)} + 0.5 ) + float( i ) ) * ${LAMPS.toFixed(1)}; vec3 D = vec3( float( s ) * 4.22 - w.x, 0.30 + ( w.z - z ) * 0.29 * step( w.z, ${FOOT.toFixed(1)} ), z - w.z ); float r = dot( D, D );
         if ( z < ${(FOOT + 1).toFixed(1)} ) g += vec3( 1.0, 0.62, 0.28 ) * night * 1.5 * max( dot( N, normalize( D ) ) * 0.8 + 0.2, 0.0 ) / ( 0.30 + r * 1.15 ) * exp( -r * 0.05 ); } }
     float fr = 0.03 + 0.6 * pow( 1.0 - max( dot( N, E ), 0.0 ), 5.0 ); vec3 R = reflect( -E, N );
-    gl_FragColor = vec4( air( a * g + ( sky( R ) + sun() * 2.0 * pow( max( dot( R, S ), 0.0 ), 60.0 ) * k.z ) * fr * gloss, w ), 1.0 );
+    vec3 edge = kind == ${STONE} && k.y > 1.5 ? vec3( 1.0, 0.48, 0.22 ) * ( 0.05 + 0.11 * up ) * ( 0.35 + 0.65 * smoothstep( 4.5, -4.0, w.x ) ) : vec3( 0.0 ); // the sunrise along the edge of each step
+    gl_FragColor = vec4( air( a * g + edge + ( sky( R ) + sun() * 2.0 * pow( max( dot( R, S ), 0.0 ), 60.0 ) * k.z ) * fr * gloss, w ), 1.0 );
   }`
 
 /** The burners: dark old bronze, a band of squared spirals (the thunder pattern) under the rim, roundels on the
@@ -108,7 +113,8 @@ export const BRONZE = `varying vec3 w; varying vec3 n; ${COMMON}
     vec3 g = base * ( fill( N ) * 1.25 * hid + sun() * l * 1.25 ) + base * 4.2 * sp * sun() * l;
     vec3 env = R.y > 0.0 ? sky( R ) : mix( sky( vec3( R.x, 0.02, R.z ) ), vec3( 0.10, 0.10, 0.12 ) * ( 0.3 + up ), 0.6 );
     g += env * mix( base * 2.0, vec3( 0.55, 0.46, 0.36 ), fr * 0.5 ) * hid * mix( 0.62, 0.30, age );
-    g += sun() * 0.16 * pow( 1.0 - max( dot( N, E ), 0.0 ), 3.0 ) * smoothstep( -0.35, 0.35, dot( N, S ) ); // the edge that catches the light
+    g += sun() * 0.45 * pow( 1.0 - max( dot( N, E ), 0.0 ), 2.5 ) * smoothstep( -0.55, 0.35, dot( N, S ) ); // the edge that catches the light
+    g += base * vec3( 1.75, 1.10, 0.66 ) * up * ( 0.30 + 0.70 * max( N.z, 0.0 ) ) * ( 0.75 - 0.25 * N.y ); // the bright cloud below, thrown back up at him
     // floodlights on the terrace, looking up at him from either side
     for ( int s = -1; s < 2; s += 2 ) { vec3 D = vec3( float( s ) * 15.0, -12.5, 25.0 ) - o; float r = length( D ); D /= r; float lamp = dark() * 0.92 * max( dot( N, D ), 0.0 ) * exp( -max( o.y, 0.0 ) / 30.0 );
       g += ( base * vec3( 3.0, 2.05, 1.10 ) + vec3( 0.50, 0.33, 0.15 ) * pow( max( dot( N, normalize( D + E ) ), 0.0 ), 22.0 ) * 0.8 ) * lamp; }
@@ -119,7 +125,7 @@ export class Dawn {
   root = new THREE.Group()
   ground: Ground = {
     edges: [-9.2, 9.2, -25, 29], camera: [-9.6, 9.6, -26, 34], back: 3.4, roof: 40,
-    blocks: [[-12, -3.7, HEAD + 0.2, 25], [3.7, 12, HEAD + 0.2, 25], [-7.2, -4.4, -21.4, -18.6], [4.4, 7.2, -21.4, -18.6]],
+    blocks: [[-6.7, -3.9, 22.6, 25.3], [-12, -3.7, HEAD + 0.2, 25], [3.7, 12, HEAD + 0.2, 25], [-7.2, -4.4, -21.4, -18.6], [4.4, 7.2, -21.4, -18.6]],
     height: (_x, z) => rise(z),
     tread: (_x, z) => tread(z),
   }
@@ -131,6 +137,9 @@ export class Dawn {
   readonly box = { t: { value: 0 }, up: { value: 0 }, S: { value: new THREE.Vector3() } }
   private sun = new THREE.DirectionalLight('#ffb070', 0)
   private fill = new THREE.HemisphereLight('#b4b0b4', '#8a7468', 0.5)
+  /** so that whoever climbs is not a black shape: the sunrise round one side of him, and a little off the paving behind */
+  private rim = new THREE.DirectionalLight('#ff9a6a', 0)
+  private back = new THREE.DirectionalLight('#ffc9a0', 0)
   private cars: { o: THREE.Object3D; k: number }[] = []
   private way!: THREE.CatmullRomCurve3
   private r = dice(41)
@@ -138,13 +147,14 @@ export class Dawn {
   private e: Engine
   constructor(e: Engine) {
     this.e = e
-    this.root.add(this.sun, this.sun.target, this.fill)
+    this.rim.position.set(14, 7, -8); this.back.position.set(-5, 6, 16)
+    this.root.add(this.sun, this.sun.target, this.fill, this.rim, this.back)
     this.light()
   }
 
   async build() {
     const statue = this.statue = [model('body'), model('head')] // under way while the mountain goes up
-    const S = new Bag(), jobs = [() => this.stairs(S), () => this.altar(S), () => this.sticks(S), () => this.hill(S), () => this.solid(S), () => this.trees(), () => this.clouds(), () => this.peaks(), () => this.sky(), () => this.cable(), () => this.kites(), () => this.incense()]
+    const S = new Bag(), jobs = [() => this.stairs(S), () => this.altar(S), () => this.sticks(S), () => this.hill(S), () => this.solid(S), () => this.trees(), () => this.clouds(), () => this.peaks(), () => this.sky(), () => this.cable(), () => this.kites(), () => this.incense(), () => this.belfry()]
     for (const j of jobs) { j(); await breath() }
     for (const g of await Promise.all(statue)) {
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: 'varying vec3 w; varying vec3 n; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: BRONZE }))
@@ -159,7 +169,7 @@ export class Dawn {
   // -------------------------------------------------------------- stone
   private stairs(B: Bag) {
     const g = hue('#a9a296', 0.62), W = 4.1, lit = 0.62, h = TOP / STEPS, half = STEPS / 2, run = (FOOT - HEAD - REST) / STEPS
-    const step = (z: number, y: number) => { B.quad([-W, y, z], [W, y, z], [W, y + h, z], [-W, y + h, z], [0, 0, 1], [g[0] * 0.74, g[1] * 0.74, g[2] * 0.76], STONE, 1, 0.3); B.quad([-W, y + h, z], [W, y + h, z], [W, y + h, z - run], [-W, y + h, z - run], [0, 1, 0], g, STONE, 1, lit); B.quad([-W, y + h, z + 0.03], [W, y + h, z + 0.03], [W, y + h, z - 0.05], [-W, y + h, z - 0.05], [0, 1, 0], [g[0] * 1.35, g[1] * 1.35, g[2] * 1.35], STONE, 1, lit) }
+    const step = (z: number, y: number) => { B.quad([-W, y, z], [W, y, z], [W, y + h, z], [-W, y + h, z], [0, 0, 1], [g[0] * 0.74, g[1] * 0.74, g[2] * 0.76], STONE, 1, 0.3); B.quad([-W, y + h, z], [W, y + h, z], [W, y + h, z - run], [-W, y + h, z - run], [0, 1, 0], g, STONE, 1, lit); B.quad([-W, y + h, z + 0.03], [W, y + h, z + 0.03], [W, y + h, z - 0.05], [-W, y + h, z - 0.05], [0, 1, 0], [g[0] * 1.35, g[1] * 1.35, g[2] * 1.35], STONE, 2, lit) }
     for (let i = 0; i < half; i++) { step(FOOT - i * run, i * h); step(MID - REST - i * run, (half + i) * h) }
     B.quad([-W, TOP / 2, MID], [W, TOP / 2, MID], [W, TOP / 2, MID - REST], [-W, TOP / 2, MID - REST], [0, 1, 0], g, STONE, 0, lit)
     B.quad([-14, 0, 44], [14, 0, 44], [14, 0, FOOT], [-14, 0, FOOT], [0, 1, 0], g, STONE, 0, lit)
@@ -333,6 +343,68 @@ export class Dawn {
     m.renderOrder = 4
   }
 
+  // -------------------------------------------------------------- the great bell
+  /** Where he stands to strike it, facing it. */
+  readonly belfryAt = { x: BELL.x + 0.95, z: BELL.z + 2.6, heading: Math.PI }
+  private bell = new THREE.Group()
+  private log = new THREE.Group()
+  private birds = { value: -1 }
+  private struck = -1
+  private still = false
+  /** A little roof on four posts at the foot of the steps, the bell under it, and the log that hangs beside it. */
+  private belfry() {
+    const B = new Bag(), wood = hue('#a84a2c', 0.9), tile = hue('#33463c', 0.5), { x, z } = BELL
+    for (const a of [-1.3, 1.3]) for (const b of [-1.2, 1.3]) { B.box(x + a, 0.1, z + b, 0.36, 0.2, 0.36, hue('#a8a298', 0.55), MARBLE, 0, 0.8); B.rod([x + a, 0, z + b], [x + a, 2.95, z + b], 0.11, wood, 10, PLAIN, 0, 0.1, 0.9) }
+    for (const b of [-1.2, 0, 1.3]) B.box(x, 2.86, z + b, 2.95, 0.18, 0.16, wood, PLAIN, 0, 0.8)
+    for (const a of [-1.3, 1.3]) B.box(x + a, 2.86, z + 0.05, 0.16, 0.18, 2.66, wood, PLAIN, 0, 0.8)
+    const c: Three[] = [[x - 1.85, 2.98, z - 1.75], [x + 1.85, 2.98, z - 1.75], [x + 1.85, 2.98, z + 1.85], [x - 1.85, 2.98, z + 1.85]], r: Three[] = [[x - 0.45, 3.85, z + 0.05], [x + 0.45, 3.85, z + 0.05]]
+    B.quad(c[0], c[1], r[1], r[0], [0, 0.8, -0.6], tile, PLAIN, 0, 0.9); B.quad(c[2], c[3], r[0], r[1], [0, 0.8, 0.6], tile, PLAIN, 0, 0.9)
+    B.quad(c[1], c[2], r[1], r[1], [0.6, 0.8, 0], tile, PLAIN, 0, 0.9); B.quad(c[3], c[0], r[0], r[0], [-0.6, 0.8, 0], tile, PLAIN, 0, 0.9)
+    B.rod(r[0], r[1], 0.07, hue('#b98a3c', 0.7), 8, PLAIN, 0, 0.07, 0.9)
+    for (let i = 0; i < 4; i++) B.rod(c[i], c[(i + 1) % 4], 0.055, hue('#b98a3c', 0.6), 6, PLAIN, 0, 0.055, 0.8)
+    this.solid(B)
+    const bronze = LOTUS(this.box), shape = [[0.66, 0], [0.71, 0.05], [0.64, 0.13], [0.585, 0.42], [0.55, 0.9], [0.53, 1.18], [0.47, 1.4], [0.32, 1.54], [0.12, 1.59], [0.001, 1.6]].map(([a, b]) => new THREE.Vector2(a, b))
+    this.bell.add(new THREE.Mesh(new THREE.LatheGeometry(shape, 48).translate(0, -1.9, 0), bronze))
+    for (const [rr, y] of [[0.655, 0.17], [0.565, 0.62], [0.545, 1.08]]) this.bell.add(new THREE.Mesh(new THREE.TorusGeometry(rr, 0.022, 8, 48).rotateX(Math.PI / 2).translate(0, y - 1.9, 0), bronze))
+    this.bell.add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.05, 10, 24).translate(0, -0.17, 0), bronze))
+    this.bell.position.set(x, 2.8, z); this.put(this.bell)
+    const bag = new Bag(); bag.rod([0, -1.62, 0.66], [0, -1.62, 1.8], 0.12, hue('#8a5a32', 0.7), 12, PLAIN, 0, 0.12, 0.9)
+    for (const q of [0.9, 1.58]) bag.rod([0, 0, q], [0, -1.55, q], 0.018, hue('#a8946a', 0.7), 5, PLAIN, 0, 0.018, 0.9)
+    this.log.add(bag.mesh(new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: MOVED, fragmentShader: SOLID, side: THREE.DoubleSide })))
+    this.log.position.set(x, 2.8, z); this.put(this.log)
+    for (const m of [...this.log.children, ...this.bell.children]) m.frustumCulled = false
+    this.flock()
+  }
+  /** Birds out of the trees behind it, when it is struck. */
+  private flock() {
+    const g = new THREE.InstancedBufferGeometry(), N = 34, way = new Float32Array(N * 4)
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.1, 0, 0, -0.09, 0.34, 0.03, -0.05, 0, 0, 0.1, -0.34, 0.03, -0.05, 0, 0, -0.09], 3))
+    for (let i = 0; i < N * 4; i++) way[i] = this.r()
+    g.setAttribute('way', new THREE.InstancedBufferAttribute(way, 4)); g.instanceCount = N
+    this.put(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.box, bt: this.birds }, side: THREE.DoubleSide,
+      vertexShader: `attribute vec4 way; uniform float bt; varying vec3 w; void main() { float k = bt - way.w * 0.9; vec3 p = position * 0.9; p.y += abs( position.x ) * 1.1 * sin( bt * ( 13.0 + 5.0 * way.x ) + way.y * 6.3 );
+        vec3 v = vec3( ( way.x - 0.35 ) * 3.6, 1.6 + way.y * 2.0, -1.2 - way.z * 3.4 ), from = vec3( ${(BELL.x - 3).toFixed(1)} + ( way.z - 0.5 ) * 4.0, 1.6 + way.w * 1.4, ${(BELL.z - 5).toFixed(1)} + ( way.y - 0.5 ) * 5.0 );
+        float a = atan( v.x, v.z ); p.xz = mat2( cos( a ), -sin( a ), sin( a ), cos( a ) ) * p.xz; w = from + v * k * ( 1.0 + 0.12 * k ) + p + vec3( 0.0, 0.25 * sin( k * 2.0 + way.x * 6.0 ), 0.0 );
+        gl_Position = k > 0.0 && bt < 9.0 ? projectionMatrix * viewMatrix * vec4( w, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 ); }`,
+      fragmentShader: `varying vec3 w; ${COMMON} void main() { gl_FragColor = vec4( air( vec3( 0.028, 0.022, 0.022 ) + sun() * 0.02, w ), 1.0 ); }` })))
+  }
+  /** Draw the log back and let it go. False while it is still swinging from the last time. */
+  ring(calm = false) {
+    if (this.struck >= 0 && this.struck < 3) return false
+    this.struck = 0; this.still = calm; return true
+  }
+  private swing(dt: number) {
+    if (this.birds.value >= 0 && (this.birds.value += dt) > 9) this.birds.value = -1
+    if (this.struck < 0) return
+    const was = this.struck, t = this.struck += dt, HIT = 0.95
+    if (was < HIT && t >= HIT) { sound.bell(); if (!this.still) this.birds.value = 0 }
+    // back slowly, forward fast, and a smaller swing or two after
+    const a = t < 0.7 ? -0.3 * THREE.MathUtils.smoothstep(t, 0, 0.7) : t < HIT ? -0.3 + 0.325 * ((t - 0.7) / (HIT - 0.7)) ** 2 : -0.14 * Math.abs(Math.sin((t - HIT) * 2.6)) * Math.exp(-(t - HIT) * 1.3)
+    this.log.rotation.x = this.still ? a * 0.35 : a
+    this.bell.rotation.x = t < HIT || this.still ? 0 : 0.022 * Math.sin((t - HIT) * 4.2) * Math.exp(-(t - HIT) * 0.7)
+    if (t > 7) { this.struck = -1; this.log.rotation.x = this.bell.rotation.x = 0 }
+  }
+
   /** The hour, from 0 to 1. */
   hour(u: number) { this.up = u; this.light() }
   private light() {
@@ -341,6 +413,7 @@ export class Dawn {
     this.sun.position.copy(s).multiplyScalar(60); this.sun.position.y += 6
     this.sun.color.setRGB(1, 0.42 + 0.24 * u, 0.2 + 0.2 * u); this.sun.intensity = 0.25 + 3.4 * u
     this.fill.intensity = 0.6 + 1.7 * u
+    this.rim.intensity = 2.2 + 1.2 * u; this.back.intensity = 0.55
   }
   // -------------------------------------------------------------- the way up here
   /** the cable car, once somebody has asked for it */
@@ -353,7 +426,7 @@ export class Dawn {
   hire(crowd: Crowd, room?: Room) {
     return this.hiring ??= (async () => {
       const c = new (await import('./cabin')).Cabin(this.e); await c.load(crowd, room, await Promise.all(this.statue))
-      c.shine = (s, u, k) => { this.sun.position.copy(s).multiplyScalar(60); this.sun.target.position.set(0, 1, 0); this.sun.color.setRGB(1, 0.42 + 0.24 * u, 0.2 + 0.2 * u); this.sun.intensity = (0.05 + 3.0 * u) * k; this.fill.intensity = 0.5 + 1.8 * u }
+      c.shine = (s, u, k) => { this.sun.position.copy(s).multiplyScalar(60); this.sun.target.position.set(0, 1, 0); this.sun.color.setRGB(1, 0.42 + 0.24 * u, 0.2 + 0.2 * u); this.sun.intensity = (0.05 + 3.0 * u) * k; this.fill.intensity = 0.5 + 1.8 * u; this.rim.intensity = this.back.intensity = 0 }
       this.root.add(c.root)
       // its shaders now, or it would stand still for a moment as it sets off
       const r = this.e.renderer, was = r.getRenderTarget(), like = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); r.setRenderTarget(like); const built = r.compileAsync(c.root, this.e.camera, this.e.scene); r.setRenderTarget(was)
@@ -363,7 +436,7 @@ export class Dawn {
   /** Ride up. Resolves with true at the top, or when the visitor has had enough, and with false if he was taken elsewhere;
    * `leave` puts the place at the top back, and does nothing when nobody is riding. */
   ride(man: Walker, calm = false) {
-    const c = this.cabin!; for (const o of this.root.children) if (o !== c.root && o !== this.sun && o !== this.sun.target && o !== this.fill && o !== man.root) { this.away.push([o, o.visible]); o.visible = false }
+    const c = this.cabin!; for (const o of this.root.children) if (o !== c.root && o !== this.sun && o !== this.sun.target && o !== this.fill && o !== this.rim && o !== this.back && o !== man.root) { this.away.push([o, o.visible]); o.visible = false }
     this.low = 0.42; this.up = 0.42; return c.start(man, calm)
   }
   leave() { if (!this.cabin?.on) return; this.cabin.leave(); for (const [o, v] of this.away) o.visible = v; this.away.length = 0; this.light() }
@@ -372,6 +445,7 @@ export class Dawn {
   step(dt: number, him: THREE.Vector3) {
     if (this.cabin?.on) { this.cabin.step(dt); return }
     this.box.t.value += dt
+    this.swing(dt)
     const to = this.low + (1 - this.low) * THREE.MathUtils.smoothstep(FOOT + 4 - him.z, 0, FOOT + 4 - HEAD + 4)
     this.up += (to - this.up) * Math.min(1, dt * 0.55)
     this.top = him.z < HEAD - 0.6
