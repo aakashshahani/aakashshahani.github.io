@@ -43,6 +43,7 @@ TALK = {
     "raining": ("落雨喇，快啲行啦！", WOMAN), "share": ("一齊擔遮啦！", WOMAN2), "pouring": ("嘩，落好大雨呀！", MAN),
     "merry": ("聖誕快樂呀！", WOMAN2), "lights": ("一齊去睇燈飾囉！", MAN), "packed": ("嘩，成街都係人呀！", WOMAN),
     "careful": ("小心呀！", WOMAN), "slow-down": ("喂！使唔使咁快呀？", WOMAN2), "can-drive": ("喂！你識唔識揸車㗎？", MAN), "mind-car": ("睇車呀！", MAN2),
+    "bump-sorry": ("哎呀，唔好意思呀！", WOMAN), "bump-fine": ("唔緊要，唔緊要！", WOMAN2), "bump-cool": ("嘩，你件衫好有型呀！", WOMAN), "bump-okay": ("唔好意思呀，你冇事嘛？", MAN), "bump-slow": ("慢慢行啦，後生仔！", MAN2), "bump-room": ("唔使逼呀，呢度咁闊！", MAN),
     "breeze": ("海風好舒服呀！", WOMAN2),
 }
 
@@ -55,7 +56,7 @@ PALS = {
     "pal-number": ("I only picked it because of the colours.", "am_puck"), "pal-screen": ("Watch the big screen until they turn for home.", "am_michael"), "race-off": ("And they're off!", "bm_george"), "race-home": ("They turn for home!", "bm_george"),
     "win-ice": ("Less Ice Please wins it!", "bm_george"), "win-tarts": ("Two Egg Tarts wins it!", "bm_george"), "win-late": ("Late Again wins it!", "bm_george"), "win-typhoon": ("Typhoon Day wins it!", "bm_george"), "win-gap": ("Mind The Gap wins it!", "bm_george"), "win-milktea": ("Milk Tea Express wins it!", "bm_george"), "win-aircon": ("Cold Air Con wins it!", "bm_george"), "win-auntie": ("Auntie Knows wins it!", "bm_george"), "win-yumcha": ("Yum Cha Sunday wins it!", "bm_george"), "win-octopus": ("Lost Octopus wins it!", "bm_george"),
     "pal-bun": ("There is no pineapple in it. I checked.", "am_michael"), "pal-set": ("I will have set B. Pie torch, please.", "am_puck"),
-    "pal-steps": ("Two hundred and sixty-eight steps. Whose idea was this?", "am_puck"), "pal-dawn": ("Okay. That was worth getting up for.", "am_michael"), "pal-in": ("Nice one!", "am_michael"), "pal-three": ("From there? No way!", "am_michael"), "pal-run": ("Okay, now you are just showing off.", "am_michael"), "pal-out": ("Nobody saw that. Go again.", "am_puck"), "pal-food": ("I could eat everything on this street.", "am_puck"), "pal-luck": ("My fortune said to eat more.", "am_michael"),
+    "pal-steps": ("Two hundred and sixty-eight steps. Whose idea was this?", "am_puck"), "pal-dawn": ("Okay. That was worth getting up for.", "am_michael"), "pal-in": ("Nice one!", "am_michael"), "pal-three": ("From there? No way!", "am_michael"), "pal-run": ("Okay, now you are just showing off.", "am_michael"), "pal-out": ("Nobody saw that. Go again.", "am_puck"), "pal-food": ("I could eat everything on this street.", "am_puck"), "pal-luck": ("My fortune said to eat more.", "am_michael"), "pal-bump": ("Easy, man. I am on your side.", "am_michael"), "pal-bump-hair": ("Watch the hair, man.", "am_puck"),
     "pal-street": ("Every building is where it should be. I checked.", "am_michael"), "pal-drive": ("You are not driving. I have seen you drive.", "am_puck"),
     # taxi passengers, a woman and a man, each asking for any of the six
     **{f"fare-{k}-{w}": (t, v) for k, t in {
