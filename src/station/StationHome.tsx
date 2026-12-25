@@ -464,7 +464,7 @@ export default function StationHome() {
   }, [])
   const pitMarket = useCallback(() => world.current?.far.floor?.market, [])
   const travel = useCallback(async (where: Far, what = '') => {
-    const w = world.current, from = stageNow.current, wall = what.startsWith('wall:') ? what.slice(5) : ''
+    const w = world.current, from = stageNow.current, walking = roamNow.current, wall = what.startsWith('wall:') ? what.slice(5) : ''
     if (!w || from === 'flat' || from === 'loading' || (from === 'moving' && what !== 'tram')) return
     const door = () => {
       const x = w.far.night.shops.find((s) => s.id === what)?.x
@@ -472,7 +472,6 @@ export default function StationHome() {
     }
     if (from === where) { const to = door(); if (to) void w.man.walk([[to.x, 8.2], [to.x + 2.1, 8.9]], 2.4); return }
     to('moving')
-    setList(false)
     sound.harbour(false)
     sound.street(false)
     sound.hill(false)
@@ -516,7 +515,7 @@ export default function StationHome() {
       }
     })
     setRiding(false)
-    if (!there) { to(from === 'moving' ? 'night' : from); setSays('That did not load. Check your connection and try again.'); return }
+    if (!there) { to(from === 'moving' ? 'night' : from); if (walking) { roamNow.current = true; setRoam(true); w.man.on = true } setSays(LOST); setTimeout(() => setSays((v) => (v === LOST ? '' : v)), 8000); return }
     setAt(null)
     history.replaceState(null, '', `#${SHOPS.includes(what) ? what : FAR[where].hash}`)
     const waiting = !!keen.current // something else was chosen while this loaded: no flight in
@@ -1250,7 +1249,7 @@ export default function StationHome() {
         })().catch((err) => { console.error(err); if (alive) to('flat') })
         if (import.meta.env.DEV) Object.assign(window, { __st: { w, e, byId, POSES, ready: true } })
         raf = requestAnimationFrame(loop)
-        const id = byId(keen.current) ? keen.current : location.hash.slice(1)
+        const id = keen.current || (linked?.id ?? '') // not from the address: that says #work while the list is open
         if (byId(id)) {
           keen.current = '' // a link to a project opens on the project, as fast as it can
           e.haste = true
@@ -1282,7 +1281,7 @@ export default function StationHome() {
     })()
     const lean = (ev: PointerEvent) => { if (!calm.current && ev.pointerType === 'mouse' && AFOOT.includes(stageNow.current) && !scopeNow.current) e.lean.set((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 2 - 1) }
     const lost = (ev: Event) => { ev.preventDefault(); to('flat') }
-    const away = () => sound.sleep(document.hidden || !sound.on)
+    const away = () => sound.sleep(document.hidden || !sound.on || stageNow.current === 'flat')
     document.addEventListener('visibilitychange', away)
     const el = canvas.current!
     el.addEventListener('webglcontextlost', lost)
@@ -1383,6 +1382,7 @@ export default function StationHome() {
   const drag = {
     onPointerDown: (ev: React.PointerEvent) => {
       const w = world.current
+      setInfo(false)
       if (stageNow.current === 'moving' && !riding) { hurry = 5; return }
       if (!w || (stageNow.current === 'train' || scopeNow.current ? false : !w.man.on)) return
       const pov = scopeNow.current || (stageNow.current === 'train' && !roamNow.current)
@@ -1447,6 +1447,7 @@ export default function StationHome() {
   // links from other pages (/#work, /#contact) open the list, where those things are
   const { hash } = useLocation()
   useEffect(() => { if (['#work', '#experience', '#journey', '#contact'].includes(hash)) setList(true) }, [hash])
+  useEffect(() => { const show = () => setList(true); addEventListener('open-list', show); return () => removeEventListener('open-list', show) }, [])
 
   const ride = useCallback(async (id: string, straight = false) => {
     const w = world.current
@@ -1458,7 +1459,6 @@ export default function StationHome() {
     const out = roamNow.current && man.pos.z > -0.6
     const walking = roamNow.current
     to('moving')
-    setList(false)
     sound.harbour(false)
     history.replaceState(null, '', `#${id}`)
     if (!up.current) { setDark(true); await built() } // asked for from the list before the station is up
@@ -1609,12 +1609,20 @@ export default function StationHome() {
     hurry = 7
   }
 
+  /** An address put in by hand while already here: the page does not load again for that. */
+  useEffect(() => {
+    const go = () => { const h = location.hash.slice(1); if (stageNow.current !== 'flat' && (byId(h) || faraway(h))) { setList(false); want(h) } }
+    addEventListener('hashchange', go)
+    return () => removeEventListener('hashchange', go)
+  })
+
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
       // the space bar presses the button it is on
       if (ev.key === ' ' && (ev.target as HTMLElement).closest?.('button,a,input')) return
       if (stageNow.current === 'harbour' && !list && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && /^[0-9]$/.test(ev.key)) { world.current?.harbour.skyline.play((Number(ev.key) + 9) % 10); return }
       if (ev.key === 'Escape' && list) { setList(false); return }
+      if (ev.key === 'Escape' && (photo || info)) { setPhoto(''); setInfo(false); return }
       if (ev.key === 'Escape' && front.current) { setPeek(''); return }
       if (stageNow.current === 'moving' && !list && (ev.key === ' ' || ev.key === 'Escape')) { ev.preventDefault(); hurry = 12; return }
       if (ev.key !== 'Escape' || list) return
@@ -1633,7 +1641,7 @@ export default function StationHome() {
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [at, list, to, toMap, watchScreen, peer, tide, close, raise, lean])
+  }, [at, list, to, toMap, watchScreen, peer, tide, close, raise, lean, photo, info])
 
   const svg = useMemo(() => ({ __html: mapSvg({ live: true, still: reduced, visited: seen }) }), [seen, reduced])
   const pick = (el: EventTarget) => { const id = (el as Element).closest?.('.stop')?.getAttribute('data-id'); if (id) void ride(id) }
@@ -1717,7 +1725,7 @@ export default function StationHome() {
       )}
       {stage === 'peak' && scope && <><div className="st-scope" aria-hidden /><div className="st-names" ref={names}>{world.current?.far.peak.names.map((q) => <span key={q.name}>{q.name}</span>)}</div></>}
       {at && stage === 'train' && (
-        <div ref={narrow ? undefined : tv} hidden={roam} className={`st-tv ${narrow ? 'full' : ''}`} style={narrow ? undefined : box}>
+        <div key={narrow ? 'full' : 'pinned'} ref={narrow ? undefined : tv} hidden={roam} className={`st-tv ${narrow ? 'full' : ''}`} style={narrow ? undefined : box}>
           <Screen key={at.id} s={at} live={live === at.id} onLive={() => setLive(at.id)} />
         </div>
       )}
@@ -1774,7 +1782,7 @@ export default function StationHome() {
       {van && !treated && stage === 'harbour' && <button className="st-treat" onClick={() => { setTreated(true); treat.current() }}>Buy your friends an ice cream</button>}
       {tag && (stage === 'harbour' || stage === 'ferry') && <p className="st-tag" style={{ left: `${(tag.x + 1) * 50}%`, top: `${Math.max(9, (1 - tag.y) * 50)}%` }}>{tag.name}</p>}
       {talk && <p ref={bubble} key={talk.id} className="st-talk">{talk.yue && <b lang="zh-Hant">{talk.yue}</b>}{talk.en}</p>}
-      {says && <p className="st-says" role="status">{says}</p>}
+      {says && <p className={says === LOST ? 'st-says lost' : 'st-says'} role="status">{says}</p>}
 
       {(stage !== 'loading' || still) && (
         <nav className="st-exit" aria-label="Resume and contact" onKeyDown={(ev) => { if (ev.key === 'Escape' && info) { ev.stopPropagation(); ev.currentTarget.querySelector('button')!.focus(); setInfo(false) } }}>
@@ -1826,6 +1834,7 @@ function Ticket({ stamps, fresh }: { stamps: string[]; fresh: string }) {
 }
 /** Said by a screen reader on arriving somewhere. */
 const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', cafe: 'In a tea café. The menu over the counter lists what he works with.', city: 'On the harbour front, by the clock tower. Six projects are shown on the walls of the buildings around it.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
+const LOST = 'That did not load. Check your connection and try again.'
 const TIA = 'This is Tia, my dog. The Hong Kong subway does not normally allow dogs.'
 
 function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) => void }) {
