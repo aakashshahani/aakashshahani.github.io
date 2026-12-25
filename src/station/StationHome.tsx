@@ -916,6 +916,7 @@ export default function StationHome() {
       e.resize(innerWidth, innerHeight, dpr)
       if (world.current) { e.step(0); place() }
     }
+    const fit = () => { size(); if (raf) e.render() }
     const loop = (t: number) => {
       if (stageNow.current === 'flat') return
       raf = requestAnimationFrame(loop)
@@ -944,12 +945,13 @@ export default function StationHome() {
       if (e.room_ === 'hall') { w.hall?.step(step); w.hall?.face(e.camera.position); w.in_?.step(step, w.man) }
       if (e.room_ === 'platform') { w.crowd?.step(step, w.man); w.between?.step(step); w.extras?.step(step, w.man) }
       if (e.room_ === 'hall' && w.in_) w.extras?.gates(step, w.in_, gate.current, (x) => { if (stageNow.current === 'hall') sound.tap(0.34 / (1 + Math.hypot(w.man.pos.x - x, w.man.pos.z - 3.6) * 0.18)) })
-      e.render()
-      if (tv.current) pin(tv.current, e, rest.current)
+      // before the picture is drawn, never after: a canvas that changes its size is black until it is drawn again
       if (!still && !quiet) {
         const k = sharp.next(e.light ? Math.min(real, 20) : real, e.scale)
         if (k !== e.scale) { e.scale = k; size() }
       }
+      e.render()
+      if (tv.current) pin(tv.current, e, rest.current)
     }
     /** The same, in the places further off. */
     let odd = false, sign = ''
@@ -1298,13 +1300,13 @@ export default function StationHome() {
     document.addEventListener('visibilitychange', away)
     const el = canvas.current!
     el.addEventListener('webglcontextlost', lost)
-    addEventListener('resize', size)
+    addEventListener('resize', fit)
     addEventListener('pointermove', lean)
     return () => {
       alive = false
       cancelAnimationFrame(raf)
       el.removeEventListener('webglcontextlost', lost)
-      removeEventListener('resize', size)
+      removeEventListener('resize', fit)
       removeEventListener('pointermove', lean)
       document.removeEventListener('visibilitychange', away)
       world.current?.far?.land(); world.current?.far?.hush()
