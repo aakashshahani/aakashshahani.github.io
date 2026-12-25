@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
+import * as sound from './sound'
+import { SEATS, benchBack, still, type Seat } from './stands'
 
 /**
  * The upper deck of a Star Ferry of the 1950s and 60s: the same at both ends, green below and white
@@ -277,6 +279,19 @@ export class Ferry {
   private smears: THREE.Mesh[] = []
   /** where passengers can sit: x, z; they face the bow (heading Math.PI), the seat is 0.43 high */
   seats: P2[] = []
+  /** the bench backs: which benches they are on, how far over each has gone, and which way it is going */
+  private backs!: THREE.InstancedMesh
+  private over = new Float32Array(ROWS * 2)
+  private going = new Uint8Array(ROWS * 2)
+  private bell!: THREE.InstancedMesh
+  private rung = 9
+  private quiet = still()
+  /** the benches he can swing over (the two front rows, less the one somebody is on), with where to press */
+  swingable = [0, 2, 3].map((i) => ({ i, x: (i % 2 ? 1 : -1) * 2.15, y: 0.8, z: FIRST + Math.floor(i / 2) * PITCH }))
+  /** the brass bell at the bow */
+  bellAt = { x: -0.86, y: 1.4, z: -13.55 }
+  /** where he can sit, facing whichever way the bench's back has been put */
+  get mine(): Seat[] { return SEATS.ferry.map((q) => ({ ...q, heading: this.going[(q.z < -6 ? 0 : 2) + (q.x > 0 ? 1 : 0)] ? 0 : Math.PI })) }
   private t = 0
   private long = WAY.getLength()
   /** Sail between the real shores from now on. */
@@ -435,6 +450,8 @@ export class Ferry {
     // mast and funnel on the roof, for whoever looks back
     ends.push(piece(new THREE.CylinderGeometry(0.035, 0.06, 4.6, 10), WHITE, PAINT, [0, 5.0, -6.2]), piece(new THREE.SphereGeometry(0.09, 10, 8), [7, 6.6, 5.6], GLOW, [0, 7.1, -6.3]), piece(bar(1.5, 0.04, 0.04, 0.008), WHITE, PAINT, [0, 6.1, -6.2]))
     list.push(piece(new THREE.CylinderGeometry(0.85, 1.0, 2.5, 28), WHITE, PAINT, [0, 4.0, 0]), piece(new THREE.CylinderGeometry(0.86, 0.86, 0.6, 28), IRON, PAINT, [0, 5.2, 0]))
+    // the arm the bell hangs from, at the bow only
+    list.push(piece(new THREE.BoxGeometry(0.035, 0.035, 0.22), IRON, PAINT, [-0.86, 1.57, -13.63]), piece(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6), IRON, PAINT, [-0.86, 1.545, -13.55]))
     this.add([...list, ...both(ends)])
 
     // canvas blinds, most rolled up to the beam, some let down a hand
@@ -454,32 +471,71 @@ export class Ferry {
 
   /** One bench: a slatted seat on cast iron, and the back that swings over for the way home. */
   private benches() {
-    const list: THREE.BufferGeometry[] = [], L = 2.56
+    const list: THREE.BufferGeometry[] = [], turns: THREE.BufferGeometry[] = [], L = 2.56
     // passengers face the bow, so the seat slopes down a little towards the back (+z)
     for (let i = 0; i < 6; i++) list.push(piece(bar(L, 0.024, 0.066, 0.008), TEAK, WOOD, [0, 0.428 - i * 0.004 + (i === 0 ? -0.006 : 0), -0.2 + i * 0.076], [i === 0 ? -0.25 : 0.05, 0, 0]))
-    const lean = 0.17, back = (y: number, h: number, d: number, sort: number) => list.push(piece(bar(L - 0.02, h, d, sort === STAR ? 0.006 : 0.012), TEAK, sort, [0, y, 0.215 + (y - 0.45) * lean], [lean, 0, 0]))
+    const lean = 0.17, back = (y: number, h: number, d: number, sort: number) => turns.push(piece(bar(L - 0.02, h, d, sort === STAR ? 0.006 : 0.012), TEAK, sort, [0, y, 0.215 + (y - 0.45) * lean], [lean, 0, 0]))
     back(0.90, 0.055, 0.04, WOOD); back(0.735, 0.235, 0.018, STAR); back(0.565, 0.05, 0.022, WOOD); back(0.49, 0.05, 0.022, WOOD)
     for (const x of [-L / 2 + 0.05, 0, L / 2 - 0.05]) {
       const iron = (l: number, h: number, d: number, y: number, z: number, a: number) => list.push(piece(bar(l, h, d, 0.007), IRON, PAINT, [x, y, z], [a, Math.PI / 2, 0, ] as V3))
       const leg = (l: number, y: number, z: number, a: number, w = 0.035) => list.push(piece(new THREE.BoxGeometry(0.034, l, w), IRON, PAINT, [x, y, z], [a, 0, 0], 0.7))
       leg(0.43, 0.205, -0.13, 0.22); leg(0.43, 0.205, 0.13, -0.22); leg(0.07, 0.03, -0.18, 1.57, 0.03); leg(0.07, 0.03, 0.18, 1.57, 0.03)
       iron(0.42, 0.03, 0.036, 0.4, 0, 0)
-      leg(0.52, 0.68, 0.245, lean, 0.022)
+      turns.push(piece(new THREE.BoxGeometry(0.034, 0.52, 0.022), IRON, PAINT, [x, 0.68, 0.245], [lean, 0, 0], 0.7))
       list.push(piece(new THREE.TorusGeometry(0.075, 0.011, 6, 18).rotateY(Math.PI / 2), IRON, PAINT, [x, 0.27, 0], [0, 0, 0], 0.7))
       // the swinging arm turns on a boss at the side of the seat
       if (x) list.push(piece(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12).rotateZ(Math.PI / 2), [0.5, 0.33, 0.12], METAL, [x + Math.sign(x) * 0.03, 0.44, 0.03]))
     }
     const g = mergeGeometries(list)!, im = new THREE.InstancedMesh(g, this.boat, ROWS * 2)
+    const backs = this.backs = new THREE.InstancedMesh(mergeGeometries(turns)!, this.boat, ROWS * 2)
     let k = 0
     for (let i = 0; i < ROWS; i++) for (const s of [-1, 1]) {
       if (Math.abs(FIRST + i * PITCH) < 0.7 && ROWS % 2) continue // the way through half way along
-      im.setMatrixAt(k++, this.m.makeTranslation(s * 2.15, 0, FIRST + i * PITCH))
+      backs.setMatrixAt(k, this.m.makeTranslation(s * 2.15, 0, FIRST + i * PITCH))
+      im.setMatrixAt(k++, this.m)
       for (const x of [-1.08, -0.54, 0, 0.54, 1.08]) this.seats.push([s * 2.15 + x, FIRST + i * PITCH])
     }
-    im.count = k
-    im.frustumCulled = false
-    this.deck.add(im)
+    im.count = backs.count = k
+    im.frustumCulled = backs.frustumCulled = false
+    this.deck.add(im, backs)
+    this.ship()
   }
+  /** The bell on its arm under the wheelhouse roof. */
+  private ship() {
+    const brass: V3 = [0.5, 0.33, 0.12]
+    const shape = [[0.012, 0], [0.045, -0.015], [0.058, -0.06], [0.066, -0.12], [0.092, -0.165], [0.094, -0.18], [0.075, -0.175]].map(([r, y]) => new THREE.Vector2(r, y))
+    const g = mergeGeometries([
+      piece(new THREE.LatheGeometry(shape, 20), brass, METAL), piece(new THREE.SphereGeometry(0.022, 8, 6), IRON, PAINT, [0, -0.185, 0]),
+      piece(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 6), IRON, PAINT, [0, -0.12, 0]),
+    ])!
+    this.bell = new THREE.InstancedMesh(g, this.boat, 1)
+    this.bell.frustumCulled = false
+    this.hang(0)
+    this.deck.add(this.bell)
+  }
+  private hang(a: number) {
+    this.bell.setMatrixAt(0, this.m.makeRotationZ(a).setPosition(this.bellAt.x, 1.52, this.bellAt.z))
+    this.bell.instanceMatrix.needsUpdate = true
+  }
+  private lay(i: number) {
+    const { y, z, lean } = benchBack(this.over[i] * this.over[i] * (3 - 2 * this.over[i])), x = (i % 2 ? 1 : -1) * 2.15, at = FIRST + Math.floor(i / 2) * PITCH
+    // about the middle of the back as it was built, put where it has got to, and leaning as it does there
+    this.backs.setMatrixAt(i, this.m.makeRotationX(lean - 0.17).setPosition(0, 0, 0))
+    const e = this.m.elements
+    this.m.setPosition(x, y - (e[5] * 0.7 + e[9] * 0.258), at + z - (e[6] * 0.7 + e[10] * 0.258))
+    this.backs.setMatrixAt(i, this.m)
+    this.backs.instanceMatrix.needsUpdate = true
+  }
+  /** Push a bench back over to the other side, or back again. */
+  swing(i: number) {
+    this.going[i] ^= 1
+    if (this.quiet) { this.over[i] = this.going[i]; this.lay(i) }
+    sound.benchClack()
+  }
+  /** Strike the bell. */
+  ring() { this.rung = 0; sound.shipBell() }
+  /** A blast on the horn. */
+  hoot() { sound.horn() }
 
   /** Opal globes on short rods. */
   private light() {
@@ -590,6 +646,9 @@ export class Ferry {
     this.shores.removeFromParent()
     for (const { l, from, at, c, k, far } of this.lent) { from.add(l); l.position.copy(at); l.color.copy(c); l.intensity = k; l.distance = far }
     this.lent.length = 0
+    this.going.fill(0); this.over.fill(0); this.rung = 9
+    for (const q of this.swingable) this.lay(q.i)
+    this.hang(0)
     for (const { o, at } of this.moved) { o.position.copy(at); o.rotation.y = 0 }
     this.moved.length = 0
   }
@@ -619,6 +678,8 @@ export class Ferry {
 
   step(dt: number, k: number, cam: THREE.Vector3) {
     this.t += dt
+    for (let i = 0; i < 4; i++) if (this.over[i] !== this.going[i]) { this.over[i] = this.going[i] ? Math.min(1, this.over[i] + dt * 2.6) : Math.max(0, this.over[i] - dt * 2.6); this.lay(i) }
+    if (this.rung < 2.2) { this.rung += dt; this.hang(this.quiet || this.rung >= 2.2 ? 0 : Math.sin(this.rung * 9) * 0.55 * Math.exp(-this.rung * 1.8)) }
     const t = this.t, fast = pace(k), u = this.boat.uniforms, w = this.wake.uniforms
     // a slow roll with a slower one under it, and a slight lift of the bow. She leans a little in the bend
     const sea = 0.45 + 0.55 * fast

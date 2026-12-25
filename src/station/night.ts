@@ -1,9 +1,12 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { breath } from './breath'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { projects } from '../data/content'
 import { sign } from './signs'
+import * as sound from './sound'
+import { beenAway } from './stands'
 
 /**
  * A shopping street on Hong Kong Island at night, after rain. It runs along x: trams in the middle,
@@ -604,6 +607,7 @@ interface House { x0: number; x1: number; floors: number; g: number; h: number; 
 export class Night {
   root = new THREE.Group()
   ground: Ground = {
+    bins: [[4.6, 7], [-16.6, 7], [23, 7]],
     edges: [-26, 26, 6.9, 9.9], camera: [-31, 31, 1.2, 10.05], back: 2.9, roof: 3.1, side: -0.5,
     blocks: [[HOLE.x0 - 0.3, HOLE.x1 + 0.1, HOLE.z0 - 0.4, HOLE.z0 + 0.12], [HOLE.x0 - 0.3, HOLE.x1 + 0.1, HOLE.z1 - 0.12, HOLE.z1 + 0.1], [HOLE.x0 - 1, HOLE.x1 - 0.7, HOLE.z0, HOLE.z1]],
     lens: (cx, cz) => [cx, cz, cz > 9.1 || (cx < -21.8 && cz > 6.4 && cz < 9.2) ? 2.45 : 3.1],
@@ -615,6 +619,17 @@ export class Night {
 
   /** the lamps at the crossing, as the traffic sees them: the lead copies it from Traffic */
   signal: 'green' | 'amber' | 'red' = 'green'
+  /** the push buttons at the crossing, one on each pole; `asked` until the walkers get their green */
+  buttons = [1, -1].map((s) => ({ x: CROSS + 2.5 * s, y: 1.15, z: s * 6.82 }))
+  asked = false
+  private wait!: THREE.Mesh
+  private seen = 0
+  /** Press the button: it clicks, and its lamp stays on until it is time to walk. */
+  push() {
+    if (this.signal !== 'red') this.asked = true
+    if (this.wait) this.wait.visible = this.asked
+    sound.pushTick()
+  }
   private shown = { value: 2 }
   private t = { value: 0 }
   private e: Engine
@@ -653,7 +668,7 @@ export class Night {
     const jobs: (() => void)[] = []
     for (const h of this.houses(1)) jobs.push(() => this.house(1, h))
     for (const h of this.houses(-1)) jobs.push(() => this.house(-1, h))
-    jobs.push(() => this.shopsInside(), () => this.stairs(), () => this.signs(), () => this.street(), () => this.scaffold(), () => this.clutter())
+    jobs.push(() => this.shopsInside(), () => this.stairs(), () => this.signs(), () => this.street(), () => this.scaffold(), () => this.clutter(), () => this.waits())
     let since = performance.now()
     const run = async (all: (() => void)[]) => { for (const j of all) { j(); if (performance.now() - since > 12) { await breath(); since = performance.now() } } }
     await run(jobs)
@@ -1102,6 +1117,14 @@ export class Night {
   }
   private net!: Bag
 
+  /** The red lamp on each push button, in one mesh. */
+  private waits() {
+    const g = this.buttons.map((q) => new THREE.BoxGeometry(0.07, 0.045, 0.012).translate(q.x, q.y + 0.07, q.z + Math.sign(q.z) * 0.012))
+    this.wait = new THREE.Mesh(mergeGeometries(g)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.5, 0.2) }))
+    this.wait.visible = false
+    this.root.add(this.wait)
+  }
+
   /** The things that stand about. */
   private clutter() {
     const P = (x: number, z: number) => { this.ground.blocks.push([x - 0.45, x + 0.45, z - 0.3, z + 0.3]) }, g = hue('#4f6a5c', 0.55), S = (x: number, y: number, z: number, w: number, h: number, d: number, c: Three, kind = 0, k = 0) => this.at(x).box(x, y, z, w, h, d, c, kind, k)
@@ -1279,6 +1302,11 @@ export class Night {
 
   step(dt: number, cam: THREE.Vector3) {
     this.t.value += dt
+    const now = performance.now()
+    if (beenAway(this.seen, now)) this.asked = false
+    this.seen = now
+    if (this.asked && this.signal === 'red') this.asked = false
+    if (this.wait) this.wait.visible = this.asked
     this.shown.value = this.signal === 'red' ? 0 : this.signal === 'amber' ? 1 : 2
     // the two real lamps go along: one stands in the nearest shop's door, one over the road
     const i = Math.max(0, Math.min(3, Math.round((cam.x + 18) / 12))), s = SHOPS[i], d = Math.abs(cam.x - s.x) / 6

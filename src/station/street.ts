@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { christmas } from './neon'
 import { patch, sign } from './signs'
 import * as sound from './sound'
+import { SEATS, beenAway, still } from './stands'
 
 /** What stands along the promenade besides the water: the old railway's clock tower at the Star Ferry
  * end, trees and benches, and an ice cream van. +x is west. */
@@ -21,6 +22,24 @@ export class Street {
   private tall = { value: 1 }
   private phrase = 0
   private rest = 0
+  /** what can be pressed: the dial of the clock tower that looks at the van, and the van's hatch */
+  chimeAt = { x: TOWER.x, y: 31, z: TOWER.z - 3.3 }
+  vanAt = { x: VAN.x, y: 1.6, z: VAN.z - 1.1 }
+  /** the benches he can have */
+  mine = SEATS.promenade
+  private cone: [THREE.Mesh, THREE.Mesh] | null = null
+  private shook = 9
+  private seen = 0
+  private quiet = still()
+
+  /** The tower strikes its four notes. */
+  chime() { sound.towerChime() }
+  /** The van's bell, and the big cone on its roof nods with it. */
+  ringVan() { sound.vanBell(); this.shook = 0 }
+  private nod() {
+    const a = this.quiet || this.shook >= 1.4 ? 0 : Math.sin(this.shook * 14) * 0.16 * (1 - this.shook / 1.4)
+    for (const o of this.cone!) o.rotation.z = a
+  }
 
   constructor() {
     this.face = this.tower()
@@ -255,6 +274,7 @@ export class Street {
     const cone = (x: number, y: number, z: number, k: number) => {
       const c = add(new THREE.ConeGeometry(0.17 * k, 0.52 * k, 18).rotateX(Math.PI), paint('#d59548', 0.75)); c.position.set(x, y, z)
       const swirl = add(many(4, (i) => new THREE.TorusGeometry((0.13 - i * 0.034) * k, (0.066 - i * 0.008) * k, 10, 22).rotateX(Math.PI / 2 + 0.12).translate(0, (0.29 + i * 0.085) * k, 0)), new THREE.MeshStandardMaterial({ color: '#fff6e6', roughness: 0.4, emissive: '#fff1da', emissiveIntensity: 0.22 })); swirl.position.set(x, y, z)
+      this.cone = [c, swirl]
     }
     cone(-1.35, 2.98, -0.35, 1.7)
     add(many(2, (i) => box(0.05, 0.13, 0.3, -2.69, 0.78, i ? 0.66 : -0.66)), glow('#ffe7bd', 1.6))
@@ -266,6 +286,10 @@ export class Street {
   }
 
   step(dt: number, x: number, z: number) {
+    const now = performance.now()
+    if (beenAway(this.seen, now)) { this.shook = 9; this.nod() }
+    this.seen = now
+    if (this.shook < 1.4) { this.shook += dt; this.nod() }
     this.t.value += dt
     if ((this.hands += dt) > 20) { this.hands = 0; this.clock((this.face.image as HTMLCanvasElement).getContext('2d')!); this.face.needsUpdate = true }
     // the van plays its tune to whoever comes near, a phrase at a time, louder the nearer

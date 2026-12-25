@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import * as sound from './sound'
 import { Bag, GOLDEN, METAL, SEEN, SOLID_F, SOLID_V, SIGN_V, hue, type Three } from './night'
+import { still } from './stands'
 
 /** A southern lion, the kind that dances in Hong Kong: two people under one long cloth, a head of paper and
  * bamboo that blinks, and a drum that tells them what to do. Forward is +x. */
@@ -25,6 +27,14 @@ export class Lion {
   private legs: { hip: THREE.Group; knee: THREE.Group; front: boolean; side: number }[] = []
   private cloth: THREE.Mesh
   private tail = new THREE.Group()
+  /** how much of its mind is on him, and seconds left of blinking at him, of eating, and of the hop a drum gets out of it */
+  private attend = 0
+  private blink = 0
+  private eating = 0
+  private hop = 0
+  private greens!: THREE.Mesh
+  private leaves!: THREE.Mesh
+  private quiet = still()
   private r = (() => { let s = 9; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } })()
 
   constructor(box: Record<string, THREE.IUniform>) {
@@ -36,7 +46,32 @@ export class Lion {
     for (let i = 0; i < 9; i++) this.puff(b, -0.04 - i * 0.05, 0.05 + i * 0.045, 0, 0.075 - i * 0.003, i % 2 ? WHITE : GOLD)
     this.tail.add(b.mesh(this.mat))
     this.root.add(this.head, this.cloth, this.tail)
+    this.food()
     this.root.traverse((o) => { o.frustumCulled = false })
+  }
+
+  /** A head of lettuce, hung out for it, and the leaves it spits back: the lion does not swallow them. */
+  private food() {
+    const a = new Bag(), b = new Bag(), leaf = [hue('#6fbf3a', 0.9), hue('#a8d85a', 0.95), hue('#4f9a2e', 0.85)]
+    for (let i = 0; i < 16; i++) { const q = i * 2.4, d = 0.085 * Math.sqrt(i / 16); this.puff(a, Math.cos(q) * d, Math.sin(q * 1.7) * 0.06, Math.sin(q) * d, 0.06, leaf[i % 3], 8) }
+    a.rod([0, 0.08, 0], [0, 0.55, 0], 0.004, hue('#c8321e', 0.9), 4)
+    for (let i = 0; i < 26; i++) { const q = i * 2.4, d = 0.1 + 0.3 * Math.sqrt(i / 26), x = Math.cos(q) * d, y = (this.r() - 0.5) * 0.4, z = Math.sin(q) * d, w = 0.045; b.quad([x - w, y, z], [x, y - 0.012, z + w * 0.6], [x + w, y + 0.015, z], [x, y + 0.02, z - w * 0.6], [0, 1, 0], leaf[i % 3]) }
+    this.greens = a.mesh(this.mat); this.leaves = b.mesh(this.mat)
+    this.greens.visible = this.leaves.visible = false
+    this.root.add(this.greens, this.leaves)
+  }
+  /** Give it the lettuce. False while it still has the last one. */
+  lettuce() {
+    if (this.eating > 0) return false
+    this.eating = 3.6
+    return true
+  }
+  get busy() { return this.eating > 0 }
+  /** A little jump, for a drum struck by somebody else. */
+  perk() { this.hop = 0.5 }
+  reset() {
+    this.attend = this.blink = this.eating = this.hop = 0
+    this.greens.visible = this.leaves.visible = false
   }
 
   /** A tuft of wool: a ball with a rough edge. */
@@ -136,7 +171,8 @@ export class Lion {
 
   /** Sixteen strokes to a round; each round is a step of the dance. */
   private static SCORE = ['0..0..00', '0.1.0000', '0..0..00', '0202020.', '........', '...1...1', '1.1.1111', '00000000', '2...2...', '2.2.2222', '0..0..00', '02020202']
-  step(dt: number) {
+  /** `him`: where he is, if he is to be noticed, and from how near. */
+  step(dt: number, him?: { x: number; z: number }, near = 3.6) {
     const t = (this.t = Math.max(0, this.t + dt)), LEN = 19.2, u = (t % LEN) / LEN * 12, ease = (a: number, b: number) => THREE.MathUtils.smoothstep(u, a, b)
     const n = Math.floor((t / LEN) * 96)
     if (n !== this.beat) { this.beat = n; const c = Lion.SCORE[Math.floor(n / 8) % 12][n % 8]; if (c !== '.') this.onBeat?.(Number(c)) }
@@ -145,15 +181,23 @@ export class Lion {
     const hop = Math.abs(Math.sin(p / 2)) * 0.075 * dance
     const front = 0.80 + hop - doze * 0.36 + up * 0.78, rear = 0.78 + Math.abs(Math.sin(p / 2 + 0.6)) * 0.05 * dance - doze * 0.34 - up * 0.10
     const fx = 0.62 - up * 0.72, rx = -0.72 - up * 0.02, sway = Math.sin(t * 1.7) * 0.16 * dance
-    this.root.rotation.y = this.facing + Math.sin((t / LEN) * Math.PI * 2) * 0.55 * (1 - up) + Math.sin(t * 0.9) * 0.12
+    const close = !!him && Math.hypot(him.x - this.root.position.x, him.z - this.root.position.z) < near
+    if (close && this.attend < 0.02) this.blink = 0.9 // two slow blinks as it catches sight of him
+    this.attend += ((close || this.eating > 0 ? 1 : 0) - this.attend) * Math.min(1, dt * 2.4)
+    this.blink = Math.max(0, this.blink - dt); this.hop = Math.max(0, this.hop - dt)
+    const dancing = this.facing + Math.sin((t / LEN) * Math.PI * 2) * 0.55 * (1 - up) + Math.sin(t * 0.9) * 0.12
+    const to = him ? Math.atan2(this.root.position.z - him.z, him.x - this.root.position.x) + Math.sin(t * 1.1) * 0.08 : dancing
+    this.root.rotation.y = dancing + Math.atan2(Math.sin(to - dancing), Math.cos(to - dancing)) * this.attend
+    this.root.position.y = this.quiet ? 0 : Math.sin((this.hop / 0.5) * Math.PI) * 0.09
     // the head has a life of its own
     const shake = Math.sin(t * 8.2) * 0.30 * dance * (u < 2 || u > 10.4 ? 1 : 0.35) + Math.sin(t * 1.3) * 0.28
     this.head.position.set(fx + 0.28 + up * 0.10, front + 0.56 - doze * 0.10 + Math.sin(p / 2) * 0.03 * dance, sway + shake * 0.12)
     this.head.rotation.set(Math.sin(t * 4.1) * 0.13 * dance, -shake, 0.05 + Math.sin(p / 2 + 0.8) * 0.12 * dance - doze * 0.32 - up * 0.30, 'YZX')
     this.jaw.rotation.z = -(0.10 + 0.5 * Math.max(0, Math.sin(t * 9.0)) * (dance * 0.6 + up) + up * 0.12)
-    const shut = Math.max(doze > 0.6 ? (Math.sin(t * 1.6) > 0.9 ? 0.4 : 1) : 0, Math.sin(t * 2.3) > 0.93 ? 1 : 0, 0.18)
+    const shut = this.blink > 0 ? (Math.sin((0.9 - this.blink) * 14) > 0.2 ? 1 : 0.1) : Math.max(doze > 0.6 && this.attend < 0.5 ? (Math.sin(t * 1.6) > 0.9 ? 0.4 : 1) : 0, Math.sin(t * 2.3) > 0.93 ? 1 : 0, 0.18)
     for (const l of this.lids) l.rotation.z = -1.5 + 1.5 * (1 - shut) + 0.0
-    this.ears.forEach((e, i) => { e.rotation.y = Math.sin(t * 11 + i * 2) * 0.35 * (dance + up) })
+    for (let i = 0; i < this.ears.length; i++) this.ears[i].rotation.y = Math.sin(t * 11 + i * 2) * 0.35 * (dance + up)
+    this.eat(dt, t)
     for (const { hip, knee, front: f, side } of this.legs) {
       const y = (f ? front : rear), x = f ? fx - 0.06 : rx, k = Math.sin(p / 2 + (side > 0 ? 0 : Math.PI) + (f ? 0 : 0.6)), lift = Math.max(0, k) * 0.15 * dance
       let ax = x + Math.cos(p / 2 + (side > 0 ? 0 : Math.PI)) * 0.09 * dance + (f ? 0.05 : -0.04) + doze * 0.12, ay = lift
@@ -180,4 +224,23 @@ export class Lion {
     this.tail.rotation.set(Math.sin(t * 9) * 0.5, 0, Math.sin(t * 5) * 0.2)
   }
   facing = Math.PI
+
+  /** 3.6 seconds: it goes for the greens, chews, shakes its head and throws the leaves out. */
+  private eat(dt: number, t: number) {
+    if (this.eating <= 0) return
+    const was = 3.6 - this.eating
+    this.eating = Math.max(0, this.eating - dt)
+    const at = 3.6 - this.eating, ease = THREE.MathUtils.smoothstep, reach = ease(at, 0.3, 1.1) * (1 - ease(at, 2.2, 2.7)), head = this.head.position
+    head.x += reach * 0.22; head.y -= reach * 0.12
+    if (at < 2.3) this.jaw.rotation.z = -(at < 1.1 ? 0.15 + 0.55 * ease(at, 0.2, 0.9) : 0.12 + 0.3 * Math.abs(Math.sin(t * 16)))
+    if (!this.quiet) this.head.rotation.y += Math.sin(at * 17) * 0.35 * ease(at, 1.9, 2.2) * (1 - ease(at, 2.6, 3.0))
+    this.greens.visible = at < 1.9
+    this.greens.position.set(head.x + 0.72 - 0.26 * ease(at, 0.8, 1.2), head.y - 0.14, head.z)
+    this.greens.scale.setScalar(1 - 0.8 * ease(at, 1.1, 1.9))
+    if (was < 1.1 && at >= 1.1) sound.munch()
+    const out = at - 2.2
+    this.leaves.visible = out > 0 && this.eating > 0
+    this.leaves.position.set(head.x + 0.55 + out * 0.4, head.y - 0.1 + (this.quiet ? -head.y + 0.15 : out * 0.9 - out * out * 1.5), head.z)
+    this.leaves.scale.setScalar(this.quiet ? 1 : 0.2 + Math.min(1, out * 2.2) * 1.3)
+  }
 }

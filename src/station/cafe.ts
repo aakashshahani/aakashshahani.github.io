@@ -3,6 +3,8 @@ import { skills } from '../data/content'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
+import * as sound from './sound'
+import { EXITS, SEATS, beenAway, hands, type Seat } from './stands'
 import { Bag, FLAT_V, GOLDEN, LAMP, LIGHT, METAL, NOISE, PLASTER, SANS, SEEN, SIGN_V, SOLID_F, SOLID_V, STACK, TILES, WET, breath, hue, put, type C, type Cell, type Three } from './night'
 
 /** A cha chaan teng, the tea café of old Hong Kong: booths down both sides, fans turning, milk tea and pineapple
@@ -13,6 +15,11 @@ const X0 = -6.4, X1 = 7.6, Z = 3.1, H = 3.1
 const MOSAIC = 20, WOOD = 21, VINYL = 22, FORMICA = 23, PAINT = 24
 const TUBES = [-5.2, -2.2, 0.9, 5.2, 6.8]
 const BOOTHS = [-3.9, -1.95, 0, 1.95]
+/** which booth is his: nobody sits there and nothing is left on its tables */
+const MINE = 1
+/** the fans: slow, fast, off */
+const FAN = [1, 2.2, 0]
+export type Dish = 'tea' | 'lemon' | 'toast' | 'bun'
 
 /** The light in here: tubes along the ceiling, and what the pale walls give back. Same names as outside, so the same shapes can be lit by it. */
 const INDOORS = `
@@ -118,14 +125,29 @@ const CELLS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => vo
   name: { at: [0, 512, 1024, 192], draw: (c, w, h) => { c.fillStyle = '#0c4a34'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f3cf62'; c.lineWidth = 8; c.strokeRect(12, 12, w - 24, h - 24); put(c, '今日餐牌', w * 0.3, h / 2 + 4, 116, '#ffe39a'); put(c, 'TODAY’S MENU', w * 0.735, h / 2 + 4, 62, '#fff8e4', SANS) } },
   ...Object.fromEntries(DISHES.map((s, i) => [`dish${i}`, { at: [i * 128, 704, 128, 512] as Cell, draw: (c: C, w: number, h: number) => { c.fillStyle = ['#f6d437', '#f7f1e0', '#f2a7b4', '#f7f1e0'][i % 4]; c.fillRect(0, 0, w, h); [...s].forEach((ch, j) => put(c, ch, w / 2, 36 + (h - 72) * ((j + 0.5) / s.length), Math.min(100, ((h - 72) / s.length) * 0.92), '#b3141a')) } }])),
   notice: { at: [1280, 704, 384, 256], draw: (c, w, h) => { c.fillStyle = '#f7f1e0'; c.fillRect(0, 0, w, h); c.strokeStyle = '#b3141a'; c.lineWidth = 10; c.strokeRect(10, 10, w - 20, h - 20); put(c, '敬請搭枱', w / 2, 92, 82, '#b3141a'); put(c, 'PLEASE SHARE TABLES', w / 2, 186, 34, '#241b14', SANS) } },
-  clock: { at: [1664, 704, 256, 256], draw: (c, w) => { c.fillStyle = '#f8f4e8'; c.fillRect(0, 0, w, w); c.strokeStyle = '#20201e'; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832; c.lineWidth = i % 3 ? 5 : 11; c.beginPath(); c.moveTo(128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92); c.lineTo(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112); c.stroke() } c.lineCap = 'round'; c.lineWidth = 10; c.beginPath(); c.moveTo(128, 128); c.lineTo(174, 98); c.moveTo(128, 128); c.lineTo(118, 44); c.stroke() } },
+  clock: { at: [1664, 704, 256, 256], draw: (c, w) => { c.fillStyle = '#f8f4e8'; c.fillRect(0, 0, w, w); c.strokeStyle = '#20201e'; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.2832; c.lineWidth = i % 3 ? 5 : 11; c.beginPath(); c.moveTo(128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92); c.lineTo(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112); c.stroke() } } },
 }
 
 export class Cafe {
   root = new THREE.Group()
-  ground: Ground = { edges: [-5.6, 3.05, -0.55, 0.55], camera: [X0 + 0.25, 3.6, -0.95, 0.95], back: 2.1, roof: 2.35, side: 0.46, blocks: [], height: () => 0 }
+  ground: Ground = { edges: [-6.0, 3.05, -0.55, 0.55], camera: [X0 + 0.25, 3.6, -0.95, 0.95], back: 2.1, roof: 2.35, side: 0.46, blocks: [], height: () => 0 }
   start = { x: -5.3, z: 0, heading: Math.PI / 2 }
   seats: { x: number; z: number; face: number }[] = []
+  /** the booth that is left for him */
+  mine = SEATS.cafe
+  /** past this he has walked out of the street door */
+  exit = EXITS.cafe
+  /** what can be pressed */
+  catAt = { x: 4.44, y: 1.22, z: 0.76 }
+  fanAt = { x: -5.62, y: 1.45, z: -Z + 0.04 }
+  private dishes = {} as Record<Dish, THREE.Mesh>
+  private clock!: THREE.InstancedMesh
+  private told = 0
+  private set = 0
+  private spin = 1
+  private waved = 0
+  private seen = 0
+  private m = new THREE.Matrix4()
   private box = { t: { value: 0 } }
   private e: Engine
   private solid = new Bag()
@@ -144,7 +166,7 @@ export class Cafe {
   async build() {
     let since = performance.now()
     const run = async (all: (() => void)[]) => { for (const j of all) { j(); if (performance.now() - since > 12) { await breath(); since = performance.now() } } }
-    await run([() => this.shell(), ...[-1, 1].flatMap((s) => BOOTHS.map((x, i) => () => this.booth(x, s, i))), () => this.counter(), () => this.shelf(), () => this.papers(), () => this.cat()])
+    await run([() => this.shell(), ...[-1, 1].flatMap((s) => BOOTHS.map((x, i) => () => this.booth(x, s, i))), () => this.counter(), () => this.shelf(), () => this.papers(), () => this.cat(), () => this.switchPlate()])
     let c!: C
     const art = sign(ART.w, ART.h, (q) => { c = q; q.fillStyle = '#000'; q.fillRect(0, 0, ART.w, ART.h) })
     await run(Object.values(CELLS).map(({ at, draw }) => () => { c.save(); c.beginPath(); c.rect(...at); c.clip(); c.translate(at[0], at[1]); draw(c, at[2], at[3]); c.restore() }))
@@ -162,7 +184,7 @@ export class Cafe {
         const m = f.mesh(mat(FLOOR_F, FLAT_V, {}, { uMirror: this.e.mirrorTex })); this.root.add(m); this.e.floor.push(m)
         const g = new Bag(); g.quad([X0, 0.5, -Z], [X0, 0.5, Z], [X0, 2.7, Z], [X0, 2.7, -Z], [1, 0, 0], [1, 1, 1]); this.root.add(g.mesh(mat(STREET_F, FLAT_V, {}, { view: { value: view } })))
       },
-      () => this.turning(things), () => this.vapour(),
+      () => this.turning(things), () => this.vapour(), () => this.served(things), () => this.hands(),
     ])
   }
 
@@ -211,7 +233,7 @@ export class Cafe {
     const at = (u: number, v: number): [number, number] => [x + u, s * (z0 + v)]
     { const [a, b] = at(0.02, 1.9); this.turn(a, 0.76, b, [[0.035, 0], [0.04, 0.11]], hue('#c8241e', 0.8), 12); for (let k = 0; k < 7; k++) { const q = k * 0.9; B.rod([a + Math.cos(q) * 0.015, 0.77, b + Math.sin(q) * 0.015], [a + Math.cos(q) * 0.035, 0.98, b + Math.sin(q) * 0.035], 0.003, hue('#f0dcb0', 0.8), 4) } }
     { const [a, b] = at(0.12, 1.95); this.turn(a, 0.76, b, [[0.03, 0], [0.032, 0.09], [0.02, 0.1]], hue('#f4f0e4', 0.8), 12) }
-    if ((i + (s > 0 ? 1 : 0)) % 2) { this.tea(...at(-0.17, 0.5)); this.bun(...at(-0.15, 0.78)); this.lemon(...at(0.19, 0.42)) } else { this.lemon(...at(-0.18, 0.45)); this.toast(...at(0.14, 0.62)); this.tea(...at(0.18, 0.95)) }
+    if (i !== MINE) if ((i + (s > 0 ? 1 : 0)) % 2) { this.tea(...at(-0.17, 0.5)); this.bun(...at(-0.15, 0.78)); this.lemon(...at(0.19, 0.42)) } else { this.lemon(...at(-0.18, 0.45)); this.toast(...at(0.14, 0.62)); this.tea(...at(0.18, 0.95)) }
     for (const d of [-1, 1]) this.seats.push({ x: x + d * 0.66, z: s * (z0 + 0.62), face: d < 0 ? Math.PI / 2 : -Math.PI / 2 })
   }
   private plate(a: number, b: number, r: number) { this.turn(a, 0.76, b, [[r * 0.6, 0], [r, 0.018], [r * 0.97, 0.02]], hue('#f4efe2', 0.85), 20); this.disc(a, 0.769, b, r * 0.9, hue('#f4efe2', 0.85), 20); this.turn(a, 0.779, b, [[r * 0.93, 0], [r * 0.99, 0.001]], hue('#1d6b3a', 0.8), 20) }
@@ -271,6 +293,52 @@ export class Cafe {
     this.turn(x, y + 0.135, z, [[0.052, 0], [0.056, 0.012]], hue('#c8181c', 0.9), 16); this.ball(x - 0.06, y + 0.128, z, 0.014, hue('#ffe07a', 1), 8, GOLDEN); this.ball(x - 0.062, y + 0.182, z, 0.006, hue('#d84a4a', 0.8), 6); void B
   }
 
+  private switchPlate() {
+    const { x, y, z } = this.fanAt, B = this.solid
+    B.box(x, y, z - 0.02, 0.16, 0.2, 0.03, hue('#f0ece0', 0.8), FORMICA); B.box(x, y, z + 0.002, 0.05, 0.09, 0.02, hue('#c8241e', 0.8), FORMICA)
+  }
+
+  /** What he has ordered, made now and kept out of sight until it is brought. */
+  private served(m: THREE.Material) {
+    const room = this.solid, make = (draw: () => void) => {
+      this.solid = new Bag(); draw()
+      const o = this.solid.mesh(m); o.visible = false; this.root.add(o); return o
+    }
+    this.dishes = { tea: make(() => this.tea(0, 0)), lemon: make(() => this.lemon(0, 0)), toast: make(() => this.toast(0, 0)), bun: make(() => this.bun(0, 0)) }
+    this.solid = room
+  }
+  /** Bring it to where he sits in the booth, or set it on the counter. */
+  serve(what: Dish, at?: Seat) {
+    const o = this.dishes[what], by = { tea: 0, lemon: -0.2, toast: 0.25, bun: -0.42 }[what]
+    if (at) o.position.set(at.x + (at.x < BOOTHS[MINE] ? 0.45 : -0.45), 0, at.z + by * Math.sign(at.z))
+    else o.position.set(4.3, 1.075 - 0.76, 0.5 + by * 0.6)
+    o.visible = true
+    sound.plate()
+  }
+  /** The gold cat, pressed: it beckons as fast as it can. */
+  pat() { this.waved = 2.4; sound.coins() }
+  /** The switch by the door: the fans go faster, stop, and start again. */
+  fan() { this.set = (this.set + 1) % FAN.length; sound.switchClick() }
+  /** Everything as he found it. */
+  reset() {
+    this.waved = this.set = this.told = 0
+    this.spin = 1
+    for (const o of Object.values(this.dishes)) o.visible = false
+  }
+  /** The wall clock's two hands, which tell the time in Hong Kong. */
+  private hands() {
+    const g = new THREE.BoxGeometry(1, 1, 0.003).translate(0, 0.4, 0)
+    this.clock = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: '#17140f' }), 2)
+    this.clock.frustumCulled = false
+    this.root.add(this.clock)
+    this.tell()
+  }
+  private tell() {
+    const at = hands(new Date())
+    for (const [i, a, w, l] of [[0, at.hour, 0.018, 0.11], [1, at.minute, 0.011, 0.18]]) this.clock.setMatrixAt(i, this.m.makeRotationZ(-a).scale({ x: w, y: l, z: 1 } as THREE.Vector3).setPosition(3.62, 2.35, -Z + 0.036 + i * 0.003))
+    this.clock.instanceMatrix.needsUpdate = true
+  }
+
   // -------------------------------------------------------------- what moves
   private turning(m: THREE.Material) {
     for (const x of [-3.6, -0.7, 5.9]) {
@@ -296,8 +364,15 @@ export class Cafe {
     this.root.add(mesh)
   }
   step(dt: number, calm = false) {
-    this.box.t.value += dt
-    if (!calm) this.fans.forEach((f, i) => { f.rotation.y += dt * (4.6 + i * 0.5) })
-    this.paw.rotation.z = 0.25 + (calm ? 0 : 0.42 * Math.sin(this.box.t.value * 3.4))
+    // not stepped for a while: he was somewhere else, and finds it as it was
+    const now = performance.now()
+    if (beenAway(this.seen, now)) this.reset()
+    this.seen = now
+    const t = (this.box.t.value += dt)
+    this.spin += (FAN[this.set] - this.spin) * Math.min(1, dt * 1.4)
+    if (!calm) for (let i = 0; i < this.fans.length; i++) this.fans[i].rotation.y += dt * (4.6 + i * 0.5) * this.spin
+    this.waved = Math.max(0, this.waved - dt)
+    this.paw.rotation.z = 0.25 + (calm ? (this.waved ? 0.5 : 0) : 0.42 * Math.sin(t * (this.waved ? 13 : 3.4)))
+    if ((this.told += dt) > 5) { this.told = 0; this.tell() }
   }
 }

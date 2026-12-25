@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { breath } from './breath'
 import type { Engine } from './engine'
 import { Fireworks } from './fireworks'
+import { SEATS, beenAway } from './stands'
 import type { Ground } from './people'
 import { Below, ON_MAP } from './below'
 import { landmarks } from './landmarks'
@@ -329,8 +330,12 @@ export class Peak {
   /** a show over the harbour: soon after he gets there, and again every few minutes */
   shells: Fireworks
   private due = 7
-  /** Fireworks, now. */
-  show() { this.due = 0.4 }
+  /** Fireworks, now: asked for, so they go up even for somebody who has asked for less movement. */
+  show() { this.due = 0.4; this.asked = true }
+  private asked = false
+  private seen = 0
+  /** the bench he can sit on */
+  mine = SEATS.peak
   calm = false
   private e: Engine
   private time = { value: 0 }
@@ -1046,7 +1051,10 @@ export class Peak {
   step(dt: number, _cam: THREE.Vector3) {
     this.time.value += dt
     real?.look(this.e.camera)
-    if (this.calm) return
+    const now = performance.now()
+    if (beenAway(this.seen, now)) this.asked = false
+    this.seen = now
+    if (this.calm && !this.asked) return
     if ((this.due -= dt) < 0) { this.due = 150; this.shells.start(48) }
     this.shells.step(dt)
   }

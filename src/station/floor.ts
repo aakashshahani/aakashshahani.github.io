@@ -5,6 +5,7 @@ import { riders } from './gallery'
 import { sign } from './signs'
 import { Bag, FLAT_V, NOISE, SANS, SONG, WET, breath, hue, type Three } from './night'
 import { EVERY, FRAMES, Market, WINDOW } from './tickforge/market'
+import { EXITS } from './stands'
 
 /** A trading hall, after the round one the Hong Kong exchange used until 2017, its brokers in red vests. In the pit
  * is tickforge's order book, drawn as a city: each tower is the shares waiting at one price, buyers on the left,
@@ -156,6 +157,8 @@ export class Floor {
     lens: (x, z) => { const r = Math.hypot(x, z), door = Math.abs(Math.atan2(x, z)) < DOOR && z > 0, most = door ? 11.1 : 8.35, k = r > most ? most / r : 1; return [x * k, z * k, 2.6] },
   }
   start = { x: 1.1, z: 9.6, heading: Math.PI } // straight on from here he stops beside the middle of the book, not before it
+  /** past this he is at the teak doors, on his way out */
+  exit = EXITS.floor
   private e: Engine
   private box = { t: { value: 0 }, uGlow: { value: new THREE.Vector3(0.3, 0.3, 0.2) }, uRoll: { value: 0 }, uType: { value: null as THREE.Texture | null }, uText: { value: null as THREE.Texture | null },
     uBook: { value: this.market.book }, uRow: { value: this.market.row }, uHead: { value: 0 }, uPart: { value: 0 }, uMid: { value: 10000 }, uNow: { value: 0 } }

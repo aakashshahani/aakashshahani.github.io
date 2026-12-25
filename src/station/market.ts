@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
-import { STOPS } from './stands'
+import { STOPS, SEATS, beenAway, still } from './stands'
+import * as sound from './sound'
 import { model } from './model'
 import { Lion } from './lion'
 import { AWNING, BAMBOO, Bag, CARTON, CLOTH, COOLER, FLAT_V, GOLDEN, GOODS, Glow, LAMP, LIGHT, METAL, NOISE, PLASTER, SANS, SEEN, SHUTTER, SIGN_V, SOLID_F, SOLID_V, TILES, WET, WHITE_TILE, breath, dice, frame, hue, put, ring, tube, words, type C, type Cell, type Three } from './night'
@@ -16,6 +17,9 @@ type Draw = (c: C, w: number, h: number) => void
 const paper = (back: string, draw: Draw, rim = ''): Draw => (c, w, h) => { c.fillStyle = back; c.fillRect(0, 0, w, h); if (rim) { c.strokeStyle = rim; c.lineWidth = 12; c.strokeRect(13, 13, w - 26, h - 26) } draw(c, w, h) }
 const strip = (s: string): Draw => paper('#b3141a', (c, w, h) => [...s].forEach((ch, i) => put(c, ch, w / 2, (h / s.length) * (i + 0.53), Math.min(w * 0.72, (h / s.length) * 0.86), '#f3cf62')))
 const TILES_ = ['一萬', '九萬', '中', '發', '白', 'o3', 'o8', '/5']
+const TILE_NAMES = ['one of characters', 'nine of characters', 'red dragon', 'green dragon', 'white dragon', 'three of dots', 'eight of dots', 'five of bamboo']
+/** where the four players keep their tiles, round the mahjong table */
+const HANDS: [number, number][] = [[7.6, 3.62], [7.6, 4.28], [7.27, 3.95], [7.93, 3.95]]
 const CELLS: Record<string, { at: Cell; draw: Draw }> = {
   gate: { at: [0, 0, 1536, 320], draw: (c, w, h) => { tube(c, '#ff4fa3', frame(16, 16, w - 32, h - 32, 40), 8); tube(c, '#ffb52e', frame(40, 40, w - 80, h - 80, 26), 4); words(c, '夜市', 330, h / 2 + 6, 190, '#ffd05a'); words(c, 'NIGHT MARKET', 985, h / 2 + 4, 112, '#4fe9ff', false, SANS) } },
   waffle: { at: [0, 320, 768, 256], draw: paper('#ffd23c', (c, w, h) => { put(c, '雞蛋仔', w * 0.36, h * 0.40, 142, '#c81e1e'); put(c, 'EGG WAFFLES', w * 0.36, h * 0.83, 46, '#5a2408', SANS); for (let j = 0; j < 5; j++) for (let i = 0; i < 4 - (j % 2 ? 1 : 0); i++) { const x = w * 0.78 + i * 42 + (j % 2 ? 21 : 0), y = 46 + j * 40, g = c.createRadialGradient(x - 6, y - 7, 2, x, y, 21); g.addColorStop(0, '#fff0b8'); g.addColorStop(0.5, '#eda63a'); g.addColorStop(1, '#a75a12'); c.fillStyle = g; ring(x, y, 20)(c); c.fill() } }, '#c81e1e') },
@@ -24,7 +28,7 @@ const CELLS: Record<string, { at: Cell; draw: Draw }> = {
   wok: { at: [768, 576, 768, 256], draw: paper('#0f5a3c', (c, w, h) => { put(c, '大牌檔', w / 2, h * 0.42, 158, '#fdf6dc'); put(c, 'OPEN TILL LATE', w / 2, h * 0.86, 40, '#f3cf62', SANS) }, '#f3cf62') },
   mahjong: { at: [0, 832, 512, 256], draw: (c, w, h) => { tube(c, '#3aa0ff', frame(14, 14, w - 28, h - 28, 30), 7); words(c, '麻雀', w / 2, h / 2 + 6, 160, '#ff5a4a') } },
   temple: { at: [1536, 640, 256, 704], draw: paper('#5a0d10', (c, w, h) => { [...'天后廟'].forEach((ch, i) => put(c, ch, w / 2, 134 + i * 218, 178, '#ffd76a')); void h }, '#d9a441') },
-  menu: { at: [1536, 0, 512, 640], draw: paper('#f6efd8', (c, w) => { put(c, '餐牌', w / 2, 66, 78, '#b3141a'); for (const [i, [a, b]] of [['熱奶茶', '$20'], ['凍檸茶', '$22'], ['菠蘿油', '$15'], ['蛋撻', '$9'], ['西多士', '$26']].entries()) { put(c, a, w * 0.36, 178 + i * 96, 74, '#26201a'); put(c, b, w * 0.82, 178 + i * 96, 62, '#b3141a', SANS) } }, '#b3141a') },
+  menu: { at: [1536, 0, 512, 640], draw: paper('#f6efd8', (c, w) => { put(c, '餐牌', w / 2, 66, 78, '#b3141a'); for (const [i, [a, b, en]] of [['熱奶茶', '$20', 'HOT MILK TEA'], ['凍奶茶', '$22', 'ICED MILK TEA']].entries()) { put(c, a, w * 0.36, 228 + i * 220, 90, '#26201a'); put(c, b, w * 0.82, 228 + i * 220, 72, '#b3141a', SANS); put(c, en, w / 2, 318 + i * 220, 38, '#26201a', SANS) } }, '#b3141a') },
   dimsum: { at: [0, 1520, 768, 256], draw: paper('#b3141a', (c, w, h) => { put(c, '點心', w * 0.32, h * 0.42, 164, '#ffe08a'); put(c, 'DIM SUM', w * 0.32, h * 0.85, 48, '#fdf6dc', SANS); for (let i = 0; i < 3; i++) { const x = w * 0.77 + (i - 1) * 62, y = h * 0.45 + (i === 1 ? -34 : 22); c.fillStyle = '#c89a52'; c.beginPath(); c.arc(x, y, 50, 0, 7); c.fill(); c.fillStyle = '#f7ecd0'; c.beginPath(); c.arc(x, y, 41, 0, 7); c.fill(); for (let k = 0; k < 3; k++) { const a = k * 2.09 + i; c.fillStyle = i === 1 ? '#f3c02c' : '#ffd9cf'; c.beginPath(); c.arc(x + Math.cos(a) * 18, y + Math.sin(a) * 18, 14, 0, 7); c.fill() } } }, '#ffd23c') },
   fruit: { at: [768, 1520, 768, 256], draw: paper('#f4f1e6', (c, w, h) => { put(c, '生果', w * 0.33, h * 0.42, 164, '#1d7a3a'); put(c, 'FRUIT', w * 0.33, h * 0.86, 46, '#c81e1e', SANS); for (const [x, y, r, k] of [[0.70, 0.60, 48, '#f08a1a'], [0.86, 0.60, 48, '#f0b020'], [0.78, 0.33, 48, '#d8202a']] as const) { c.fillStyle = k; c.beginPath(); c.arc(w * x, h * y, r, 0, 7); c.fill(); c.fillStyle = '#2a7a3a'; c.beginPath(); c.ellipse(w * x + 12, h * y - r, 20, 8, -0.5, 0, 7); c.fill() } }, '#1d7a3a') },
   ...Object.fromEntries(['十蚊三個', '包甜', '靚', '廿蚊一斤'].map((s, i) => [`tag${i}`, { at: [1552 + (i % 2) * 240, 1360 + (i >> 1) * 150, 224, 134] as Cell, draw: paper(i % 2 ? '#ffe14a' : '#fdfaf0', (c: C, w: number, h: number) => put(c, s, w / 2, h / 2 + 4, Math.min(100, (w * 0.86) / s.length), '#c81e1e'), '#c81e1e') }])),
@@ -80,12 +84,52 @@ export class Market {
   private fire = { value: 0.4 }
   private lamp = new THREE.PointLight('#ffd9a0', 9, 9, 1.5)
   private flare = new THREE.PointLight('#ff8a30', 0, 9, 1.6)
+  private paint!: THREE.ShaderMaterial
   private r = dice(21)
+  /** the stools that are left for him */
+  mine = SEATS.market
+  /** what can be pressed */
+  drumAt = { x: 10.5, y: 0.95, z: -2.75 }
+  private rail = new Bag()
+  private shirts: { from: number; to: number; x: number; amp: number; late: number }[] = []
+  private hanging!: THREE.Mesh
+  private rest!: Float32Array
+  private tile = new THREE.Group()
+  private print!: THREE.BufferAttribute
+  private turned = 0
+  private drawn = 9
+  private slide = 9
+  private from: [number, number] = [7.6, 3.62]
+  private to: [number, number] = [7.6, 3.95]
+  private cup!: THREE.Mesh
+  private lot!: THREE.Mesh
+  private shaken = -1
+  private incense!: THREE.Mesh
+  private smoke!: THREE.InstancedBufferGeometry
+  private drumBody!: THREE.Mesh
+  private strokes = -1
+  private struck = 9
+  private bowl!: THREE.Group
+  private heap!: THREE.Mesh
+  private serving = -1
+  private tossed = 9
+  private flame = 0
+  private who = new THREE.Vector4()
+  private mouse = new THREE.Vector2(9, 9)
+  private moved = 0
+  private eye = new THREE.Vector3()
+  private was = new THREE.Vector2()
+  private seen = 0
+  private clock = 0
+  private quiet = still()
 
   constructor(e: Engine) {
     this.e = e
     this.root.add(new THREE.HemisphereLight('#6a5048', '#4a3020', 1.3), this.lamp, this.flare)
     this.flare.position.set(4.6, 1.6, -4.4)
+    // the goldfish turn to whatever points at them
+    const point = (q: PointerEvent) => { this.mouse.set((q.clientX / innerWidth) * 2 - 1, 1 - (q.clientY / innerHeight) * 2); this.moved = performance.now() }
+    addEventListener('pointermove', point, { passive: true }); addEventListener('pointerdown', point, { passive: true })
   }
 
   async build() {
@@ -104,13 +148,14 @@ export class Market {
     await breath()
     await run([
       () => this.add(this.solid, SOLID_V, SOLID_F),
-      () => this.add(this.faces, SIGN_V, `${SEEN} ${LIGHT} uniform sampler2D uArt;
+      () => this.paint = this.add(this.faces, SIGN_V, `${SEEN} ${LIGHT} uniform sampler2D uArt;
         void main() { vec3 a = texture2D( uArt, u, -0.4 ).rgb;
           if ( k.x < 0.5 ) a *= k.y * ( 0.86 + 0.14 * sin( w.x * 7.0 + w.y * 5.0 ) );
           else if ( k.x < 1.5 ) a *= lit( w + n * 0.35 ) * k.y + NIGHT;
           else { float m = max( a.r, max( a.g, a.b ) ), on = 0.96 + 0.04 * sin( t * 11.0 + k.z ); a = ( a * ( 0.5 + 2.6 * m * m ) + textureLod( uArt, u, 4.0 ).rgb * 0.16 ) * on * k.y + vec3( 0.004 ); }
-          gl_FragColor = vec4( air( a, w ), 1.0 ); }`, { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { uArt: { value: art } }),
-      () => this.floor(), () => this.sky(), () => this.cards(), () => this.bags(), () => this.dance(),
+          gl_FragColor = vec4( air( a, w ), 1.0 ); }`, { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { uArt: { value: art } }).material as THREE.ShaderMaterial,
+      () => { this.hanging = this.add(this.rail, SOLID_V, SOLID_F); this.rest = (this.hanging.geometry.getAttribute('position').array as Float32Array).slice() },
+      () => this.floor(), () => this.sky(), () => this.cards(), () => this.bags(), () => this.dance(), () => this.loose(),
     ])
   }
 
@@ -455,11 +500,175 @@ export class Market {
     this.shine(bx, 1.4, 0, '#ff9a50', 0.5, 3.5); for (let i = 0; i < 3; i++) this.steam.push([bx - 0.1 + i * 0.1, 1.25, -0.1 + i * 0.1, 0.9])
     // the table with the cups of sticks
     for (const s of [-1, 1]) { B.box(12.9, 0.4, s * 1.9, 0.6, 0.8, 1.3, hue('#8a1712', 0.8)); B.box(12.9, 0.81, s * 1.9, 0.68, 0.03, 1.4, hue('#c8321e', 0.7), METAL) }
-    for (let j = 0; j < 4; j++) { const z = 1.5 + j * 0.27; this.turn(12.8, 0.825, z, [[0.055, 0], [0.06, 0.2]], hue('#a8743a', 0.8), 12, BAMBOO); for (let i = 0; i < 16; i++) { const q = i * 2.4, d = 0.011 * Math.sqrt(i); B.rod([12.8 + Math.cos(q) * d, 0.85, z + Math.sin(q) * d], [12.8 + Math.cos(q) * d * 2.4, 1.13 + this.r() * 0.05, z + Math.sin(q) * d * 2.4], 0.0045, hue('#d8b070', 0.9), 4); this.ball(12.8 + Math.cos(q) * d * 2.4, 1.15, z + Math.sin(q) * d * 2.4, 0.006, hue('#d8241c'), 4) } }
+    for (let j = 0; j < 4; j++) { const z = 1.5 + j * 0.27, room = this.solid; if (!j) this.solid = new Bag(); this.turn(12.8, 0.825, z, [[0.055, 0], [0.06, 0.2]], hue('#a8743a', 0.8), 12, BAMBOO); for (let i = 0; i < 16; i++) { const q = i * 2.4, d = 0.011 * Math.sqrt(i); this.solid.rod([12.8 + Math.cos(q) * d, 0.85, z + Math.sin(q) * d], [12.8 + Math.cos(q) * d * 2.4, 1.13 + this.r() * 0.05, z + Math.sin(q) * d * 2.4], 0.0045, hue('#d8b070', 0.9), 4); this.ball(12.8 + Math.cos(q) * d * 2.4, 1.15, z + Math.sin(q) * d * 2.4, 0.006, hue('#d8241c'), 4) }
+      if (!j) { this.cup = this.piece(this.solid, 12.8, 0.825, z); this.solid = room } }
     for (let j = 0; j < 7; j++) { this.ball(12.85 + (j % 2) * 0.09, 0.88 + (j > 4 ? 0.08 : 0), -1.75 - (j % 5) * 0.085, 0.05, hue('#ff8a1a', 0.85), 9) } // oranges
     this.shine(9.4, 3.0, 0, '#ffe0b0', 1.5, 6); this.shine(8.0, 1.8, -0.6, '#ffd8a0', 0.8, 5)
     this.shine(12.4, 1.9, 1.7, '#ffc88a', 0.9, 4); this.shine(12.4, 1.9, -1.7, '#ffc88a', 0.7, 4)
   }
+  /** Something made where it stands, then given a middle of its own so that it can move. */
+  private piece(b: Bag, x: number, y: number, z: number) {
+    const m = this.add(b, SOLID_V, SOLID_F)
+    m.geometry.translate(-x, -y, -z); m.position.set(x, y, z); m.matrixAutoUpdate = true
+    return m
+  }
+  /** What he can set going: the lot that falls from the cup, his incense, his noodles, and the tile that is played. */
+  private loose() {
+    const real = this.solid
+    let b = this.solid = new Bag()
+    b.box(0, 0, 0, 0.014, 0.3, 0.005, hue('#e2bd7c', 0.95)); b.box(0, 0.132, 0, 0.016, 0.04, 0.006, hue('#d8241c', 0.9))
+    this.lot = this.piece(b, 0, 0, 0)
+    b = this.solid = new Bag()
+    for (let i = -1; i < 2; i++) { const z = 0.02 + i * 0.07; b.rod([11.38, 0.9, z * 0.5], [11.33, 1.62, z], 0.011, hue('#e8b03a', 0.95), 6); this.ball(11.33, 1.63, z, 0.022, hue('#ff6a1a', 9), 6, LAMP) }
+    this.incense = this.add(b, SOLID_V, SOLID_F)
+    // a plate of fried noodles, on his table by the wok
+    this.bowl = new THREE.Group()
+    b = this.solid = new Bag()
+    this.turn(0, 0, 0, [[0.06, 0], [0.11, 0.022]], hue('#eee9dc', 0.85), 20); this.disc(0, 0.012, 0, 0.09, hue('#eee9dc', 0.85), 20)
+    for (const e of [0.012, 0.028]) b.rod([0.06, 0.03, -0.11 + e], [0.2, 0.02, 0.05 + e], 0.004, hue('#d8b070', 0.8), 4)
+    const dish = this.add(b, SOLID_V, SOLID_F)
+    b = this.solid = new Bag()
+    for (let i = 0; i < 46; i++) { const q = i * 2.4, d = 0.062 * Math.sqrt(i / 46), y = 0.02 + 0.04 * (1 - i / 46), x = Math.cos(q) * d, z = Math.sin(q) * d; b.rod([x - 0.03 * Math.sin(q), y, z + 0.03 * Math.cos(q)], [x + 0.03 * Math.sin(q + 0.5), y + 0.008, z - 0.03 * Math.cos(q + 0.5)], 0.0055, hue(i % 3 ? '#e0a83a' : '#c8862a', 0.9), 4) }
+    for (let i = 0; i < 9; i++) { const q = i * 2.1, d = 0.05 * Math.sqrt((i + 1) / 9); this.ball(Math.cos(q) * d, 0.06, Math.sin(q) * d, 0.014, hue(['#4f9a2e', '#c8321e', '#f0e0b0'][i % 3], 0.85), 6, 0, 0.6) }
+    this.heap = this.add(b, SOLID_V, SOLID_F)
+    this.solid = real
+    for (const m of [dish, this.heap]) { m.matrixAutoUpdate = true; this.bowl.add(m) }
+    this.bowl.position.set(1.29, 0.736, -3.5); this.root.add(this.bowl)
+    // the tile that is played: ivory with a green back, and its own picture
+    const t = new Bag()
+    t.box(0, -0.0045, 0, 0.027, 0.009, 0.037, hue('#1f8a5a', 0.8)); t.box(0, 0.0055, 0, 0.027, 0.011, 0.037, hue('#f0ead8', 0.85))
+    const body = this.piece(t, 0, 0, 0); body.position.set(0, 0, 0)
+    const f = new Bag(); f.quad([0.0125, 0.0113, -0.0175], [-0.0125, 0.0113, -0.0175], [-0.0125, 0.0113, 0.0175], [0.0125, 0.0113, 0.0175], [0, 1, 0], [1, 1, 1], 1, 1.1)
+    const flat = this.paint
+    const face = f.mesh(new THREE.ShaderMaterial({ uniforms: flat.uniforms, vertexShader: SIGN_V.replace('w = position;', 'w = ( modelMatrix * vec4( position, 1.0 ) ).xyz;'), fragmentShader: flat.fragmentShader }))
+    this.print = face.geometry.getAttribute('uv') as THREE.BufferAttribute
+    this.picture(2)
+    this.tile.add(body, face); this.tile.position.set(this.to[0], 0.79, this.to[1])
+    this.root.add(this.tile)
+    this.reset()
+  }
+  private picture(i: number) {
+    this.turned = i
+    const at = CELLS[`tile${i}`].at, u0 = at[0] / ART.w, u1 = (at[0] + at[2]) / ART.w, v0 = 1 - (at[1] + at[3]) / ART.h, v1 = 1 - at[1] / ART.h
+    this.print.setXY(0, u0, v0); this.print.setXY(1, u1, v0); this.print.setXY(2, u1, v1); this.print.setXY(3, u0, v1)
+    this.print.needsUpdate = true
+  }
+
+  // -------------------------------------------------------------- what he can do here
+  /** A tile off the wall, held up for him to read. */
+  draw() {
+    this.picture((this.turned + 1 + Math.floor(Math.random() * (TILES_.length - 1))) % TILES_.length)
+    this.drawn = 0; this.slide = 9
+    sound.clack(1, 2)
+    return { zh: /^[o/]/.test(TILES_[this.turned]) ? '' : TILES_[this.turned], en: TILE_NAMES[this.turned] }
+  }
+  /** The cup shaken until one lot works its way up and drops on the table. The rattle is sound.rattle(). */
+  shake() { this.shaken = 0 }
+  /** Three sticks of incense in the burner, and the bowl struck once. */
+  light() {
+    if (!this.incense.visible) { this.incense.visible = true; this.smoke.instanceCount = this.steam.length * 8 }
+    sound.softBell()
+  }
+  /** Fried noodles: the cook tosses them, and they are put down at his table. */
+  noodles() { this.serving = 0; this.tossed = 0; this.bowl.visible = false }
+  /** He strikes the drum himself: the drummer answers, and the lion jumps. */
+  hitDrum() { this.strokes = 0; this.struck = 0; this.lion.perk() }
+  lettuce() { return this.lion.lettuce() }
+  /** The shirts set swinging from `x` along the rail. */
+  brush(x = -14) {
+    if (!this.quiet) for (const q of this.shirts) if (Math.abs(q.x - x) < 0.6) q.amp = Math.max(q.amp, 0.55 * (1 - Math.abs(q.x - x)))
+    sound.hangers()
+  }
+  /** Everything as he found it. */
+  reset() {
+    this.shaken = this.serving = this.strokes = -1
+    this.drawn = this.slide = this.tossed = this.struck = 9
+    this.clock = 0
+    this.lot.visible = this.incense.visible = this.bowl.visible = false
+    this.cup.position.y = 0.825; this.cup.rotation.set(0, 0, 0)
+    this.smoke.instanceCount = (this.steam.length - 1) * 8
+    this.lion.reset()
+    for (const q of this.shirts) q.amp = 0
+    this.swing(0)
+  }
+
+  private swing(dt: number) {
+    const at = this.hanging.geometry.getAttribute('position') as THREE.BufferAttribute, p = at.array as Float32Array, o = this.rest
+    for (const q of this.shirts) {
+      q.amp *= Math.exp(-dt * 1.1); q.late += dt * 5.5
+      if (q.amp < 0.002) q.amp = 0
+      const a = q.amp * Math.sin(q.late), c = Math.cos(a), s = Math.sin(a)
+      for (let i = q.from; i < q.to; i++) { const y = o[i * 3 + 1] - 1.75, z = o[i * 3 + 2] + 3.3; p[i * 3 + 1] = 1.75 + y * c - z * s; p[i * 3 + 2] = -3.3 + y * s + z * c }
+    }
+    at.needsUpdate = true
+  }
+
+  private act(dt: number, cam: THREE.Vector3, him: { x: number; z: number }) {
+    const ease = THREE.MathUtils.smoothstep
+    // the shirts, when he walks close along the rail
+    const moving = Math.hypot(him.x - this.was.x, him.z - this.was.y) > dt * 0.3
+    this.was.set(him.x, him.z)
+    if (moving && him.z < -1.75 && him.x > -15.8 && him.x < -12.2 && this.shirts.every((q) => q.amp < 0.12)) this.brush(him.x)
+    if (this.shirts.some((q) => q.amp > 0)) this.swing(dt)
+    // mahjong: a tile goes down into the middle every few seconds, or is being held up
+    if (this.drawn < 3) {
+      this.drawn += dt
+      const up = this.quiet ? (this.drawn < 2.6 ? 1 : 0) : ease(this.drawn, 0, 0.45) * (1 - ease(this.drawn, 2.4, 3.0))
+      this.tile.position.set(7.6, 0.79 + up * 0.66, 3.95 - up * 0.55)
+      this.tile.rotation.set(-up * 1.45, 0, 0); this.tile.scale.setScalar(1 + up * 4.5)
+    } else {
+      if ((this.clock -= dt) < 0) {
+        this.clock = 2.2 + Math.random() * 2.6; this.slide = 0
+        this.from = HANDS[Math.floor(Math.random() * 4)]
+        this.to[0] = 7.6 + (Math.random() - 0.5) * 0.3; this.to[1] = 3.95 + (Math.random() - 0.5) * 0.3
+        this.picture(Math.floor(Math.random() * TILES_.length))
+      }
+      const was = this.slide
+      this.slide += dt
+      const k = this.quiet ? 1 : ease(this.slide, 0, 0.4)
+      this.tile.position.set(this.from[0] + (this.to[0] - this.from[0]) * k, 0.79 + Math.sin(k * Math.PI) * 0.09, this.from[1] + (this.to[1] - this.from[1]) * k)
+      this.tile.rotation.set(0, (this.to[0] * 40) % 1, 0); this.tile.scale.setScalar(1)
+      if (was < 0.4 && this.slide >= 0.4) sound.clack(0.8 / (1 + (Math.hypot(him.x - 7.6, him.z - 3.95) / 2.6) ** 2))
+    }
+    // the cup: shaken, one lot creeps up out of it and drops
+    if (this.shaken >= 0) {
+      const k = (this.shaken += dt), go = this.quiet ? 0 : 1 - ease(k, 1.3, 1.6)
+      this.cup.rotation.set(Math.sin(k * 31) * 0.07 * go, 0, (0.18 + Math.sin(k * 24) * 0.14) * go)
+      this.cup.position.y = 0.825 + Math.abs(Math.sin(k * 27)) * 0.03 * go
+      const rise = ease(k, 0.5, 1.45), fall = ease(k, 1.45, 1.75)
+      this.lot.visible = k > 0.5 || this.quiet
+      this.lot.position.set(12.8 - 0.08 * fall, (0.98 + 0.2 * rise) * (1 - fall) + 0.835 * fall, 1.5 - 0.22 * fall)
+      this.lot.rotation.set((Math.PI / 2) * fall, 0, 0.25 * rise * (1 - fall) + 1.1 * fall)
+      if (this.quiet) { this.lot.position.set(12.72, 0.835, 1.28); this.lot.rotation.set(Math.PI / 2, 0, 1.1) }
+      if (k > 1.75) this.shaken = -1
+    }
+    // the noodles arrive, and go down while he sits to them
+    if (this.serving >= 0) {
+      this.serving += dt
+      if (!this.bowl.visible && this.serving > 1.8) { this.bowl.visible = true; this.heap.scale.setScalar(1); sound.plate() }
+      const s = this.mine[0]
+      if (this.bowl.visible && Math.hypot(him.x - s.x, him.z - s.z) < 0.35) this.heap.scale.setScalar(Math.max(0.001, this.heap.scale.x - dt / 16))
+    }
+    // the drum he struck
+    this.struck += dt
+    if (this.strokes >= 0) {
+      const n = this.strokes === 0 ? -1 : Math.floor(this.strokes / 0.19), now = Math.floor((this.strokes += dt) / 0.19)
+      if (now !== n && now < 4) this.lion.onBeat?.([0, 0, 1, 0][now])
+      if (this.strokes > 0.74) this.strokes = -1
+    }
+    this.drumBody.scale.y = 1 - (this.quiet ? 0 : 0.05 * Math.max(0, Math.sin(this.struck * 34)) * Math.exp(-this.struck * 4))
+    // where somebody is pointing, on the wall of goldfish
+    const pointing = performance.now() - this.moved < 4000
+    if (pointing) {
+      const c = this.e.camera
+      this.eye.set(this.mouse.x, this.mouse.y, 0.5).unproject(c).sub(c.position)
+      const k = (3.99 - c.position.z) / this.eye.z
+      if (k > 0) this.who.set(c.position.x + this.eye.x * k, c.position.y + this.eye.y * k, 0, 0)
+    }
+    this.who.z = pointing ? 1 : 0
+    this.who.w = him !== cam && him.z > 0.9 ? him.x : 999
+  }
+
   /** Coils of incense: each hangs as a wide cone and burns for days. The red card carries the name of whoever paid for it. */
   private coils() {
     const B = this.solid
@@ -475,11 +684,13 @@ export class Market {
 
   /** A T-shirt on its hanger, edge on to the rail: body, sloping shoulders, two short sleeves. */
   private shirt(x: number, y: number, z: number, c: Three, k: number) {
+    const room = this.solid, from = this.rail.v; this.solid = this.rail
     const at = (dz: number, dy: number): Three => [x + dz * 0.12 + (k - 0.5) * 0.05 * -dy, y + dy, z + dz], n: Three = [-0.98, 0, 0.2], l = 0.72 + k * 0.1, w = 0.21 + k * 0.03
     const piece = (a: Three, b: Three, d: Three, e: Three) => this.solid.quad(a, b, d, e, n, c, CLOTH, k)
     piece(at(-w, -l), at(w, -l), at(w - 0.01, -0.16), at(0.01 - w, -0.16)); piece(at(0.01 - w, -0.16), at(w - 0.01, -0.16), at(0.075, -0.075), at(-0.075, -0.075))
     for (const s of [-1, 1]) piece(at(s * (w - 0.01), -0.33), at(s * (w + 0.11), -0.32), at(s * (w + 0.10), -0.22), at(s * (w - 0.03), -0.14))
     this.solid.rod(at(0, -0.09), at(0, 0.02), 0.004, hue('#b8bcc0', 0.7), 3, METAL)
+    this.solid = room; this.shirts.push({ from, to: this.rail.v, x, amp: 0, late: k * 2 })
   }
   /** Where the lane comes out: the street it crosses, a lit shop and flats above it. And the price list on the side of the tea stall. */
   private farEnd() {
@@ -534,19 +745,21 @@ export class Market {
     for (let i = 0; i < n; i++) { const s = set(i); a.set(s.at, i * 3); b.set(s.more, i * 4); c.set(s.c, i * 3) }
     g.setAttribute('at', new THREE.InstancedBufferAttribute(a, 3)); g.setAttribute('more', new THREE.InstancedBufferAttribute(b, 4)); g.setAttribute('tint', new THREE.InstancedBufferAttribute(c, 3)); g.instanceCount = n
     const head = 'varying vec2 u; varying vec3 c, w; varying vec4 m;'
-    const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.box, fire: this.fire }, vertexShader: `attribute vec3 at, tint; attribute vec4 more; ${head} uniform float t; void main() { vec3 rx = vec3( viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0] ), ry = vec3( viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1] ); u = position.xy * 2.0; c = tint; m = more; ${v} gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`, fragmentShader: `${head} ${f}`, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }))
+    const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...this.box, fire: this.fire, who: { value: this.who } }, vertexShader: `attribute vec3 at, tint; attribute vec4 more; ${head} uniform float t; uniform vec4 who; void main() { vec3 rx = vec3( viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0] ), ry = vec3( viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1] ); u = position.xy * 2.0; c = tint; m = more; ${v} gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`, fragmentShader: `${head} ${f}`, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }))
     o.frustumCulled = false; o.renderOrder = order
     this.root.add(o)
     return o
   }
   private cards() {
     const H = this.bulbs, S = this.steam, n = 8
+    S.push([11.33, 1.65, 0.02, 0.5]) // over his incense: the last, so it can be left out until it is lit
     this.many(H.length, (i) => ({ at: H[i].at, more: [H[i].r, 0, 0, 0], c: H[i].c }),
       'float d = distance( at, cameraPosition ); m.y = smoothstep( 0.6, 3.0, d ) * exp( -d * 0.02 ); w = at + normalize( cameraPosition - at ) * min( 0.12, d * 0.4 ) + ( rx * position.x + ry * position.y ) * more.x * 2.0;',
       'void main() { float r = length( u ), k = pow( max( 1.0 - r, 0.0 ), 2.6 ); gl_FragColor = vec4( c * k * m.y * 0.34, 1.0 ); }', THREE.AdditiveBlending, 7)
-    this.many(S.length * n, (i) => { const p = S[Math.floor(i / n)]; return { at: [p[0], p[1], p[2]], more: [(i % n) / n, p[3], i * 1.7, 0], c: [1, 1, 1] } },
+    const smoke = this.many(S.length * n, (i) => { const p = S[Math.floor(i / n)]; return { at: [p[0], p[1], p[2]], more: [(i % n) / n, p[3], i * 1.7, 0], c: [1, 1, 1] } },
       'float l = fract( t * 0.15 + more.x ); m = vec4( l, more.yz, 0.0 ); vec3 q = at + vec3( sin( l * 5.0 + more.z ) * 0.16 * l + l * l * 0.3, l * 1.9, cos( l * 4.0 + more.z ) * 0.12 * l ) * more.y; w = q + ( rx * position.x + ry * position.y ) * ( 0.16 + l * 0.95 ) * more.y;',
       `${LIGHT} ${NOISE} void main() { float r = length( u ); float a = smoothstep( 1.0, 0.1, r ) * ( ns( u * 1.6 + vec2( m.z, m.z * 0.3 - t * 0.3 ) ) * 0.7 + ns( u * 3.6 + m.z - t * 0.2 ) * 0.3 ); a *= smoothstep( 0.0, 0.1, m.x ) * pow( 1.0 - m.x, 1.5 ) * 0.34; gl_FragColor = vec4( lit( w ) * 0.42 + 0.02, a ); }`, THREE.NormalBlending, 8)
+    this.smoke = smoke.geometry as THREE.InstancedBufferGeometry
     // the fire under the wok, that leaps when he tosses it
     this.many(3, (i) => ({ at: [4.5, [1.1, 1.32, 1.3][i], -4.6 + i * 0.03], more: [i, [0.5, 0.75, 0.6][i], i * 3.1, 0], c: [1, 1, 1] }),
       'w = at + vec3( rx.x, 0.0, rx.z ) * position.x * more.y * 1.1 + vec3( 0.0, ( position.y + 0.5 ) * more.y * ( more.x < 0.5 ? 0.55 : 1.9 ), 0.0 );',
@@ -562,7 +775,7 @@ export class Market {
   private bags() {
     const H = this.hung
     this.many(H.length, (i) => ({ at: [H[i][0], H[i][1], H[i][2]], more: [H[i][3], 0, 0, 0], c: H[i][3] < 0 || this.r() < 0.8 ? hue(['#ff5a10', '#ff7a1a', '#ff3a14'][i % 3]) : [[0.05, 0.05, 0.06], [0.9, 0.86, 0.8]][i % 2] as Three }),
-      'float s = more.x < 0.0 ? 0.12 : 0.36; vec3 q = at; if ( more.x < 0.0 ) q.x += sin( t * ( 0.25 - 0.2 * more.x ) + more.x * 40.0 ) * 0.35; m.y = more.x < 0.0 ? sign( cos( t * ( 0.25 - 0.2 * more.x ) + more.x * 40.0 ) ) : 1.0; q.x += more.x < 0.0 ? 0.0 : sin( t * 0.7 + more.x * 30.0 ) * 0.004; w = q + vec3( position.x * s, position.y * s * ( more.x < 0.0 ? 0.7 : 1.12 ), 0.0 ); u.x = -u.x;',
+      'float s = more.x < 0.0 ? 0.12 : 0.36; vec3 q = at; if ( more.x < 0.0 ) q.x += sin( t * ( 0.25 - 0.2 * more.x ) + more.x * 40.0 ) * 0.35; m.y = more.x < 0.0 ? sign( cos( t * ( 0.25 - 0.2 * more.x ) + more.x * 40.0 ) ) : 1.0; q.x += more.x < 0.0 ? 0.0 : sin( t * 0.7 + more.x * 30.0 ) * 0.004; if ( more.x >= 0.0 ) { float by = who.z > 0.5 ? 1.0 - smoothstep( 0.45, 0.8, distance( at.xy, who.xy ) ) : 0.0, to = who.x; if ( by <= 0.0 ) { by = 1.0 - smoothstep( 0.9, 1.3, abs( who.w - at.x ) ); to = who.w; } m.z = to > at.x ? 1.0 : -1.0; m.w = by; } w = q + vec3( position.x * s, position.y * s * ( more.x < 0.0 ? 0.7 : 1.12 ), 0.0 ); u.x = -u.x;',
       `${LIGHT} ${NOISE}
       // one goldfish, looking left or right, about one unit long
       vec4 swim( vec2 p, float beat ) { float tail = smoothstep( 0.1, 0.9, p.x ); p.y += sin( t * 6.0 + beat - p.x * 4.0 ) * 0.10 * tail; float body = length( vec2( p.x + 0.12, p.y * 1.9 ) ) - 0.36, fan = max( abs( p.y ) - ( p.x - 0.12 ) * 0.85, max( p.x - 0.72 - 0.10 * cos( p.y * 14.0 ), 0.12 - p.x ) ), fin = max( abs( p.x + 0.05 ) - 0.16, abs( p.y - 0.26 ) - 0.08 ); float a = smoothstep( 0.04, -0.02, body ), b = smoothstep( 0.04, -0.03, min( fan, fin ) ) * 0.62; vec3 q = c * ( 1.0 + 0.7 * smoothstep( 0.2, -0.1, p.y ) ) + vec3( 0.5, 0.3, 0.1 ) * smoothstep( 0.10, 0.0, abs( p.y + 0.06 ) ) * a * 0.4; q = mix( q, vec3( 0.0 ), smoothstep( 0.055, 0.03, length( p - vec2( -0.34, -0.05 ) ) ) ); return vec4( q, max( a, b ) ); }
@@ -573,8 +786,8 @@ export class Market {
         float e = abs( u.x ) / max( wide, 0.001 ); if ( e > 1.0 || y < -0.97 ) discard;
         float water = step( y, 0.24 + 0.012 * sin( t * 1.6 + m.x * 40.0 + u.x * 4.0 ) ); vec3 l = lit( w + vec3( 0.0, 0.0, -0.4 ) );
         vec3 a = mix( vec3( 0.55, 0.62, 0.64 ), vec3( 0.42, 0.78, 0.82 ), water ) * l * 0.34; float alpha = mix( 0.16, 0.42, water );
-        float s = m.x * 60.0, go = sin( t * 0.33 + s ), dir = cos( t * 0.33 + s ) > 0.0 ? -1.0 : 1.0; vec4 f = swim( ( u - vec2( go * 0.26, -0.28 + 0.10 * sin( t * 0.5 + s ) ) ) * vec2( dir, -1.0 ) / 0.52, s ); float in_ = f.a * water; a = mix( a, f.rgb * ( l * 0.75 + 0.12 ), in_ ); alpha = max( alpha, in_ );
-        if ( fract( s * 0.37 ) > 0.45 ) { go = sin( t * 0.27 + s * 2.0 ); dir = cos( t * 0.27 + s * 2.0 ) > 0.0 ? -1.0 : 1.0; f = swim( ( u - vec2( go * 0.24, -0.62 + 0.06 * sin( t * 0.4 + s ) ) ) * vec2( dir, -1.0 ) / 0.40, s + 2.0 ); in_ = f.a * water; a = mix( a, f.rgb * ( l * 0.65 + 0.10 ), in_ ); alpha = max( alpha, in_ ); }
+        float s = m.x * 60.0, go = sin( t * 0.33 + s ), dir = cos( t * 0.33 + s ) > 0.0 ? -1.0 : 1.0; if ( m.w > 0.05 ) { dir = m.z; go = mix( go, -0.8 * m.z, m.w ); } vec4 f = swim( ( u - vec2( go * 0.26, -0.28 + 0.10 * sin( t * 0.5 + s ) ) ) * vec2( dir, -1.0 ) / 0.52, s ); float in_ = f.a * water; a = mix( a, f.rgb * ( l * 0.75 + 0.12 ), in_ ); alpha = max( alpha, in_ );
+        if ( fract( s * 0.37 ) > 0.45 ) { go = sin( t * 0.27 + s * 2.0 ); dir = cos( t * 0.27 + s * 2.0 ) > 0.0 ? -1.0 : 1.0; if ( m.w > 0.05 ) { dir = m.z; go = mix( go, -0.55 * m.z, m.w ); } f = swim( ( u - vec2( go * 0.24, -0.62 + 0.06 * sin( t * 0.4 + s ) ) ) * vec2( dir, -1.0 ) / 0.40, s + 2.0 ); in_ = f.a * water; a = mix( a, f.rgb * ( l * 0.65 + 0.10 ), in_ ); alpha = max( alpha, in_ ); }
         float shine = smoothstep( 0.10, 0.0, abs( u.x / max( wide, 0.05 ) + 0.62 ) ) * smoothstep( -0.8, -0.2, y ) * 0.8 + smoothstep( 0.86, 1.0, e ) * 0.55 + smoothstep( 0.02, 0.0, abs( y - 0.24 ) ) * 0.5; a += l * shine * 0.42; alpha = max( alpha, min( shine, 0.8 ) );
         if ( y > 0.70 && y < 0.80 ) { a = vec3( 0.8, 0.08, 0.05 ) * l; alpha = 1.0; }
         gl_FragColor = vec4( a, alpha );
@@ -586,14 +799,26 @@ export class Market {
     l.shadow()
     l.root.position.set(9.55, 0, 0.12)
     l.step(0.01)
-    this.root.add(l.root, l.drum(10.5, -2.75))
+    this.drumBody = l.drum(10.5, -2.75)
+    this.root.add(l.root, this.drumBody)
   }
 
   /** A wok in full flame: quiet, then he tosses it. */
-  step(dt: number, cam: THREE.Vector3) {
+  /** `him`: where he stands. Without it the camera, which is close behind him, has to do. */
+  step(dt: number, cam: THREE.Vector3, him: { x: number; z: number } = cam) {
+    const now = performance.now()
+    if (beenAway(this.seen, now)) this.reset()
+    this.seen = now
     this.t.value += dt
-    this.lion.step(dt)
-    const t = this.t.value, k = (t % 5.6) / 5.6, up = Math.max(0, 1 - Math.abs(k - 0.12) / 0.10) + 0.8 * Math.max(0, 1 - Math.abs(k - 0.34) / 0.08)
+    this.lion.step(dt, him, him === cam ? 5.5 : 3.6)
+    this.act(dt, cam, him)
+    const t = this.t.value, k = (t % 5.6) / 5.6
+    let up = Math.max(0, 1 - Math.abs(k - 0.12) / 0.10) + 0.8 * Math.max(0, 1 - Math.abs(k - 0.34) / 0.08)
+    // each toss is heard by whoever is near, and his own order gets a great flare of its own
+    if (up > 0.5 && this.flame <= 0.5) sound.wokToss(1 / (1 + (Math.hypot(him.x - 4.6, him.z + 4.6) / 3.2) ** 2))
+    this.flame = up
+    this.tossed += dt
+    if (this.tossed < 1.8 && !this.quiet) up = Math.max(up, Math.abs(Math.sin(this.tossed * 5.2)))
     this.fire.value = 0.22 + 0.78 * up + 0.06 * Math.sin(t * 17)
     this.flare.intensity = 5 + 34 * up + Math.sin(t * 23) * 1.5
     let near = STOPS[0]
