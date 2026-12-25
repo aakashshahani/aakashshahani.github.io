@@ -27,6 +27,7 @@ export default function CommandPalette() {
     const go = (hash: string) => () => {
       if (location.pathname === '/' && location.hash === hash) {
         document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
+        if (hash !== '#top') window.dispatchEvent(new Event('open-list')) // it may have been closed since
       } else {
         navigate({ pathname: '/', hash })
       }
