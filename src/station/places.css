@@ -74,6 +74,6 @@
 /* E opens the site of the shop he stands at, where there is nothing else to do with it */
 @media (hover: hover) and (pointer: fine) and (min-width: 820px) { .st-shop:not(.st-peek, :has(.act)) .go a:first-child::after { content: 'E'; content: 'E' / ''; display: inline-block; margin-left: 7px; padding: 0 6px; border: 1.5px solid currentColor; border-radius: 4px; font-size: .78em; line-height: 1.35; } }
 .st-acts button:disabled { opacity: .65; cursor: default; }
-/* the clip button is only its red dot on a phone, between the places and the exit sign */
-@media (max-width: 819px) and (min-height: 520px) { .st:has(.st-line) .st-clip { left: auto; right: 200px; } .st:has(.st-line) .st-clip:not(.on) { width: 42px; padding: 0; justify-content: center; font-size: 0; } }
-@media (max-width: 389px) { .st:has(.st-line) .st-clip:not(.on) { display: none; } }
+/* the clip button is only its red dot between the places and the exit sign, and on a phone there is no room for it */
+@media (max-width: 819px) and (min-height: 520px) { .st:has(.st-line) .st-clip { left: auto; right: 252px; } .st:has(.st-line) .st-clip:not(.on) { width: 42px; padding: 0; justify-content: center; font-size: 0; } }
+@media (max-width: 479px) { .st:has(.st-line) .st-clip:not(.on) { display: none; } }
