@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { pace } from './breath'
 import { fetched } from './people'
+import { now, place, Sight, SOLID } from './placing'
 import { cabMaterials, glass, lightmap, materials, patch, pictures, strips, type MaterialSet, type Room } from './materials'
 
 export const EXPOSURE = 2.15
@@ -166,6 +167,7 @@ export class Engine {
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = EXPOSURE
     this.scene.background = new THREE.Color('#050506')
+    this.camera.layers.enable(SOLID)
     this.pm.compileCubemapShader()
     void this.renderer.compileAsync(this.lensScene, this.lensCam) // ready by the time the first picture is
   }
@@ -685,6 +687,15 @@ export class Engine {
   private lensScene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens))
   private lensCam = new THREE.Camera()
 
+  /** The people in each place. Each has some eighty bones to be put in their places, which nobody needs who is out of the picture. */
+  bodies: Partial<Record<Place, THREE.Object3D[]>> = {}
+  private sight = new Sight()
+  private spot_ = new THREE.Vector3()
+  private unseen(cam: THREE.Camera) {
+    const all = this.bodies[this.room_]; if (!all?.length) return []
+    this.sight.look(cam, this.level)
+    return all.filter((o) => { if (!o.visible || !o.parent) return false; const p = this.spot_.copy(o.position).applyMatrix4(o.parent.matrixWorld); if (this.sight.sees(p.x, p.y + 1.1, p.z, 2.4)) return false; o.visible = false; return true })
+  }
   private below = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.002)
   /** how high the mirror lies: the floor, or the water below a deck */
   level = 0
@@ -730,7 +741,8 @@ export class Engine {
     const tm = this.renderer.toneMapping
     this.renderer.toneMapping = THREE.NoToneMapping
     // both pictures show the same moment, so everything is put in its place once
-    this.scene.updateMatrixWorld()
+    const unseen = this.unseen(c)
+    place(this.scene)
     moment = ++moments
     this.scene.matrixWorldAutoUpdate = false
     if (mirrored) {
@@ -738,7 +750,9 @@ export class Engine {
       // what is in the mirror cannot look into it: no picture may be read while it is being painted
       this.blank.needsUpdate = this.blank.version === 0; this.mirrorTex.value = this.blank
       this.renderer.setRenderTarget(this.mirror)
+      now.mirror = true
       this.renderer.render(this.scene, m)
+      now.mirror = false
     }
     this.renderer.setRenderTarget(null)
     this.renderer.toneMapping = tm
@@ -752,6 +766,7 @@ export class Engine {
     this.lens.uniforms.t.value = this.film.texture
     this.lens.uniforms.time.value = this.time % 10
     this.renderer.render(this.lensScene, this.lensCam)
+    for (const o of unseen) o.visible = true
     moment = 0
     this.finer?.end()
     this.after?.()

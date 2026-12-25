@@ -10,8 +10,8 @@ import { sky } from './light'
 
 export const SHOWS = 6
 export const show = {
-  uShow: { value: Array.from({ length: SHOWS }, () => new THREE.Matrix4().makeScale(0, 0, 0)) },
-  uDir: { value: Array.from({ length: SHOWS }, () => new THREE.Vector4()) },
+  // plain numbers: hundreds of walls are handed these for every picture, and three would write lists of objects out again each time
+  uShow: { value: new Float32Array(16 * SHOWS) }, uDir: { value: new Float32Array(4 * SHOWS) },
   uFilm: { value: Array.from({ length: SHOWS }, () => null as THREE.Texture | null) },
   uName: { value: null as THREE.Texture | null },
   uBulbs: { value: null as THREE.Texture | null },
@@ -82,7 +82,7 @@ export class Shows {
       const at = new THREE.Vector3(...s.at), from = new THREE.Vector3(...s.from).normalize(), right = new THREE.Vector3(0, 1, 0).cross(from).normalize(), up = from.clone().cross(right), h = s.w / RATIO
       // the wall's points to a square from 0 to 1, and how deep they lie
       const m = new THREE.Matrix4().set(right.x / s.w, right.y / s.w, right.z / s.w, 0.5 - right.dot(at) / s.w, up.x / h, up.y / h, up.z / h, 0.5 - up.dot(at) / h, from.x / s.deep, from.y / s.deep, from.z / s.deep, -from.dot(at) / s.deep, 0, 0, 0, 1)
-      show.uShow.value[i].copy(m); show.uDir.value[i].set(from.x, from.y, from.z, 1)
+      show.uShow.value.set(m.elements, i * 16); show.uDir.value.set([from.x, from.y, from.z, 1], i * 4)
       const still = new THREE.TextureLoader().load(`/station/live/${s.id}.webp`); still.generateMipmaps = true
       show.uFilm.value[i] = still
       this.films.push({ id: s.id, v: null, still, at })

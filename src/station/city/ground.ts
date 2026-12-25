@@ -1,3 +1,4 @@
+import type { Sight } from '../placing'
 import * as THREE from 'three'
 import type { Blocks } from './blocks'
 import { HOLE } from './gate'
@@ -90,8 +91,10 @@ export class Pavement {
     this.root.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: 'varying vec3 w; varying vec2 u; void main() { w = position; u = uv; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: WALL, side: THREE.DoubleSide })))
   }
   get meshes() { return this.tiles.map((t) => t.m) }
-  step(cam: THREE.Vector3) {
+  private box = new THREE.Box3()
+  step(cam: THREE.Vector3, sight: Sight) {
     for (const t of this.tiles) {
+      this.box.min.set(t.x - SIZE / 2 - 1, -8, t.z - SIZE / 2 - 1); this.box.max.set(t.x + SIZE / 2 + 1, 40, t.z + SIZE / 2 + 1); t.m.visible = sight.box(this.box)
       const d = Math.max(Math.abs(cam.x - t.x), Math.abs(cam.z - t.z)) - SIZE / 2, close = Math.hypot(Math.max(d, 0), Math.max(cam.y - 20, 0)) < 110
       t.m.geometry = close ? this.fine : this.rough
       const map = (t.m.material as THREE.ShaderMaterial).uniforms.map

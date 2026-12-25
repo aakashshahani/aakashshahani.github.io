@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { DAYLIGHT, NOISE, sky } from './light'
 import { shine } from './ground'
 import { Walls } from './walls'
+import { now, orderAt } from '../placing'
 import { levelled } from './pads'
 import { show, BULB_GLSL, SHOW_GLSL } from './shows'
 import { FAMOUS } from './famous'
@@ -18,8 +19,8 @@ interface Part { q: number; nv: number; ni: number; v: [number, number]; i: [num
 interface Entry { id: string; o: [number, number]; s: number; p: number; lo: number[]; hi: number[] }
 interface Look { meshes: THREE.Mesh[]; maps: THREE.Texture[] }
 /** From how many metres on the walls are painted simply: without what the glass mirrors, the rooms behind it and strings of bulbs.
- * That is a third of the work on a slow graphics card. Others never do it. */
-const plain = { uPlain: { value: 1e9 } }
+ * That is a third of the work on a slow graphics card. Others only do it in the mirror. */
+const plain = { from: 1e9, uPlain: { get value() { return now.mirror ? Math.min(plain.from, 40) : plain.from } } }
 const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
@@ -148,7 +149,7 @@ export class Blocks {
   private single: boolean
   private from: string
   private going = 0
-  private shared = { ...sky, ...show, ...plain }
+  private shared = { ...sky, ...show, uPlain: plain.uPlain }
   private aloft = false
   private walls = new Walls()
   constructor(renderer: THREE.WebGLRenderer, from: string, single = false, aloft?: Record<string, THREE.IUniform>) {
@@ -156,7 +157,7 @@ export class Blocks {
     this.from = from
     this.settle()
     this.single = single
-    this.ktx = Blocks.ktx ??= new KTX2Loader().setTranscoderPath('/station/basis/').setWorkerLimit(3).detectSupport(renderer)
+    this.ktx = Blocks.ktx ??= new KTX2Loader().setTranscoderPath('/station/basis/').setWorkerLimit(Math.min(6, Math.max(3, (navigator.hardwareConcurrency || 4) >> 1))).detectSupport(renderer)
   }
   async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; t.onUpdate = () => { for (const m of t.mipmaps ?? []) (m as { data: unknown }).data = null }; return t } // once the graphics card has it, our copy goes: together they were 450 MB
   async open(only = /./) {
@@ -203,7 +204,7 @@ export class Blocks {
   /** Fetch every block's far look; resolves when all of them stand. */
   async outline(done?: (k: number) => void) {
     let k = 0; const queue = [...this.list], work = async () => { for (let q; (q = queue.shift());) { await this.get(q, this.single ? 0 : 1); done?.(++k / this.list.length) } }
-    await Promise.all([1, 2, 3, 4].map(work))
+    await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(work))
   }
   /** Asked for twice at once, it is fetched once; one that would not come is left alone for a while. */
   private async get(q: Blocks['list'][number], far: number) {
@@ -216,11 +217,11 @@ export class Blocks {
   step(cam: THREE.PerspectiveCamera) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     let best = null as Blocks['list'][number] | null, gap = 1e9
-    plain.uPlain.value = [1e9, 70, 45, 45][ease.level]
+    plain.from = [1e9, 70, 45, 45][ease.level]
     const now = performance.now()
     for (const q of this.list) {
       const d = q.box.distanceToPoint(cam.position), seen = this.frustum.intersectsBox(q.box), want = this.single || d < this.near ? 0 : 1, far = q.have[want] ? want : 1 - want
-      for (const f of [0, 1]) for (const m of q.have[f]?.meshes ?? []) m.visible = f === far && (seen || d < 60)
+      for (const f of [0, 1]) for (const m of q.have[f]?.meshes ?? []) { m.visible = f === far && (seen || d < 60); m.renderOrder = orderAt(d) }
       if (want === 0 && !q.have[0] && !q.busy && now > q.wait) { const k = d + (seen ? 0 : 80); if (k < gap) { gap = k; best = q } }
       if (this.single) continue
       if (d > this.near * 1.7 && q.have[0] && q.have[1]) { const l = q.have[0]; q.have[0] = null; for (const m of l.meshes) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose() } for (const t of l.maps) t.dispose() }
