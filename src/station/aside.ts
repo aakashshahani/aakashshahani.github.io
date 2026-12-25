@@ -47,7 +47,7 @@ export function blocks(x: number, z: number, q: View, gone = false) {
  * the fraction says how pale the trousers are. */
 export const WEAR: [number, number, number, number][] = [
   [0.34, 0.045, 0.055, 10.2], [0.92, 0.80, 0.58, 11.5], [0.045, 0.085, 0.27, 10.7], [0.68, 0.17, 0.05, 10.1], [0.27, 0.50, 0.80, 11.3], [0.055, 0.21, 0.10, 10.6],
-  [0.47, 0.33, 0.64, 10.3], [0.72, 0.40, 0.055, 11.2], [0.10, 0.10, 0.115, 10.8], [0.80, 0.32, 0.37, 10.4], [0.045, 0.32, 0.35, 11.6], [0.60, 0.63, 0.68, 10.1],
+  [0.47, 0.33, 0.64, 10.3], [0.72, 0.40, 0.055, 11.2], [0.10, 0.10, 0.115, 10.8], [0.46, 0.045, 0.21, 10.4], [0.045, 0.32, 0.35, 11.6], [0.60, 0.63, 0.68, 10.1],
 ]
 /** How alike two of them are: 1 is the same, 0 is plainly another. */
 const LIKE = WEAR.map((p) => WEAR.map((q) => (p === q ? 1 : 0.25 * Math.max(0, 1 - Math.hypot(...[0, 1, 2].map((i) => Math.sqrt(p[i]) - Math.sqrt(q[i]))) / 0.4))))

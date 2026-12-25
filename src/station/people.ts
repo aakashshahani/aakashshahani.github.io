@@ -69,7 +69,7 @@ export function footing(who: Person) {
 }
 
 /** how many of each passenger are about already */
-const copies = new Map<number, number>()
+const copies = new Map<number, number>([[6, 1]]) // the pink jumper of the seventh looks like bare skin under warm lamps: never her own clothes
 
 export class Person {
   size = 1
