@@ -5,6 +5,8 @@ import type { Engine } from './engine'
 import type { Ground } from './people'
 import { projects } from '../data/content'
 import { sign } from './signs'
+import { BUSY, PIECES, Switches } from './switches.ts'
+import { buzz } from './shopsounds.ts'
 import * as sound from './sound'
 import { beenAway } from './stands'
 
@@ -128,10 +130,30 @@ export class Bag {
 // ---------------------------------------------------------------- the box of light
 
 const BOX = { x: -64, y: 0, z: -14, w: 128, h: 32, d: 28 }
+type Light = [number, number, number, Three, number, number]
 export class Glow {
   private rgb = new Float32Array(BOX.w * BOX.h * BOX.d * 3)
   private way = new Float32Array(BOX.w * BOX.h * BOX.d * 3)
-  add(x: number, y: number, z: number, c: Three, k: number, reach = 9) {
+  /** the light of the signs apart from the rest, because signs can go out */
+  private signs: Float32Array | null = null
+  private box: THREE.Data3DTexture | null = null
+  add(x: number, y: number, z: number, c: Three, k: number, reach = 9) { this.pour(this.rgb, x, y, z, c, k, reach) }
+  sign(x: number, y: number, z: number, c: Three, k: number, reach = 9) { this.pour((this.signs ??= new Float32Array(this.rgb.length)), x, y, z, c, k, reach) }
+  /** the light of one sign alone, and from which metre of the street to which it reaches */
+  alone(lights: Light[]) {
+    const own = new Float32Array(this.rgb.length); for (const [x, y, z, c, k, reach] of lights) this.pour(own, x, y, z, c, k, reach, false)
+    return { own, x0: Math.max(0, Math.floor(Math.min(...lights.map((l) => l[0] - l[5])) - BOX.x)), x1: Math.min(BOX.w, Math.ceil(Math.max(...lights.map((l) => l[0] + l[5])) - BOX.x) + 1) }
+  }
+  /** Work out columns x0 to x1 again: signs beyond `front` are dark, and of each in `less` only the share `on` is left. */
+  again(x0: number, x1: number, front: number, less: { own: Float32Array; on: number }[]) {
+    const a = this.box?.image.data as Uint16Array | undefined, H = THREE.DataUtils.toHalfFloat, S = this.signs; if (!a || !S) return
+    for (let i = Math.max(0, x0); i < Math.min(BOX.w, x1); i++) {
+      const lit = Math.min(1, Math.max(0, (front - (BOX.x + i + 0.5)) / 5))
+      for (let j = 0; j < BOX.h * BOX.d; j++) { const o = j * BOX.w + i; for (let q = 0; q < 3; q++) { const n = o * 3 + q; let v = S[n]; if (v) for (const l of less) v -= l.own[n] * (1 - l.on); a[o * 4 + q] = H(Math.min(60, Math.max(0, this.rgb[n] + v * lit))) } }
+    }
+    this.box!.needsUpdate = true
+  }
+  private pour(to: Float32Array, x: number, y: number, z: number, c: Three, k: number, reach: number, way = true) {
     const lum = (c[0] + c[1] + c[2]) / 3 + 0.02, R = reach * reach
     const x0 = Math.max(0, Math.floor(x - reach - BOX.x)), x1 = Math.min(BOX.w - 1, Math.ceil(x + reach - BOX.x))
     const y0 = Math.max(0, Math.floor(y - reach)), y1 = Math.min(BOX.h - 1, Math.ceil(y + reach))
@@ -140,7 +162,7 @@ export class Glow {
       const dx = x - (BOX.x + i + 0.5), dy = y - (j + 0.5), dz = z - (BOX.z + k_ + 0.5), q = dx * dx + dy * dy + dz * dz
       if (q > R) continue
       const e = 1 - q / R, l = (k * e * e) / (1 + q * 0.62), o = ((k_ * BOX.h + j) * BOX.w + i) * 3, s = (l * lum) / Math.sqrt(q + 0.3)
-      this.rgb[o] += c[0] * l; this.rgb[o + 1] += c[1] * l; this.rgb[o + 2] += c[2] * l
+      to[o] += c[0] * l; to[o + 1] += c[1] * l; to[o + 2] += c[2] * l; if (!way) continue
       this.way[o] += dx * s; this.way[o + 1] += dy * s; this.way[o + 2] += dz * s
     }
   }
@@ -154,9 +176,9 @@ export class Glow {
       t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true
       return t
     }
-    const { rgb, way } = this
+    const { way, signs } = this, rgb = signs ? this.rgb.map((v, i) => v + signs[i]) : this.rgb
     return [
-      pack((i, a) => { for (let q = 0; q < 3; q++) a[i * 4 + q] = H(Math.min(60, rgb[i * 3 + q])) }),
+      this.box = pack((i, a) => { for (let q = 0; q < 3; q++) a[i * 4 + q] = H(Math.min(60, rgb[i * 3 + q])) }),
       // which way most of it comes from, and how much of it agrees
       pack((i, a) => { const l = (rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2]) / 3 + 1e-4; for (let q = 0; q < 3; q++) a[i * 4 + q] = H(Math.max(-1, Math.min(1, way[i * 3 + q] / l))) }),
     ]
@@ -404,7 +426,13 @@ const PAVE_F = `varying vec3 w; ${LIGHT} ${NOISE} ${WET}
 /** Signs. look: which tube set (its phase), brightness, colour order, fault. */
 export const SIGN_V = `${PLACE} void main() { w = position; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
 const POWER = `
-  uniform float t;
+  uniform float t, uDark; uniform vec4 uBlown[ ${BUSY} ], uPieces[ ${BUSY} ];
+  // has somebody pressed this one? uBlown: which sign, along which axis its letters stand, where they begin, one over how long it is
+  float struck( float id, vec3 p ) {
+    float on = step( p.x, uDark );
+    for ( int i = 0; i < ${BUSY}; i++ ) if ( uBlown[ i ].x == id ) { float f = clamp( ( p[ int( uBlown[ i ].y ) ] - uBlown[ i ].z ) * uBlown[ i ].w, 0.0, 0.999 ) * ${PIECES}.0; on *= uPieces[ i ][ int( f ) ]; }
+    return on;
+  }
   float power( vec4 k, vec2 u ) {
     float on = 0.965 + 0.035 * sin( t * 11.0 + k.x * 2.1 );
     if ( k.w > 0.5 && k.w < 1.5 ) { float s = fract( t / ( 9.0 + fract( k.x * 0.37 ) * 7.0 ) + k.x * 0.17 ); on *= 1.0 - 0.82 * step( 0.86, s ) * step( 0.42, fract( sin( floor( t * 17.0 ) + k.x ) * 437.5 ) ); } // a tired transformer
@@ -926,6 +954,50 @@ export class Night {
   private print(s: number, id: string, x: number, y: number, d: number, w: number, h: number, k: number, part?: Cell) { this.face(this.lit, id, x, y, s * (FRONT - d), w, h, -s, 'z', [1, k, 0, id === 'ticker' ? 5 : 0], part) }
 
   private made = 0
+  /** every sign that can be pressed; `flat` ones lie on the wall, the others stand out from it */
+  private hanging: { id: number; x: number; y: number; z: number; w: number; h: number; flat: boolean; axis: number; lights: Light[]; halo: number }[] = []
+  private switches = new Switches()
+  private blown = { uDark: { value: 1e6 }, uBlown: { value: Array.from({ length: BUSY }, () => new THREE.Vector4(-1, 0, 0, 1)) }, uPieces: { value: Array.from({ length: BUSY }, () => new THREE.Vector4(1, 1, 1, 1)) } }
+  private own = new Map<number, ReturnType<Glow['alone']>>()
+  private damp: THREE.InstancedBufferAttribute | null = null
+  private wasFront = 1e6
+  /** The sign a line of sight meets first. */
+  private at_sign(ray: THREE.Ray) {
+    let best = null as Night['hanging'][number] | null, near = 48
+    for (const s of this.hanging) {
+      const o = s.flat ? ray.origin.z : ray.origin.x, d = s.flat ? ray.direction.z : ray.direction.x, k = ((s.flat ? s.z : s.x) - o) / (d || 1e-9); if (k < 0.5 || k > near) continue
+      const y = ray.origin.y + ray.direction.y * k, a = s.flat ? ray.origin.x + ray.direction.x * k - s.x : ray.origin.z + ray.direction.z * k - s.z
+      if (Math.abs(y - s.y) < s.h / 2 + 0.08 && Math.abs(a) < s.w / 2 + 0.08) { best = s; near = k }
+    }
+    return best
+  }
+  /** A press on a sign: it goes out and comes back, and three in a row take the whole street with them. False where there is no sign. */
+  press(ray: THREE.Ray) {
+    const s = this.at_sign(ray); if (!s) return false
+    const what = this.switches.press(s.id); if (what) buzz(s.x, what === 'street')
+    return true
+  }
+  /** All of it at once. */
+  trip() { const s = this.hanging; if ([0, 1, 2].map((i) => this.switches.press(s[i].id)).includes('street')) buzz(0, true) }
+  set still(v: boolean) { this.switches.still = v }
+  private flicker(dt: number) {
+    const S = this.switches; if (!S.step(dt)) return
+    this.blown.uDark.value = S.front
+    const less: { own: Float32Array; on: number }[] = []; let x0 = 1e6, x1 = -1
+    for (let i = 0; i < BUSY; i++) {
+      const b = S.busy[i], v = this.blown.uBlown.value[i]; if (!b) { v.x = -1; continue }
+      const s = this.hanging.find((h) => h.id === b.sign)!, far = s.axis === 1 ? s.h : s.w, mid = [s.x, s.y, s.z][s.axis], way = s.axis === 0 ? -1 : s.axis === 1 ? -1 : 1 // from the top; along the shop, whose wall one looks at from the road, to the left
+      v.set(b.sign, s.axis, mid - (way * far) / 2, way / far); this.blown.uPieces.value[i].fromArray(b.on)
+      if (!this.own.has(b.sign)) this.own.set(b.sign, this.glow.alone(s.lights))
+      const l = this.own.get(b.sign)!; less.push({ own: l.own, on: Math.min(1, b.on.reduce((a, q) => a + q, 0) / PIECES) }); x0 = Math.min(x0, l.x0); x1 = Math.max(x1, l.x1)
+    }
+    for (const [id, l] of this.own) if (!S.busy.some((b) => b.sign === id)) { x0 = Math.min(x0, l.x0); x1 = Math.max(x1, l.x1); this.own.delete(id) }
+    if (S.front !== this.wasFront) { const [a, b] = [this.wasFront, S.front].map((f) => Math.min(BOX.w, Math.max(0, f - BOX.x))); x0 = Math.min(x0, Math.floor(Math.min(a, b)) - 6); x1 = Math.max(x1, Math.ceil(Math.max(a, b)) + 1); this.wasFront = S.front }
+    if (x1 > x0) this.glow.again(x0, x1, S.front, less)
+    const q = this.damp; if (!q) return
+    for (const h of this.hanging) if (h.halo >= 0) { const n = S.busy.findIndex((b) => b.sign === h.id), on = h.x > S.front ? 0 : n < 0 ? 1 : less[n].on, c = this.halos[h.halo].c; q.setXYZ(h.halo, c[0] * on, c[1] * on, c[2] * on) }
+    q.needsUpdate = true
+  }
   private turn = 0
   /** A sign out over the street on a steel frame, lit on both faces, held by stays from the wall above. */
   private blade(s: number, id: string, x: number, y0: number, size: number, d: number, o: { dye?: number; fault?: number; k?: number; out?: number } = {}) {
@@ -934,15 +1006,17 @@ export class Night {
     B.box(x, y, z, thick, h, w, tubes ? dark : hue('#3a3a3c'), METAL)
     for (const dir of [-1, 1]) {
       const px = x + dir * (thick / 2 + 0.01)
-      if (tubes) { this.face(this.back, id, px, y, z, w, h, dir, 'x', [i, o.k ?? 1, o.dye ?? 0, o.fault ?? 0]); this.face(this.neon, id, px + dir * 0.09, y, z, w, h, dir, 'x', [i, o.k ?? 1, o.dye ?? 0, o.fault ?? 0]) } else this.face(this.lit, id, px, y, z, w - 0.08, h - 0.08, dir, 'x', [0, (o.k ?? 1) * 1.25, 0, o.fault ?? 0])
+      if (tubes) { this.face(this.back, id, px, y, z, w, h, dir, 'x', [i, o.k ?? 1, o.dye ?? 0, o.fault ?? 0]); this.face(this.neon, id, px + dir * 0.09, y, z, w, h, dir, 'x', [i, o.k ?? 1, o.dye ?? 0, o.fault ?? 0]) } else this.face(this.lit, id, px, y, z, w - 0.08, h - 0.08, dir, 'x', [0, (o.k ?? 1) * 1.25, i, o.fault ?? 0])
     }
     // the frame: two beams back to the wall, ties up to it
     for (const yy of [y0 + h * 0.12, y0 + h * 0.88]) for (const e of [-0.1, 0.1]) B.box(x + e, yy, (wall + end) / 2, 0.06, 0.08, Math.abs(wall - end), steel, METAL)
     B.box(x, y0 + h + 0.05, (wall + end) / 2, 0.08, 0.1, Math.abs(wall - end), steel, METAL)
     for (const e of [-1, 1]) { B.rod([x + e * 0.1, y0 + h + 0.1, end], [x + e * (1.1 + h * 0.12), y0 + h + 1.2 + w * 0.5, wall], 0.012, hue('#6a6660'), 3); B.rod([x + e * 0.1, y0 + h * 0.5, end], [x + e * 1.5, y0 + h * 0.62, wall], 0.01, hue('#6a6660'), 3) }
     // its light: a point for every two metres of it, on each side
-    const c = this.tint(id, o.dye), n = Math.max(1, Math.round(h / 2.2)), k = ((o.k ?? 1) * (tubes ? 1.15 : 1.0) * Math.min(1.5, (w * h) / 5 + 0.4)) / n ** 0.6
-    for (let j = 0; j < n; j++) for (const e of [-1.1, 1.1]) this.glow.add(x + e, y0 + ((j + 0.5) * h) / n, z, c, k, 9.5)
+    const c = this.tint(id, o.dye), n = Math.max(1, Math.round(h / 2.2)), k = ((o.k ?? 1) * (tubes ? 1.15 : 1.0) * Math.min(1.5, (w * h) / 5 + 0.4)) / n ** 0.6, lights: Light[] = []
+    for (let j = 0; j < n; j++) for (const e of [-1.1, 1.1]) lights.push([x + e, y0 + ((j + 0.5) * h) / n, z, c, k, 9.5])
+    for (const l of lights) this.glow.sign(...l)
+    this.hanging.push({ id: i, x, y, z, w, h, flat: false, axis: h > w ? 1 : 2, lights, halo: this.halos.length })
     this.halos.push({ x, y, z, r: Math.max(w, h) * 0.85 + 1, c })
     this.drips.push([x, y0, z + (this.r() - 0.5) * w])
   }
@@ -959,7 +1033,8 @@ export class Night {
       const w = 5.0, h = (w * 384) / 1024, y = 3.06 + h / 2, z = FRONT - 0.16
       this.b(1, s.x, y, 0.07, w + 0.1, h + 0.06, 0.14, hue('#15171a'), METAL)
       this.face(this.back, s.id, s.x, y, z, w, h, -1, 'z', [++this.made, 1, 0, 0]); this.face(this.neon, s.id, s.x, y, z - 0.09, w, h, -1, 'z', [this.made, 1.1, 0, 0])
-      const c = this.tint(s.id); for (const e of [-1.5, 1.5]) this.glow.add(s.x + e, y, FRONT - 1.1, c, 0.8, 8)
+      const c = this.tint(s.id), lights: Light[] = [-1.5, 1.5].map((e) => [s.x + e, y, FRONT - 1.1, c, 0.8, 8]); for (const l of lights) this.glow.sign(...l)
+      this.hanging.push({ id: this.made, x: s.x, y, z: z - 0.09, w, h, flat: true, axis: 0, lights, halo: -1 })
     }
     // by hand where he can walk, so that no two of a kind stand together
     const L: [number, string, number, number, number, number, { dye?: number; fault?: number; k?: number; out?: number }?][] = [
@@ -1170,18 +1245,18 @@ export class Night {
   private lights(neon: THREE.Texture, sheet: THREE.Texture, art: THREE.Texture) {
     // the metal behind the tubes: dark paint, lit by them
     this.add(this.back, SIGN_V, `${SEEN} ${LIGHT.replace('uniform float t;', '')} ${POWER} uniform sampler2D uNeon;
-      void main() { float on = power( k, u ); vec3 a = dye( textureLod( uNeon, u, 4.6 ).rgb, k.z ), b = dye( textureLod( uNeon, u, 2.6 ).rgb, k.z ), f = dye( texture2D( uNeon, u ).rgb, k.z );
-        vec3 g = lit( w + n * 0.5 ); gl_FragColor = vec4( air( ( a * 0.16 + b * 0.17 + f * 0.05 ) * on * k.y + vec3( 0.03 ) * ( g + 0.02 ) + across( w, reflect( normalize( w - cameraPosition ), n ) ) * 0.02, w ), 1.0 ); }`, { side: THREE.FrontSide }, { uNeon: { value: neon } })
+      void main() { float on = power( k, u ) * struck( k.x, w ); vec3 a = dye( textureLod( uNeon, u, 4.6 ).rgb, k.z ), b = dye( textureLod( uNeon, u, 2.6 ).rgb, k.z ), f = dye( texture2D( uNeon, u ).rgb, k.z );
+        vec3 g = lit( w + n * 0.5 ); gl_FragColor = vec4( air( ( a * 0.16 + b * 0.17 + f * 0.05 ) * on * k.y + vec3( 0.03 ) * ( g + 0.02 ) + across( w, reflect( normalize( w - cameraPosition ), n ) ) * 0.02, w ), 1.0 ); }`, { side: THREE.FrontSide }, { ...this.blown, uNeon: { value: neon } })
     const tubes = this.add(this.neon, SIGN_V, `${SEEN} ${POWER} uniform sampler2D uNeon;
-      void main() { float on = power( k, u ), d = distance( w, cameraPosition ); vec3 a = dye( texture2D( uNeon, u, -0.6 ).rgb, k.z ); float m = max( a.r, max( a.g, a.b ) );
-        gl_FragColor = vec4( a * ( 0.55 + 2.7 * m * m ) * on * k.y * exp( -pow( d * 0.0105, 1.5 ) ), 1.0 ); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide }, { uNeon: { value: neon } })
+      void main() { float on = power( k, u ) * struck( k.x, w ), d = distance( w, cameraPosition ); vec3 a = dye( texture2D( uNeon, u, -0.6 ).rgb, k.z ); float m = max( a.r, max( a.g, a.b ) );
+        gl_FragColor = vec4( a * ( 0.55 + 2.7 * m * m ) * on * k.y * exp( -pow( d * 0.0105, 1.5 ) ), 1.0 ); }`, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide }, { ...this.blown, uNeon: { value: neon } })
     tubes.renderOrder = 6
     // boxes with tubes inside them, brighter where a tube is and dirty at the edges; and everything printed
     this.add(this.lit, SIGN_V, `${SEEN} ${LIGHT.replace('uniform float t;', '')} ${NOISE} ${POWER} uniform sampler2D uSheet, uArt;
       void main() { vec3 a; float on = 1.0;
         if ( k.x > 0.5 ) { vec2 v = u; if ( k.w > 4.5 ) v.x = 0.001 + fract( u.x / 0.4375 + t * 0.045 ) * 0.4355; a = textureGrad( uArt, v, dFdx( u ), dFdy( u ) ).rgb * k.y; vec3 g = lit( w + n * 0.4 ); a += texture2D( uArt, u ).rgb * g * 0.25 * step( k.y, 0.7 ); }
-        else { a = texture2D( uSheet, u, -0.5 ).rgb; on = power( vec4( w.x, k.yzw ), u ); a = a * k.y * on * ( 0.82 + 0.22 * sin( w.y * 9.0 ) * sin( w.y * 9.0 ) ) * ( 0.8 + 0.3 * ns( w.yz * 1.6 + w.x ) ); }
-        gl_FragColor = vec4( air( a, w ), 1.0 ); }`, { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { uSheet: { value: sheet }, uArt: { value: art } })
+        else { a = texture2D( uSheet, u, -0.5 ).rgb; on = power( vec4( w.x, k.yzw ), u ) * struck( k.z, w ); a = a * k.y * on * ( 0.82 + 0.22 * sin( w.y * 9.0 ) * sin( w.y * 9.0 ) ) * ( 0.8 + 0.3 * ns( w.yz * 1.6 + w.x ) ); }
+        gl_FragColor = vec4( air( a, w ), 1.0 ); }`, { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, { ...this.blown, uSheet: { value: sheet }, uArt: { value: art } })
     const lamps = this.add(this.signals, SIGN_V, `${SEEN} ${LIGHT} uniform sampler2D uArt; uniform float uShown;
       void main() { vec3 a; if ( k.x > 2.5 ) { float low = step( u.y, 1.0 - 896.0 / 1024.0 ), walk = step( uShown, 0.5 ); a = texture2D( uArt, u ).rgb * ( low == walk ? 1.7 : 0.012 ); } else a = c * ( abs( k.x - uShown ) < 0.5 ? 1.0 : 0.02 );
         gl_FragColor = vec4( air( a, w ), 1.0 ); }`, {}, { uArt: { value: art }, uShown: this.shown })
@@ -1239,14 +1314,15 @@ export class Night {
       g.setAttribute('at', new THREE.InstancedBufferAttribute(a, 3)); g.setAttribute('more', new THREE.InstancedBufferAttribute(b, 4)); g.setAttribute('tint', new THREE.InstancedBufferAttribute(c, 3)); g.instanceCount = n
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.box, vertexShader: `attribute vec3 at; attribute vec4 more; attribute vec3 tint; varying vec2 u; varying vec3 c; varying vec4 m; varying vec3 w; uniform float t; ${v}`, fragmentShader: `varying vec2 u; varying vec3 c; varying vec4 m; varying vec3 w; ${f}`, transparent: true, depthWrite: false, blending, side: THREE.DoubleSide }))
       m.frustumCulled = false; m.renderOrder = order
-      this.root.add(m)
+      this.root.add(m); return g
     }
     const towards = 'vec3 rx_ = vec3( viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0] ), ry_ = vec3( viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1] );'
     // the damp air glows round every sign
     const H = this.halos
-    spots(H.length, (i) => ({ at: [H[i].x, H[i].y, H[i].z], more: [H[i].r * 2, 0, 0, 0], c: H[i].c }),
+    const damp = spots(H.length, (i) => ({ at: [H[i].x, H[i].y, H[i].z], more: [H[i].r * 2, 0, 0, 0], c: H[i].c }),
       `void main() { ${towards} u = position.xy * 2.0; c = tint; m = more; w = at; float d = distance( at, cameraPosition ); m.y = smoothstep( 4.0, 13.0, d ) * exp( -d * 0.012 ); float s = min( more.x * 0.55, d * 0.6 ); vec3 p = at + normalize( cameraPosition - at ) * s + ( rx_ * position.x + ry_ * position.y ) * more.x * ( 1.0 - s / d ); gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 ); }`,
       'void main() { float r = length( u ); float k = pow( max( 1.0 - r, 0.0 ), 2.2 ); gl_FragColor = vec4( c * k * m.y * 0.085, 1.0 ); }', THREE.AdditiveBlending, 7)
+    this.damp = damp.getAttribute('tint') as THREE.InstancedBufferAttribute
     // steam from the kitchens and one vent high on a wall
     this.puffs.push([-12.3, 5.4, 9.9, 1], [3.4, 6.2, -9.8, 1.2], [-6.5, 0.1, -4.4, 0.8])
     const n = 9, P = this.puffs.filter((p) => Math.abs(p[0]) < 40)
@@ -1303,7 +1379,8 @@ export class Night {
   step(dt: number, cam: THREE.Vector3) {
     this.t.value += dt
     const now = performance.now()
-    if (beenAway(this.seen, now)) this.asked = false
+    if (beenAway(this.seen, now)) { this.asked = false; this.switches.reset(); this.flicker(0) }
+    this.flicker(Math.min(dt, 0.05))
     this.seen = now
     if (this.asked && this.signal === 'red') this.asked = false
     if (this.wait) this.wait.visible = this.asked

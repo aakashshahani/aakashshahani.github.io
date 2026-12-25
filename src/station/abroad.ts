@@ -593,7 +593,7 @@ export class Abroad {
     const shine = r === 'dawn' ? 0.5 : r === 'cafe' ? 1.1 : r === 'rooms' ? this.flat.light : r === 'peak' ? 0.95 : 2.1
     if (man.mats[0].envMapIntensity !== shine) this.gleam(shine)
     if (r === 'night') {
-      this.night.signal = this.traffic.signal
+      this.night.signal = this.traffic.signal; this.night.still = this.calm
       this.night.step(dt, cam)
       this.traffic.step(dt, this.seat ? cam : man.pos)
       const jet = this.plane, ahead = Math.cos(this.seat ? 0 : man.view - Math.PI / 2)

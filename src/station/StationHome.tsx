@@ -1623,7 +1623,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     const act = (id: string, name: string, go: () => unknown) => ({ id, name, go: () => { sound.tap(); did(id); void go() } })
     const to = (id: string, name: string, x: number, z: number, go: () => void) => ({ id, name, go: async () => { sound.tap(); await w.man.walk([[x, z]], 1.9, true); if (stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < 1.4) { did(id); go() } } })
     if (s === 'harbour') return [...own, act('sky', 'Write in the sky', () => { setPeek(''); setWalked(true); setLetter({ from: '' }); void w.e.go(SKY, 1.4) }), act('bench', 'Sit on a bench', () => w.man.sit(SEATS.promenade[0])), act('chime', 'Hear the clock tower', () => w.harbour.street.chime())]
-    if (s === 'night') return [...own, to('crossing', 'Press the crossing button', -9.5, 6.4, () => f!.night.push())]
+    if (s === 'night') return [...own, to('crossing', 'Press the crossing button', -9.5, 6.4, () => f!.night.push()), act('signs', 'Black out the signs', () => f!.night.trip())]
     if (s === 'cafe') return [...own, act('booth', 'Sit in a booth', () => w.man.sit(inBooth(SEATS.cafe[2]))), to('milktea', 'Order milk tea', 2.3, -0.12, () => { const by = f!.spots.cafe!.people.all.at(0)!.who; void w.man.receive('tea', by); order.current(SOLD.tea, by.move.pos) }), to('lemontea', 'Order lemon tea', 2.3, -0.12, () => void w.man.receive('lemon', f!.spots.cafe!.people.all.at(0)!.who)), to('toast', 'Order French toast', 2.3, -0.12, () => void w.man.receive('toast', f!.spots.cafe!.people.all.at(0)!.who)), act('cat', 'Pat the lucky cat', () => f!.cafe.pat()), act('fan', 'Switch the ceiling fans', () => f!.cafe.fan())]
     if (s === 'ferry') return [...own, act('deck', 'Sit on deck', () => w.man.sit(f!.ferry.mine[0])), act('swing', 'Swing a seat back over', () => f!.ferry.swing(0)), act('bell', 'Ring the bell', () => f!.ferry.ring()), act('ferryhorn', 'Sound the horn', () => f!.ferry.hoot())]
     if (s === 'peak') return [...own, act('peakbench', 'Sit on the bench', () => w.man.sit(SEATS.peak[0])), act('fireworks', 'Watch the fireworks', () => f!.peak.show())]
@@ -1728,6 +1728,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const q = over(ev)
       if (q) { setTag(null); q.go(); return }
       if (stageNow.current === 'city' && w.far.city.press(ray.ray)) { sound.tap(); return }
+      if (stageNow.current === 'night' && w.far?.night.press(ray.ray)) return
       const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -w.man.pos.y), new THREE.Vector3())
       if (hit && hit.distanceTo(w.man.pos) < 30) {
         if (w.man.root.parent) (ring.current ??= new Mark()).show(w.man.root.parent, hit.x, w.man.ground.height?.(hit.x, hit.z) ?? w.man.pos.y, hit.z, w.man.free(hit.x, hit.z))
