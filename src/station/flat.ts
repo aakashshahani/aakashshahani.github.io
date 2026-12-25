@@ -412,7 +412,7 @@ export class Flat {
   /** Out through the front door: it opens, and then `onOut` is told. */
   leave() { if (this.leaving < 0) { this.leaving = 0; sound.closing() } }
   /** Anything there is to do, by name; sitting down is left to him. */
-  act(what: Deed) { if (what === 'lights') this.lights(); else if (what === 'curtains') this.curtains(); else if (what === 'tv') void this.tv(); else if (what === 'fridge') void this.chill(); else if (what === 'out') this.leave() }
+  act(what: Deed): void | Promise<string | null> { if (what === 'lights') this.lights(); else if (what === 'curtains') this.curtains(); else if (what === 'tv') return this.tv(); else if (what === 'fridge') void this.chill(); else if (what === 'out') this.leave() }
   /** Close to the glass, looking out: for the camera. */
   get view() { return { p: [8.05, 1.5, 1.82] as [number, number, number], t: [7.35, 1.36, 4.9] as [number, number, number], fov: 58 } }
 
