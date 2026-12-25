@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { lines } from './letter'
 
 /**
  * A drone show over the harbour, as the city puts on: lights lift off the water, make a dragon that
@@ -26,7 +27,9 @@ export class Drones {
   /** The dragon's light on the promenade. */
   lamp = new THREE.PointLight('#ffae4a', 0, 0, 2)
   private clock = -1
-  private u = { t: { value: 0 }, u: { value: FROM }, k: { value: new THREE.Vector3() }, px: { value: 900 }, lit: { value: 0 }, glow: { value: 1 } }
+  private u = { t: { value: 0 }, u: { value: FROM }, k: { value: new THREE.Vector3() }, px: { value: 900 }, lit: { value: 0 }, glow: { value: 1 }, wag: { value: 1 } }
+  /** the words they write instead of the show, how long they have been at it, and when they were told to stop */
+  private said = ''; private at = 0; private end = Infinity
 
   constructor() {
     let seed = 7
@@ -101,7 +104,7 @@ export class Drones {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: this.u,
       defines: { AWAY: vec(AWAY), RIGHT: vec(RIGHT) },
       vertexShader: `
-        uniform float t, u, px, lit, glow; uniform vec3 k;
+        uniform float t, u, px, lit, glow, wag; uniform vec3 k;
         attribute vec4 body, own; attribute vec3 col, dog, dogCol; varying vec3 c; varying float soft;
         ${PATH}
         float turn( float v, float r ) { return smoothstep( r * 0.62, r * 0.62 + 0.38, v ); } // each leaves in its own time
@@ -114,7 +117,7 @@ export class Drones {
           q.y += own.y * sin( t * 3.1 + body.y * 0.13 + body.w * 0.2 ); q.z += own.y * 0.7 * sin( t * 2.6 + body.y * 0.16 + body.z * 0.3 );
           vec3 dragon = p + T * q.x + B * q.y + U * q.z;
           // Tia, facing you, her tail going
-          vec2 d = dog.xy; float tail = smoothstep( -32.0, -57.0, d.x ); float w = 0.30 * sin( t * 7.0 ) * tail; vec2 o = d - vec2( -32.0, -2.5 ); d += tail * ( vec2( o.x * cos( w ) - o.y * sin( w ), o.x * sin( w ) + o.y * cos( w ) ) - o );
+          vec2 d = dog.xy; float tail = wag * smoothstep( -32.0, -57.0, d.x ); float w = 0.30 * sin( t * 7.0 ) * tail; vec2 o = d - vec2( -32.0, -2.5 ); d += tail * ( vec2( o.x * cos( w ) - o.y * sin( w ), o.x * sin( w ) + o.y * cos( w ) ) - o );
           vec3 tia = AWAY * ( 430.0 + dog.z ) + RIGHT * ( d.x - 6.0 ) + vec3( 0.0, 121.0 + d.y, 0.0 );
           float a = turn( k.x, own.x ), b = turn( k.y, own.z ), e = clamp( k.z, 0.0, 1.0 );
           vec3 swirl = vec3( sin( own.x * 40.0 + t ), 0.6 + sin( own.z * 50.0 + t * 0.8 ), cos( own.w * 60.0 + t * 0.9 ) );
@@ -144,32 +147,59 @@ export class Drones {
     this.points.renderOrder = 5
     const size = new THREE.Vector2()
     this.points.onBeforeRender = (r) => { const to = r.getRenderTarget(); const mirror = !!to && to.height < r.getDrawingBufferSize(size).y * 0.6; this.u.px.value = to ? to.height : size.y; this.u.glow.value = mirror ? 0.12 : 0.6; m.uniformsNeedUpdate = true }
-    void this.sit(g)
+    void this.sit().catch(() => {})
   }
 
   /** Give each drone a place and a colour in Tia's picture. */
-  private async sit(g: THREE.BufferGeometry) {
+  private async sit() {
     const im = new Image()
     im.src = '/station/tia.webp'
     await im.decode()
+    if (this.said) return
     const el = document.createElement('canvas')
     el.width = im.width; el.height = im.height
     const x = el.getContext('2d', { willReadFrequently: true })!
     x.drawImage(im, 0, 0)
-    const px = x.getImageData(0, 0, im.width, im.height).data
+    this.form(x.getImageData(0, 0, im.width, im.height), 126, 1.9)
+  }
+
+  /** Write something over the water, and leave it there until `hush`. `wide` is how many metres of sky are in the picture. */
+  async say(text: string, wide: number, at_once = false) {
+    this.said = text
+    const font = "600 120px StationSans, 'Segoe UI', 'PingFang HK', 'Microsoft JhengHei', sans-serif", el = document.createElement('canvas'), x = el.getContext('2d', { willReadFrequently: true })!
+    await document.fonts.load(font, text).catch(() => {})
+    if (this.said !== text) return
+    const rows = lines(text, wide > 330 ? 16 : 9); x.font = font
+    const w = rows.map((r) => x.measureText(r).width), high = 132
+    el.width = Math.ceil(Math.max(...w)) + 24; el.height = rows.length * high + 24 // which forgets the font
+    x.font = font; x.textBaseline = 'middle'
+    const tint = x.createLinearGradient(0, 0, 0, el.height); tint.addColorStop(0.1, '#fff0cc'); tint.addColorStop(0.9, '#ffc861'); x.fillStyle = tint
+    rows.forEach((r, i) => x.fillText(r, (el.width - w[i]) / 2, 12 + (i + 0.54) * high))
+    // no letter higher than 34 m, however short the text is
+    this.form(x.getImageData(0, 0, el.width, el.height), Math.min(wide * (wide > 330 ? 0.66 : 0.84), (el.width / high) * 44), 1.5, 14 + rows.length * 9)
+    this.at = at_once ? 60 : 0; this.end = Infinity; this.u.wag.value = 0; this.clock = -1; this.step(0)
+  }
+  get saying() { return this.said }
+  /** Enough read: they burst, and the usual show begins again. */
+  hush() { if (this.said && this.end === Infinity) this.end = this.at }
+
+  /** Spread them over what is solid in a picture, `across` metres wide in the sky and `lift` higher than the dog. */
+  private form(im: ImageData, across: number, glow: number, lift = 0) {
+    const px = im.data, g = this.points.geometry
     const solid = (a: number, b: number) => a >= 0 && b >= 0 && a < im.width && b < im.height && px[(b * im.width + a) * 4 + 3] > 140
     let area = 0, x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0
     for (let b = 0; b < im.height; b++) for (let a = 0; a < im.width; a++) if (solid(a, b)) { area++; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b) }
     const step = Math.sqrt((area / N) * 1.1547) * 1.004, spots: [number, number][] = []
     for (let r = 0, b = y0; b <= y1; r++, b += step * 0.866) for (let a = x0 + (r % 2) * step * 0.5; a <= x1; a += step) if (solid(Math.round(a), Math.round(b))) spots.push([a, b])
     const at = g.getAttribute('dog') as THREE.BufferAttribute, col = g.getAttribute('dogCol') as THREE.BufferAttribute
-    const k = 126 / (x1 - x0), c = new THREE.Color()
+    if (!area) return
+    const k = across / (x1 - x0), c = new THREE.Color()
     for (let i = 0; i < N; i++) {
       // stepping by a prime sends neighbours on the dragon to different parts of her
       const j = (i * 4801) % N, [a, b] = spots[j % spots.length], o = (Math.round(b) * im.width + Math.round(a)) * 4
-      at.setXYZ(i, (a - (x0 + x1) / 2) * k, ((y0 + y1) / 2 - b) * k, 0)
+      at.setXYZ(i, (a - (x0 + x1) / 2) * k, ((y0 + y1) / 2 - b) * k + lift, 0)
       c.setRGB(px[o] / 255, px[o + 1] / 255, px[o + 2] / 255, THREE.SRGBColorSpace)
-      const l = Math.pow(Math.max(c.r, c.g, c.b), 1.15) * (j < spots.length ? 1.9 : 0)
+      const l = Math.pow(Math.max(c.r, c.g, c.b), 1.15) * (j < spots.length ? glow : 0)
       const m = Math.max(c.r, c.g, c.b, 0.02)
       col.setXYZ(i, Math.pow(c.r / m, 1.7) * l, Math.pow(c.g / m, 1.7) * l, Math.pow(c.b / m, 1.7) * l)
     }
@@ -179,6 +209,13 @@ export class Drones {
   start(at = 0) { if (this.clock < 0) this.clock = at }
 
   step(dt: number) {
+    if (this.said) {
+      this.at += dt
+      const s = THREE.MathUtils.smoothstep, over = this.at - this.end, u = this.u
+      u.t.value = this.at; u.k.value.set(0, THREE.MathUtils.clamp((this.at - 0.6) / 5, 0, 1), THREE.MathUtils.clamp(over / 6, 0, 1)); u.lit.value = s(this.at, 0, 0.8) * (1 - s(over, 5.5, 6.4)); this.lamp.intensity = 0
+      if (over > 6.5) { this.said = ''; u.wag.value = 1; this.clock = 0; void this.sit().catch(() => {}) }
+      return
+    }
     if (this.clock < 0) return
     this.clock += dt
     if (this.clock > LOOP) this.clock = 0

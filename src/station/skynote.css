@@ -1,0 +1,5 @@
+.st-letter input { box-sizing: border-box; width: 100%; margin-top: 12px; padding: 11px 12px; border: 2px solid #5b6a88; border-radius: 4px; background: #0b101b; color: #fff; font: inherit; font-size: 19px; }
+.st-letter input::placeholder { color: #8f9bb3; }
+.st-letter input:focus-visible { outline: none; border-color: var(--lamp, #ffc15a); }
+.st-letter .act:disabled { opacity: .5; cursor: default; }
+.st-letter [role='status'] { overflow-wrap: anywhere; }

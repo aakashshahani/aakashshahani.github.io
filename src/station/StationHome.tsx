@@ -39,6 +39,8 @@ import { Seat } from './Seat'
 import Cable from './Cable'
 import { Duel } from './Duel'
 import { isTrade } from './tickforge/duel'
+import { isLetter, words } from './letter'
+import SkyNote from './SkyNote'
 import { Mark } from './mark'
 import { under, type Thing } from './near'
 import LineBar from './LineBar'
@@ -104,6 +106,9 @@ let hurry = 1
 /** On the Island side of the harbour. */
 const southOf = (q: Station) => q.line === 'island' || q.id === 'tickforge'
 const wait = (s: number) => during(s, () => {})
+/** Up at what the drones write, and how many metres of sky there are from side to side where they do. */
+const SKY = { p: [0.4, 2.2, -2.5] as [number, number, number], t: [390, 118, -520] as [number, number, number], fov: 40 }
+const SKY_WIDE = () => (313 * innerWidth) / Math.max(1, innerHeight)
 const engine = (c: HTMLCanvasElement) => { try { return new Engine(c) } catch { return null } }
 const clock = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit' })
 
@@ -284,6 +289,9 @@ export default function StationHome() {
   const [still] = useState(() => !byId(location.hash.slice(1)))
   useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own first picture
   const [linked] = useState(() => byId(location.hash.slice(1)))
+  const [letter, setLetter] = useState<{ from: string } | null>(null) // words for the drones: open, and what a link brought
+  const letterNow = useRef(letter), sent = useRef(words(location.hash))
+  useEffect(() => { letterNow.current = letter }, [letter])
   const keen = useRef(faraway(location.hash.slice(1)) || location.hash === '#tour' ? location.hash.slice(1) : '') // what was asked for meanwhile: 'in', 'map' or a project
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(read('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
@@ -700,6 +708,15 @@ export default function StationHome() {
   }, [])
   useEffect(() => { if (shop !== 'scholarlens') setClose((c) => (c === 'papers' ? '' : c)) }, [shop]) // he walked away from it
   /** the wall he has not been to yet, in the order they are listed */
+  /** The drones write; he watches, and the camera looks up with him. */
+  const fly_ = useCallback((text: string) => { const w = world.current; if (!w || stageNow.current !== 'harbour') return; sound.tap(); void w.harbour.drones.say(text, SKY_WIDE(), calm.current); void w.e.go(SKY, 1.4) }, [])
+  const unwrite = useCallback(() => {
+    const w = world.current; if (!letterNow.current || !w) return
+    letterNow.current = null; setLetter(null); w.harbour.drones.hush()
+    if (isLetter(location.hash)) history.replaceState(history.state, '', location.pathname)
+    if (stageNow.current === 'harbour') void w.e.go(() => w.man.shot(), 1.2)
+  }, [])
+  useEffect(() => { if (letter && stage !== 'harbour') unwrite() }, [letter, stage, unwrite])
   const next_ = STATIONS.find((q) => !walls.includes(q.id) && q.id !== shop)
   const deed: Record<string, [string, () => void]> = {
     highwater: ['Send a wave through the city', () => { sound.tap(); raise(world.current?.far.city.lively ? 4 : 0) }], pokersim: ['Watch a poker hand', () => void lean('table')], splatforge: ['See the 3D truck', () => void lean('truck')],
@@ -1426,13 +1443,13 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           to('moving')
           setOpening(true)
           await wait(0.3)
-          harbour.drones.start()
-          await e.go(POSES.city, 2.8)
-          await e.go(() => man.shot(), 1.9)
+          if (sent.current) { void harbour.drones.say(sent.current, SKY_WIDE()); await e.go(SKY, 2.8) }
+          else { harbour.drones.start(); await e.go(POSES.city, 2.8); await e.go(() => man.shot(), 1.9) }
           setOpening(false)
-        } else harbour.drones.draw(45)
+        } else if (sent.current && !keen.current) { void harbour.drones.say(sent.current, SKY_WIDE(), true); e.pose(SKY) } else harbour.drones.draw(45)
         if (!alive) return
         to('harbour')
+        if (sent.current && !keen.current) { setWalked(true); setLetter({ from: sent.current }) }
       } catch (err) {
         console.error(err)
         to('flat')
@@ -1525,6 +1542,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (w?.man.on && sign && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !posing.current && !scopeNow.current && !(ev.target as HTMLElement).closest?.('input,textarea,.st-tv,.st-dir')) { void w.man.gesture(sign); return }
       if (!w || !k || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement).closest?.('input,textarea,.st-tv,.st-dir')) return
       if (posing.current) { ev.preventDefault(); return } // hold still
+      if (letterNow.current) unwrite()
       if (scopeNow.current) { ev.preventDefault(); w.man.keys.add(k); return }
       if (stageNow.current === 'train' && !roamNow.current && k !== 'shift') wander()
       if (!w.man.on) return
@@ -1539,7 +1557,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     addEventListener('keyup', up)
     addEventListener('blur', clear)
     return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear) }
-  }, [wander, shoot])
+  }, [wander, shoot, unwrite])
   /** What there is to do where he is: the list over the line, the signs on the things themselves, and pressing them. */
   const ownSights = (s = stageNow.current): (Sight & { r?: number })[] => {
     const w = world.current, f = w?.far; if (!w) return []
@@ -1604,7 +1622,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     if (!w) return own
     const act = (id: string, name: string, go: () => unknown) => ({ id, name, go: () => { sound.tap(); did(id); void go() } })
     const to = (id: string, name: string, x: number, z: number, go: () => void) => ({ id, name, go: async () => { sound.tap(); await w.man.walk([[x, z]], 1.9, true); if (stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < 1.4) { did(id); go() } } })
-    if (s === 'harbour') return [...own, act('bench', 'Sit on a bench', () => w.man.sit(SEATS.promenade[0])), act('chime', 'Hear the clock tower', () => w.harbour.street.chime())]
+    if (s === 'harbour') return [...own, act('sky', 'Write in the sky', () => { setPeek(''); setWalked(true); setLetter({ from: '' }); void w.e.go(SKY, 1.4) }), act('bench', 'Sit on a bench', () => w.man.sit(SEATS.promenade[0])), act('chime', 'Hear the clock tower', () => w.harbour.street.chime())]
     if (s === 'night') return [...own, to('crossing', 'Press the crossing button', -9.5, 6.4, () => f!.night.push())]
     if (s === 'cafe') return [...own, act('booth', 'Sit in a booth', () => w.man.sit(inBooth(SEATS.cafe[2]))), to('milktea', 'Order milk tea', 2.3, -0.12, () => { const by = f!.spots.cafe!.people.all.at(0)!.who; void w.man.receive('tea', by); order.current(SOLD.tea, by.move.pos) }), to('lemontea', 'Order lemon tea', 2.3, -0.12, () => void w.man.receive('lemon', f!.spots.cafe!.people.all.at(0)!.who)), to('toast', 'Order French toast', 2.3, -0.12, () => void w.man.receive('toast', f!.spots.cafe!.people.all.at(0)!.who)), act('cat', 'Pat the lucky cat', () => f!.cafe.pat()), act('fan', 'Switch the ceiling fans', () => f!.cafe.fan())]
     if (s === 'ferry') return [...own, act('deck', 'Sit on deck', () => w.man.sit(f!.ferry.mine[0])), act('swing', 'Swing a seat back over', () => f!.ferry.swing(0)), act('bell', 'Ring the bell', () => f!.ferry.ring()), act('ferryhorn', 'Sound the horn', () => f!.ferry.hoot())]
@@ -1921,7 +1939,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   useEffect(() => { wish.current = want })
   // put on once and left on: the router draws the page anew while the browser is still telling everybody, and a listener that is changed just then hears nothing
   useEffect(() => {
-    const go = () => { const h = location.hash.slice(1); if ((history.state as { st?: string } | null)?.st) return; if (isTrade(h)) setTrade(h); if (stageNow.current !== 'flat' && (byId(h) || faraway(h))) { setList(false); returning.current = h; wish.current(h) } }
+    const go = () => { const h = location.hash.slice(1); if ((history.state as { st?: string } | null)?.st) return; if (isTrade(h)) setTrade(h); if (isLetter(h) && words(h)) { location.reload(); return } if (stageNow.current !== 'flat' && (byId(h) || faraway(h))) { setList(false); returning.current = h; wish.current(h) } }
     // Back and Forward
     const back = (ev: PopStateEvent) => { const st = (ev.state as { st?: string } | null)?.st; if (!st || stageNow.current === 'flat') return; setList(false); setPhoto(''); here.current = returning.current = st; wish.current(st) }
     addEventListener('hashchange', go); addEventListener('popstate', back)
@@ -1930,6 +1948,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
 
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' && (ev.target as HTMLElement).closest?.('input[type=text]')) return // he is writing
+      if (ev.key === 'Escape' && letterNow.current) { unwrite(); return }
       // the space bar presses the button it is on
       if (ev.key === ' ' && (ev.target as HTMLElement).closest?.('button,a,input')) return
       if (stageNow.current === 'harbour' && !list && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && /^[0-9]$/.test(ev.key)) { world.current?.harbour.skyline.play((Number(ev.key) + 9) % 10); return }
@@ -1957,7 +1977,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [at, list, toMap, watchScreen, peer, tide, close, raise, lean, photo, info, driving, drive, flying, fly, trade, leave])
+  }, [unwrite, at, list, toMap, watchScreen, peer, tide, close, raise, lean, photo, info, driving, drive, flying, fly, trade, leave])
 
   // tried in some other way than from the list
   useEffect(() => { if (driving) did('taxi') }, [driving, did])
@@ -2087,11 +2107,12 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? late || 'Opening the station' : <><b>{linked.project}</b> {linked.what}</>}</span>}</div>}
       </div>
 
-      {((stage === 'loading' && still) || opening || stage === 'harbour') && peek && <Shop key={peek} id={peek} pic act={asked === `wall:${peek}` && stage === 'loading' ? 'One moment' : 'See it in the city'} onNear={early} onAct={() => { const id = peek; want(`wall:${id}`); if (stageNow.current === 'loading') setPeek(id) }} onClose={() => setPeek('')} />}
+      {stage === 'harbour' && letter && <SkyNote from={letter.from} onFly={fly_} onDone={unwrite} />}
+      {((stage === 'loading' && still) || opening || stage === 'harbour') && peek && !letter && <Shop key={peek} id={peek} pic act={asked === `wall:${peek}` && stage === 'loading' ? 'One moment' : 'See it in the city'} onNear={early} onAct={() => { const id = peek; want(`wall:${id}`); if (stageNow.current === 'loading') setPeek(id) }} onClose={() => setPeek('')} />}
 
       {((stage === 'loading' && still) || opening || stage === 'harbour') && (
         <>
-          <div className="st-who st-front"><p>{profile.name}</p><p>{profile.role}</p><p>{CLAIM}</p></div>
+          {!letter && <div className="st-who st-front"><p>{profile.name}</p><p>{profile.role}</p><p>{CLAIM}</p></div>}
           {!walked && stage === 'harbour' && <p className="st-keys"><span>Press a name on the skyline to see that project.<br />W&nbsp;A&nbsp;S&nbsp;D to walk, drag to look around.</span><span>Tap a name on the skyline to see that project.</span></p>}
         </>
       )}
