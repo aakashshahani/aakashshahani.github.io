@@ -219,8 +219,22 @@ export class Person {
   }
   /** how far below the hips each body's soles are: going over every point takes a while, once is enough */
   private static soles = new Map<string, number>()
+  /** Copies come with a skeleton for every piece of clothing, all the same: one is enough, and it is bent once.
+   * And whoever is out of the picture need not be drawn: everyone fits in a ball. */
+  private oneRig() {
+    const rigs: THREE.Skeleton[] = [], at = new THREE.Vector3()
+    this.root.updateMatrixWorld(true)
+    this.body.traverse((o) => {
+      if (!(o instanceof THREE.SkinnedMesh)) return
+      const own = o.skeleton, same = rigs.find((r) => r === own || (r.bones.length === own.bones.length && r.bones.every((b, i) => b === own.bones[i]) && r.boneInverses.every((m, i) => m.elements.every((v, k) => Math.abs(v - own.boneInverses[i].elements[k]) < 1e-5))))
+      if (!same) rigs.push(own); else if (same !== own) { o.skeleton = same; own.dispose() }
+      const size = o.matrixWorld.getMaxScaleOnAxis() || 1
+      o.boundingSphere = new THREE.Sphere(o.worldToLocal(this.root.localToWorld(at.set(0, 0.9, 0))).clone(), 1.9 / size); o.frustumCulled = true
+    })
+  }
   /** Find the soles and stand them on the ground. */
   stand() {
+    this.oneRig()
     this.move.animate(0.001)
     const known = Person.soles.get(this.file)
     if (known !== undefined) { this.body.position.y = known; return this }
