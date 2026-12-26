@@ -1,0 +1,6 @@
+.st-ferryname { position: absolute; left: 0; top: 0; z-index: 11; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.st-ferryname span { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 4px; background: rgb(12 17 28 / .78); color: #fff; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.st-ferryname:hover span { background: #26324a; }
+.st-ferryname:focus-visible { outline: 3px solid var(--lamp, #ffc15a); }
+.st:has(.st-ferryname):has(.st-shop) .st-tale { visibility: hidden; } /* the card opens where he is being told about */
+@media (min-width: 820px) and (min-height: 520px) { .st:has(.st-ferryname) .st-shop { bottom: 52px; } } /* clear of the line about the map data */

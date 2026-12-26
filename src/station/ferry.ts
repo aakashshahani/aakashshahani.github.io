@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Engine } from './engine'
+import { projects } from '../data/content'
 import type { Ground } from './people'
 import { sign } from './signs'
 import * as sound from './sound'
@@ -260,8 +261,10 @@ const SLOW = 0.2 // the share of the time spent getting under way, and as much o
 const gone = (k: number) => { k = Math.min(1, Math.max(0, k)); const a = (q: number) => q * q * q * (1 - 0.5 * q) * SLOW, full = 1 - SLOW; return (k < SLOW ? a(k / SLOW) : k > 1 - SLOW ? full - a((1 - k) / SLOW) : a(1) + k - SLOW) / full }
 const pace = (k: number) => { const q = Math.min(1, Math.max(0, Math.min(k, 1 - k) / SLOW)); return q * q * (3 - 2 * q) }
 
-/** how many of the projects are named across the water: the first ones in content.ts */
-const NAMED = 2
+/** The one project named across the water at a time: where its sign is in the world, and how wide, in metres. */
+export interface Named { id: string; name: string; at: THREE.Vector3; wide: number }
+/** how much larger than the panel it is written on */
+const LARGE = 6.9
 export class Ferry {
   root = new THREE.Group()
   /** what rolls: the boat without its water */
@@ -315,7 +318,8 @@ export class Ferry {
   }
 
   private engine: Engine
-  private named = false
+  private w = new THREE.Vector3()
+  private at_ = new THREE.Vector3()
   private looked = 0
   constructor(e: Engine) {
     this.engine = e
@@ -682,28 +686,60 @@ export class Ferry {
     by(junk, 1, 0.66, -84, 26, -40)
   }
 
-  /** Across the water the names are lost among the lamps: fewer of them, and large enough to read. They are on the
-   * far shore's own panels (city/panels.ts), which are only there once the real shores have arrived. */
+  /** Across the water the names are lost among the lamps: one at a time, the one ahead, large enough to read. They are on
+   * the far shore's own panels (city/panels.ts), which are only there once the real shores have arrived. */
+  ahead: Named | null = null
+  private panels: THREE.InstancedMesh | null = null
+  private signs: { i: number; id: string; at: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[] = []
+  private on = -1
+  private since = 0
   private names() {
     this.engine.scene.traverse((o) => {
       const m = o as THREE.InstancedMesh
-      if (this.named || !m.isInstancedMesh || !m.userData.signs || !(m.material as THREE.ShaderMaterial).uniforms?.uHome) return
-      this.named = true
-      const how = m.geometry.getAttribute('how'), M = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
+      if (this.panels || !m.isInstancedMesh || !m.userData.signs || !(m.material as THREE.ShaderMaterial).uniforms?.uHome) return
+      this.panels = m
+      const how = m.geometry.getAttribute('how'), M = new THREE.Matrix4()
       for (let i = 0; i < m.count; i++) {
         const row = how.getY(i) - 2
         if (row < 0) continue
+        const at = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
         m.getMatrixAt(i, M); M.decompose(at, q, s)
-        if (row < NAMED) { at.y += s.y * (row === 1 ? 1.8 : 0.5); s.multiplyScalar(2.3) } // the second is lifted clear of the tower before it
-        else { how.setY(i, 0); s.set(s.x * 0.2, s.y * 0.68, 1) } // only colour, like its neighbours
-        m.setMatrixAt(i, M.compose(at, q, s))
+        this.signs[row] = { i, id: (m.userData.signs as { id: string }[])[row].id, at, q, s }
       }
-      how.needsUpdate = m.instanceMatrix.needsUpdate = true
+      this.signs.forEach((_, row) => this.write(row, false))
     })
+  }
+  /** Written large and clear of the roofs, or only colour, like its neighbours. */
+  private write(row: number, on: boolean) {
+    const m = this.panels!, { i, at, q, s } = this.signs[row], how = m.geometry.getAttribute('how'), big = LARGE * Math.min(1, this.aspect() * 1.5)
+    how.setY(i, on ? row + 2 : 0)
+    m.setMatrixAt(i, on ? this.m.compose(this.v.copy(at).setY(at.y + s.y * 1.8), q, this.w.copy(s).multiplyScalar(big)) : this.m.compose(at, q, this.w.set(s.x * 0.2, s.y * 0.68, 1)))
+    how.needsUpdate = m.instanceMatrix.needsUpdate = true
+  }
+  private aspect() { return (this.engine.camera as THREE.PerspectiveCamera).aspect }
+  /** The sign nearest the middle of the picture, kept a few seconds, and until another is clearly nearer it. */
+  private choose(dt: number) {
+    const m = this.panels; if (!m) return
+    const cam = this.engine.camera, fwd = cam.getWorldDirection(this.w), eye = cam.getWorldPosition(this.v), at = this.at_
+    const off = (row: number) => { const g = this.signs[row]; return fwd.angleTo(at.copy(g.at).setY(g.at.y + g.s.y * 1.8).applyMatrix4(m.matrixWorld).sub(eye)) }
+    let best = -1, near = Math.atan(Math.tan((cam as THREE.PerspectiveCamera).fov * Math.PI / 360) * this.aspect()) * 0.9
+    this.signs.forEach((_, row) => { const a = off(row); if (a < near) { near = a; best = row } })
+    this.since += dt
+    if (best !== this.on && (this.on < 0 || (this.since > 3 && (best < 0 || near < off(this.on) - 0.05)))) {
+      if (this.on >= 0) this.write(this.on, false)
+      this.on = best; this.since = 0
+      if (best >= 0) this.write(best, true)
+    }
+    if (this.on < 0) { this.ahead = null; return }
+    const g = this.signs[this.on]
+    if (this.ahead?.id !== g.id) this.ahead = { id: g.id, name: projects.find((p) => p.id === g.id)!.name, at: new THREE.Vector3(), wide: 0 }
+    this.ahead.at.copy(g.at).setY(g.at.y + g.s.y * 1.8).applyMatrix4(m.matrixWorld)
+    this.ahead.wide = g.s.x * LARGE * Math.min(1, this.aspect() * 1.5)
   }
   step(dt: number, k: number, cam: THREE.Vector3) {
     this.t += dt
-    if (!this.named && (this.looked += dt) > 0.5) { this.looked = 0; this.names() }
+    if (!this.panels && (this.looked += dt) > 0.5) { this.looked = 0; this.names() }
+    this.choose(dt)
     for (let i = 0; i < 4; i++) if (this.over[i] !== this.going[i]) { this.over[i] = this.going[i] ? Math.min(1, this.over[i] + dt * 2.6) : Math.max(0, this.over[i] - dt * 2.6); this.lay(i) }
     if (this.rung < 2.2) { this.rung += dt; this.hang(this.quiet || this.rung >= 2.2 ? 0 : Math.sin(this.rung * 9) * 0.55 * Math.exp(-this.rung * 1.8)) }
     const t = this.t, fast = pace(k), u = this.boat.uniforms, w = this.wake.uniforms
