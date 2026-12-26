@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { projects } from '../src/data/content.ts'
-import { SHOPS, STATIONS } from '../src/station/data.ts'
+import { SHOPS, STATIONS, picture } from '../src/station/data.ts'
 import { PLACES } from '../src/station/places.ts'
 import { bytes, constant, files, glb, read, sources, texts } from './kit.mts'
 
@@ -88,6 +88,10 @@ test('every file the site asks for is there, with the same capitals', () => {
   for (const f of ['/og.jpg', '/station/first.webp', '/resumes/Aakash_Shahani_Resume.pdf', '/favicon.svg', '/station/voice/say-win-tarts.mp3']) assert.ok(need.has(f), `nothing asks for ${f}: this test has gone blind`)
   for (const [f, by] of need) if (!files.has(f)) lost.push(`${f} (${by})${lower.has(f.toLowerCase()) ? ` is there as ${lower.get(f.toLowerCase())}` : ''}`)
   assert.deepEqual(lost, [])
+})
+
+test('every project has a picture to show, filmed or not', () => {
+  for (const p of projects) assert.ok(files.has(picture(p)), `${p.id}: ${picture(p)}`)
 })
 
 test('git has those files under the same names, and leaves none of them out', () => {

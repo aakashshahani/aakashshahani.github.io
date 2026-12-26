@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { projects } from '../../data/content'
+import { picture as still } from '../data'
 
 /** What is written beside and over the road: every project's name and its one line, and a picture of each. Drawn once on two sheets. */
 export type Rect = [number, number, number, number]
@@ -42,7 +43,7 @@ export async function sheets(): Promise<Sheets> {
   })
   const [d, q] = sheet(), shots: Sheets['shots'] = []
   await Promise.all(projects.map(async (p) => {
-    const im = new Image(); im.src = `/station/live/${p.id}.webp`; try { await im.decode() } catch { return } // it has no picture yet
+    const im = new Image(); im.src = still(p); try { await im.decode() } catch { return }
     const n = shots.length, w = 682, h = 512, x = (n % 3) * w, y = Math.floor(n / 3) * h; shots.push({ id: p.id, at: uv(x + 2, y + 2, w - 4, h - 4) })
     const k = Math.max(w / im.width, 400 / im.height); q.save(); q.beginPath(); q.rect(x, y, w, 400); q.clip(); q.drawImage(im, x + (w - im.width * k) / 2, y, im.width * k, im.height * k); q.restore()
     q.fillStyle = '#0b0c12'; q.fillRect(x, y + 400, w, 112); q.textBaseline = 'middle'; q.fillStyle = '#fff'; q.textAlign = 'left'; fit(q, p.name, 700, 58, w - 40); q.fillText(p.name, x + 22, y + 432)

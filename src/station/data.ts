@@ -61,5 +61,7 @@ export const LOT = 100, MOST = 1000
 
 /** Projects without a stop: each has a shop window on the neon street. */
 export const SHOPS = ['tradepulse', 'fraudguard', 'newsrec', 'jobhunt']
+/** A picture of a project: out of its film, or its own where nothing was filmed. */
+export const picture = (p: { id: string; image?: string }) => (SHOPS.includes(p.id) || STATIONS.some((s) => s.id === p.id) ? `/station/live/${p.id}.webp` : p.image ?? '')
 
 export const byId = (id: string) => STATIONS.find((s) => s.id === id)
