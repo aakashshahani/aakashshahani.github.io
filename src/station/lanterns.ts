@@ -18,7 +18,7 @@ function paper(name: string) {
     g.fillStyle = warm; g.fillRect(0, 0, 1024, 200)
     g.fillStyle = 'rgb(150 70 30 / .35)'; for (let x = 0; x < 1024; x += 64) g.fillRect(x, 0, 3, 200) // the ribs
     g.fillStyle = '#9d1f1a'; g.fillRect(0, 0, 1024, 14); g.fillRect(0, 186, 1024, 14)
-    g.fillStyle = '#5a130c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 96px "StationSans", sans-serif'; g.fillText(name, 512, 104, 270) // no wider, or its ends go round the curve
+    g.fillStyle = '#5a130c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 96px "StationSans", sans-serif'; g.fillText(name, 512, 104, 245) // no wider, or its ends go round the curve
     tex.needsUpdate = true
   }
   draw(); document.fonts.load('700 96px StationSans').then(draw, () => {})
@@ -33,7 +33,7 @@ export function lanterns() {
   const body = new THREE.CylinderGeometry(0.4, 0.4, 0.5, 32, 1, true, -Math.PI, Math.PI * 2), cap = new THREE.CylinderGeometry(0.3, 0.43, 0.09, 32)
   const under = cap.clone().rotateX(Math.PI), rod = new THREE.CylinderGeometry(0.025, 0.035, 1, 8), tassel = new THREE.CylinderGeometry(0.02, 0.07, 0.24, 8)
   for (const { name, x, y, z, step } of LANTERNS) {
-    add(body, new THREE.MeshBasicMaterial({ map: paper(name), color: '#d8d8d8' }), x, y, z)
+    add(body, new THREE.MeshBasicMaterial({ map: paper(name), color: '#d8d8d8' }), x, y, z).rotation.y = -Math.sign(x) * 0.19 // towards whoever comes up the middle
     add(cap, red, x, y + 0.29, z); add(under, red, x, y - 0.29, z); add(tassel, red, x, y - 0.45, z)
     const side = Math.sign(x) * 4.2, top = y + 0.62 // each pair hangs higher than the one before, or they hide each other
     add(rod, cane, side, (step + top) / 2, z).scale.y = top - step // the pole at the balustrade
