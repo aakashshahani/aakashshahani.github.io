@@ -54,13 +54,14 @@ interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Pl
 /** Places where he is on his own two feet. */
 /** where the government's 3D map is on show, which asks to be named as the source */
 const RaceHud = lazy(() => import('./race/Hud'))
+const InsideCard = lazy(() => import('./InsideCard'))
 const REAL: string[] = ['city', 'peak', 'ferry', 'rooms', 'landing', 'drive']
 const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city', 'rooms', 'landing', 'drive']
 const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' }, city: { loading: 'Coming in over the harbour', hash: 'city' }, rooms: { loading: 'Going up to the flat', hash: 'flat' }, landing: { loading: 'Out to the lift', hash: 'lift' }, drive: { loading: 'Down to the start line', hash: 'drive' } }
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 /** Is there memory to spare for a city nobody has asked for yet? Browsers that do not say are taken to have it. */
 const roomy = () => { const n = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } }; return (n.deviceMemory ?? 16) > 8 && !n.connection?.saveData }
-const faraway = (what: string): Far | null => (SHOPS.includes(what) ? 'night' : isTrade(what) ? 'floor' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
+const faraway = (what: string): Far | null => (what === 'inside' ? 'city' : SHOPS.includes(what) ? 'night' : isTrade(what) ? 'floor' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
 /** The map, all of it. The engine widens the view for narrow windows, up to 1.75 times; an upright tablet needs a little more. */
 const mapView = () => ({ ...POSES.map, fov: Math.max(POSES.map.fov, 2 * Math.atan((0.62 * innerHeight) / (1.75 * innerWidth)) * (180 / Math.PI)) })
@@ -133,6 +134,8 @@ const HALL: Ground = {
     [-6.5, -2.33, 2.6, 2.7], [2.33, 6.5, 2.6, 2.7], ...[0, 1, 2, 3, 4, 5].map((i) => [(i - 2.5) * 0.88 - 0.02, (i - 2.5) * 0.88 + 0.02, 1.9, 3.4] as [number, number, number, number]), ...LANES,
   ],
 }
+/** His first steps in the city. On an upright screen he turns to the wall by the water, which would lie outside the picture. */
+const FIRST = (): [number, number][] => (innerWidth < innerHeight ? [[-172.6, 177.6], [-170.9, 176.6]] : [[-172.6, 177.6]])
 const DOOR: [number, number, number, number] = [-0.55, 0.55, -0.45, 0.25]
 const PLATFORM: Ground = {
   edges: [-27, 27, -2.3, 4.3], camera: [-28, 28, 0.35, 4.9], back: 2.5, roof: 2.35,
@@ -374,6 +377,8 @@ export default function StationHome() {
   }, [])
   /** one change of scene at a time */
   const busy = useRef(false)
+  /** on the way in over the water: what puts him on the ground at once */
+  const land = useRef<(() => void) | null>(null), [inbound, setInbound] = useState(false)
   /** Through black; or straight, as in a film: the last picture stays until the first of the next one is drawn. */
   const cut = useCallback(async (change: () => void | Promise<void>, straight = false) => {
     busy.current = true
@@ -395,11 +400,11 @@ export default function StationHome() {
   const built = useCallback(async (far = false) => {
     if (up.current || (far && world.current?.far)) return
     const e = world.current!.e
-    e.haste = true
+    const ease = e.hurry()
     setLate(far ? '' : 'Opening the station')
     await (far ? Promise.race([byRoad.current, inside.current]) : inside.current) // the second also ends when something never came
     setLate('')
-    e.haste = false
+    ease()
   }, [])
 
   /** Put him in the entrance hall, just inside the doors. */
@@ -559,13 +564,13 @@ export default function StationHome() {
     let rise: Promise<boolean> | null = null, there = false, up = where === 'dawn' && here.current !== 'buddha' && !returning.current // by cable car; Back, Forward and an address lead straight to the top
     await cut(async () => {
       await built(true)
-      const { e, man, far } = w
+      const { e, man, far } = w, ease = e.hurry()
       try {
         if (!far.spots[where]) { setLate(FAR[where].loading); setAhead(where) }
-        e.haste = true
         const spot = await far.raise(where)
+        if (where === 'city' && (calm.current || what || keen.current || from === 'tour')) await far.city.painted // he starts close to a wall, without a flight in
         if (up) await far.cable().catch((err) => { console.error(err); up = false }) // no cable car: he is at the top
-        e.haste = false
+        ease()
         setLate('')
         w.between.show(null)
         e.show(where)
@@ -587,7 +592,7 @@ export default function StationHome() {
         if (up) { rise = far.dawn.ride(man, calm.current); setCable(true) }
       } catch (err) { // no network, perhaps: he stays where he was
         console.error(err)
-        e.haste = false
+        ease()
         setLate('')
         // back where he was, and away from whatever sent him here, or it would happen again at once
         const back = (from === 'moving' ? 'night' : from) as Far, spot = w.far?.spots[back]
@@ -623,13 +628,16 @@ export default function StationHome() {
       // in over the water first, the whole front of the city ahead, and down to where he stands
       const { e, man } = w
       to('moving'); e.pose({ p: [-470, 74, 420], t: [-120, 34, 60], fov: 52 }); sound.harbour(true); sound.horn()
+      // everything stands by now: whoever has seen it, or is in a hurry, is down at once
+      let down = false; const landed = new Promise<void>((ok) => { land.current = () => { down = true; land.current = null; setInbound(false); ok(); e.pose(() => man.shot()) } }); setInbound(true)
       await e.go({ p: [-292, 26, 268], t: [-150, 17, 90], fov: 54 }, 3.8)
-      await Promise.race([w.far.city.across, wait(2.5)])
-      await e.go(() => man.shot(), 2.5)
+      if (!down) await Promise.race([w.far.city.across, wait(2.5), landed])
+      if (!down) await e.go(() => man.shot(), 2.5)
+      land.current = null; setInbound(false)
       if (stageNow.current !== 'moving') return
       e.pose(() => man.shot()); to(where)
     }
-    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.pour ? 'rain' : w.far.city.hour === 1 ? 'night' : 'dusk'); if (what === 'walk' && w.far.city.east) void w.man.walk([w.far.city.east.spot(32, 0), w.far.city.east.spot(39, 0)], 1.45); else if (!wall) void w.man.walk(what === 'stairs' ? [[w.far.city.stairs.x + 0.4, w.far.city.stairs.z + 4]] : [[-172.6, 177.6]], 1.35) }
+    if (where === 'city') { sound.street(true); sound.harbour(true); w.far.city.still = calm.current; setHour(w.far.city.pour ? 'rain' : w.far.city.hour === 1 ? 'night' : 'dusk'); if (what === 'walk' && w.far.city.east) void w.man.walk([w.far.city.east.spot(32, 0), w.far.city.east.spot(39, 0)], 1.45); else if (!wall) void w.man.walk(what === 'stairs' ? [[w.far.city.stairs.x + 0.4, w.far.city.stairs.z + 4]] : FIRST(), 1.35) }
     if (where === 'floor') void w.man.walk([[1.1, 6.05]], 1.45)
     if (where === 'races') { race(); void w.man.walk([[1.3, -1.7]], 1.5) }
     if (where === 'dawn') {
@@ -711,6 +719,19 @@ export default function StationHome() {
     sound.tap(); const from = man.shot(); man.orbit = man.tilt = 0; storm.start({ p: [...from.p], t: [...from.t], fov: from.fov }); setTyphoon(true)
   }, [])
   /** Up close to the card table or the truck, and back. */
+  /** how the city is drawn, laid over the city */
+  const [xray, setXray] = useState(false), xrayNow = useCallback(() => world.current?.far?.city?.xray ?? null, []), shown = useRef(location.hash === '#inside')
+  const openUp = useCallback(async () => {
+    const w = world.current, c = w?.far?.city; if (!w || !c) return
+    const { Inside } = await import('./city/inside'); if (stageNow.current !== 'city') return
+    c.xray?.end(); c.xray = new Inside(c.blocks, [c.isle, c.west, c.north], w.man.pos.x, w.man.pos.z, calm.current); setXray(true)
+  }, [])
+  const foldUp = useCallback(() => { const w = world.current; w?.far?.city?.xray?.shut(w.man.pos.x, w.man.pos.z, calm.current); setXray(false) }, [])
+  useEffect(() => {
+    if (stage !== 'city') { world.current?.far?.city?.xray?.shut(0, 0, true); setXray(false); return }
+    if (!shown.current) return
+    shown.current = false; const h = window.setTimeout(() => void openUp(), 2600); return () => clearTimeout(h)
+  }, [stage, openUp])
   const [close, setClose] = useState<'' | 'table' | 'truck' | 'papers' | 'book'>('')
   const [move, setMove] = useState<Moment | null>(null)
   const [grain, setGrain] = useState(1)
@@ -942,7 +963,7 @@ export default function StationHome() {
   useEffect(() => { ashore.current = async () => {
     const w = world.current, s = w?.far?.spots.city; if (!w || !s || stageNow.current !== 'city' || busy.current) return
     await cut(() => { w.e.show('city'); w.man.put(s.start.x, s.start.z, s.start.heading, s.ground); w.e.pose(() => w.man.shot()) })
-    if (stageNow.current === 'city') void w.man.walk([[-172.6, 177.6]], 1.35)
+    if (stageNow.current === 'city') void w.man.walk(FIRST(), 1.35)
   } }, [cut])
   const [drink, setDrink] = useState('') // on the court: what there is to do about a can
   const shoot = useCallback(() => {
@@ -1392,7 +1413,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           w.far = new Abroad(e, w.crowd, man, harbour)
           w.far.calm = calm.current
           given()
-          if (direct) { e.haste = true; await w.far.raise(direct).catch(() => {}); e.haste = false; for (let i = 0; i < 90 && alive && !e.haste; i++) await wait(0.1) } // the station once he has landed, or as soon as he asks for it
+          if (direct) { const ease = e.hurry(); await w.far.raise(direct).catch(() => {}); ease(); for (let i = 0; i < 90 && alive && !e.haste; i++) await wait(0.1) } // the station once he has landed, or as soon as he asks for it
           if (!alive) return
           w.out = new Passers(w.crowd, [
             { who: 6, stops: [[5.6, -2.05, 'stand', 0, Math.PI - 0.1]], rest: 'flisten', does: ['flaugh', 'ftalk'] },
@@ -1466,9 +1487,9 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         const id = keen.current || (linked?.id ?? '') // not from the address: that says #work while the list is open
         if (byId(id)) {
           keen.current = '' // a link to a project opens on the project, as fast as it can
-          e.haste = true
+          const ease = e.hurry()
           await inside.current
-          e.haste = false
+          ease()
           if (alive) void ride(id, true)
           return
         }
@@ -1571,6 +1592,11 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     await w.man.walk([[-0.1, -1.2], [0, 0.4], [0, 1.75]], 1.4)
   }, [wander])
 
+  useEffect(() => {
+    if (!inbound) return
+    const key = (ev: KeyboardEvent) => { if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && !['Tab', 'Shift', 'Escape'].includes(ev.key) && !(ev.target as HTMLElement).closest?.('button,a,input')) { ev.preventDefault(); land.current?.() } }
+    addEventListener('keydown', key); return () => removeEventListener('keydown', key)
+  }, [inbound])
   // walk with the keys, turn by dragging, or click where to go
   useEffect(() => {
     const down = (ev: KeyboardEvent) => {
@@ -1627,6 +1653,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         { id: 'truck', name: 'See the 3D truck', x: q.x, y: q.y + 1.2, z: q.z, r: 2.4, go: () => void lean('truck') },
         { id: 'floor', name: 'Go to the trading floor', go: () => void travel('floor') },
         { id: 'book', name: 'Show an order book on the skyline', go: () => void lean('book') },
+        { id: 'inside', name: 'See how the city is drawn', go: () => { sound.tap(); if (xrayNow()) foldUp(); else void openUp() } },
         { id: 'papers', name: 'Compare two papers', go: () => void beside('scholarlens').then(() => wait(0.6)).then(() => { if (stageNow.current === 'city') void lean('papers') }) },
       ]
     }
@@ -1759,6 +1786,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     onPointerDown: (ev: React.PointerEvent) => {
       const w = world.current
       setInfo(false)
+      if (land.current) { land.current(); return }
       if (stageNow.current === 'moving' && !riding) { hurry = 5; return }
       if (!w || (stageNow.current === 'train' || scopeNow.current ? false : !w.man.on)) return
       const pov = scopeNow.current || (stageNow.current === 'train' && !roamNow.current)
@@ -1812,6 +1840,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (named) { if (ev.pointerType !== 'mouse') w.harbour.skyline.play(named); sound.tap(); setPeek(named); return }
       const q = over(ev)
       if (q) { setTag(null); q.go(); return }
+      const seen = stageNow.current === 'city' && w.far.city.xray
+      if (seen) { const h = w.far.city.roof(ray.ray); if (h) { seen.high = h; sound.tap(); return } }
       if (stageNow.current === 'city' && w.far.city.press(ray.ray)) { sound.tap(); return }
       if (stageNow.current === 'night' && w.far?.night.press(ray.ray)) return
       if (w.man.carried) return
@@ -2013,7 +2043,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   const want = (what: string) => {
     setPeek('')
     const e = world.current?.e, up = inside.current
-    if (e && up) { e.haste = true; void up.then(() => { e.haste = false }) } // no more building at leisure
+    if (e && up) void up.then(e.hurry()) // no more building at leisure
     if (stageNow.current === 'loading') { keen.current = what; setAsked(what); return }
     if (stageNow.current === 'tour') { keen.current = what; touring.current = false; return } // the tour ends first, and then he goes
     if (stageNow.current !== 'moving') { act.current(what); return }
@@ -2137,7 +2167,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={() => world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && !onWay && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} className={walls.includes(s.id) ? 'seen' : undefined} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
-      {stage === 'city' && done && !close && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}
+      {stage === 'city' && xray && !close && world.current && <Suspense fallback={null}><InsideCard engine={world.current.e} inside={xrayNow} onClose={foldUp} /></Suspense>}
+      {stage === 'city' && done && !close && !xray && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}
       {stage === 'city' && !onWay && !close && <div className="st-chart" ref={chart} aria-hidden><canvas /><p /></div>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<em ref={job} role="status" /><span>Hold the mouse button and steer with the mouse. The right button goes back. Or use the arrow keys, with Space as the handbrake and H for the horn.</span></p>}
       {flying && <p className="st-dial"><b ref={dial}>0</b> m up<span>Hold the mouse button and it flies where you point, up or down too. Or use the arrow keys, with Space to climb and Shift to come down.</span></p>}
@@ -2188,6 +2219,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {roam && !walked && <p className="st-keys up"><span>Click where he should go, or hold to keep walking. The arrow keys work too. Drag to look around.</span><span>Tap where he should go, or hold to keep walking. Drag to look around.</span></p>}
       {roam && (stamps.length > 0 || fresh) && <Ticket stamps={stamps} fresh={fresh} again={again} />}
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站</span> Next stop: {next.project}</p>}
+      {inbound && stage === 'moving' && <button className="st-skip" onClick={() => land.current?.()}>Skip the flight</button>}
       {next && stage === 'moving' && <button className="st-skip" onClick={() => { hurry = 12 }}>Skip the ride</button>}
 
       <div className={`st-dark ${dark ? 'on' : ''} ${still && (stage === 'loading' || opening) ? 'still' : ahead ? 'still ahead' : ''}`} aria-hidden>

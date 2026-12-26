@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { ease, type Engine, type Pose } from './engine'
 import type { Ground } from './people'
 import { Blocks } from './city/blocks'
+import type { Inside } from './city/inside'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { Cars } from './city/cars'
 import { Crash } from './city/crash'
@@ -126,11 +127,14 @@ const rows = (b: Uint8Array, w: number, h: number) => {
 }
 
 let begun = false
+/** done when the walls have everything on them */
+let painted: Promise<void> = Promise.resolve()
 /** Start on the shader of the city's walls, which takes longest of all. It needs nothing but the lights to be as many as in the city. */
 export function ahead(e: Engine) {
   if (begun) return
   begun = true
-  e.ahead('city', new THREE.Group().add(new THREE.HemisphereLight(), new THREE.PointLight(), new THREE.PointLight(), new Blocks(e.renderer, '/city').sample()))
+  const start = (short: string | null) => e.ahead('city', new THREE.Group().add(new THREE.HemisphereLight(), new THREE.PointLight(), new THREE.PointLight(), new Blocks(e.renderer, '/city').sample(short)))
+  Blocks.begin(); void start(Blocks.short); painted = start(null).then(() => Blocks.whole(), () => Blocks.whole())
 }
 
 let first: City | null = null
@@ -519,6 +523,16 @@ export class City {
     if (!best || best.up > 0.35 || (best.kind !== 0 && best.kind !== 8) || best.at.y < this.level(best.at.x, best.at.z) + 4.4) return false
     tap(best.at); return true
   }
+  /** The house a line of sight meets, and how far its roof is above the sea: the highest found going in from the wall. */
+  roof(ray: THREE.Ray) {
+    const all = [this.blocks, this.isle, this.west, this.north], cast = (o: THREE.Vector3, d: THREE.Vector3) => { let best = null as ReturnType<Blocks['hit']>; for (const b of all) best = b.hit(o, d, best?.far) ?? best; return best }
+    const wall = cast(ray.origin, ray.direction); if (!wall || wall.up > 0.35 || wall.kind === 4) return null // the ground, or a tree
+    const flat = Math.hypot(ray.direction.x, ray.direction.z) || 1, down = new THREE.Vector3(0, -1, 0); let top = wall.at.y
+    for (const k of [1.5, 4, 8]) { const r = cast(new THREE.Vector3(wall.at.x + (ray.direction.x / flat) * k, 900, wall.at.z + (ray.direction.z / flat) * k), down); if (r) top = Math.max(top, r.at.y) }
+    return top - SEA
+  }
+  /** done when the walls have everything on them, also what is only seen from close by */
+  get painted() { return painted }
   /** 1 while it is meant to be raining */
   pour = 0
   weather: Rain
@@ -530,5 +544,7 @@ export class City {
   private sees = new Sight()
   /** Raining, and has been for a while. */
   soak() { this.pour = sky.uRain.value = 1 }
-  step(dt: number) { hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  /** how the city is drawn, while somebody looks at that */
+  xray: Inside | null = null
+  step(dt: number) { if (this.xray && !this.xray.step(Math.min(dt, 0.05))) this.xray = null; hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }

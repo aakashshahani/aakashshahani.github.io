@@ -377,6 +377,8 @@
 .st-chart canvas { display: block; width: 168px; height: 168px; border-radius: 50%; box-shadow: 0 0 0 4px rgb(12 17 28 / .82); }
 .st-chart p:empty { display: none; }
 .st-chart p { width: max-content; margin: 12px auto 0; padding: 2px 8px 3px; border-radius: 4px; background: rgb(8 10 15 / .72); color: #fff; font-size: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* on the right, clear of the first wall; at the wheel it goes over to the dial, which has the other corner full */
+.st:not(:has(.st-dial)) .st-chart { left: auto; right: clamp(16px, 4vw, 56px); top: 92px; } .st:has(.st-done) .st-chart { display: none; }
 .st:has(.st-chart) .st-dial { left: calc(clamp(16px, 4vw, 56px) + 192px); }
 @media (max-width: 819px), (max-height: 519px) { .st-chart { display: none; } .st:has(.st-chart) .st-dial { left: clamp(16px, 4vw, 56px); } }
 @media (max-height: 519px) { .st[data-stage='city'] .st-acts { gap: 6px; } .st[data-stage='city'] .st-acts button { padding: 10px 11px; font-size: 14px; } }
@@ -485,3 +487,10 @@
   .st[data-stage='city'] .st-shop:not(.st-card) > p:not(.fig, .go) { display: none; }
   .st[data-stage='city']:has(.st-shop) .st-acts button:not(.keep) { display: none; }
 }
+
+.st-inside h2 { font-size: 26px; } .st-inside > p { font-size: 16px; }
+.st-inside .pick { display: flex; gap: 6px; margin: 12px 0 0; } .st-inside .pick button { flex: 1; padding: 8px 12px; border: 0; border-radius: 4px; background: rgb(255 255 255 / .14); color: #fff; font: inherit; font-weight: 600; cursor: pointer; } .st-inside .pick button[aria-pressed=true] { background: var(--lamp); color: #14181f; }
+.st-inside dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 14px 0 0; font-size: 16px; } .st-inside dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.st-inside dt i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; background: #296bf2; } .st-inside dt i.full { background: #ffa829; }
+/* on a phone it lies at the foot of the picture, with only the numbers, so that the city can be seen over it */
+@media (max-width: 819px), (max-height: 519px) { .st .st-shop.st-inside.st-done { top: auto; bottom: 52px; padding: 10px 14px 12px; } .st-inside :is(h2, p:not(.go)) { display: none; } .st-inside .pick { margin: 0; } .st-inside dl { gap: 1px 14px; margin-top: 8px; font-size: 14px; } .st .st-inside p.go { margin-top: 8px; font-size: 15px; } }
