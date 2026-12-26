@@ -30,6 +30,7 @@ your own machine and fails in CI.
 | Cable car | length, tower heights, smooth ride, clears the ground, download size | `cable.test.mts` |
 | Weather and water | storm begins and ends cleanly, no more than three flashes a second, wave runs over real streets | `storm`, `wave` |
 | The water's equations | the shader's own text, worked out without a graphics card (`glsl.mts`): still water stays still over uneven ground, none is lost, two dam breaks come within millimetres of the exact answers and closer with a finer grid | `water.test.mts` |
+| The night race | the car, drifts, nitro, ramps and rivals, driven by scripted drivers of different skill; the same keys give the same race; a run survives the trip through an address, and a broken one is refused | `race.test.mts`, `race2.test.mts` |
 | Poker | recorded hands add up; many hands against the real engine with legal moves and no leaked cards | `seat.test.mts` |
 | Trading round | the same link gives the same result; broken or hostile links are refused | `duel.test.mts` |
 | Video clips | size, format choice, frame pacing, credit line | `clip.test.mts` |
