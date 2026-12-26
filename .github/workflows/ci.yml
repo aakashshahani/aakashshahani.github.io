@@ -18,3 +18,18 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # every page of the built site opened in Chrome, without a graphics card: see the script for what it can tell
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/spa-routes.mjs
+      - run: node scripts/open-pages.mjs

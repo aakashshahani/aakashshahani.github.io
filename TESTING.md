@@ -9,7 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 25 December 2026 there were 211 tests and all of them passed, in about half a minute.
+On 25 December 2026 there were 215 tests and all of them passed, in about half a minute.
 
 The poker test starts the real Python engine and needs Python 3.11 or later. Without it the test is skipped on
 your own machine and fails in CI.
@@ -29,12 +29,21 @@ your own machine and fails in CI.
 | Places | every stage is on the line, has an address and a picture | `places.test.mts` |
 | Cable car | length, tower heights, smooth ride, clears the ground, download size | `cable.test.mts` |
 | Weather and water | storm begins and ends cleanly, no more than three flashes a second, wave runs over real streets | `storm`, `wave` |
+| The water's equations | the shader's own text, worked out without a graphics card (`glsl.mts`): still water stays still over uneven ground, none is lost, two dam breaks come within millimetres of the exact answers and closer with a finer grid | `water.test.mts` |
 | Poker | recorded hands add up; many hands against the real engine with legal moves and no leaked cards | `seat.test.mts` |
 | Trading round | the same link gives the same result; broken or hostile links are refused | `duel.test.mts` |
 | Video clips | size, format choice, frame pacing, credit line | `clip.test.mts` |
 
 Several tests read source files as text to pull out lists (`test/kit.mts`, `constant()`). Renaming one of those
 lists fails the test with a message saying so.
+
+## Pages opened in a browser
+
+`scripts/open-pages.mjs` opens the built site in Chrome with software graphics: the front page, the city, the ferry, the
+night race, the globe, a wrong address, and the front page without WebGL. It fails if one does not come up, writes an
+error in the console, asks for a file that is not there or has a shader that does not build. In the city it runs "Check
+the water" and reads its numbers. The 3D places are opened without drawing them, so it says nothing about how they look.
+It is the job `pages` in `ci.yml`.
 
 ## Checked only by hand, in a browser
 
@@ -58,9 +67,9 @@ lists fails the test with a message saying so.
 
 ## Not covered
 
-- No test renders a component or loads the page, so `StationHome.tsx`, `engine.ts`, `abroad.ts` and
-  `people.ts` can break without a failing test.
-- The project pages, live tiles and the globe.
+- No test renders a component by itself. The pages are opened (see above), but beyond coming up, only "Check the
+  water" is used there: most of `StationHome.tsx`, `engine.ts`, `abroad.ts` and `people.ts` can break unseen.
+- The project pages, live tiles, and the globe beyond opening it.
 - The contact form.
 - Behaviour when the graphics context is lost. Asking again for a dropped download is tested (`net.test.mts`), the message shown
   when it fails for good is not.
