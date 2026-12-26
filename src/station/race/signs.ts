@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { profile, projects } from '../../data/content'
+import { projects } from '../../data/content'
 
 /** What is written beside and over the road: every project's name and its one line, and a picture of each. Drawn once on two sheets. */
 export type Rect = [number, number, number, number]
@@ -30,7 +30,7 @@ export async function sheets(): Promise<Sheets> {
     road.push(uv(x, y, w, h))
   })
   const ty = 224 * 5
-  g.fillStyle = '#08090d'; g.fillRect(0, ty, S, 150); g.fillStyle = '#ffd9a0'; g.textAlign = 'center'; fit(g, profile.name, 700, 118, 1800); g.fillText(profile.name, S / 2, ty + 80); const top = uv(0, ty, S, 150)
+  g.fillStyle = '#08090d'; g.fillRect(0, ty, S, 150); g.fillStyle = '#ffd9a0'; g.textAlign = 'center'; fit(g, 'Night race', 700, 118, 1800); g.fillText('Night race', S / 2, ty + 80); const top = uv(0, ty, S, 150)
   // names in glass tubes, one letter under the other
   const ny = ty + 160, nh = S - ny, nw = Math.floor(S / projects.length)
   projects.forEach((p, i) => {

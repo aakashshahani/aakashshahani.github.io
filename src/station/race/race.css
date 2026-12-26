@@ -53,14 +53,14 @@
 .nr-project small { display: block; font-size: 13px; opacity: .75; } .nr-project b { font-size: 18px; } .nr-project span { display: block; font-size: 14px; opacity: .9; }
 .nr-project:hover { background: rgb(255 255 255 / .15); }
 .nr.over .nr-dial, .nr.over .nr-top, .nr.over .nr-map, .nr.over .nr-lights, .nr.over .nr-word { display: none; }
-@media (max-width: 620px) { .nr-top { left: 14px; top: 64px; } .nr-map { right: 12px; top: 64px; width: 112px; } .nr-place b { font-size: 40px; } .nr-time { font-size: 17px; } .nr-dial { right: 14px; } .nr-drift { top: 27%; } .nr-drift b { font-size: 38px; } .nr-word { font-size: 20px; top: 40%; } .nr-hint { font-size: 13px; } }
+@media (max-width: 620px) { .nr-top { left: 14px; top: 88px; } .nr-map { right: 12px; top: 80px; width: 112px; } .nr-place b { font-size: 40px; } .nr-time { font-size: 17px; } .nr-dial { right: 14px; } .nr-drift { top: 27%; } .nr-drift b { font-size: 38px; } .nr-word { font-size: 20px; top: 40%; } .nr-hint { font-size: 13px; } }
 @media (max-height: 480px) { .nr-top, .nr-map { top: 66px; } .nr.touch .nr-dial { top: 150px; } .nr-speed b { font-size: 44px; } .nr-map { width: 84px; } .nr-pads { bottom: 60px; } .nr-steer i { bottom: 66px; } .nr-big { font-size: 34px; margin-bottom: 6px; } .nr-card { padding: 14px 18px; max-height: calc(100% - 20px); transform: translate(-50%, -50%); } .nr-hint { bottom: 60px; } .nr-hint, .nr.touch .nr-hint { bottom: 12px; font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .nr-word span, .nr-hint, .nr-card { animation: none; } }
 .nr-out { position: absolute; left: 22px; bottom: 26px; padding: 7px 12px; border: 0; border-radius: 9px; background: rgb(8 9 13 / .6); color: #fff; font-size: 14px; cursor: pointer; opacity: 0; transition: opacity .3s; }
 .nr-out kbd { margin: 0 0 0 7px; } .nr.going .nr-out, .nr-out:focus-visible { opacity: 1; } .nr:not(.going) .nr-out { pointer-events: none; }
 /* the line of places makes room while the car is moving */
 main:has(.nr.going) .st-line { opacity: 0; pointer-events: none; transition: opacity .4s; } main:has(.nr.going) .st-line:focus-within { opacity: 1; pointer-events: auto; }
-.nr.going .nr-dial { bottom: 26px; } .nr-dial { transition: bottom .4s; }
+.nr.going:not(.touch) .nr-dial { bottom: 26px; } .nr-dial { transition: bottom .4s; }
 .nr-top { padding: 9px 15px 9px 12px; margin: -9px 0 0 -12px; background: rgb(8 9 13 / .42); border-radius: 12px; }
 .nr-map { padding: 8px 10px; background: rgb(8 9 13 / .42); border-radius: 12px; }
 @media (min-width: 901px) and (orientation: landscape) { .nr-card { left: 7vw; transform: translate(0, -52%); } }
@@ -70,3 +70,4 @@ main:has(.nr.going) .st-line { opacity: 0; pointer-events: none; transition: opa
 @media (max-height: 480px) { .nr.touch .nr-dial { top: 136px; right: auto; left: 14px; margin: 0; text-align: left; } }
 .nr-hint { bottom: 116px; }
 @media (max-height: 480px) { .nr-hint, .nr.touch .nr-hint { bottom: 46px; } .nr-word { top: 50%; } }
+@media (max-width: 620px) { .nr-lights { left: 14px; top: 156px; transform: none; } }
