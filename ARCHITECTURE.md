@@ -13,6 +13,8 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 | `StationHome.tsx` | The page: which stage you are in, travel between places, input, the frame loop, the interface on top |
 | `engine.ts` | The renderer: scene, camera moves, floor mirror, reflections, shader warm-up, the last lens pass, adapting to the graphics card |
 | `abroad.ts` | The places further off: builds each one once, moves you in, runs its frame logic |
+| `labels.ts` | Which floating signs fit between the bars and each other |
+| `poster.ts` | The project boards, and where the camera takes one in on arrival |
 | `places.ts` | The list of places, the line at the bottom, the next place to suggest |
 | `people.ts`, `moves.ts`, `poses.ts`, `feet.ts`, `hands.ts`, `food.ts`, `munch.ts`, `loose.ts` | The man you steer, passers-by, their animation, feet that stay where they are put, sitting, gestures, food eaten bite by bite, and things that swing |
 | `lobby.ts`, `promenade.ts`, `ways.ts` | The way from the flat to the harbour front: lift, footbridge, quay. Its map data is in `public/city/east` |
@@ -37,8 +39,8 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 | `night.ts`, `traffic.ts`, `above.ts` | Neon street |
 | `market.ts`, `lion.ts`, `goddess.ts`, `stands.ts`, `cafe.ts` | Night market and tea café |
 | `court.ts`, `races.ts`, `horse.ts`, `runners.ts` | Basketball and racing |
-| `ferry.ts`, `crossing.ts`, `peak.ts`, `below.ts` | Ferry and the Peak |
-| `dawn.ts`, `cabin.ts`, `cableway.ts`, `island.ts` | Cable car and Big Buddha |
+| `ferry.ts`, `FerryName.tsx`, `crossing.ts`, `peak.ts`, `below.ts` | Ferry and the Peak |
+| `dawn.ts`, `cabin.ts`, `cableway.ts`, `island.ts`, `lanterns.ts` | Cable car and Big Buddha |
 | `floor.ts`, `tickforge/` | Trading floor; `sim.js` is tickforge's C++ engine compiled to WebAssembly |
 | `model.ts`, `sculptor.ts`, `sculpt.ts`, `shapes.ts` | Sculpted shapes, worked out in a web worker |
 
