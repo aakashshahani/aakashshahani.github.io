@@ -24,6 +24,8 @@ waterfront, where my projects play on the walls and each one has something to do
   and repaired.
 - **Ride the cable car** with a glass floor up to the Big Buddha.
 - **Eat, sit down and say hello.** Buy something at the market and finish it, take a seat, press somebody to greet them.
+- **Race** two laps through downtown at night in the rain, drifting, against four rivals and your own best run.
+- **Write in the sky**: 8,000 drones fly your message over the harbour, and a link sends it to a friend.
 - **Visit** the neon street, night market, tea café, ferry, races, the Peak, a basketball court and the Big Buddha.
 - **Save** a clip of up to 15 seconds, or a postcard. Nothing is uploaded.
 
