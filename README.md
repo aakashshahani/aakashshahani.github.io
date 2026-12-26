@@ -27,7 +27,8 @@ waterfront, where my projects play on the walls and each one has something to do
   and repaired.
 - **Ride the cable car** with a glass floor up to the Big Buddha.
 - **Eat, sit down and say hello.** Buy something at the market and finish it, take a seat, press somebody to greet them.
-- **Race** two laps through downtown at night in the rain, drifting, against four rivals and your own best run.
+- **Race** through downtown at night in the rain, with drifts and nitro, against four rivals and your own best run. A link sends
+  your run to a friend, who races its ghost. Nothing is stored: the whole run is in the address.
 - **See how it is drawn**: every triangle of the map in its own colour, with the frame rate, the draw calls and the height of
   any roof you press (`#inside`).
 - **Write in the sky**: 8,000 drones fly your message over the harbour, and a link sends it to a friend.

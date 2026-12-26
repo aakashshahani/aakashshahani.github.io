@@ -9,7 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 26 December 2026 there were 218 tests and all of them passed, in about half a minute.
+On 26 December 2026 there were 234 tests and all of them passed, in about half a minute.
 
 The poker test starts the real Python engine and needs Python 3.11 or later. Without it the test is skipped on
 your own machine and fails in CI.

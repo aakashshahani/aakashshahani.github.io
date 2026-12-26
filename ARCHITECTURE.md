@@ -18,7 +18,7 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 | `places.ts` | The list of places, the line at the bottom, the next place to suggest |
 | `people.ts`, `moves.ts`, `poses.ts`, `feet.ts`, `hands.ts`, `food.ts`, `munch.ts`, `loose.ts` | The man you steer, passers-by, their animation, feet that stay where they are put, sitting, gestures, food eaten bite by bite, and things that swing |
 | `lobby.ts`, `promenade.ts`, `ways.ts` | The way from the flat to the harbour front: lift, footbridge, quay. Its map data is in `public/city/east` |
-| `race/` | The night race: `track.ts`, `car.ts` and `game.ts` are the rules and run in node; `race.ts` puts them on the screen. Its map data is in `public/race` |
+| `race/` | The night race: `track.ts`, `car.ts` and `game.ts` are the rules and run in node; `race.ts` puts them on the screen; `dare.ts` packs a run into an address and checks one that comes in. Its map data is in `public/race` |
 | `city/haze.ts`, `city/contact.ts`, `under.ts`, `street-rain.ts` | Light in the rain, dark under feet and things, spray |
 | `flat.ts`, `flatplan.ts`, `flatshape.ts`, `flatprints.ts` | The flat: what moves, where things are, its walls and furniture, and the project pictures on the wall. After a change to the last one run `node scripts/flat-light.mjs 160` and put the number it prints into `LIGHT` |
 | `lens.ts` | The last step of each picture: glow, exposure that follows the light, grain |
