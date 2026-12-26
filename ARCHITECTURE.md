@@ -101,8 +101,9 @@ map sheets into what the page fetches, roughly in this order: `pull.py` (downloa
 height, lamp and ground maps), then `kerbs.py`, `beds.py`, `quaylamps.py`, `ground.py`. `sky.py`, `cross.sh`
 and `peak.sh` make the far views; `truck.py` packs the splat.
 
-These scripts are not yet runnable from a fresh clone: `pull.py` imports a module that is not in the
-repository, and there is no list of Python packages.
+`station/city/requirements.txt` lists the Python packages. `pull.py` takes single files out of the zips on the
+server (`rz.py`) and needs a `sheets.json` with the links to the sheets, which carry a key from the Lands
+Department's download page and so are not in the repository. The whole chain has not been run from a fresh clone.
 
 Rooms and light: `station/hall.py`, `bay.py`, `light.py` (Blender), `textures.py`, `people.py`, `voices.py`,
 `fonts.py`, `pack.mjs`. The poker engine: `scripts/poker-engine.py`.
