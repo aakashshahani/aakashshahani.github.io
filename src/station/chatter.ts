@@ -1,7 +1,7 @@
 /** What people in the station say as he goes by: things anyone in Hong Kong has said this week. */
 import { christmas } from './neon'
 
-type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city' | 'rooms'
+type Where = 'harbour' | 'hall' | 'stop' | 'car' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city' | 'rooms' | 'landing'
 export interface Line { id: string; yue: string; en: string; woman: boolean; where: Where[]; running?: boolean; at?: string; by?: string; wet?: boolean; xmas?: boolean }
 
 export const CHATTER: Line[] = [

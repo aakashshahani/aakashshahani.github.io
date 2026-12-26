@@ -6,7 +6,7 @@ export const MOST = 15
 const RATE = 30, SITE = 'aakashshahani.github.io', FONT = '"StationSans", "Segoe UI", sans-serif'
 /** the real city is a licensed data set: whoever sees a picture of it must be able to read whose it is */
 export const CREDIT = '3D city data: Lands Department, HKSAR Government, CSDI Portal'
-export const credited = (room: string) => ['city', 'peak', 'ferry', 'rooms'].includes(room)
+export const credited = (room: string) => ['city', 'peak', 'ferry', 'rooms', 'landing'].includes(room)
 
 /** The kinds of file to ask for, the best first. MP4 is what phones and the sites people post to take; it is only
  * asked for with H.264 by name, because a browser without H.264 may say yes to a plain "video/mp4" and put something else in it. */

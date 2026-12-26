@@ -17,6 +17,8 @@ import { Chart } from './city/chart'
 import type { Strollers } from './city/strollers'
 import { Fireworks } from './fireworks'
 import type { Fares } from './city/fares'
+import type { Promenade } from './promenade'
+import type { Crowd } from './people'
 import { Heli, hinterland } from './city/heli'
 import { Rain } from './city/rain'
 import { drawn } from './under'
@@ -160,17 +162,17 @@ export class City {
   tide = 0
   up = 0
   private sea!: THREE.Mesh
-  private wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 }, uWave: { value: 0 } }
+  wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 }, uWave: { value: 0 } }
   north: Blocks
   start = { x: -176.4, z: 178, heading: 1.62 }
   ground: Ground
   private e: Engine
   /** how high the ground is and, in the top bit, whether something stands there: half a metre to a dot */
-  private walk = new Uint16Array(0)
+  walk = new Uint16Array(0)
   /** how high everything is, one metre to a dot */
-  private high = new Uint16Array(0)
+  high = new Uint16Array(0)
   /** the ground's own height, also under what stands on it */
-  private low = new Uint16Array(0)
+  low = new Uint16Array(0)
   /** the sea let loose; made when it is first asked for */
   wave: Wave | null = null
   /** the sun, or at night the lamp nearest to him, for whoever is lit by three's own lights */
@@ -489,6 +491,9 @@ export class City {
   still = false
   /** whoever else is about in the streets */
   others: Strollers | null = null
+  /** the way here on foot, along the water from the east: there once somebody comes that way */
+  east: Promenade | null = null
+  async approach(crowd: Crowd) { const { Promenade } = await import('./promenade'), p = this.east ??= new Promenade(this.e, this); await this.send(); await p.build(crowd); return p }
   private wasRed = false
   /** people who want a ride, while the taxi is being driven */
   fares: Fares | null = null

@@ -20,6 +20,7 @@ import type { Dawn } from './dawn'
 import type { Races } from './races'
 import type { Cafe } from './cafe'
 import type { Flat } from './flat'
+import type { Lobby } from './lobby'
 import type { Floor } from './floor'
 import type { City } from './city'
 import type { Pose } from './engine'
@@ -29,7 +30,7 @@ import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city' | 'rooms'
+export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city' | 'rooms' | 'landing'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -52,6 +53,7 @@ export class Abroad {
   races!: Races
   cafe!: Cafe
   flat!: Flat
+  lobby!: Lobby
   floor!: Floor
   city!: City
   spots: Partial<Record<Far, Spot>> = {}
@@ -66,7 +68,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables', floor: 'exchange', city: 'quarter', rooms: 'lodging' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables', floor: 'exchange', city: 'quarter', rooms: 'lodging', landing: 'lifts' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -317,6 +319,12 @@ export class Abroad {
     const m = this.flat = new Flat(this.e)
     await m.build()
     return this.open('rooms', m.root, { ground: m.ground, start: m.start, room: room(5.2, 1.5, 0.3), people: new Passers(this.crowd, []) })
+  }
+  private async lifts() {
+    const { Lobby } = await import('./lobby')
+    const m = this.lobby = new Lobby(this.e)
+    await m.build()
+    return this.open('landing', m.root, { ground: m.ground, start: m.start, room: room(2.2, 1.5, 0), people: new Passers(this.crowd, []) })
   }
   private async tables() {
     const { Cafe } = await import('./cafe')
@@ -592,7 +600,7 @@ export class Abroad {
     if (r !== 'city' && sky.uRain.value) { sky.uRain.value = sky.uFlash.value = 0; sound.downpour(0) }
     if (r === 'city') this.covered = this.city.weather.on(man.pos) ? 0 : this.covered + dt // nobody folds it for one tree
     if (man.brolly) { const up = (r === 'night' && !this.seat) || (r === 'city' && sky.uRain.value > 0.3 && !this.city.riding && this.covered < 4); man.brolly.root.visible = up; if (up) man.brolly.hold(man) }
-    const shine = r === 'dawn' ? 0.5 : r === 'cafe' ? 1.1 : r === 'rooms' ? this.flat.light : r === 'peak' ? 0.95 : 2.1
+    const shine = r === 'dawn' ? 0.5 : r === 'cafe' ? 1.1 : r === 'rooms' ? this.flat.light : r === 'landing' ? 0.9 : r === 'peak' ? 0.95 : 2.1
     if (man.mats[0].envMapIntensity !== shine) this.gleam(shine)
     if (r === 'night') {
       this.night.signal = this.traffic.signal; this.night.still = this.calm
@@ -637,6 +645,7 @@ export class Abroad {
       if ((this.rung -= dt) < 0) { this.rung = 26; sound.bell() }
     }
     else if (r === 'rooms') this.flat.step(dt, this.calm, man)
+    else if (r === 'landing') this.lobby.step(dt, this.calm, man.pos)
     else if (r === 'cafe') {
       this.cafe.step(dt, this.calm)
       this.stall = man.pos.x > 0.4 ? 'bun' : ''
@@ -650,7 +659,7 @@ export class Abroad {
       const { heli } = this.city; heli.step(dt, this.man.keys)
       if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
       if (heli.driven) { this.man.pos.set(heli.x, heli.y, heli.z); if (!this.blades) { const g = sound.graph(); if (g) this.blades = heli.rotor(g.ctx, g.room) } this.blades?.work(Math.min(1, Math.abs(heli.speed) / 40 + Math.max(0, heli.vy) / 20)) }
-      this.city.step(dt); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position)); sound.howl(this.city.storm.wind)
+      this.city.step(dt); this.city.east?.step(dt, man.carried ? null : man.pos, man); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position)); sound.howl(this.city.storm.wind)
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
       sound.skid(taxi.driven ? taxi.slip : 0, sky.uRain.value)

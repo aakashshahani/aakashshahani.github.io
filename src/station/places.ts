@@ -15,7 +15,7 @@ export const PLACES: Place[] = [
   { id: 'races', name: 'Horse racing', what: 'Ten horses, pick one', pic: 'races' },
 ]
 /** Which of them a stage of the page belongs to. The halls and trains under the ground are one place. */
-const OF: Record<string, string> = { harbour: 'harbour', hall: 'map', map: 'map', train: 'map', city: 'city', floor: 'city', night: 'street', market: 'market', cafe: 'cafe', court: 'court', ferry: 'ferry', peak: 'peak', dawn: 'buddha', races: 'races', rooms: 'flat' }
+const OF: Record<string, string> = { harbour: 'harbour', hall: 'map', map: 'map', train: 'map', city: 'city', floor: 'city', night: 'street', market: 'market', cafe: 'cafe', court: 'court', ferry: 'ferry', peak: 'peak', dawn: 'buddha', races: 'races', rooms: 'flat', landing: 'flat' }
 export const placeOf = (stage: string) => OF[stage] ?? ''
 
 /** Something to do in a place. `x`, `y`, `z` is where its sign hangs, if it has one. */
