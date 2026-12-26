@@ -1,3 +1,4 @@
+import { load } from './net'
 import * as THREE from 'three'
 import { bound, LINES, STATIONS, type Station } from './data'
 import { projects } from '../data/content'
@@ -344,7 +345,7 @@ export function advert(s: Station) {
 /** The hall's lit map: the same drawing as the live one, with its fonts carried inside it. */
 export async function mapPicture() {
   const b64 = async (f: string) => {
-    const b = new Uint8Array(await (await fetch(`/station/fonts/${f}.woff2`)).arrayBuffer())
+    const b = new Uint8Array(await (await load(`/station/fonts/${f}.woff2`)).arrayBuffer())
     let s = ''
     for (const x of b) s += String.fromCharCode(x)
     return btoa(s)

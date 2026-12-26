@@ -1,6 +1,7 @@
 import { SHOP_GLSL, shopSigns, stock, shelves } from './shops'
 import * as THREE from 'three'
 import { ease } from '../engine'
+import { load } from '../net'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DAYLIGHT, NOISE, sky, WETTING } from './light'
@@ -169,7 +170,7 @@ export class Blocks {
   }
   async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; t.onUpdate = () => { for (const m of t.mipmaps ?? []) (m as { data: unknown }).data = null }; return t } // once the graphics card has it, our copy goes: together they were 450 MB
   async open(only = /./) {
-    const all = ((await (await fetch(`${this.from}/index.json`)).json()) as Entry[]).filter((e) => only.test(e.id))
+    const all = ((await (await load(`${this.from}/index.json`)).json()) as Entry[]).filter((e) => only.test(e.id))
     for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], due: [null, null], wait: 0, busy: false, shown: -1 }) }
     await MeshoptDecoder.ready
   }
@@ -193,7 +194,7 @@ export class Blocks {
     return new THREE.Mesh(g, this.paint(null))
   }
   private async fetchLook(e: Entry, far: number): Promise<Look> {
-    const id = e.id, res = await fetch(`${this.from}/${id}${far ? 's' : ''}.hk`), b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true)
+    const id = e.id, res = await load(`${this.from}/${id}${far ? 's' : ''}.hk`), b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true)
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { parts: Part[] }, meshes: THREE.Mesh[] = [], maps: THREE.Texture[] = []
     await Promise.all(head.parts.map(async (p) => {
       const map = await this.picture(`${this.from}/${id}_${p.q}${far ? 's' : ''}.ktx2`, far ? 2 : 8)

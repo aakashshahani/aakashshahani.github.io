@@ -28,6 +28,7 @@ function load3Dmol() {
   loader ??= new Promise((resolve, reject) => {
     const s = document.createElement('script')
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.2/3Dmol-min.js'
+    s.integrity = 'sha512-hMLvWa58N20AYqzvAVgf4Utdz0jGshnzaknHRzQSm3I7TUeN6ehikRsICUbDB8JIt625tPV3a3s6I9BMrxT0Gg=='; s.crossOrigin = 'anonymous' // only this very file is run
     s.onload = () => resolve()
     s.onerror = reject
     document.head.appendChild(s)
