@@ -1413,7 +1413,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           w.far = new Abroad(e, w.crowd, man, harbour)
           w.far.calm = calm.current
           given()
-          if (direct) { const ease = e.hurry(); await w.far.raise(direct).catch(() => {}); ease(); for (let i = 0; i < 90 && alive && !e.haste; i++) await wait(0.1) } // the station once he has landed, or as soon as he asks for it
+          if (direct) { const ease = e.hurry(); await w.far.raise(direct).catch(() => {}); ease(); if (direct === 'city' && calm.current) await w.far.city.painted; await wait(0.4); for (let i = 0; i < 90 && alive && !e.haste; i++) await wait(0.1) } // the station once he has landed, or as soon as he asks for it. Whoever is on the way there is in a hurry too, until the curtain opens
           if (!alive) return
           w.out = new Passers(w.crowd, [
             { who: 6, stops: [[5.6, -2.05, 'stand', 0, Math.PI - 0.1]], rest: 'flisten', does: ['flaugh', 'ftalk'] },
