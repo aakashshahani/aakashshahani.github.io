@@ -6,7 +6,7 @@ import { projects } from '../data/content'
  * and pressing one opens its card. `y` is the middle of the lantern; how high the steps are there is in the test. */
 export const LANTERNS = (['tickforge', 'highwater', 'splatforge', 'scholarlens', 'pokersim', 'urbanflow'] as const).map((id, i) => {
   const z = [17, 14.5, 12][i >> 1], step = (21 - z) * (4.5 / 15.3) // the lower flight climbs 4.5 m in 15.3
-  return { id, name: projects.find((p) => p.id === id)!.name, x: (i % 2 ? 1 : -1) * [1.9, 2.3, 2.6][i >> 1], y: step + [2.45, 3.1, 3.75][i >> 1], z, step, r: 0.5 }
+  return { id, name: projects.find((p) => p.id === id)!.name, x: (i % 2 ? 1 : -1) * [1.9, 2.3, 2.6][i >> 1], y: step + [2.45, 3.55, 4.75][i >> 1], z, step, r: 0.5 }
 })
 
 function paper(name: string) {
