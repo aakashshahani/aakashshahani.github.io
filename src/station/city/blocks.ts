@@ -2,6 +2,8 @@ import { SHOP_GLSL, shopSigns, stock, shelves } from './shops'
 import * as THREE from 'three'
 import { ease } from '../engine'
 import { load } from '../net'
+import { breath } from '../breath'
+import { hollow } from './hollow'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DAYLIGHT, NOISE, sky, WETTING } from './light'
@@ -148,7 +150,19 @@ const STREET = new Text(ACROSS).swap('LEAFLESS', 'leaf < 0.5').swap('    vec3 sh
     if ( leaf > 0.0 ) { vec3 q = w * 2.3; float g = ns( q.xz + q.y ) * 0.5 + ns( q.zy * 2.1 + q.x ) * 0.5, big = ns( w.xz * 0.35 + w.y * 0.3 ); a = mix( a, vec3( 0.10, 0.155, 0.05 ) * ( 0.25 + 1.1 * g ) * ( 0.6 + 0.8 * big ), leaf * 0.9 ); n = normalize( mix( n, normalize( vec3( g - 0.5, 0.75, big - 0.5 ) * 1.4 + n * 0.4 ), leaf ) ); }
     vec3 shine_ =`).swap('kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0', 'kind < 0.5 && leaf < 0.5 && abs( n.y ) < 0.3 && dist < 62.0').swap('glassy < 0.0 && ( kind', 'glassy < 0.0 && leaf < 0.5 && ( kind')
 
+/** What is only seen from close by: shop fronts, films on the walls, strings of bulbs, people at home, puddles. */
+const CLOSE = ['home', 'shopfront', 'ledger', 'shows', 'bulbs', 'famous', 'ripples', 'soaked']
 export class Blocks {
+  /** The shader of the walls takes seconds to get ready. Until then they are painted with a short one, which has all but what is close by. */
+  static short: string | null = null
+  private static waiting = new Set<THREE.Mesh>()
+  static begin() { this.short = hollow(`${STREET}`, CLOSE) }
+  /** The whole one is ready: over to it, a few walls to a picture. */
+  static async whole() {
+    this.short = null
+    let n = 0; for (const m of this.waiting) { const a = m.material as THREE.ShaderMaterial; a.fragmentShader = `${STREET}`; a.needsUpdate = true; if (++n % 16 === 0) await breath() }
+    this.waiting.clear()
+  }
   root = new THREE.Group()
   near = 190
   private list: { e: Entry; at: THREE.Vector3; box: THREE.Box3; have: (Look | null)[]; due: (Promise<void> | null)[]; wait: number; busy: boolean; shown: number }[] = []
@@ -174,7 +188,7 @@ export class Blocks {
     for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], due: [null, null], wait: 0, busy: false, shown: -1 }) }
     await MeshoptDecoder.ready
   }
-  private paint(map: THREE.Texture | null) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, uSoak: shine.uSoak, uTread: shine.uTread, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() }, uRooms: map && !this.aloft ? stock((url, sharp) => this.picture(url, sharp)) : shelves.uRooms }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
+  private paint(map: THREE.Texture | null, short = this.aloft ? null : Blocks.short) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, uSoak: shine.uSoak, uTread: shine.uTread, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() }, uRooms: map && !this.aloft ? stock((url, sharp) => this.picture(url, sharp)) : shelves.uRooms }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: short ?? `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
   private moved = false
   /** There are hundreds and they stand still: each is put in its place only when new ones have come or all of them move. */
   private settle() {
@@ -188,10 +202,10 @@ export class Blocks {
     }
   }
   /** Something small painted like the walls. Their shader takes the graphics card seconds to get ready, and it can start before a single picture is here. */
-  sample() {
+  sample(short: string | null = null) {
     const all = new Uint16Array(18), g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(all, 6)
     g.setAttribute('wall', new THREE.BufferAttribute(new Float32Array(3), 1)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true))
-    return new THREE.Mesh(g, this.paint(null))
+    return new THREE.Mesh(g, this.paint(null, short))
   }
   private async fetchLook(e: Entry, far: number): Promise<Look> {
     const id = e.id, res = await load(`${this.from}/${id}${far ? 's' : ''}.hk`), b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true)
@@ -204,7 +218,7 @@ export class Blocks {
       if (!this.aloft && !this.single && e.hi[1] > 119) for (let k = 0; k < all.length; k += 6) { const y = all[k + 1] * SY - OY, to = y > 119 ? levelled(e.o[0] + all[k] * e.s, y, e.o[1] + all[k + 2] * e.s) : y; if (to !== y) all[k + 1] = Math.round((to + OY) / SY) }
       if (!far && !this.aloft && !this.single) g.setAttribute('wall', new THREE.BufferAttribute(this.walls.read(all, 6, new Uint32Array(i.buffer), e.s, SY, e.o[0], e.o[1]), 1))
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-      const m = new THREE.Mesh(g, this.paint(map))
+      const m = new THREE.Mesh(g, this.paint(map)); if (Blocks.short && !this.aloft) Blocks.waiting.add(m)
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld(); m.matrixAutoUpdate = false
       meshes.push(m); maps.push(map)
     }))
@@ -238,6 +252,9 @@ export class Blocks {
     if (best && this.going < 2) { const q = best; q.busy = true; this.going++; void this.get(q, 0).finally(() => { q.busy = false; this.going-- }) }
   }
   get waiting() { return this.going }
+  /** Every piece of wall there is just now, and whether it belongs to a block drawn in full. */
+  each(f: (m: THREE.Mesh, full: boolean) => void) { for (const q of this.list) q.have.forEach((l, k) => l?.meshes.forEach((m) => f(m, k === 0 && !this.single))) }
+  get census() { let full = 0, simple = 0; for (const q of this.list) if (q.have[0]?.meshes[0]?.visible) full++; else if (q.have[1]?.meshes[0]?.visible) simple++; return { full, simple, coming: this.going } }
   /** The first thing of the city a line of sight meets: where, how far off, which way it faces and what it is (0 and 8 are houses). Every
    * triangle on the way is tried, which is for a press and not for every picture. */
   hit(o: THREE.Vector3, d: THREE.Vector3, far = 6000) {
