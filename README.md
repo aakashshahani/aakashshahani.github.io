@@ -104,8 +104,8 @@ Compressed with gzip from the build of 25 December 2026:
 
 | File | Size |
 |---|---|
-| three.js | 183 kB |
-| City walk code (`StationHome`) | 196 kB |
+| three.js | 185 kB |
+| City walk code (`StationHome`) | 210 kB |
 | App and React | 90 kB |
 | Harbour front code (`city`, `blocks`), on demand | 120 kB |
 
