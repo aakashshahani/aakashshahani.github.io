@@ -16,6 +16,9 @@ waterfront, where my projects play on the walls and each one has something to do
   screen, also opens them as one plain page.
 - **Send a wave through the streets.** highwater's shallow water equations, worked out on your graphics card
   over the measured streets.
+- **Check the water.** The same shader works out two dam breaks whose answers are known exactly, on your graphics
+  card, and shows how far off it is and how that falls with a finer grid. Under "Here" in the city, or
+  [/#water](https://aakashshahani.github.io/#water).
 - **Sit out a typhoon.** The storm signals go up from No. 1 to No. 10, the eye passes over, and the same equations bring
   the sea over the promenade.
 - **Play poker** against PokerSim's own Python engine and bots, loaded into the page (about 6 MB), for play chips.

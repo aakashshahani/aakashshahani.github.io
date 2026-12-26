@@ -133,9 +133,11 @@ export class Water {
     this.u = { uState: { value: null }, uOld: { value: null }, uBed: { value: this.bed }, uFoam: { value: null }, uSize: { value: new THREE.Vector2(s.nx, s.nz) }, uDx: { value: s.dx }, uSea: { value: s.sea ?? 0 }, uX0: { value: s.x0 ?? 0 }, uZ0: { value: s.z0 ?? 0 }, uDeep: { value: s.deep ?? 1 }, uOpen: { value: s.open ? 1 : 0 }, uGiven: { value: s.given ? 1 : 0 }, uDt: { value: this.dt }, uRough: { value: s.rough ?? 0 }, uSecond: { value: 0 }, uGone: { value: 0 }, uHump: { value: this.hump }, uSurge: { value: this.surge }, uWind: { value: this.wind } }
     const mat = (f: string) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: VERT, fragmentShader: f, depthTest: false, depthWrite: false, blending: THREE.NoBlending })
     this.mats = { step: mat(STEP), start: mat(START), view: mat(VIEW) }; this.mesh.frustumCulled = false
-    void this.warm()
+    this.ready = this.warm()
   }
   private gone = false
+  /** the shader is built: from here on a step holds nothing up */
+  readonly ready: Promise<void>
   /** The step is a long shader: built at its first use it holds the picture up for most of a second, so it is built beforehand, and tried once on the spare grid. */
   private async warm() {
     let built: Promise<unknown> | undefined
@@ -168,6 +170,8 @@ export class Water {
   }
   /** every cell's surface, hu, hv and bed, for checks */
   read() { const { width: w, height: h } = this.a, o = new Float32Array(w * h * 4); this.r.readRenderTargetPixels(this.a, 0, 0, w, h, o); return o }
+  /** the same without holding the picture up: the water as it is now, a little later */
+  readSoon() { const { width: w, height: h } = this.a; return this.r.readRenderTargetPixelsAsync(this.a, 0, 0, w, h, new Float32Array(w * h * 4)) }
   dispose() { this.gone = true; for (const t of [this.a, this.b, this.c, this.view, this.last]) t.dispose(); this.bed.dispose(); for (const m of Object.values(this.mats)) m.dispose(); this.mesh.geometry.dispose() }
 }
 

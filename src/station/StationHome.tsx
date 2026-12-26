@@ -55,13 +55,14 @@ interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Pl
 /** where the government's 3D map is on show, which asks to be named as the source */
 const RaceHud = lazy(() => import('./race/Hud'))
 const InsideCard = lazy(() => import('./InsideCard'))
+const WaterCard = lazy(() => import('./WaterCard'))
 const REAL: string[] = ['city', 'peak', 'ferry', 'rooms', 'landing', 'drive']
 const AFOOT: string[] = ['harbour', 'hall', 'night', 'ferry', 'peak', 'market', 'court', 'dawn', 'races', 'cafe', 'floor', 'city', 'rooms', 'landing', 'drive']
 const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 'Walking up to the street', hash: 'street' }, ferry: { loading: 'Boarding the ferry', hash: 'ferry' }, peak: { loading: 'Going up the Peak', hash: 'peak' }, market: { loading: 'Walking to the night market', hash: 'market' }, court: { loading: 'Up to the court', hash: 'court' }, dawn: { loading: 'Taking the cable car', hash: 'buddha' }, races: { loading: 'Off to the races', hash: 'races' }, cafe: { loading: 'Finding a table', hash: 'cafe' }, floor: { loading: 'Opening the market', hash: 'trading' }, city: { loading: 'Coming in over the harbour', hash: 'city' }, rooms: { loading: 'Going up to the flat', hash: 'flat' }, landing: { loading: 'Out to the lift', hash: 'lift' }, drive: { loading: 'Down to the start line', hash: 'drive' } }
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 /** Is there memory to spare for a city nobody has asked for yet? Browsers that do not say are taken to have it. */
 const roomy = () => { const n = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } }; return (n.deviceMemory ?? 16) > 8 && !n.connection?.saveData }
-const faraway = (what: string): Far | null => (what === 'inside' ? 'city' : SHOPS.includes(what) ? 'night' : isTrade(what) ? 'floor' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
+const faraway = (what: string): Far | null => (what === 'inside' || what === 'water' ? 'city' : SHOPS.includes(what) ? 'night' : isTrade(what) ? 'floor' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
 /** The map, all of it. The engine widens the view for narrow windows, up to 1.75 times; an upright tablet needs a little more. */
 const mapView = () => ({ ...POSES.map, fov: Math.max(POSES.map.fov, 2 * Math.atan((0.62 * innerHeight) / (1.75 * innerWidth)) * (180 / Math.PI)) })
@@ -733,6 +734,10 @@ export default function StationHome() {
     shown.current = false; const h = window.setTimeout(() => void openUp(), 2600); return () => clearTimeout(h)
   }, [stage, openUp])
   const [close, setClose] = useState<'' | 'table' | 'truck' | 'papers' | 'book'>('')
+  /** the wave's equations held against exact answers; it makes way for whatever else is opened */
+  const [proof, setProof] = useState(location.hash === '#water')
+  useEffect(() => { if (tide >= 0 || close || xray) setProof(false) }, [tide, close, xray])
+  useEffect(() => { if (stage === 'city') return () => setProof(false) }, [stage])
   const [move, setMove] = useState<Moment | null>(null)
   const [grain, setGrain] = useState(1)
   const lean = useCallback(async (to: '' | 'table' | 'truck' | 'papers' | 'book') => {
@@ -1648,6 +1653,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         { id: 'taxi', name: 'Drive the taxi', x: taxi.x, y: taxi.y + 0.8, z: taxi.z, r: 1.7, go: () => void drive() },
         { id: 'heli', name: 'Fly a helicopter', x: heli.x, y: heli.y + 2, z: heli.z, go: () => { if (!heli.driven) void fly() } },
         { id: 'wave', name: 'Send a wave through the city', go: () => { sound.tap(); raise(f.city.lively ? 4 : 0) } },
+        ...(f.city.lively ? [{ id: 'water', name: 'Check the water', go: () => { sound.tap(); if (xrayNow()) foldUp(); setProof((on) => !on) } }] : []),
         ...(f.city.lively ? [{ id: 'typhoon', name: 'Sit out a typhoon', go: () => { raise(4); blow(); did('typhoon') } }] : []),
         { id: 'table', name: 'Watch a poker hand', x: t.x, y: t.y + 0.8, z: t.z, r: 1.7, go: () => void lean('table') },
         { id: 'truck', name: 'See the 3D truck', x: q.x, y: q.y + 1.2, z: q.z, r: 2.4, go: () => void lean('truck') },
@@ -2101,6 +2107,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   useEffect(() => { if (flying) did('heli') }, [flying, did])
   useEffect(() => { if (tide >= 0) did('wave') }, [tide, did])
   useEffect(() => { if (close) did(close) }, [close, did])
+  useEffect(() => { if (proof) did('water') }, [proof, did])
+  useEffect(() => { if (xray) did('inside') }, [xray, did])
   useEffect(() => { if (scope) did('scope') }, [scope, did])
   useEffect(() => { if (riding) did('tram') }, [riding, did])
   useEffect(() => { if (treated) did('ice') }, [treated, did])
@@ -2168,7 +2176,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'city' && !onWay && <nav className="st-walls" aria-label="Projects on the walls"><b>On the walls</b>{STATIONS.map((s) => <button key={s.id} aria-pressed={shop === s.id} className={walls.includes(s.id) ? 'seen' : undefined} onClick={() => void beside(s.id)}>{s.project}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {stage === 'city' && xray && !close && world.current && <Suspense fallback={null}><InsideCard engine={world.current.e} inside={xrayNow} onClose={foldUp} /></Suspense>}
-      {stage === 'city' && done && !close && !xray && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}
+      {stage === 'city' && proof && world.current?.far.city.lively && <Suspense fallback={null}><WaterCard renderer={world.current.e.renderer} onClose={() => setProof(false)} /></Suspense>}
+      {stage === 'city' && done && !close && !xray && !proof && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}
       {stage === 'city' && !onWay && !close && <div className="st-chart" ref={chart} aria-hidden><canvas /><p /></div>}
       {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<em ref={job} role="status" /><span>Hold the mouse button and steer with the mouse. The right button goes back. Or use the arrow keys, with Space as the handbrake and H for the horn.</span></p>}
       {flying && <p className="st-dial"><b ref={dial}>0</b> m up<span>Hold the mouse button and it flies where you point, up or down too. Or use the arrow keys, with Space to climb and Shift to come down.</span></p>}

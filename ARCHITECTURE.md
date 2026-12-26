@@ -24,7 +24,7 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 | `materials.ts`, `signs.ts` | Lit materials and texture loading; every sign drawn on a canvas |
 | `net.ts` | Asking again for a download that was dropped |
 | `sound.ts`, `skyline.ts`, `chatter.ts` | Sounds made in the browser, the skyline's notes, what people say |
-| `Panels.tsx`, `LineBar.tsx`, `Show.tsx`, `Seat.tsx`, `Duel.tsx`, `Clip.tsx`, `Cable.tsx`, `Typhoon.tsx` | The interface panels |
+| `Panels.tsx`, `LineBar.tsx`, `Show.tsx`, `Seat.tsx`, `Duel.tsx`, `Clip.tsx`, `Cable.tsx`, `Typhoon.tsx`, `WaterCard.tsx` | The interface panels |
 | `record.ts`, `tour.ts`, `map.ts` | Video clips, the tour's shots, the subway map |
 
 **Places**
@@ -49,7 +49,7 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 | `blocks.ts`, `walls.ts`, `shops.ts`, `ground.ts`, `light.ts` | The streets, shop fronts, ground and daylight |
 | `cars.ts`, `drive.ts`, `fares.ts`, `meter.ts`, `tyres.ts`, `crash.ts`, `impact.ts`, `crunch.ts` | Traffic, the taxi, collisions, dents and their sound |
 | `heli.ts`, `pads.ts`, `boats.ts`, `gate.ts`, `chart.ts` | Helicopter, boats, ways out, corner map |
-| `swe.ts`, `wave.ts`, `bed.ts`, `storm.ts`, `gale.ts`, `rain.ts`, `route.ts` | Water and weather |
+| `swe.ts`, `proof.ts` (exact answers to hold it against), `wave.ts`, `bed.ts`, `storm.ts`, `gale.ts`, `rain.ts`, `route.ts` | Water and weather |
 | `shows.ts`, `neon.ts`, `panels.ts`, `famous.ts`, `plants.ts`, `street.ts` | Light shows, signs, trees, lamps |
 | `strollers.ts`, `acts.ts`, `stir.ts` | Crowds in the streets, and how news of a crash or a firework passes from one to the next |
 | `touch.ts` | A press on a house: which windows light up, who comes to them, and the order book on the towers |

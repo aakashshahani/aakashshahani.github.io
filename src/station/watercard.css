@@ -1,0 +1,19 @@
+.st-water canvas { display: block; width: 100%; height: 130px; margin-top: 12px; }
+.st-water .key { display: flex; gap: 18px; font-size: 15px; } .st-water .key .t { margin-left: auto; font-variant-numeric: tabular-nums; }
+.st-water .key i { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 2px; background: #3b8ee0; } .st-water .key i.line { height: 2px; margin-bottom: 4px; border-radius: 0; background: #ffc35a; }
+.st-water table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+.st-water th { padding: 0 0 2px; font-size: 15px; font-weight: 400; color: #cfd6e2; text-align: left; } .st-water :is(th, td):last-child { text-align: right; }
+.st-water td { padding: 1px 0; font-weight: 600; }
+.st-water td button { min-width: 62px; padding: 3px 10px; border: 0; border-radius: 4px; background: rgb(255 255 255 / .14); color: #fff; font: inherit; cursor: pointer; } .st-water td button[aria-pressed=true] { background: var(--lamp); color: #14181f; }
+.st-shop.st-water .end { font-size: 16px; } .st-water .go a { text-decoration: underline; }
+.st .st-water .brief { display: none; }
+/* less high where the window is: the grids two by two, then one sentence instead of three */
+@media (max-width: 819px), (max-height: 880px) {
+  .st-water canvas { height: 110px; } .st-water table { display: grid; } .st-water thead { display: none; } .st-water tbody { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 22px; } .st-water tr { display: flex; justify-content: space-between; align-items: center; }
+}
+@media (max-width: 819px), (max-height: 760px) {
+  .st .st-water .long { display: none; } .st .st-water p:is(.key, .end, .brief) { display: flex; margin-top: 3px; font-size: 14px; }
+  .st-water .pick button { padding: 8px 4px; font-size: 15px; white-space: nowrap; } .st-water canvas { height: 74px; margin-top: 8px; } .st-water table { margin-top: 4px; font-size: 14px; }
+}
+@media (max-height: 640px) { .st .st-water p.end { display: none; } .st .st-shop.st-water { padding: 10px 22px 12px; } .st-water canvas { height: 62px; } }
+@media (max-height: 519px) { .st .st-water p.brief { display: none; } }
