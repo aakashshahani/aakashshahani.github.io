@@ -6,6 +6,7 @@ import type { Cabin } from './cabin'
 import { Bag, breath, dice, hue, type Three } from './night'
 import { model } from './model'
 import * as sound from './sound'
+import { lanterns } from './lanterns'
 
 /** The Big Buddha, above the clouds, as the sun comes up. The way up runs along -z, which is south: he faces
  * north, towards whoever climbs, and the sun rises to the left. It rises as fast as the visitor climbs. */
@@ -150,6 +151,7 @@ export class Dawn {
     this.rim.position.set(14, 7, -8); this.back.position.set(-5, 6, 16)
     this.root.add(this.sun, this.sun.target, this.fill, this.rim, this.back)
     this.light()
+    this.root.add(lanterns())
   }
 
   async build() {
