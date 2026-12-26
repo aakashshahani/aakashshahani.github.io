@@ -46,8 +46,11 @@ import SkyNote from './SkyNote'
 import { Mark } from './mark'
 import { under, type Thing } from './near'
 import LineBar from './LineBar'
-import { apart, placeOf, type Sight } from './places'
-import { POSTERS } from './poster'
+import { placeOf, type Sight } from './places'
+import { arrival, POSTERS } from './poster'
+import FerryName from './FerryName'
+import { bars, clearOf } from './labels'
+import { LANTERNS } from './lanterns'
 
 type Stage = 'loading' | 'harbour' | 'hall' | 'moving' | 'map' | 'train' | 'tour' | 'flat' | Far
 interface World { e: Engine; harbour: Harbour; man: Walker; hall: Hall; plat: Platform; between: Between; crowd: Crowd; out: Passers; in_: Passers; extras: Extras; far: Abroad }
@@ -562,6 +565,7 @@ export default function StationHome() {
     sound.street(false)
     sound.hill(false)
     sound.field(false)
+    let board: ReturnType<typeof arrival> | null = null
     let rise: Promise<boolean> | null = null, there = false, up = where === 'dawn' && here.current !== 'buddha' && !returning.current // by cable car; Back, Forward and an address lead straight to the top
     await cut(async () => {
       await built(true)
@@ -588,7 +592,9 @@ export default function StationHome() {
         if (where === 'ferry') far.sail(calm.current ? 0.8 : 0)
         if (wall) { if (far.city.hour < 0.5) far.city.dusk(0.62); far.beside(wall) } // straight to a project, its show running
         e.look.set(0, 0)
-        e.pose(() => man.shot())
+        // a place with a project board: the picture takes that in first, unless he is being walked already
+        if (where in POSTERS && !calm.current && !man.keys.size && !led.current.on) board = arrival(where as keyof typeof POSTERS, e.camera.aspect)
+        e.pose(board ?? (() => man.shot()))
         there = true
         if (up) { rise = far.dawn.ride(man, calm.current); setCable(true) }
       } catch (err) { // no network, perhaps: he stays where he was
@@ -611,6 +617,13 @@ export default function StationHome() {
     { const hash = SHOPS.includes(what) ? what : FAR[where].hash; mark(hash, hash) }
     const waiting = !!keen.current // something else was chosen while this loaded: no flight in
     to(where)
+    if (board) void (async () => { // two seconds on the board, cut short by a key or a press, then over to him
+      const since = pressed.current
+      looking.current = true // no floating signs over it meanwhile
+      for (let t = 0; t < 2 && stageNow.current === where && !w.man.keys.size && pressed.current === since; t += 0.1) await wait(0.1)
+      looking.current = false
+      if (stageNow.current === where) void w.e.go(() => w.man.shot(), 1.1)
+    })()
     if (where === 'ferry') { sound.harbour(true); sound.horn(); void w.man.walk([[-0.75, -7.4], [-1.55, -8.8], [-1.6, -11.6]], 1.25) }
     if (where === 'night') { sound.street(true); void w.man.walk(what && door() ? [[door()!.x + 2.1, 8.9]] : from === 'market' ? [[21.6, 8.4]] : [[w.far.spots.night!.start.x + 2.2, 8.5]], 1.35) }
     if (where === 'market') { sound.bazaar(true); void w.man.walk(from === 'court' ? [[5.6, 0.9]] : [[-15.6, 0.3]], 1.35) }
@@ -618,8 +631,9 @@ export default function StationHome() {
     if (where === 'landing') {
       const { lobby } = w.far, { man, e } = w
       lobby.reset()
-      lobby.onOpen = () => { if (stageNow.current === 'landing') void man.walk([[3.1, -0.4], [3.1, -2.25], [3.1, -1.85]], 1.25) }
-      lobby.onAboard = () => void e.go(lobby.inside, 0.9)
+      const tall = e.camera.aspect < 1 // a phone sees little of the car: he stops short of the corner the picture is taken from
+      lobby.onOpen = () => { if (stageNow.current === 'landing') void man.walk([[3.1, -0.4], [3.1, tall ? -1.98 : -2.25], [3.1, tall ? -1.7 : -1.85]], 1.25) }
+      lobby.onAboard = () => void (tall ? e.pose(lobby.inside) : e.go(lobby.inside, 0.9)) // swung round on a phone, the picture passed against his head
       lobby.onOut = () => void travel('city', 'walk')
       void man.walk([[1.35, 0.12]], 1.2)
       void w.far.raise('city').then(() => w.far.city.approach(w.crowd)).catch(() => {}) // it comes in while the lift does
@@ -657,6 +671,7 @@ export default function StationHome() {
   }, [built, cut, mark, race, tell, to])
 
   /** Outside the flat: up to the button, press it, and in when the doors have opened. */
+  const looking = useRef(false) // the camera is on a project board
   const [lifted, setLifted] = useState(false)
   useEffect(() => { setLifted(false) }, [stage])
   const press = useCallback(async () => {
@@ -1742,28 +1757,33 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   /** What can be used right where it stands, by pressing it. */
   const things = (): Thing[] => {
     const w = world.current; if (!w || !w.man.on || busy.current || w.man.carried) return []
-    return [...sights().filter((q) => q.r && q.x !== undefined) as Thing[], ...folk().map((p) => ({ name: 'Say hello', x: p.pos.x, y: p.pos.y + 1.1, z: p.pos.z, r: 0.42, go: () => void hello(p) }))]
+    const lit: Thing[] = stageNow.current === 'dawn' ? LANTERNS.map((q) => ({ ...q, go: () => { sound.tap(); setPoster(q.id) } })) : []
+    return [...lit, ...sights().filter((q) => q.r && q.x !== undefined) as Thing[], ...folk().map((p) => ({ name: 'Say hello', x: p.pos.x, y: p.pos.y + 1.1, z: p.pos.z, r: 0.42, go: () => void hello(p) }))]
   }
   // the signs over those he has not tried, moved along with the picture
   const signs = useRef<HTMLDivElement>(null), hang = useRef((_: World) => {})
   useEffect(() => {
     const at = new THREE.Vector3()
-    const listed = { t: 0, all: [] as ReturnType<typeof sights> } // made again four times a second, not for every frame
+    const listed = { t: 0, all: [] as ReturnType<typeof sights>, bars: { taken: [], offered: new Set() } as ReturnType<typeof bars> } // made again four times a second, not for every frame
     hang.current = (w) => {
       const box = signs.current; if (!box?.childElementCount) return
-      const now = performance.now(); if (now - listed.t > 250) { listed.t = now; listed.all = sights() }
-      const all = listed.all, man = w.man, free = man.on && !man.carried && !busy.current && !posing.current && !grab.current
+      const now = performance.now(); if (now - listed.t > 250) { listed.t = now; listed.all = sights(); listed.bars = bars() }
+      const all = listed.all, man = w.man, free = man.on && !man.carried && !busy.current && !posing.current && !grab.current && !looking.current
       const near = !free ? [] : all.flatMap((q) => {
-        if (q.x === undefined || triedNow.current.has(q.id)) return []
+        if (q.x === undefined || triedNow.current.has(q.id) || listed.bars.offered.has(q.name)) return []
         const far = Math.hypot(q.x - man.pos.x, q.z! - man.pos.z); if (far < 1.9 || far > 34 || Math.abs(q.y! - man.pos.y) > 9) return []
         at.set(q.x, q.y! + 0.9, q.z!).project(w.e.camera)
         return at.z < 1 && Math.abs(at.x) < 0.86 && at.y > -0.5 && at.y < 0.82 ? [{ id: q.id, far, x: ((at.x + 1) / 2) * innerWidth, y: ((1 - at.y) / 2) * innerHeight }] : []
       }).sort((a, b) => a.far - b.far)
-      const kept = apart(near).slice(0, 4)
-      for (const el of box.children as unknown as HTMLElement[]) {
+      const els = [...box.children] as HTMLElement[]
+      const kept = clearOf(near.flatMap((q) => {
+        const el = els.find((k) => k.dataset.id === q.id); if (!el) return []
+        const w = el.offsetWidth, h = el.offsetHeight
+        return [{ ...q, w, h, x: Math.max(w / 2 + 8, Math.min(innerWidth - w / 2 - 8, q.x)) }]
+      }), listed.bars.taken).slice(0, 4)
+      for (const el of els) {
         const q = kept.find((k) => k.id === el.dataset.id); el.classList.toggle('on', !!q)
-        const half = Number(el.dataset.half ??= String(el.offsetWidth / 2 + 8))
-        if (q) el.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, q.x)).toFixed(1)}px, ${q.y.toFixed(1)}px) translate(-50%, -100%)`
+        if (q) el.style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px) translate(-50%, -100%)`
       }
     }
   })
@@ -2146,8 +2166,9 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'ferry' && tale >= 0 && <Passage n={tale} />}
       {stage === 'tour' && line && <p className="st-tale" key={line[0]}><b>{line[0]}</b>{line[1]}</p>}
       {stage === 'tour' && <button className="st-skip" onClick={() => { touring.current = false }}>Stop the tour</button>}
+      {stage === 'ferry' && !photo && world.current?.far.ferry && <FerryName ferry={world.current.far.ferry} e={world.current.e} onPick={(id) => { sound.tap(); setPoster(id) }} />}
       {stage === 'ferry' && !photo && <div className="st-acts"><button onClick={() => void travel('night')}>Skip the crossing</button><button className="main" onClick={() => postcard.current()}>Take a photo</button></div>}
-      {stage === 'night' && shop && <Shop key={shop} id={shop} />}
+      {stage === 'night' && shop && <Shop key={shop} id={shop} fold />}
       {stage === 'night' && (
         <div className="st-acts">
           <button className={shop ? undefined : 'main'} onClick={() => void tram()}>Take the tram to the Peak</button>

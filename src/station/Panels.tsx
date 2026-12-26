@@ -8,6 +8,7 @@ import { PAIRS, RUN, VERDICT, type Verdict } from './pairs'
 import { PLAIN } from '../data/plain'
 import { Show } from './Show'
 import * as sound from './sound'
+import './fold.css'
 
 const paint = (color: string) => ({ '--line-c': color }) as CSSProperties
 
@@ -196,10 +197,11 @@ export function Papers({ onDone }: { onDone: () => void }) {
 }
 
 /** Beside a shop window on the neon street, or a wall in the city: what the project there is, and there something to do. */
-export function Shop({ id, act, onAct, pic, onNear, onClose }: { id: string; act?: string; onAct?: () => void; pic?: boolean; onNear?: () => void; onClose?: () => void }) {
+export function Shop({ id, act, onAct, pic, onNear, onClose, fold }: { id: string; act?: string; onAct?: () => void; pic?: boolean; onNear?: () => void; onClose?: () => void; fold?: boolean }) {
   const p = projects.find((x) => x.id === id)!, m = p.metrics[0]
+  const [open, setOpen] = useState(false) // only a folded card is ever shut: on a phone, over the shop fronts
   return (
-    <section className={pic ? 'st-shop st-peek' : 'st-shop'} aria-label={p.name}>
+    <section className={['st-shop', pic && 'st-peek', fold && !open && 'st-fold'].filter(Boolean).join(' ')} aria-label={p.name} onClick={fold && !open ? () => setOpen(true) : undefined}>
       {pic && <img src={`/station/live/${p.id}.webp`} alt="" />}
       <h2>{p.name}</h2>
       <p>{p.tagline}</p>
@@ -210,6 +212,7 @@ export function Shop({ id, act, onAct, pic, onNear, onClose }: { id: string; act
         {p.repo && <Out href={p.repo}>Code</Out>}
         <Out href={`/work/${p.id}`}>How it works</Out>
         {onClose && <button onClick={onClose}>Close</button>}
+        {fold && <button className="more" aria-expanded={open} onClick={(ev) => { ev.stopPropagation(); setOpen(!open) }}>{open ? 'Less' : 'More'}</button>}
       </p>
     </section>
   )

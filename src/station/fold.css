@@ -1,0 +1,11 @@
+/* the neon street's card on a phone: the name and the main button, and the rest when it is pressed */
+.st-shop .go .more { display: none; }
+@media (max-width: 819px) {
+  .st-shop .go .more { display: inline; }
+  .st-shop.st-fold { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; cursor: pointer; }
+  .st-shop.st-fold h2 { font-size: 22px; }
+  .st-shop.st-fold > p:not(.go) { display: none; }
+  .st-shop.st-fold .go { margin: 0; gap: 14px; align-items: center; }
+  .st-shop.st-fold .go a { display: none; }
+  .st-shop.st-fold .go a:first-child { display: block; padding: 9px 14px 10px; border-radius: 4px; background: var(--lamp, #ffc15a); color: #14161c; text-decoration: none; }
+}
