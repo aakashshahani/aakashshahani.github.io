@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { projects } from '../../data/content'
+import { placing } from './words'
+import type { Card, NightRace } from './race'
+import { N, X, Z } from './track'
+import './race.css'
+
+/** What is written over the race, and the hands on the wheel: keys, a finger, or a gamepad. */
+
+const KEYS: Record<string, 'gas' | 'brake' | 'left' | 'right' | 'hand'> = { w: 'gas', arrowup: 'gas', s: 'brake', arrowdown: 'brake', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', ' ': 'hand' }
+const BOX = [-1640, 780, 1140, 740], ROAD = (() => { let s = ''; for (let i = 0; i < N; i += 12) s += `${i ? 'L' : 'M'}${X[i].toFixed(0)} ${Z[i].toFixed(0)}`; return `${s}Z` })()
+const touchy = () => matchMedia('(pointer: coarse)').matches
+
+export default function Hud({ race, shut, open, onLeave, onProject }: { race: NightRace; /** something lies over it, which has the keys */ shut: boolean; /** a project is open: '' closes it */ open: boolean; onLeave: () => void; onProject: (id: string) => void }) {
+  const [card, setCard] = useState<Card | null>(race.card), [hint, setHint] = useState(true), [thumbs, setThumbs] = useState(touchy), [word, setWord] = useState<{ text: string; kind: string; n: number } | null>(null)
+  const el = useRef<HTMLDivElement>(null), down = useRef(new Set<string>()), finger = useRef({ id: -1, x: 0, steer: 0, hand: false, brake: false }), pad = useRef(0)
+  const again = useCallback(() => { race.ready(); setCard(null) }, [race])
+
+  useEffect(() => {
+    const held = down.current, set = () => { const f = finger.current, on = (k: string) => held.has(k), auto = thumbs && race.game.phase !== 'grid'; const p = gamepad()
+      race.keys = { gas: Math.max(on('gas') ? 1 : 0, p?.gas ?? 0, auto && !f.brake && !held.size ? 1 : 0), brake: Math.max(on('brake') ? 1 : 0, p?.brake ?? 0, f.brake ? 1 : 0), steer: Math.max(-1, Math.min(1, Number(on('left')) - Number(on('right')) + f.steer + (p?.steer ?? 0))), hand: on('hand') || f.hand || !!p?.hand } }
+    const gamepad = () => { const g = navigator.getGamepads?.().find((q) => q?.connected && q.mapping === 'standard'); if (!g) return null; const x = g.axes[0], b = (i: number) => g.buttons[i]?.value ?? 0, now = (b(3) > 0.5 ? 1 : 0) | (b(9) > 0.5 ? 2 : 0) | (b(2) > 0.5 ? 4 : 0), new_ = now & ~pad.current; pad.current = now; if (new_ & 1) race.view = 1 - race.view; if (new_ & 2 && race.card) again(); if (new_ & 4) race.rescue()
+      return { gas: Math.max(b(7), 0), brake: b(6), steer: Math.abs(x) > 0.12 ? -Math.sign(x) * ((Math.abs(x) - 0.12) / 0.88) ** 1.3 : 0, hand: b(0) > 0.5 || b(5) > 0.5 } }
+    const key = (ev: KeyboardEvent, on: boolean) => {
+      if (open && ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (on) onProject(''); return }
+      if (shut || open || ev.metaKey || ev.ctrlKey || ev.altKey) return
+      const l = ev.key.toLowerCase(), k = KEYS[l], onButton = (ev.target as HTMLElement).closest?.('button,a,input,dialog,[role=dialog]')
+      if (l === 'enter' && race.card && !onButton) { ev.preventDefault(); ev.stopPropagation(); again(); return }
+      if (l === ' ' && onButton) return
+      if (k) { ev.preventDefault(); ev.stopPropagation(); if (on) held.add(k); else held.delete(k); if (on) setThumbs(false); return }
+      if (on && !ev.repeat && (l === 'c' || l === 'r')) { ev.stopPropagation(); if (l === 'c') race.view = 1 - race.view; else race.rescue() }
+    }
+    const dn = (ev: KeyboardEvent) => key(ev, true), up = (ev: KeyboardEvent) => key(ev, false), clear = () => { held.clear(); Object.assign(finger.current, { id: -1, steer: 0, hand: false, brake: false }) }, touch = () => setThumbs(true)
+    window.addEventListener('keydown', dn, true); window.addEventListener('keyup', up, true); window.addEventListener('blur', clear); window.addEventListener('touchstart', touch, { passive: true })
+    let raf = 0
+    // written straight into the page, sixty times a second
+    const q = (s: string) => el.current?.querySelector<HTMLElement>(s), put = (s: string, v: string) => { const e = q(s); if (e && e.textContent !== v) e.textContent = v }
+    const draw = () => {
+      raf = requestAnimationFrame(draw); set(); const d = race.dial, e = el.current; if (!e) return
+      put('.nr-speed b', String(d.speed)); put('.nr-gear', String(d.gear)); put('.nr-place b', String(d.place)); put('.nr-lap', `Lap ${d.lap} of ${d.laps}`); put('.nr-time', d.time); e.style.setProperty('--revs', d.revs.toFixed(3))
+      const live = d.pot > 0 || d.slide > 0; e.classList.toggle('sliding', live); e.classList.toggle('going', d.go && !race.card && d.speed > 8); put('.nr-drift b', d.slide ? `${Math.round(d.slide)} m` : ''); put('.nr-drift i', d.slide ? `${d.angle}°` : ''); put('.nr-drift span', d.pot ? `${d.pot}${d.chain > 1 ? ` × ${d.chain}` : ''}` : ''); put('.nr-score', d.score ? `${d.score} points` : '')
+      put('.nr-ghost', d.ghost === null || Math.abs(d.ghost) < 1 ? '' : `Your best run: ${Math.abs(Math.round(d.ghost))} m ${d.ghost > 0 ? 'ahead' : 'behind'}`)
+      const dots = e.querySelectorAll<SVGCircleElement>('.nr-map circle'); dots.forEach((c, i) => { const o = i ? d.others[i - 1] : d; c.setAttribute('cx', o.x.toFixed(0)); c.setAttribute('cy', o.z.toFixed(0)) })
+      e.dataset.lights = d.go ? 'go' : String(d.lights)
+    }
+    raf = requestAnimationFrame(draw)
+    return () => { cancelAnimationFrame(raf); race.keys = { gas: 0, brake: 0, steer: 0, hand: false }; window.removeEventListener('keydown', dn, true); window.removeEventListener('keyup', up, true); window.removeEventListener('blur', clear); window.removeEventListener('touchstart', touch) }
+  }, [race, thumbs, again, shut, open, onProject])
+
+  useEffect(() => {
+    let n = 0, t = 0
+    race.onWord = (text, kind) => { setWord({ text, kind, n: ++n }); clearTimeout(t); t = window.setTimeout(() => setWord(null), 1500) }
+    race.onCard = () => setCard(race.card); const h = window.setTimeout(() => setHint(false), 13000)
+    return () => { race.onWord = race.onCard = null; clearTimeout(t); clearTimeout(h) }
+  }, [race])
+
+  const steer = { onPointerDown: (ev: React.PointerEvent) => { ev.currentTarget.setPointerCapture(ev.pointerId); Object.assign(finger.current, { id: ev.pointerId, x: ev.clientX, steer: 0 }) }, onPointerMove: (ev: React.PointerEvent) => { const f = finger.current; if (f.id !== ev.pointerId) return; const d = (f.x - ev.clientX) / 46; f.steer = Math.max(-1, Math.min(1, d)); if (Math.abs(d) > 1.3) f.x = ev.clientX + Math.sign(d) * 1.3 * 46; (ev.currentTarget as HTMLElement).style.setProperty('--turn', String(-f.steer)) },
+    onPointerUp: (ev: React.PointerEvent) => { Object.assign(finger.current, { id: -1, steer: 0 }); (ev.currentTarget as HTMLElement).style.setProperty('--turn', '0') }, onPointerCancel: () => { finger.current.steer = 0 } }
+  const hold = (what: 'hand' | 'brake') => ({ onPointerDown: (ev: React.PointerEvent) => { ev.currentTarget.setPointerCapture(ev.pointerId); finger.current[what] = true }, onPointerUp: () => { finger.current[what] = false }, onPointerCancel: () => { finger.current[what] = false }, onContextMenu: (ev: React.MouseEvent) => ev.preventDefault() })
+  const p = card && projects.find((q) => q.id === card.project)
+  return (
+    <div ref={el} className={`nr${card ? ' over' : ''}${thumbs ? ' touch' : ''}`} data-lights="0">
+      {thumbs && !card && <div className="nr-steer" {...steer} aria-hidden="true"><i /></div>}
+      <div className="nr-top" aria-hidden="true"><div className="nr-place"><b>5</b><small>of {race.dial.of}</small></div><div><div className="nr-lap" /><div className="nr-time" /></div></div>
+      <svg className="nr-map" viewBox={BOX.join(' ')} aria-hidden="true"><path d={ROAD} />{[0, 1, 2, 3, 4].map((i) => <circle key={i} r={i ? 15 : 22} className={i ? '' : 'me'} />)}</svg>
+      {!card && <button type="button" className="nr-out" onClick={onLeave}>Leave{!thumbs && <kbd>Esc</kbd>}</button>}
+      <div className="nr-lights" aria-hidden="true"><i /><i /><i /></div>
+      <div className="nr-drift" aria-hidden="true"><b /><i /><span /></div>
+      <div className="nr-word" role="status">{word && <span key={word.n} className={word.kind}>{word.text}</span>}</div>
+      <div className="nr-dial" aria-hidden="true"><div className="nr-speed"><b>0</b><small>km/h</small></div><div className="nr-revs"><i /></div><div className="nr-gear">1</div><div className="nr-score" /><div className="nr-ghost" /></div>
+      {hint && !card && <div className="nr-hint">{thumbs ? <><span>Slide a thumb on the left to steer.</span><span>The gas is on by itself.</span><span>Hold <b>Drift</b> into a bend.</span></> : <><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</span><span><kbd>Space</kbd> drift</span><span><kbd>C</kbd> camera</span><span><kbd>R</kbd> back on the road</span></>}</div>}
+      {thumbs && !card && <div className="nr-pads"><button type="button" {...hold('brake')}>Brake</button><button type="button" className="drift" {...hold('hand')}>Drift</button></div>}
+      {card && p && !open && (
+        <section className="nr-card" aria-label="Your run">
+          <h2>{placing(card.place)}</h2>
+          <p className="nr-big">{card.time}{card.best ? <em>{card.gap === null ? 'Kept as your best run' : `Your best yet, ${Math.abs(card.gap).toFixed(2)} s faster`}</em> : card.gap !== null && <em>{card.gap.toFixed(2)} s behind your best run</em>}</p>
+          <dl><div><dt>Best lap</dt><dd>{card.lap}</dd></div><div><dt>Best drift</dt><dd>{card.drift} m{card.drift ? `, ${card.steep}°` : ''}</dd></div><div><dt>Points</dt><dd>{card.score}</dd></div></dl>
+          <div className="nr-go"><button type="button" className="main" autoFocus={false} onClick={again}>Again <kbd>Enter</kbd></button><button type="button" onClick={onLeave}>Leave</button></div>
+          <button type="button" className="nr-project" onClick={() => onProject(p.id)}><small>You drove past this one</small><b>{p.name}</b><span>{p.tagline}</span></button>
+        </section>
+      )}
+    </div>
+  )
+}

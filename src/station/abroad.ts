@@ -30,7 +30,7 @@ import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
  * when somebody sets out for it, or a little before, so that the first page does not carry them. */
-export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city' | 'rooms' | 'landing'
+export type Far = 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city' | 'rooms' | 'landing' | 'drive'
 export interface Spot { ground: Ground; start: { x: number; z: number; heading: number }; room: Room; people: Passers }
 
 const room = (x: number, y: number, z: number): Room => ({ probe: new THREE.Vector3(x, y, z), min: new THREE.Vector3(), max: new THREE.Vector3() })
@@ -54,6 +54,7 @@ export class Abroad {
   cafe!: Cafe
   flat!: Flat
   lobby!: Lobby
+  race?: import('./race/race').NightRace
   floor!: Floor
   city!: City
   spots: Partial<Record<Far, Spot>> = {}
@@ -68,7 +69,7 @@ export class Abroad {
 
   /** Have a place ready. Asked twice, it is built once; a failed download may be tried again. */
   raise(which: Far) {
-    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables', floor: 'exchange', city: 'quarter', rooms: 'lodging', landing: 'lifts' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
+    return this.coming[which] ??= this[({ night: 'street', ferry: 'boat', market: 'lane', peak: 'hill', court: 'roof', dawn: 'summit', races: 'track', cafe: 'tables', floor: 'exchange', city: 'quarter', rooms: 'lodging', landing: 'lifts', drive: 'circuit' } as const)[which]]().catch((err) => { this.coming[which] = undefined; throw err })
   }
 
   private async open(which: Far, root: THREE.Object3D, spot: Spot) {
@@ -326,6 +327,12 @@ export class Abroad {
     await m.build()
     return this.open('landing', m.root, { ground: m.ground, start: m.start, room: room(2.2, 1.5, 0), people: new Passers(this.crowd, []) })
   }
+  private async circuit() {
+    const { NightRace } = await import('./race/race')
+    const m = new NightRace(this.e)
+    await m.build(); this.race = m
+    return this.open('drive', m.root, { ground: m.ground, start: m.start, room: room(0, 3, 0), people: new Passers(this.crowd, []) })
+  }
   private async tables() {
     const { Cafe } = await import('./cafe')
     const m = this.cafe = new Cafe(this.e)
@@ -570,6 +577,7 @@ export class Abroad {
   }
   private dry = true
   unboard() {
+    this.race?.leave()
     const { man } = this; if (!man.carried) return
     if (this.city.heli.driven) { this.city.heli.leave(); this.blades?.stop(); this.blades = null; man.carried = null; man.root.visible = true; const [x, z, v] = this.ground_; man.put(x, z, v, this.city.ground); return }
     if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); this.city.table.playing = false; this.city.truck.size(1); man.carried = null; man.root.visible = true; return }
@@ -646,6 +654,7 @@ export class Abroad {
     }
     else if (r === 'rooms') this.flat.step(dt, this.calm, man)
     else if (r === 'landing') this.lobby.step(dt, this.calm, man.pos)
+    else if (r === 'drive') this.race!.step(dt)
     else if (r === 'cafe') {
       this.cafe.step(dt, this.calm)
       this.stall = man.pos.x > 0.4 ? 'bun' : ''

@@ -39,7 +39,11 @@ const cityLooks = () => towns.flatMap(({ dir, single }) => index(dir).flatMap(({
   return [name, ...parts.map((p) => `${dir}/${id}_${p.q}${far}.ktx2`)]
 })))
 const tiles: [number, number][] = JSON.parse(read('public/city/tiles.json'))
+/** the circuit's own blocks: as the city's, each with a picture for every part */
+const circuit = () => index('/race').flatMap(({ id }) => { const b = bytes(`public/race/${id}.hk`), { parts } = JSON.parse(b.toString('utf8', 4, 4 + b.readUInt32LE(0))) as { parts: { q: number }[] }; return [`/race/${id}.hk`, ...parts.map((p) => `/race/${id}_${p.q}.ktx2`)] })
 const MADE: Record<string, () => string[]> = {
+  '*/*.hk': circuit,
+  '*/*_*.ktx2': circuit,
   '/station/live/*.mp4': () => inWorld.map((id) => `/station/live/${id}.mp4`),
   '/station/live/*.webp': () => inWorld.map((id) => `/station/live/${id}.webp`),
   '/station/live/small/*.webp': () => inWorld.map((id) => `/station/live/small/${id}.webp`),
@@ -53,7 +57,7 @@ const MADE: Record<string, () => string[]> = {
   '/world/day-*.webp': () => [2048, 4096].map((n) => `/world/day-${n}.webp`),
   '/world/night-*.webp': () => [2048, 4096].map((n) => `/world/night-${n}.webp`),
   '/world/water-*.webp': () => [2048, 4096].map((n) => `/world/water-${n}.webp`),
-  '*/index.json': () => towns.map((t) => `${t.dir}/index.json`),
+  '*/index.json': () => [...towns.map((t) => `${t.dir}/index.json`), '/race/index.json'],
   '*/**.hk': cityLooks,
   '*/*_**.ktx2': cityLooks,
   '*/g*_*_0s.ktx2': () => tiles.map(([x, z]) => `/city/g${x}_${z}_0s.ktx2`),

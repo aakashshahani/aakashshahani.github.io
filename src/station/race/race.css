@@ -1,0 +1,72 @@
+.nr { position: absolute; inset: 0; pointer-events: none; color: #fff; font-variant-numeric: tabular-nums; z-index: 3; --revs: 0; text-shadow: 0 1px 6px rgb(0 0 0 / .55); user-select: none; -webkit-user-select: none; }
+.nr button { pointer-events: auto; font: inherit; }
+.nr-top { position: absolute; left: 22px; top: 74px; display: flex; gap: 16px; align-items: center; }
+.nr-place b { font-size: 54px; line-height: .9; font-weight: 700; }
+.nr-place small { margin-left: 5px; font-size: 16px; opacity: .85; }
+.nr-lap { font-size: 14px; opacity: .85; }
+.nr-time { font-size: 21px; font-weight: 700; }
+.nr-map { position: absolute; right: 22px; top: 74px; width: 176px; filter: drop-shadow(0 1px 4px rgb(0 0 0 / .6)); }
+.nr-map path { fill: none; stroke: rgb(255 255 255 / .75); stroke-width: 15; stroke-linejoin: round; }
+.nr-map circle { fill: #ff5a48; stroke: #1a0d0c; stroke-width: 5; }
+.nr-map .me { fill: #27d3ff; }
+.nr-dial { position: absolute; right: 24px; bottom: 82px; width: 190px; text-align: right; }
+.nr-speed b { font-size: 74px; line-height: .9; font-weight: 700; letter-spacing: -.02em; }
+.nr-speed small { margin-left: 6px; font-size: 15px; opacity: .85; }
+.nr-revs { height: 7px; margin: 7px 0 5px; background: rgb(0 0 0 / .45); border-radius: 4px; overflow: hidden; }
+.nr-revs i { display: block; height: 100%; width: 100%; transform-origin: 100% 0; transform: scaleX(var(--revs)); background: linear-gradient(90deg, #ff3b30, #ffb02e 30%, #27d3ff); }
+.nr-gear { position: absolute; left: 0; top: 14px; width: 30px; height: 34px; border: 2px solid rgb(255 255 255 / .7); border-radius: 6px; text-align: center; font-weight: 700; font-size: 20px; line-height: 31px; }
+.nr-score, .nr-ghost { font-size: 14px; min-height: 18px; }
+.nr-drift { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .18s; }
+.nr.sliding:not(.over) .nr-drift { opacity: 1; }
+.nr-drift b { font-size: 50px; font-weight: 700; line-height: 1; }
+.nr-drift i { font-style: normal; font-size: 24px; margin-left: 10px; color: #ffcf6b; }
+.nr-drift span { display: block; font-size: 18px; font-weight: 700; color: #7ce6ff; }
+.nr-word { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: 25px; font-weight: 700; }
+.nr-word span { display: inline-block; animation: nr-word 1.5s ease-out both; }
+.nr-word .good { color: #ffd36e; } .nr-word .bad { color: #ff8577; }
+@keyframes nr-word { 0% { opacity: 0; transform: translateY(10px); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+.nr-lights { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); display: flex; gap: 12px; padding: 11px 15px; background: rgb(8 9 13 / .82); border-radius: 14px; transition: opacity .5s .7s; }
+.nr-lights i { width: 32px; height: 32px; border-radius: 50%; background: #35100e; }
+.nr[data-lights='1'] i:nth-child(-n+1), .nr[data-lights='2'] .nr-lights i:nth-child(-n+2), .nr[data-lights='3'] .nr-lights i { background: #ff3326; box-shadow: 0 0 20px #ff3326; }
+.nr[data-lights='1'] .nr-revs i, .nr[data-lights='1'] .nr-steer i { box-shadow: none; }
+.nr[data-lights='go'] .nr-lights i { background: #3dff8a; box-shadow: 0 0 20px #3dff8a; }
+.nr[data-lights='go'] .nr-lights { opacity: 0; }
+.nr-hint { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; padding: 10px 16px; max-width: calc(100vw - 32px); background: rgb(8 9 13 / .78); border-radius: 12px; font-size: 15px; animation: nr-hint .4s both, nr-hint .6s 12.3s reverse both; width: max-content; }
+@keyframes nr-hint { from { opacity: 0; } }
+.nr kbd { display: inline-block; min-width: 1.5em; padding: 1px 6px; margin-right: 3px; border: 1px solid rgb(255 255 255 / .55); border-bottom-width: 3px; border-radius: 5px; font: inherit; font-weight: 700; font-size: 13px; text-align: center; }
+.nr-steer { position: absolute; left: 0; top: 18%; bottom: 0; width: 52%; pointer-events: auto; touch-action: none; --turn: 0; }
+.nr-steer i { position: absolute; left: 26px; bottom: 104px; width: 128px; height: 52px; border-radius: 26px; background: rgb(8 9 13 / .5); border: 2px solid rgb(255 255 255 / .5); }
+.nr-steer i::after { content: ''; position: absolute; left: 42px; top: 4px; width: 40px; height: 40px; border-radius: 50%; background: rgb(255 255 255 / .85); transform: translateX(calc(var(--turn) * 38px)); }
+.nr-pads { position: absolute; right: 18px; bottom: 92px; display: flex; gap: 12px; align-items: flex-end; }
+.nr-pads button { width: 78px; height: 78px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .55); background: rgb(8 9 13 / .5); color: #fff; font-weight: 700; font-size: 15px; touch-action: none; }
+.nr-pads .drift { width: 98px; height: 98px; font-size: 18px; background: rgb(19 120 160 / .6); }
+.nr-pads button:active { background: rgb(255 255 255 / .35); }
+.nr.touch .nr-dial { bottom: auto; top: 192px; width: 120px; right: 20px; } .nr.touch .nr-speed b { font-size: 44px; } .nr.touch .nr-gear { display: none; } .nr.touch .nr-map { width: 128px; } .nr.touch .nr-hint { bottom: 204px; }
+.nr-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); width: min(430px, calc(100vw - 28px)); max-height: calc(100% - 130px); overflow: auto; box-sizing: border-box; padding: 22px 24px; background: rgb(11 13 19 / .93); border-radius: 16px; pointer-events: auto; text-shadow: none; animation: nr-hint .5s both; }
+.nr-card h2 { margin: 0; font-size: 20px; font-weight: 700; color: #ffd36e; }
+.nr-big { margin: 2px 0 12px; font-size: 50px; font-weight: 700; line-height: 1.1; }
+.nr-big em { display: block; font-style: normal; font-size: 15px; font-weight: 500; color: #7ce6ff; }
+.nr-card dl { display: flex; gap: 22px; margin: 0 0 16px; } .nr-card dt { font-size: 13px; opacity: .8; } .nr-card dd { margin: 0; font-size: 18px; font-weight: 700; }
+.nr-go { display: flex; gap: 10px; } .nr-go button { padding: 11px 18px; border-radius: 10px; border: 1px solid rgb(255 255 255 / .45); background: none; color: #fff; font-weight: 700; font-size: 16px; cursor: pointer; }
+.nr-go .main { flex: 1; background: #ffc35a; border-color: #ffc35a; color: #1a1408; } .nr-go .main kbd { border-color: rgb(0 0 0 / .4); margin-left: 6px; }
+.nr-project { display: block; width: 100%; margin-top: 14px; padding: 12px 14px; text-align: left; background: rgb(255 255 255 / .08); border: 0; border-radius: 10px; color: #fff; cursor: pointer; }
+.nr-project small { display: block; font-size: 13px; opacity: .75; } .nr-project b { font-size: 18px; } .nr-project span { display: block; font-size: 14px; opacity: .9; }
+.nr-project:hover { background: rgb(255 255 255 / .15); }
+.nr.over .nr-dial, .nr.over .nr-top, .nr.over .nr-map, .nr.over .nr-lights, .nr.over .nr-word { display: none; }
+@media (max-width: 620px) { .nr-top { left: 14px; top: 64px; } .nr-map { right: 12px; top: 64px; width: 112px; } .nr-place b { font-size: 40px; } .nr-time { font-size: 17px; } .nr-dial { right: 14px; } .nr-drift { top: 27%; } .nr-drift b { font-size: 38px; } .nr-word { font-size: 20px; top: 40%; } .nr-hint { font-size: 13px; } }
+@media (max-height: 480px) { .nr-top, .nr-map { top: 66px; } .nr.touch .nr-dial { top: 150px; } .nr-speed b { font-size: 44px; } .nr-map { width: 84px; } .nr-pads { bottom: 60px; } .nr-steer i { bottom: 66px; } .nr-big { font-size: 34px; margin-bottom: 6px; } .nr-card { padding: 14px 18px; max-height: calc(100% - 20px); transform: translate(-50%, -50%); } .nr-hint { bottom: 60px; } .nr-hint, .nr.touch .nr-hint { bottom: 12px; font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .nr-word span, .nr-hint, .nr-card { animation: none; } }
+.nr-out { position: absolute; left: 22px; bottom: 26px; padding: 7px 12px; border: 0; border-radius: 9px; background: rgb(8 9 13 / .6); color: #fff; font-size: 14px; cursor: pointer; opacity: 0; transition: opacity .3s; }
+.nr-out kbd { margin: 0 0 0 7px; } .nr.going .nr-out, .nr-out:focus-visible { opacity: 1; } .nr:not(.going) .nr-out { pointer-events: none; }
+/* the line of places makes room while the car is moving */
+main:has(.nr.going) .st-line { opacity: 0; pointer-events: none; transition: opacity .4s; } main:has(.nr.going) .st-line:focus-within { opacity: 1; pointer-events: auto; }
+.nr.going .nr-dial { bottom: 26px; } .nr-dial { transition: bottom .4s; }
+.nr-top { padding: 9px 15px 9px 12px; margin: -9px 0 0 -12px; background: rgb(8 9 13 / .42); border-radius: 12px; }
+.nr-map { padding: 8px 10px; background: rgb(8 9 13 / .42); border-radius: 12px; }
+@media (min-width: 901px) and (orientation: landscape) { .nr-card { left: 7vw; transform: translate(0, -52%); } }
+.nr-dial { padding: 8px 14px 9px; margin: 0 -10px -6px 0; background: rgb(8 9 13 / .42); border-radius: 14px; box-sizing: content-box; } .nr-gear { left: 14px; top: 20px; }
+.nr-score:empty, .nr-ghost:empty { min-height: 0; }
+@media (max-width: 1219px) and (min-width: 621px) and (min-height: 481px) { .nr-map { top: 116px; } .nr.touch .nr-dial { top: 236px; } }
+@media (max-height: 480px) { .nr.touch .nr-dial { top: 136px; right: auto; left: 14px; margin: 0; text-align: left; } }
+.nr-hint { bottom: 116px; }
+@media (max-height: 480px) { .nr-hint, .nr.touch .nr-hint { bottom: 46px; } .nr-word { top: 50%; } }
