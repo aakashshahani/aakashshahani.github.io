@@ -76,10 +76,10 @@ export class Truck {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3])
     const idx = new THREE.InstancedBufferAttribute(new Float32Array(n).map((_, i) => i), 1); idx.setUsage(THREE.DynamicDrawUsage); g.setAttribute('idx', idx); g.instanceCount = 0
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uni, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }))
-    mesh.frustumCulled = false; mesh.renderOrder = 4; this.root.add(mesh); this.mesh = mesh; this.count = n
+    mesh.frustumCulled = false; mesh.renderOrder = 4; this.root.add(mesh); this.mesh = mesh
     this.floor.push(mesh) // its order is right for one eye only, so the mirror goes without
     const url = URL.createObjectURL(new Blob([SORT], { type: 'text/javascript' })); this.worker = new Worker(url); URL.revokeObjectURL(url); this.worker.postMessage({ P }, [P.buffer])
-    this.worker.onmessage = (ev) => { this.busy = false; (idx.array as Float32Array).set(ev.data); idx.needsUpdate = true; g.instanceCount = n }
+    this.worker.onmessage = (ev) => { this.busy = false; (idx.array as Float32Array).set(ev.data); idx.needsUpdate = true; g.instanceCount = n; this.count = n }
   }
   private c = new THREE.Vector3(); private i = new THREE.Matrix4()
   step(cam: THREE.PerspectiveCamera, film: { width: number; height: number }) {

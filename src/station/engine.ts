@@ -388,15 +388,16 @@ export class Engine {
     this.early.push(sample)
     this.show(which)
     this.renderer.setRenderTarget(this.film)
-    void this.renderer.compileAsync(sample, this.camera, this.scene)
+    const done = this.renderer.compileAsync(sample, this.camera, this.scene)
     this.renderer.setRenderTarget(rt)
     this.show(was)
+    return done
   }
   /** Hand the large light pictures to the graphics card, a strip each frame. */
   /** Wait until the graphics card has done everything asked of it so far. It works through first-time jobs
    * on its own time: hand it several at once and the picture freezes until they are all done. */
   get haste() { return pace.haste }
-  set haste(v) { pace.haste = v }
+  hurry() { return pace.hurry() }
   async rest() {
     if (this.haste) return
     const gl = this.renderer.getContext() as WebGL2RenderingContext
@@ -693,13 +694,14 @@ export class Engine {
     const q = this.q.set((Math.sign(cut.normal.x) + e[8]) / e[0], (Math.sign(cut.normal.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14])
     const k = 2 / (cut.normal.x * q.x + cut.normal.y * q.y + cut.normal.z * q.z + cut.constant * q.w)
     e[2] = cut.normal.x * k; e[6] = cut.normal.y * k; e[10] = cut.normal.z * k + 1; e[14] = cut.constant * k
-    const seen = this.floor.filter((f) => f.visible)
-    for (const f of seen) f.visible = false
     const tm = this.renderer.toneMapping
     this.renderer.toneMapping = THREE.NoToneMapping
     // both pictures show the same moment, so everything is put in its place once
     const unseen = this.unseen(c)
     place(this.scene)
+    // hidden from the mirror only now: what is hidden is not put in its place, and would trail behind in the other picture
+    const seen = this.floor.filter((f) => f.visible)
+    for (const f of seen) f.visible = false
     moment = ++moments
     this.scene.matrixWorldAutoUpdate = false
     if (mirrored) {
