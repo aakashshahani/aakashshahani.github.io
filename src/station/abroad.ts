@@ -101,7 +101,7 @@ export class Abroad {
 
   private async street() {
     const { e } = this
-    const [{ Night, LIGHT, KERB, UP }, { Traffic, bell, CROSSING }, { Airliner, rain }] = await Promise.all([import('./night'), import('./traffic'), import('./above')])
+    const [{ Night, LIGHT, NOISE, KERB, UP }, { Traffic, bell, CROSSING }, { Airliner, rain }] = await Promise.all([import('./night'), import('./traffic'), import('./above')])
     const night = this.night = new Night(e)
     await night.build()
     // the metal boxes on the pavement stand as high as the camera: it comes in front of them
@@ -109,7 +109,8 @@ export class Abroad {
     await e.rest()
     const traffic = this.traffic = new Traffic(await Traffic.models())
     night.root.add(traffic.root)
-    for (const m of rain(night.box, LIGHT, KERB, UP)) { night.root.add(m); e.floor.push(m) }
+    const { drench } = await import('./street-rain')
+    for (const m of [rain(night.box, LIGHT, KERB, UP)[0], drench(night.box, LIGHT, NOISE, KERB, UP, traffic, () => this.calm)]) { night.root.add(m); e.floor.push(m) }
     this.plane = new Airliner()
     night.root.add(this.plane.root)
     // the camera stands out in the road when he looks into a shop: it steps back to the kerb for whatever comes along the near lane

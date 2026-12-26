@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { footing } from './under'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -56,28 +57,7 @@ export function shade(w: number, d: number) {
   return m
 }
 
-const SOLE = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2)
-/** The shadow somebody stands in: faint under the body, dark where a sole touches, gone where a foot is lifted. */
-export function footing(who: Person) {
-  const u = { l: { value: new THREE.Vector3() }, r: { value: new THREE.Vector3() }, clear: who.clear }
-  const m = new THREE.Mesh(SOLE, new THREE.ShaderMaterial({
-    uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
-    vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-    fragmentShader: `uniform vec3 l, r; uniform float clear; varying vec2 p;
-      float sole( vec3 f ) { vec2 d = ( p - f.xz - vec2( 0.0, 0.055 ) ) / vec2( 0.105, 0.19 ); return 0.85 * exp( -dot( d, d ) * 0.9 ) * ( 1.0 - smoothstep( 0.13, 0.30, f.y ) ); }
-      void main() { vec2 b = p - 0.5 * ( l.xz + r.xz ); gl_FragColor = vec4( 0.0, 0.0, 0.0, ( 1.0 - ( 1.0 - 0.66 * exp( -dot( b, b ) / 0.15 ) ) * ( 1.0 - sole( l ) ) * ( 1.0 - sole( r ) ) ) * clear * smoothstep( 0.74, 0.5, length( p ) ) ); }`,
-  }))
-  const at = (['L', 'R'] as const).map((s) => who.body.getObjectByName(`Bip01_${s}_Foot`)!), back = new THREE.Matrix4()
-  m.onBeforeRender = () => {
-    back.copy(who.root.matrixWorld).invert()
-    u.l.value.setFromMatrixPosition(at[0].matrixWorld).applyMatrix4(back); u.r.value.setFromMatrixPosition(at[1].matrixWorld).applyMatrix4(back)
-    m.material.uniformsNeedUpdate = true
-  }
-  m.position.y = 0.008
-  m.renderOrder = 2
-  m.frustumCulled = false
-  return m
-}
+export { footing }
 
 /** how many of each passenger are about already */
 const copies = new Map<number, number>([[6, 1]]) // the pink jumper of the seventh looks like bare skin under warm lamps: never her own clothes

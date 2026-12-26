@@ -8,14 +8,21 @@ import * as THREE from 'three'
 /** Told apart by place, and by a jump of the camera: after a cut nobody has to get used to anything. */
 const JUMP = 6
 
+/** Water on the glass: how much, 0 to 1, gone again in two seconds. Whoever knows about the rain puts it there. */
+export const dew = {
+  much: 0, seed: 0,
+  /** up to so much, within a moment */
+  on(to: number, dt: number) { if (this.much < 0.02) this.seed = (this.seed + 7.31) % 97; this.much = Math.max(this.much, Math.min(to, this.much + dt * 2.5)) },
+}
+
 export class Lens {
   look = new THREE.ShaderMaterial({
-    uniforms: { splat: { value: 0 }, t: { value: null as THREE.Texture | null }, eye: { value: null as THREE.Texture | null }, time: { value: 0 }, px: { value: new THREE.Vector2(1, 1) } },
+    uniforms: { splat: { value: 0 }, dew: { value: new THREE.Vector2() }, t: { value: null as THREE.Texture | null }, eye: { value: null as THREE.Texture | null }, time: { value: 0 }, px: { value: new THREE.Vector2(1, 1) } },
     depthTest: false,
     depthWrite: false,
     vertexShader: 'uniform sampler2D eye; varying vec2 u; varying float open; void main() { u = uv; open = exp2( texelFetch( eye, ivec2( 0 ), 0 ).b ); gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
     fragmentShader: `
-      uniform sampler2D t; uniform vec2 px; uniform float time, splat; varying vec2 u; varying float open;
+      uniform sampler2D t; uniform vec2 px; uniform vec2 dew; uniform float time, splat; varying vec2 u; varying float open;
       vec2 h2( vec2 p ) { return fract( sin( vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
       // the picture rebuilt from soft stretched blobs, each one colour, the way splatforge draws a scene
       vec3 blobs( float size ) {
@@ -38,8 +45,21 @@ export class Lens {
         }
         return min( c / 16.0, vec3( 3.0 ) );
       }
+      // drops on the glass: each a small round lens with the picture upside down in it. They shrink as they dry, and the large ones creep down
+      vec3 wet( vec3 c ) {
+        for ( int k = 0; k < 2; k ++ ) {
+          float n = k == 0 ? 7.0 : 17.0; vec2 g = u * vec2( px.y / px.x, 1.0 ) * n + vec2( 0.0, float( k ) * 3.7 ), id = floor( g ), r = h2( id + dew.y ), s = h2( id + dew.y + 31.0 );
+          if ( r.x > ( k == 0 ? 0.20 : 0.34 ) * dew.x ) continue;
+          float size = ( 0.08 + 0.12 * s.x * s.x ) * smoothstep( 0.0, 0.45, dew.x - r.x * 0.9 ); vec2 d = g - id - 0.5 - ( vec2( r.y, s.y ) - 0.5 ) * 0.5; d.y += k == 0 ? ( 1.0 - dew.x ) * 0.16 * s.x : 0.0;
+          d.y *= d.y > 0.0 ? 0.72 : 1.0; d.x *= 1.0 + 0.25 * ( s.y - 0.5 ); float l = length( d ) / max( size, 0.001 ), in_ = smoothstep( 1.0, 0.82, l ); if ( in_ <= 0.0 ) continue;
+          vec3 q = textureLod( t, clamp( u - d / n * vec2( px.x / px.y, 1.0 ) * ( 1.6 + 5.0 * l * l ), 0.004, 0.996 ), k == 0 ? 2.5 : 3.2 ).rgb;
+          c = mix( c, q * ( 1.08 - 0.45 * l * l * l ) + 0.03 * smoothstep( 0.35, 0.0, length( d / max( size, 0.001 ) - vec2( -0.35, 0.4 ) ) ), in_ * 0.85 );
+        }
+        return c;
+      }
       void main() {
         vec3 c = texture2D( t, u ).rgb;
+        if ( dew.x > 0.01 ) c = wet( c );
         if ( splat > 0.01 ) { // whole sizes, one melting into the next, so nothing swims
           float k = floor( splat ), f = smoothstep( 0.0, 1.0, splat - k ), one = 1.0 / ( 900.0 * px.y ); vec3 a = k < 0.5 ? c : blobs( exp2( k + 1.6 ) * one );
           c = mix( a, blobs( exp2( k + 2.6 ) * one ), f );
@@ -112,6 +132,7 @@ export class Lens {
       r.setRenderTarget(to); r.render(this.first, this.cam); r.setRenderTarget(null)
       l.eye.value = to.texture
     }
+    dew.much = hold ? 0 : Math.max(0, dew.much - dt / 2.4); l.dew.value.set(dew.much, dew.seed)
     l.t.value = film; l.time.value = time % 10
     r.render(this.last, this.cam)
   }

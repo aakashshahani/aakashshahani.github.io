@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { ease } from '../engine'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import { DAYLIGHT, NOISE, sky } from './light'
+import { DAYLIGHT, NOISE, sky, WETTING } from './light'
 import { shine } from './ground'
 import { Walls } from './walls'
 import { now, orderAt } from '../placing'
@@ -26,7 +26,7 @@ const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; faces = wall; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
+const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${WETTING} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
@@ -63,12 +63,12 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
     vec3 shine_ = vec3( 0.0 ); float glassy = -1.0; if ( kind < 0.5 && abs( n.y ) < 0.3 && dist < 62.0 && !( w.x > -218.0 && w.x < -192.0 && w.z > 107.0 && w.z < 136.0 ) ) shopfront( w, E, along, dist, dice, n, a, shine_, glassy );
     vec3 c = a * light( w, n ), glow = vec3( 0.0 ); float mirrors = 0.0; bool named = false, flat_ = false;
     // rain on paving, decks and roofs: darker, and it throws back the sky and the lamps
-    if ( uRain > 0.01 && n.y > 0.9 && kind != 8.0 && tall( w.xz, 0.0 ) < w.y + 1.5 ) {
-      float pud = smoothstep( 0.30, 0.62, ns( w.xz * 1.3 ) * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 ); float fr = min( 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 ), 0.6 ), here = smoothstep( 1.6, 0.4, abs( w.y - uLevel ) );
-      c *= 1.0 - uRain * mix( 0.42, 0.66, pud ); c = mix( c, c / ( 1.0 + 1.5 * max( c.r, max( c.g, c.b ) ) ), uRain );
-      vec4 s_ = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v_ = s_.xy / s_.w * 0.5 + 0.5; v_.x = 1.0 - v_.x; v_ += ( vec2( ns( w.xz * 9.0 + t * 2.0 ), ns( w.zx * 9.0 - t * 2.0 ) ) - 0.5 ) * mix( 0.03, 0.008, pud ) / ( 1.0 + dist * 0.05 );
+    if ( uSoak.x > 0.01 && n.y > 0.9 && kind != 8.0 && tall( w.xz, 0.0 ) < w.y + 1.5 ) {
+      float dip_ = dips( w.xz ), soak_ = soaked( w.xz, dip_, smoothstep( 38.0, 6.0, dist ) ), pud = soak_ * smoothstep( 0.30, 0.62, dip_ ), wake_; float fr = min( 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 ), 0.6 ), here = smoothstep( 1.6, 0.4, abs( w.y - uLevel ) );
+      c *= 1.0 - soak_ * mix( 0.42, 0.66, pud ); c = mix( c, c / ( 1.0 + 1.5 * max( c.r, max( c.g, c.b ) ) ), soak_ );
+      vec4 s_ = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v_ = s_.xy / s_.w * 0.5 + 0.5; v_.x = 1.0 - v_.x; v_ += ( vec2( ns( w.xz * 9.0 + t * 2.0 ), ns( w.zx * 9.0 - t * 2.0 ) ) - 0.5 ) * mix( 0.03, 0.008, pud ) / ( 1.0 + dist * 0.05 ); v_ += ripples( w.xz, dist, pud, soak_, wake_ ); c *= 1.0 + 0.5 * wake_;
       float lod_ = mix( 3.2, 0.8, pud ); vec3 m_ = textureLod( uMirror, clamp( v_, 0.002, 0.998 ), lod_ ).rgb * 0.4 + textureLod( uMirror, clamp( v_ + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod_ + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v_ - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod_ + 1.0 ).rgb * 0.3;
-      flat_ = true; mirrors = uRain * mix( 0.5, 0.95, pud ) * fr; c += mirrors * here * min( m_, vec3( 5.0 ) ); mirrors *= 1.0 - here;
+      flat_ = true; mirrors = soak_ * mix( 0.5, 0.95, pud ) * fr; c += mirrors * here * min( m_, vec3( 5.0 ) ); mirrors *= 1.0 - here;
     }
     if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_; mirrors = f * glassy * ( 0.25 + 0.75 * sky_ ); }
     if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) && !plain_ ) {
@@ -173,7 +173,7 @@ export class Blocks {
     for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], due: [null, null], wait: 0, busy: false, shown: -1 }) }
     await MeshoptDecoder.ready
   }
-  private paint(map: THREE.Texture | null) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() }, uRooms: map && !this.aloft ? stock((url, sharp) => this.picture(url, sharp)) : shelves.uRooms }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
+  private paint(map: THREE.Texture | null) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, uSoak: shine.uSoak, uTread: shine.uTread, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() }, uRooms: map && !this.aloft ? stock((url, sharp) => this.picture(url, sharp)) : shelves.uRooms }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
   private moved = false
   /** There are hundreds and they stand still: each is put in its place only when new ones have come or all of them move. */
   private settle() {

@@ -37,6 +37,24 @@ export const NOISE = `
   float bit( ivec2 i ) { uvec2 q = uvec2( i + 4096 ) * uvec2( 1597334677U, 3812015801U ); uint n = ( q.x ^ q.y ) * 1597334677U; return float( n >> 8 ) / 16777215.0; }
   float grit( vec2 p ) { ivec2 i = ivec2( floor( p ) ); vec2 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( bit( i ), bit( i + ivec2( 1, 0 ) ), f.x ), mix( bit( i + ivec2( 0, 1 ) ), bit( i + ivec2( 1, 1 ) ), f.x ), f.y ); }`
 
+/** Where water stands after rain: the dips of the pavement, 0 to 1. `k` is how wet everything is. */
+export const PUDDLE = `
+  float dips( vec2 p ) { return ns( p * 1.3 ) * 0.55 + ns( p * 0.37 + 3.0 ) * 0.5; }
+  float pool( float d, float k ) { return smoothstep( 0.42 - 0.13 * k, 0.75 - 0.13 * k, d ); }`
+
+/** What rain does to stone. Goes after NOISE and DAYLIGHT, and wants `shine`'s uSoak and uTread. */
+export const WETTING = `${PUDDLE} uniform vec2 uSoak; uniform vec4 uTread[ 6 ];
+  // how wet this spot is: at first drop by drop, and drying from the high places down to the dips
+  float soaked( vec2 p, float dip, float near ) { return uSoak.x < 0.001 ? 0.0 : smoothstep( 0.0, 0.5, uSoak.x * 1.5 - mix( 1.0 - clamp( dip * 1.25 - 0.1, 0.0, 1.0 ), mix( 0.5, ns( p * 13.0 ) * 0.6 + ns( p * 47.0 ) * 0.4, near ), uSoak.y ) ); }
+  // how far the picture in a puddle is pushed aside: by rings where drops fall in, and by wider ones where somebody has just stepped
+  vec2 ripples( vec2 p, float dist, float pud, float soak, out float wake ) {
+    vec2 v = vec2( 0.0 ); wake = 0.0; if ( pud < 0.03 || dist > 22.0 ) return v;
+    if ( uRain > 0.01 ) for ( int i = 0; i < 2; i++ ) { vec2 z = p * ( i == 0 ? 2.3 : 3.7 ) + float( i ) * 5.3, id = floor( z ); float beat = t * 1.5 + h2( id ) * 7.0, n = floor( beat ), a = fract( beat ); vec2 o = fract( z ) - 0.5 - 0.5 * ( vec2( h2( id + n * 0.37 ), h2( id + n * 0.71 + 2.0 ) ) - 0.5 ); float r = length( o ); v += o / max( r, 0.01 ) * sin( ( r - a * 0.42 ) * 46.0 ) * smoothstep( 0.09, 0.0, abs( r - a * 0.42 ) ) * ( 1.0 - a ); }
+    v *= 0.016 * uRain * smoothstep( 22.0, 7.0, dist );
+    if ( soak > 0.05 && dist < 14.0 ) for ( int i = 0; i < 6; i++ ) { vec4 f = uTread[ i ]; if ( f.z > 1.3 ) continue; vec2 o = p - f.xy; float r = length( o ), e = r - 0.09 - f.z * 0.52, k = sin( e * 44.0 ) * smoothstep( 0.17, 0.0, abs( e ) ) * exp( -f.z * 2.3 ) * f.w; v += o / max( r, 0.01 ) * k * 0.03; wake += k; }
+    wake *= pud; return v * pud;
+  }`
+
 export const DAYLIGHT = `
   uniform float t, uDusk, uRain, uFlash; uniform vec3 uSun; uniform sampler2D uTall, uLamp;
   const vec4 AREA = vec4( ${FIELD.x}.0, ${FIELD.z}.0, ${FIELD.w}.0, ${FIELD.d}.0 );

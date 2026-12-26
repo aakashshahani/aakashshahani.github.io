@@ -19,6 +19,7 @@ import { Fireworks } from './fireworks'
 import type { Fares } from './city/fares'
 import { Heli, hinterland } from './city/heli'
 import { Rain } from './city/rain'
+import { drawn } from './under'
 import { Tyres } from './city/tyres'
 import { homes, hush, knock, Ledger, tap, visit } from './city/touch'
 import { Spill } from './city/spill'
@@ -205,7 +206,10 @@ export class City {
     const h = (a: number, b: number) => (this.at(FIELD.x + (a + 0.5) / 2, FIELD.z + (b + 0.5) / 2) & 0x7fff) / 200 - 5
     const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1), here = h(Math.floor(u + 0.5), Math.floor(v + 0.5))
     // across a wall's foot the four dots do not belong to one floor
-    return Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.7 ? here : (a * (1 - f) + b * f) * (1 - g) + (c * (1 - f) + d * f) * g
+    const y = Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.7 ? here : (a * (1 - f) + b * f) * (1 - g) + (c * (1 - f) + d * f) * g
+    if (x < FIELD.x + 2 || z < FIELD.z + 2 || x > FIELD.x + FIELD.w - 2 || z > FIELD.z + FIELD.d - 2 || !this.low.length) return y
+    const by = drawn(this.low, x, z) - y, free = this.tall(x, z) - y - by < 0.2 ? 0.25 : 0
+    return y + by * (1 - THREE.MathUtils.smoothstep(Math.abs(by), 0.15 + free, 0.35 + free)) // two floors, one over the other, are none of its business
   }
   /** At the top of the station's stairs, his back to them. */
   readonly stairs = { x: STAIRS.x, z: STAIRS.z + 1, heading: 0 }
@@ -521,5 +525,5 @@ export class City {
   private sees = new Sight()
   /** Raining, and has been for a while. */
   soak() { this.pour = sky.uRain.value = 1 }
-  step(dt: number) { hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  step(dt: number) { hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still, this.e.renderer); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }

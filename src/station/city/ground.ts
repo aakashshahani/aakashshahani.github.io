@@ -2,7 +2,8 @@ import type { Sight } from '../placing'
 import * as THREE from 'three'
 import type { Blocks } from './blocks'
 import { HOLE } from './gate'
-import { DAYLIGHT, FIELD, NOISE, sky } from './light'
+import { laid, treads } from '../under'
+import { DAYLIGHT, FIELD, NOISE, sky, WETTING } from './light'
 
 /** The ground of the harbour front: the scan's own colours, laid on a clean sheet that follows the real heights.
  * Close by, asphalt, stone and grass get the grain that a picture from the air cannot hold. */
@@ -11,11 +12,23 @@ import { DAYLIGHT, FIELD, NOISE, sky } from './light'
 export const MASK = { x: -560, z: -160, w: 1152, d: 376 }
 const SIZE = 125
 
-export const shine = { uMirror: { value: null as THREE.Texture | null }, uWet: { value: 0.0 }, uLevel: { value: 0 } }
+export const shine = { uMirror: { value: null as THREE.Texture | null }, uWet: { value: 0.0 }, uLevel: { value: 0 },
+  /** how far the rain has soaked in, 0 to 1, and whether it is still coming down: the first drops leave spots, and afterwards the dips dry last */
+  uSoak: { value: new THREE.Vector2(0, 1) }, uTread: { value: treads.at } }
+
+let rained = 0
+/** It takes a quarter of a minute of rain until all is wet, and a minute and a half until it is dry again. `to`: how hard it is meant to rain. */
+export function soak(dt: number, r: number, to: number) {
+  const s = shine.uSoak.value; treads.step(dt)
+  if (Math.abs(r - rained) > 0.3) { if (r > rained || to < 0.5) s.set(r, 1) } // put to another hour at once
+  else if (r > 0.05) { s.x = Math.min(1, s.x + (dt * r) / 14); s.y = Math.min(1, s.y + dt) }
+  else { s.x = Math.max(0, s.x - dt / 90); s.y = Math.max(0, s.y - dt) }
+  rained = r
+}
 
 const VERT = `uniform sampler2D uGround; varying vec3 w; varying vec2 u; uniform vec2 at;
   void main() { vec3 p = position; w = vec3( at.x + p.x * ${SIZE}.0, 0.0, at.y + p.z * ${SIZE}.0 ); u = p.xz; w.y = textureLod( uGround, ( w.xz - vec2( ${FIELD.x}.0, ${FIELD.z}.0 ) ) / vec2( ${FIELD.w}.0, ${FIELD.d}.0 ), 0.0 ).r; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet, uLevel, uFar; uniform mat4 projectionMatrix; varying vec3 w; varying vec2 u; ${NOISE} ${DAYLIGHT}
+const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet, uLevel, uFar; uniform mat4 projectionMatrix; varying vec3 w; varying vec2 u; ${NOISE} ${DAYLIGHT} ${WETTING}
   void main() {
     vec4 k = ( texture2D( uMask, ( w.xz - vec2( ${MASK.x}.0, ${MASK.z}.0 ) ) / vec2( ${MASK.w}.0, ${MASK.d}.0 ) ) * 255.0 - 128.0 ) / 127.0 * 4.0; // metres inside road, land, grass
     if ( k.g < 0.0 ) discard;
@@ -25,7 +38,7 @@ const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet
     vec2 e = vec2( 1.0, 0.0 ); vec2 G = ( w.xz - vec2( ${FIELD.x}.0, ${FIELD.z}.0 ) ) / vec2( ${FIELD.w}.0, ${FIELD.d}.0 ); vec2 px = 1.0 / vec2( ${FIELD.w}.0, ${FIELD.d}.0 );
     vec3 n = normalize( vec3( textureLod( uGround, G - e.xy * px, 0.0 ).r - textureLod( uGround, G + e.xy * px, 0.0 ).r, 2.0, textureLod( uGround, G - e.yx * px, 0.0 ).r - textureLod( uGround, G + e.yx * px, 0.0 ).r ) );
     // grain
-    vec2 wg = mod( w.xz, 16.0 ); float g1 = grit( wg * 55.0 ), g2 = grit( wg * 23.0 + 7.0 ), g3 = ns( w.xz * 1.3 ), g4 = grit( wg * 160.0 ); float rough = 0.0;
+    vec2 wg = mod( w.xz, 16.0 ); float g1 = grit( wg * 55.0 ), g2 = grit( wg * 23.0 + 7.0 ), g4 = grit( wg * 160.0 ); float rough = 0.0;
     vec3 soft = textureLod( map, u, 5.0 ).rgb, calm = mix( a, soft, 0.62 * near ); // close to, the picture from the air is a blur: keep its colour, add the grain
     vec3 stone = mix( calm, vec3( dot( calm, vec3( 0.3, 0.55, 0.15 ) ) ) * vec3( 1.06, 1.0, 0.92 ), 0.6 * near ) * ( 1.0 + near * ( ( g1 - 0.5 ) * 0.30 + ( g4 - 0.5 ) * 0.34 ) ); 
     // slabs: the joints of the paving, 60 cm by 30, seen close
@@ -41,14 +54,14 @@ const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet
     n = normalize( n + near * vec3( g1 - 0.5, 0.0, g2 - 0.5 ) * mix( 0.12, 0.35, grass ) );
     vec3 o = c * light( w, n );
     // after rain: a thin film everywhere and puddles where the ground dips, with the street upside down in them
-    float pud = uWet * ( 1.0 - grass ) * smoothstep( 0.42 - 0.13 * uRain, 0.75 - 0.13 * uRain, g3 * 0.55 + ns( w.xz * 0.37 + 3.0 ) * 0.5 + road * 0.06 ), film = uWet * mix( 0.42, 0.6, uRain ) * ( 1.0 - grass );
-    if ( uWet > 0.01 ) {
-      o *= 1.0 - 0.42 * max( film, pud ); float fr = 0.03 + 0.97 * pow( 1.0 - max( dot( vec3( 0.0, 1.0, 0.0 ), E ), 0.0 ), 5.0 );
+    float dip = dips( w.xz ), soak = soaked( w.xz, dip, near );
+    float damp = mix( min( uWet, 0.6 * smoothstep( 0.25, 0.8, uDusk ) ), 1.0, soak ), pud = damp * ( 1.0 - grass ) * pool( dip + road * 0.06, soak ), film = damp * mix( 0.42, 0.6, soak ) * ( 1.0 - grass );
+    if ( damp > 0.01 ) {
+      o *= 1.0 - ( 0.42 + 0.16 * soak ) * max( film, pud ); float fr = 0.03 + 0.97 * pow( 1.0 - max( dot( vec3( 0.0, 1.0, 0.0 ), E ), 0.0 ), 5.0 );
       vec4 q = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = q.xy / q.w * 0.5 + 0.5; v.x = 1.0 - v.x; vec2 jig = ( vec2( g1, g2 ) - 0.5 ) * mix( 0.05, 0.006, pud ) / ( 1.0 + dist * 0.03 ); v += jig;
-      // rings where the drops fall
-      if ( uRain > 0.01 && dist < 22.0 ) { vec2 rg = vec2( 0.0 ); for ( int i = 0; i < 2; i++ ) { vec2 z = w.xz * ( i == 0 ? 2.3 : 3.7 ) + float( i ) * 5.3, id = floor( z ); float beat = t * 1.5 + h2( id ) * 7.0, n_ = floor( beat ), a_ = fract( beat ); vec2 o_ = fract( z ) - 0.5 - 0.5 * ( vec2( h2( id + n_ * 0.37 ), h2( id + n_ * 0.71 + 2.0 ) ) - 0.5 ); float r_ = length( o_ ); rg += o_ / max( r_, 0.01 ) * sin( ( r_ - a_ * 0.42 ) * 46.0 ) * smoothstep( 0.09, 0.0, abs( r_ - a_ * 0.42 ) ) * ( 1.0 - a_ ); } v += rg * 0.016 * uRain * mix( 0.35, 1.0, pud ) * smoothstep( 22.0, 7.0, dist ); }
+      float wake; v += ripples( w.xz, dist, pud, soak, wake );
       float lod = mix( 3.2, 0.4, pud ); vec3 m = ( textureLod( uMirror, clamp( v, 0.002, 0.998 ), lod ).rgb * 0.4 + textureLod( uMirror, clamp( v + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 );
-      o += min( m, vec3( 5.0 ) ) * fr * mix( film * 0.9, 0.95, pud ) * smoothstep( 1.6, 0.4, abs( w.y - uLevel ) );
+      o += min( m, vec3( 5.0 ) ) * fr * mix( film * 0.9, 0.95, pud ) * smoothstep( 1.6, 0.4, abs( w.y - uLevel ) ); o *= 1.0 + 0.5 * wake;
     }
     gl_FragColor = vec4( air( o, w ), 1.0 );
   }`
@@ -74,6 +87,7 @@ export class Pavement {
       m.frustumCulled = false
       this.root.add(m); this.tiles.push({ m, x: (cx + 0.5) * SIZE, z: (cz + 0.5) * SIZE, near: null, far, busy: false })
     }))
+    laid.uGround.value = height
     // the wall down to the water
     const pos: number[] = [], uv: number[] = [], idx: number[] = []
     for (const line of quay) {
