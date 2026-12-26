@@ -31,7 +31,7 @@
 .nr[data-lights='1'] .nr-revs i, .nr[data-lights='1'] .nr-steer i { box-shadow: none; }
 .nr[data-lights='go'] .nr-lights i { background: #3dff8a; box-shadow: 0 0 20px #3dff8a; }
 .nr[data-lights='go'] .nr-lights { opacity: 0; }
-.nr-hint { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; padding: 10px 16px; max-width: calc(100vw - 32px); background: rgb(8 9 13 / .78); border-radius: 12px; font-size: 15px; animation: nr-hint .4s both, nr-hint .6s 12.3s reverse both; width: max-content; }
+.nr-hint { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; padding: 10px 16px; max-width: calc(100vw - 32px); background: rgb(8 9 13 / .78); border-radius: 12px; font-size: 15px; animation: nr-hint .4s both, nr-hint .6s 8.3s reverse both; width: max-content; }
 @keyframes nr-hint { from { opacity: 0; } }
 .nr kbd { display: inline-block; min-width: 1.5em; padding: 1px 6px; margin-right: 3px; border: 1px solid rgb(255 255 255 / .55); border-bottom-width: 3px; border-radius: 5px; font: inherit; font-weight: 700; font-size: 13px; text-align: center; }
 .nr-steer { position: absolute; left: 0; top: 18%; bottom: 0; width: 52%; pointer-events: auto; touch-action: none; --turn: 0; }
@@ -56,11 +56,11 @@
 @media (max-width: 620px) { .nr-top { left: 14px; top: 88px; } .nr-map { right: 12px; top: 80px; width: 112px; } .nr-place b { font-size: 40px; } .nr-time { font-size: 17px; } .nr-dial { right: 14px; } .nr-drift { top: 27%; } .nr-drift b { font-size: 38px; } .nr-word { font-size: 20px; top: 40%; } .nr-hint { font-size: 13px; } }
 @media (max-height: 480px) { .nr-top, .nr-map { top: 66px; } .nr.touch .nr-dial { top: 150px; } .nr-speed b { font-size: 44px; } .nr-map { width: 84px; } .nr-pads { bottom: 60px; } .nr-steer i { bottom: 66px; } .nr-big { font-size: 34px; margin-bottom: 6px; } .nr-card { padding: 14px 18px; max-height: calc(100% - 20px); transform: translate(-50%, -50%); } .nr-hint { bottom: 60px; } .nr-hint, .nr.touch .nr-hint { bottom: 12px; font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .nr-word span, .nr-hint, .nr-card { animation: none; } }
-.nr-out { position: absolute; left: 22px; bottom: 26px; padding: 7px 12px; border: 0; border-radius: 9px; background: rgb(8 9 13 / .6); color: #fff; font-size: 14px; cursor: pointer; opacity: 0; transition: opacity .3s; }
-.nr-out kbd { margin: 0 0 0 7px; } .nr.going .nr-out, .nr-out:focus-visible { opacity: 1; } .nr:not(.going) .nr-out { pointer-events: none; }
-/* the line of places makes room while the car is moving */
-main:has(.nr.going) .st-line { opacity: 0; pointer-events: none; transition: opacity .4s; } main:has(.nr.going) .st-line:focus-within { opacity: 1; pointer-events: auto; }
-.nr.going:not(.touch) .nr-dial { bottom: 26px; } .nr-dial { transition: bottom .4s; }
+.nr-out { position: absolute; left: 22px; bottom: 26px; padding: 7px 12px; border: 0; border-radius: 9px; background: rgb(8 9 13 / .6); color: #fff; font-size: 14px; cursor: pointer; }
+.nr-out kbd { margin: 0 0 0 7px; }
+/* the line of places is away for the whole race; Leave is always there, and on the card */
+main:has(.nr) .st-line { display: none; }
+.nr:not(.touch) .nr-dial { bottom: 26px; }
 .nr-top { padding: 9px 15px 9px 12px; margin: -9px 0 0 -12px; background: rgb(8 9 13 / .42); border-radius: 12px; }
 .nr-map { padding: 8px 10px; background: rgb(8 9 13 / .42); border-radius: 12px; }
 @media (min-width: 901px) and (orientation: landscape) { .nr-card { left: 7vw; transform: translate(0, -52%); } }
@@ -72,5 +72,33 @@ main:has(.nr.going) .st-line { opacity: 0; pointer-events: none; transition: opa
 @media (max-height: 480px) { .nr-hint, .nr.touch .nr-hint { bottom: 46px; } .nr-word { top: 50%; } }
 @media (max-width: 620px) { .nr-lights { left: 14px; top: 156px; transform: none; } }
 /* where the wheel is, for the mouse */
-.nr-wheel { position: absolute; left: 50%; bottom: 62px; width: 220px; height: 4px; margin-left: -110px; border-radius: 2px; background: rgb(255 255 255 / .28); transition: bottom .4s; } .nr.going .nr-wheel { bottom: 26px; }
+.nr-wheel { position: absolute; left: 50%; bottom: 26px; width: 220px; height: 4px; margin-left: -110px; border-radius: 2px; background: rgb(255 255 255 / .28); }
 .nr-wheel i { position: absolute; left: 50%; top: -5px; width: 26px; height: 14px; margin-left: -13px; border-radius: 7px; background: #fff; transform: translateX(calc(var(--wheel, 0) * 97px)); }
+/* the bottle: how much is in it, and whether it is open */
+.nr-bottle { position: relative; height: 12px; margin: 2px 0 28px; background: rgb(0 0 0 / .5); border-radius: 6px; overflow: visible; }
+.nr-bottle i { display: block; height: 100%; border-radius: 6px; transform-origin: 100% 0; transform: scaleX(var(--bottle, 0)); background: linear-gradient(90deg, #5fe0ff, #2b7dff); }
+.nr-bottle small { position: absolute; right: 0; top: 14px; font-size: 13px; opacity: .6; } .nr-bottle kbd { margin: 0 0 0 6px; padding: 0 5px; } .nr.full .nr-bottle small { opacity: 1; }
+.nr.open .nr-bottle i { background: #fff; box-shadow: 0 0 16px #5fe0ff; } .nr.touch .nr-bottle { display: none; }
+.nr-pads .nitro { position: absolute; right: 8px; bottom: 112px; overflow: hidden; background: linear-gradient(0deg, rgb(43 125 255 / .85) calc(var(--bottle, 0) * 100%), rgb(8 9 13 / .5) 0); opacity: .55; } .nr.full .nr-pads .nitro { opacity: 1; } .nr.open .nr-pads .nitro { border-color: #fff; box-shadow: 0 0 18px #5fe0ff; }
+.nr-next { font-size: 14px; min-height: 18px; opacity: .95; }
+.nr-map .c1 { fill: #6d7686; } .nr-map .c2 { fill: #3b7bff; } .nr-map .c3 { fill: #fff; } .nr-map .c4 { fill: #b45cff; } .nr-map circle { stroke: #0a0b10; } .nr-map .me { fill: #ff6a1f; stroke: #fff; }
+.nr-again { margin: 0 0 14px; font-size: 14px; color: #7ce6ff; }
+@media (max-height: 480px) { .nr-pads .nitro { right: 122px; bottom: 88px; } }
+/* the others' names, over their roofs */
+.nr-tag { position: absolute; left: 0; top: 0; padding: 1px 7px 2px; border-radius: 5px; background: rgb(8 9 13 / .62); border-bottom: 2px solid #fff; font-size: 14px; font-weight: 700; white-space: nowrap; opacity: 0; will-change: transform; }
+.nr-tag.t1 { border-color: #8d97a8; } .nr-tag.t2 { border-color: #3b7bff; } .nr-tag.t3 { border-color: #fff; } .nr-tag.t4 { border-color: #b45cff; } .nr.over .nr-tags { display: none; }
+.nr-far { margin: -6px 0 12px; font-size: 16px; font-weight: 700; }
+.nr-send { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; max-height: 3.9em; overflow: auto; } .nr-go { flex-wrap: wrap; } .nr-go button { padding: 11px 13px; }
+.nr-project img { float: right; width: 118px; height: 78px; margin: 0 0 6px 12px; object-fit: cover; border-radius: 6px; } .nr-project .nr-num { margin-top: 5px; } .nr-project .nr-num b { color: #ffd36e; }
+/* fingers: the hint keeps clear of the round buttons, and nobody presses Enter */
+.nr.touch .nr-go kbd { display: none; }
+.nr.touch .nr-hint { left: 14px; transform: none; max-width: calc(100vw - 150px); box-sizing: border-box; justify-content: flex-start; flex-direction: column; gap: 3px; }
+@media (max-height: 480px) {
+  .nr.touch .nr-hint { left: 50%; transform: translateX(-50%); bottom: 34px; max-width: 300px; }
+  .nr-card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; width: min(720px, calc(100vw - 28px)); align-content: start; } .nr-card > * { grid-column: 1; } .nr-card .nr-project { grid-column: 2; grid-row: 1 / span 6; margin: 0; align-self: start; } .nr-card dl, .nr-again { margin-bottom: 8px; } .nr-far { margin-top: 0; }
+}
+@media (max-height: 700px) and (min-height: 481px) { .nr-card { padding: 16px 20px; max-height: calc(100% - 96px); } .nr-big { font-size: 40px; margin-bottom: 8px; } .nr-card dl { margin-bottom: 8px; } .nr-again { margin-bottom: 8px; } .nr-project { margin-top: 10px; } }
+.nr-go .main { white-space: nowrap; }
+@media (min-width: 621px) { .nr-card { width: min(460px, calc(100vw - 28px)); } }
+@media (max-height: 480px) { .nr-card { width: min(720px, calc(100vw - 28px)); } }
+@media (max-width: 620px) { .nr-go { gap: 7px; } .nr-go button { padding: 11px 9px; font-size: 15px; } .nr-go .main { flex: 1 1 64px; } }

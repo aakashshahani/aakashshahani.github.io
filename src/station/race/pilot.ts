@@ -1,4 +1,4 @@
-import { K, LONG, N, W, wrap, A } from './track.ts'
+import { K, LONG, N, RAMPS, W, wrap, A } from './track.ts'
 import { type Car, type Keys } from './car.ts'
 
 /** Whoever drives one of the other cars. They see the road ahead, brake for what is coming, slide through the tight bends, and
@@ -15,7 +15,7 @@ export const LINE_ = (() => {
   return d
 })()
 
-export interface Nature { /** how fast through a bend, 1 is as fast as it goes */ nerve: number; /** how often they get it wrong, per bend */ slip: number; /** slides where others brake */ show: number; /** which side they like to pass on */ side: number }
+export interface Nature { /** how fast through a bend, 1 is as fast as it goes */ nerve: number; /** how often they get it wrong, per bend */ slip: number; /** slides where others brake */ show: number; /** which side they like to pass on */ side: number; /** moves over in front of whoever is about to pass, 0 to 1 */ guard?: number; /** opens the bottle as soon as there is something in it, 0 to 1 */ greed?: number }
 
 export class Pilot {
   keys: Keys = { gas: 1, brake: 0, steer: 0, hand: false }
@@ -24,11 +24,13 @@ export class Pilot {
   private goal = 0
   private wrong = 0
   private bend = -1
+  /** seconds it has been in somebody's way: nobody may do that for long */
+  private held = 0
   private dice: () => number
   readonly nature: Nature
   constructor(nature: Nature, dice: () => number) { this.nature = nature; this.dice = dice }
   /** `block`: what is ahead in the road, by how far (metres) and how far to the left of the middle. `pace`: 1 is flat out. */
-  step(c: Car, h: number, block: { gap: number; d: number; v: number; wide: number }[], pace = 1) {
+  step(c: Car, h: number, block: { gap: number; d: number; v: number; wide: number; /** another racer */ car?: boolean }[], pace = 1) {
     const { nature, keys } = this, at = c.at, i = at.i, v = c.v
     // the tightest thing coming up, and the speed it allows
     let slow = 99, tight = 0, near = 999
@@ -50,6 +52,13 @@ export class Pilot {
         if (b.gap < 9 && b.gap > 0 && Math.abs(at.d - b.d) < b.wide + 0.7 && v > b.v) stop = 1
       }
     }
+    // somebody behind is about to come past: one move over, for three seconds at most, and then the way is free for a while
+    let guard = 0
+    if (nature.guard && !this.goal && tight < 0.012) for (const b of block) if (b.car && b.gap < -1 && b.gap > -15 && b.v > v - 1.5) guard = clamp(b.d - LINE_[i], -3.6, 3.6) * nature.guard
+    this.held = clamp(this.held + (guard ? h : -h * 0.6), 0, 5); if (guard && this.held < 3) this.goal = guard; else if (guard) this.held = 5
+    // those who like a show take the ramp
+    if (nature.show > 0.4 && !this.goal) for (const r of RAMPS) { let u = r.s - at.s; if (u < -N / 2) u += N; if (u > -r.long && u < 95) this.goal = r.d - LINE_[i] }
+    else if (nature.show <= 0.4) for (const r of RAMPS) { let u = r.s - at.s; if (u < -N / 2) u += N; if (u > -r.long - 4 && u < 60 && Math.abs(LINE_[i] + this.goal - r.d) < r.wide + 1.3) this.goal = r.d - Math.sign(r.d) * (r.wide + 1.5) - LINE_[i] }
     this.shift += clamp(this.goal - this.shift, -h * 8.5, h * 8.5)
     // aim at a place on the line some way ahead
     const far = Math.round((7 + v * 0.42) / DOT), q = wrap(i + far), d = clamp(LINE_[q] + this.shift, -at.w + 1.4, at.w - 1.4), look = far * DOT
@@ -60,6 +69,8 @@ export class Pilot {
     const flick = nature.show > 0.4 && tight > 0.02 && near < 22 && v > 19 && Math.abs(c.drift) < 0.32 && Math.abs(steer) > 0.35
     keys.hand = flick; keys.brake = stop || v > slow + 1.2 ? 1 : 0; keys.steer = keys.brake && !flick ? clamp(steer, -0.5, 0.5) : steer; keys.gas = v < slow && !stop ? 1 : 0
     if (sliding && v < slow + 5) { keys.gas = 1; keys.brake = 0 }
+    // the bottle, on a straight only
+    keys.nitro = !!nature.greed && !keys.brake && near > 70 && (keys.nitro ? c.bottle > 0.02 : c.bottle > 1.05 - nature.greed)
     return keys
   }
 }

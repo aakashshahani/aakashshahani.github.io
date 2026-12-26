@@ -41,6 +41,7 @@ import { Seat } from './Seat'
 import Cable from './Cable'
 import { Duel } from './Duel'
 import { isTrade } from './tickforge/duel'
+import { isDare } from './race/dare'
 import { isLetter, words } from './letter'
 import SkyNote from './SkyNote'
 import { Mark } from './mark'
@@ -65,7 +66,7 @@ const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 
 /** A place's address: #street, #ferry, #peak, or a shop on the street. */
 /** Is there memory to spare for a city nobody has asked for yet? Browsers that do not say are taken to have it. */
 const roomy = () => { const n = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } }; return (n.deviceMemory ?? 16) > 8 && !n.connection?.saveData }
-const faraway = (what: string): Far | null => (what === 'inside' || what === 'water' ? 'city' : SHOPS.includes(what) ? 'night' : isTrade(what) ? 'floor' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
+const faraway = (what: string): Far | null => (what === 'inside' || what === 'water' ? 'city' : SHOPS.includes(what) ? 'night' : isTrade(what) ? 'floor' : isDare(what) ? 'drive' : ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 
 /** The map, all of it. The engine widens the view for narrow windows, up to 1.75 times; an upright tablet needs a little more. */
 const mapView = () => ({ ...POSES.map, fov: Math.max(POSES.map.fov, 2 * Math.atan((0.62 * innerHeight) / (1.75 * innerWidth)) * (180 / Math.PI)) })
@@ -2082,7 +2083,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   useEffect(() => { wish.current = want })
   // put on once and left on: the router draws the page anew while the browser is still telling everybody, and a listener that is changed just then hears nothing
   useEffect(() => {
-    const go = () => { const h = location.hash.slice(1); if ((history.state as { st?: string } | null)?.st) return; if (isTrade(h)) setTrade(h); if (isLetter(h) && words(h)) { location.reload(); return } if (stageNow.current !== 'flat' && (byId(h) || faraway(h))) { setList(false); returning.current = h; wish.current(h) } }
+    const go = () => { const h = location.hash.slice(1); if ((history.state as { st?: string } | null)?.st) return; if (isTrade(h)) setTrade(h); if ((isLetter(h) && words(h)) || isDare(h)) { location.reload(); return } if (stageNow.current !== 'flat' && (byId(h) || faraway(h))) { setList(false); returning.current = h; wish.current(h) } }
     // Back and Forward
     const back = (ev: PopStateEvent) => { const st = (ev.state as { st?: string } | null)?.st; if (!st || stageNow.current === 'flat') return; setList(false); setPhoto(''); here.current = returning.current = st; wish.current(st) }
     addEventListener('hashchange', go); addEventListener('popstate', back)
@@ -2332,7 +2333,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
 const ROUND: Stop[] = [[3.4, 13.2], [3.5, 8.4], [1.76, 4.9], [1.76, 0.9], [3.6, -3.5], [4.3, -9.4], [4.3, -11.5], [-4.3, -11.5], [-4.3, -8.2], [-3.4, -2.5], [-1.76, 0.8], [-1.76, 4.6], [-3.9, 8.0], [-3.6, 12.6], [0, 13.7]]
 
 /** The rest of the city, as picture postcards along the bottom of the map. Every picture is a view from in there. */
-const CARDS: [Far, string, string][] = [['city', 'The city', 'To walk, drive and fly in'], ['night', 'Neon street', 'Four more projects'], ['market', 'Night market', ''], ['cafe', 'Tea café', 'Skills on the menu'], ['rooms', 'The flat', 'A harbour view'], ['races', 'Horse racing', ''], ['drive', 'Night race', 'Two laps in the rain'], ['ferry', 'Star Ferry', ''], ['dawn', 'Big Buddha', ''], ['court', 'Basketball', ''], ['peak', 'The Peak', '']]
+const CARDS: [Far, string, string][] = [['city', 'The city', 'To walk, drive and fly in'], ['night', 'Neon street', 'Four more projects'], ['market', 'Night market', ''], ['cafe', 'Tea café', 'Skills on the menu'], ['rooms', 'The flat', 'A harbour view'], ['races', 'Horse racing', ''], ['drive', 'Night race', 'One lap in the rain'], ['ferry', 'Star Ferry', ''], ['dawn', 'Big Buddha', ''], ['court', 'Basketball', ''], ['peak', 'The Peak', '']]
 function Cards({ onPick }: { onPick: (where: Far) => void }) {
   return (
     <nav className="st-cards" aria-label="Places to visit">
@@ -2358,7 +2359,7 @@ function Ticket({ stamps, fresh, again }: { stamps: string[]; fresh: string; aga
   )
 }
 /** Said by a screen reader on arriving somewhere. */
-const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', drive: 'At the start of a car race at night, in the rain. The gas is on by itself. The mouse or the left and right arrow keys steer, the mouse button or the space bar drifts, the right button or the down arrow brakes.', cafe: 'In a tea café. The menu over the counter lists what he works with.', city: 'On the harbour front, by the clock tower. Six projects are shown on the walls of the buildings around it.', rooms: 'In a furnished two-bedroom flat, high above the harbour, in the evening.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
+const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', drive: 'At the start of a car race at night, in the rain. The gas is on by itself. The mouse or the left and right arrow keys steer, the mouse button or the space bar drifts, the right button or N gives nitro, the down arrow brakes.', cafe: 'In a tea café. The menu over the counter lists what he works with.', city: 'On the harbour front, by the clock tower. Six projects are shown on the walls of the buildings around it.', rooms: 'In a furnished two-bedroom flat, high above the harbour, in the evening.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
 /** What makes this city his. index.html says the same before any code is there. */
 const CLAIM = 'The exchange, the poker table and the 3D truck in this city come from projects I built.'
 /** Seen from the aisle: the benches in the café have high backs. */
@@ -2382,7 +2383,7 @@ function LineList({ seen, onPick }: { seen: Set<string>; onPick: (id: string) =>
       <h2 className="jobs">Experience</h2>
       {experience.map((x) => <p key={x.role}><b>{x.role}</b>{x.org}<span>{x.period}</span></p>)}
       <h2 className="jobs">Or go outside</h2>
-      {[['city', 'The city', 'To walk, drive and fly in'], ['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['cafe', 'Tea café', 'A menu of what I work with'], ['flat', 'The flat', 'Two bedrooms and a harbour view'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['buddha', 'Big Buddha', 'Climb the steps as the sun comes up'], ['races', 'Horse racing', 'Ten horses. Pick one.'], ['drive', 'Night race', 'Two laps through the city in the rain'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
+      {[['city', 'The city', 'To walk, drive and fly in'], ['street', 'Neon street', 'Four more projects, in shop windows'], ['market', 'Night market', 'Things to eat, and a temple'], ['cafe', 'Tea café', 'A menu of what I work with'], ['flat', 'The flat', 'Two bedrooms and a harbour view'], ['court', 'Basketball court', 'Shoot some hoops under the rainbow flats'], ['ferry', 'Star Ferry', 'Across the harbour'], ['buddha', 'Big Buddha', 'Climb the steps as the sun comes up'], ['races', 'Horse racing', 'Ten horses. Pick one.'], ['drive', 'Night race', 'One lap through the city in the rain'], ['peak', 'The Peak', 'The whole city from above']].map(([id, name, what]) => <button key={id} className="more" onClick={() => onPick(id)}><span><b>{name}</b>{what}</span></button>)}
     </div>
   )
 }

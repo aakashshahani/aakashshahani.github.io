@@ -67,7 +67,7 @@ test('somebody new to it finishes; somebody good is much faster and slides', () 
 })
 test('the others get round without the visitor, each in their own time, and none is stuck', () => {
   const g = new Game(3); g.start(); for (let i = 0; i < 130 * 120; i++) g.tick(none())
-  for (let i = 1; i <= OTHERS; i++) assert.ok(g.gone(i) > LONG * 1.75, `${i} ${g.gone(i)}`)
+  for (let i = 1; i <= OTHERS; i++) assert.ok(g.gone(i) > LONG * 1.6, `${i} ${g.gone(i)}`)
 })
 test('the same keys give the same race', () => {
   const run = () => { const g = new Game(5); g.start(); const r = dice(9); let k = none(); for (let i = 0; i < 6000; i++) { if (i % 30 === 0) k = { gas: 1, brake: 0, steer: Math.round(r() * 2 - 1), hand: r() < 0.1 }; g.tick(k) } return [g.score, ...g.cars.flatMap((c) => [c.x, c.z, c.a, c.v]), ...g.movers.flatMap((m) => [m.x, m.z])] }
@@ -86,8 +86,8 @@ test('the best run is kept, and only a faster one takes its place', () => {
   const m = new Map<string, string>(), shelf = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
   const at: number[] = []; for (let i = 0; i < 700; i++) at.push(X[wrap(i * 4)], Z[wrap(i * 4)], A[wrap(i * 4)])
   const back = unpack(pack(at)); for (let i = 0; i < at.length; i++) assert.ok(Math.abs(back[i] - at[i]) < 0.03)
-  assert.equal(best(shelf), null); assert.ok(keep(70, at, shelf)); assert.ok(!keep(71, at, shelf)); assert.ok(keep(69, at, shelf)); assert.equal(best(shelf)!.time, 69)
-  const o = { x: 0, z: 0, a: 0 }; shade(best(shelf)!, 10.05, o); assert.ok(Math.hypot(o.x - (X[wrap(400)] + X[wrap(404)]) / 2, o.z - (Z[wrap(400)] + Z[wrap(404)]) / 2) < 0.1); assert.equal(shade(best(shelf)!, 99, o), null)
-  m.set([...m.keys()][0], 'nonsense'); assert.equal(best(shelf), null)
+  assert.equal(best(1, shelf), null); assert.ok(keep(70, at, 1, shelf)); assert.ok(!keep(71, at, 1, shelf)); assert.ok(keep(69, at, 1, shelf)); assert.equal(best(1, shelf)!.time, 69); assert.equal(best(2, shelf), null)
+  const o = { x: 0, z: 0, a: 0 }; shade(best(1, shelf)!, 10.05, o); assert.ok(Math.hypot(o.x - (X[wrap(400)] + X[wrap(404)]) / 2, o.z - (Z[wrap(400)] + Z[wrap(404)]) / 2) < 0.1); assert.equal(shade(best(1, shelf)!, 99, o), null)
+  m.set([...m.keys()][0], 'nonsense'); assert.equal(best(1, shelf), null)
 })
 test('times read as people write them', () => { assert.equal(clockText(65.049), '1:05.05'); assert.equal(clockText(9.5), '0:09.50') })

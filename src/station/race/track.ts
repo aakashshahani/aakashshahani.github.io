@@ -80,5 +80,12 @@ export const LINE = by(-690, 1192)
 /** the tunnel, from dot to dot */
 export const TUNNEL: [number, number] = [by(-862, 1455), by(-700, 1376)]
 export const inTunnel = (i: number, more = 0) => i >= TUNNEL[0] - more && i <= TUNNEL[1] + more
+/** two ramps on the long straights, each over one lane: where it starts, how long and how high it is, where its middle lies and half its width */
+export const RAMPS = [[914, 4.5], [1958, -4.5]].map(([m, d]) => ({ s: wrap(LINE + Math.round(m / GAP)), long: 15, high: 1.3, d, wide: 2.2 }))
+/** how high a ramp is at this place on the road: nothing beside it, and nothing past its end */
+export function rise(s: number, d: number) {
+  for (const r of RAMPS) { let u = s - r.s; if (u < -N / 2) u += N; else if (u > N / 2) u -= N; u *= GAP / r.long; if (u > 0 && u < 1 && Math.abs(d - r.d) < r.wide) return r.high * u ** 1.4 }
+  return 0
+}
 /** how far along the lap, 0 to N, counted from the line */
 export const lapAt = (s: number) => (((s - LINE) % N) + N) % N

@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { ease } from '../engine'
 import { orderAt } from '../placing'
 import { paint, VIEW } from './shade'
+import { thin } from './thin'
 
 /** The city round the circuit: the real middle of Hong Kong and the shore across the water, from the Lands Department's 3D map,
  * in the same files as the city's own blocks (see city/blocks.ts), with only what can be seen from this road. Its light is made
@@ -13,17 +14,17 @@ interface Part { q: number; nv: number; ni: number; v: [number, number]; i: [num
 interface Entry { id: string; o: [number, number]; s: number; p: number; lo: [number, number, number]; hi: [number, number, number] }
 const SY = 560 / 65535, OY = 40
 
-const VERT = `attribute float what; varying vec3 w, rel; varying vec2 u; flat varying float dice; varying float even;
+const VERT = `attribute float what; varying vec3 w, from; varying vec2 u; flat varying float dice; varying float even;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; even = max( mod( what, 256.0 ) / 240.0, smoothstep( 26.0, 46.0, w.y ) ); // high up there is nothing but towers
-   rel = w - cameraPosition; u = uv; dice = floor( what / 256.0 ); ${VIEW} }`
-const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat varying float dice; varying float even;
+   from = w - cameraPosition; u = uv; dice = floor( what / 256.0 ); ${VIEW} }`
+const FRAG = `uniform sampler2D map; varying vec3 w, from; varying vec2 u; flat varying float dice; varying float even;
   vec3 neon( float k ) { return k < 0.24 ? vec3( 1.0, 0.10, 0.34 ) : k < 0.48 ? vec3( 0.10, 0.75, 1.0 ) : k < 0.66 ? vec3( 1.0, 0.62, 0.16 ) : k < 0.84 ? vec3( 0.55, 0.22, 1.0 ) : vec3( 0.20, 1.0, 0.62 ); }
   void main() {
-    vec3 n = normalize( cross( dFdx( rel ), dFdy( rel ) ) + vec3( 0.0, 1e-12, 0.0 ) ); if ( dot( n, rel ) > 0.0 ) n = -n; float dist = length( rel );
-    vec3 a = texture2D( map, u ).rgb; float down = smoothstep( 15.0, 7.0, w.y ) * smoothstep( 260.0, 60.0, dist ); a = mix( a, vec3( 0.045, 0.043, 0.050 ), down * ( 0.86 - 0.3 * smoothstep( 0.5, 0.8, even ) ) ); float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), wall = smoothstep( 0.55, 0.3, abs( n.y ) ) * smoothstep( 0.40, 0.62, even ), h = max( w.y - 4.0, 0.0 );
+    vec3 n = normalize( cross( dFdx( from ), dFdy( from ) ) + vec3( 0.0, 1e-12, 0.0 ) ); if ( dot( n, from ) > 0.0 ) n = -n; float dist = length( from );
+    vec3 a = texture2D( map, u ).rgb; float green = smoothstep( 1.02, 1.10, a.g / max( max( a.r, a.b * 1.1 ), 0.01 ) ) * smoothstep( 0.75, 0.55, even ) * smoothstep( 170.0, 70.0, dist ); float down = smoothstep( 15.0, 7.0, w.y ) * smoothstep( 260.0, 60.0, dist ); a = mix( a, vec3( 0.045, 0.043, 0.050 ), down * ( 0.86 - 0.3 * smoothstep( 0.5, 0.8, even ) ) ); float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), wall = smoothstep( 0.55, 0.3, abs( n.y ) ) * smoothstep( 0.40, 0.62, even ), h = max( w.y - 4.0, 0.0 );
     float leaf = smoothstep( 1.03, 1.14, a.g / max( max( a.r, a.b * 1.1 ), 0.01 ) );
     vec3 c = a * ( vec3( 0.050, 0.056, 0.088 ) * ( 0.75 + 0.5 * n.y ) + vec3( 1.0, 0.50, 0.21 ) * ( 0.62 * exp( -h / 9.0 ) * smoothstep( 0.1, 0.6, even + 0.25 ) + 0.07 * exp( -h / 60.0 ) ) * ( 1.0 - 0.75 * leaf ) );
-    vec3 glow = vec3( 0.0 );
+    c *= 1.0 - 0.85 * green; vec3 glow = vec3( 0.0 ); // the scan's trees are crumpled up close: there they are only a dark shape
     if ( wall > 0.0 && leaf < 0.6 ) {
       // the pieces of one wall agree on which way it runs: in steps of five degrees
       float way = floor( atan( n.x, n.z ) * 11.459 + 0.5 ) / 11.459; vec2 side = vec2( cos( way ), -sin( way ) ), g = vec2( dot( w.xz, side ) / 2.9, w.y / 3.5 ), id = floor( g ), q = fract( g ), px = fwidth( g );
@@ -48,7 +49,7 @@ const FRAG = `uniform sampler2D map; varying vec3 w, rel; varying vec2 u; flat v
 
 export class Town {
   root = new THREE.Group()
-  private list: { box: THREE.Box3; meshes: THREE.Mesh[] }[] = []
+  private list: { box: THREE.Box3; meshes: THREE.Mesh[]; full: THREE.BufferGeometry[]; plain: THREE.BufferGeometry[] }[] = []
   private ktx: KTX2Loader
   private from: string
   constructor(renderer: THREE.WebGLRenderer, from: string) {
@@ -62,24 +63,25 @@ export class Town {
     this.ktx.dispose()
   }
   private async block(e: Entry) {
-    const b = await (await fetch(`${this.from}/${e.id}.hk`)).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { parts: Part[] }, meshes: THREE.Mesh[] = []
+    const b = await (await fetch(`${this.from}/${e.id}.hk`)).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { parts: Part[] }, meshes: THREE.Mesh[] = [], full: THREE.BufferGeometry[] = [], plain: THREE.BufferGeometry[] = []
     await Promise.all(head.parts.map(async (p) => {
       const map = await this.ktx.loadAsync(`${this.from}/${e.id}_${p.q}.ktx2`); map.anisotropy = 4; map.onUpdate = () => { for (const m of map.mipmaps ?? []) (m as { data: unknown }).data = null }
       const v = new Uint8Array(p.nv * 12), i = new Uint8Array(p.ni * 4)
       MeshoptDecoder.decodeVertexBuffer(v, p.nv, 12, new Uint8Array(b, 4 + n + p.v[0], p.v[1])); MeshoptDecoder.decodeIndexBuffer(i, p.ni, 4, new Uint8Array(b, 4 + n + p.i[0], p.i[1]))
       const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(new Uint16Array(v.buffer), 6)
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
+      const less = new THREE.BufferGeometry(); for (const k of ['position', 'what', 'uv']) less.setAttribute(k, g.getAttribute(k)); less.setIndex(new THREE.BufferAttribute(thin(new Uint16Array(v.buffer), 6, new Uint32Array(i.buffer), e.s, SY, 4), 1)); full.push(g); plain.push(less)
       const m = new THREE.Mesh(g, paint({ vertex: VERT, fragment: FRAG, uniforms: { map: { value: map } }, more: { side: THREE.DoubleSide } }))
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.updateMatrixWorld(); m.matrixAutoUpdate = false; meshes.push(m); this.root.add(m)
     }))
-    this.list.push({ box: new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)), meshes })
+    this.list.push({ box: new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)), meshes, full, plain })
   }
   private frustum = new THREE.Frustum(); private m = new THREE.Matrix4(); private inv = new THREE.Matrix4()
-  /** What this camera sees of it. The mirror leaves out what is far away and low. */
+  /** What this camera sees of it. The mirror leaves out what is far away and low, and makes do with the plain version, as does whatever is far off. */
   see(cam: THREE.Camera, mirror: boolean) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, this.inv.copy(cam.matrixWorld).invert()))
-    const far = mirror ? [2600, 1500, 900, 600][ease.level] : 1e9
-    for (const q of this.list) { const d = q.box.distanceToPoint(cam.position), on = d < far && this.frustum.intersectsBox(q.box) && !(mirror && q.box.max.y < cam.position.y + 12); for (const m of q.meshes) { m.visible = on; m.renderOrder = orderAt(d) } }
+    const far = mirror ? [2600, 1500, 900, 600][ease.level] : 1e9, near = mirror ? 0 : [1300, 800, 300, 130][ease.level]
+    for (const q of this.list) { const d = q.box.distanceToPoint(cam.position), on = d < far && this.frustum.intersectsBox(q.box) && !(mirror && q.box.max.y < cam.position.y + 12); const g = d < near ? q.full : q.plain; q.meshes.forEach((m, i) => { m.visible = on; m.geometry = g[i]; m.renderOrder = orderAt(d) }) }
   }
-  dispose() { for (const q of this.list) for (const m of q.meshes) { m.geometry.dispose(); (m.material as THREE.Material).dispose() } }
+  dispose() { for (const q of this.list) for (const [i, m] of q.meshes.entries()) { q.full[i].dispose(); q.plain[i].dispose(); (m.material as THREE.Material).dispose() } }
 }
