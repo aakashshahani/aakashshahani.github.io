@@ -23,6 +23,7 @@ import { Crowd, later, Passers, send, Walker, type Ground, type Stop } from './p
 import { BENCHES, Extras, LIFT, STAMP } from './extras'
 import type { Room } from './materials'
 import { drawBoard, drawGate, loadFonts } from './signs'
+import { letGo, pull, reins } from './reins.ts'
 import * as sound from './sound'
 import { Chatter, SHOT, SOLD, TREAT, type Line, YELL } from './chatter'
 import { DEEDS, FLAT_SEATS, route, type Deed } from './flatplan'
@@ -1737,7 +1738,24 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   const ring = useRef<Mark | null>(null)
   const played = useRef('') // the building under the pointer, which has sounded already
   const grab = useRef<{ x: number; y: number; a: number; b: number; far: number; last: number } | null>(null)
+  /** Holding the button on the ground: he keeps walking to where the pointer is, and runs when that is far off. */
+  const led = useRef({ on: false, x: 0, y: 0, timer: 0 }), pressed = useRef(0), tapped = useRef(0)
+  const ground = (x: number, y: number) => {
+    const w = world.current!, ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), w.e.camera)
+    const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -w.man.pos.y), new THREE.Vector3()); if (!hit) return null
+    const far = hit.distanceTo(w.man.pos); if (far > 30) hit.lerpVectors(w.man.pos, hit, 30 / far)
+    return hit
+  }
+  const unlead = () => { clearTimeout(led.current.timer); if (led.current.on) world.current?.man.stop(); led.current.on = false }
+  const lead = () => {
+    const w = world.current, l = led.current; if (!w?.man.on || w.man.carried || posing.current || scopeNow.current || !grab.current) { unlead(); return }
+    const hit = ground(l.x, l.y); if (!hit) { if (!l.on) return } else { const far = hit.distanceTo(w.man.pos); if (!l.on) { l.on = true; setTag(null); setWalked(true) } if (far > 0.5) void w.man.walk([[hit.x, hit.z]], far > 7 ? 3.1 : 1.5, true) }
+    l.timer = window.setTimeout(lead, 110)
+  }
+  const wheel = () => !!world.current?.far?.city && (world.current.far.city.taxi.driven || world.current.far.city.heli.driven)
+  useEffect(() => { const off = () => { letGo(); unlead(); grab.current = null }; addEventListener('blur', off); return () => { off(); removeEventListener('blur', off) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const drag = {
+    onContextMenu: (ev: React.MouseEvent) => { if (wheel()) ev.preventDefault() },
     onPointerDown: (ev: React.PointerEvent) => {
       const w = world.current
       setInfo(false)
@@ -1745,7 +1763,12 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (!w || (stageNow.current === 'train' || scopeNow.current ? false : !w.man.on)) return
       const pov = scopeNow.current || (stageNow.current === 'train' && !roamNow.current)
       grab.current = { x: ev.clientX, y: ev.clientY, a: w.e.look.x, b: pov ? w.e.look.y : w.man.tilt, far: 0, last: ev.clientX }
-      ev.currentTarget.setPointerCapture(ev.pointerId)
+      ev.currentTarget.setPointerCapture(ev.pointerId); pressed.current = performance.now()
+      if (ev.pointerType === 'mouse' && wheel()) { pull(ev.clientX, ev.clientY, innerWidth, innerHeight, ev.button === 2); return }
+      if (ev.button || pov || w.man.carried) return
+      Object.assign(led.current, { x: ev.clientX, y: ev.clientY }); clearTimeout(led.current.timer)
+      const named = stageNow.current === 'harbour' && w.harbour.what((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2, w.e.camera)?.id
+      if (!named && !over(ev)) led.current.timer = window.setTimeout(lead, 300)
     },
     onPointerMove: (ev: React.PointerEvent) => {
       const g = grab.current, w = world.current
@@ -1760,17 +1783,21 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       }
       if (!g || !w) return
       setTag(null)
+      if (reins.gas && wheel()) { pull(ev.clientX, ev.clientY, innerWidth, innerHeight, reins.gas < 0); g.far = 0; return }
+      if (led.current.on) { led.current.x = ev.clientX; led.current.y = ev.clientY; return }
       const dx = (ev.clientX - g.x) / innerWidth, dy = (ev.clientY - g.y) / innerHeight
       // a finger is never quite still
       g.far = Math.max(g.far, Math.hypot(ev.clientX - g.x, ev.clientY - g.y) / (ev.pointerType === 'mouse' ? 5 : 14))
       if (g.far < 1) { g.last = ev.clientX; return }
+      clearTimeout(led.current.timer)
       if (scopeNow.current) w.e.look.set(Math.max(-0.9, Math.min(0.75, g.a + dx * 0.5)), Math.max(-0.3, Math.min(0.12, g.b + dy * 0.3)))
       else if (stageNow.current === 'train' && !roamNow.current) w.e.look.set(g.a + dx * 2.6, Math.max(-0.45, Math.min(0.45, g.b + dy * 1.1)))
       else { w.man.orbit += ((ev.clientX - g.last) / innerWidth) * 3.8; w.man.settled = 0; w.man.tilt = Math.max(-0.5, Math.min(0.75, g.b + dy * 1.2)); g.last = ev.clientX }
     },
     onPointerUp: (ev: React.PointerEvent) => {
       const g = grab.current, w = world.current
-      grab.current = null
+      grab.current = null; const steered = reins.gas !== 0, was = led.current.on; letGo(); unlead()
+      if (was || (steered && performance.now() - pressed.current > 260)) return
       if (!g || !w || g.far >= 1 || !w.man.on || posing.current) return
       const ray = new THREE.Raycaster()
       ray.setFromCamera(new THREE.Vector2((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2), w.e.camera)
@@ -1787,12 +1814,13 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (q) { setTag(null); q.go(); return }
       if (stageNow.current === 'city' && w.far.city.press(ray.ray)) { sound.tap(); return }
       if (stageNow.current === 'night' && w.far?.night.press(ray.ray)) return
-      const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -w.man.pos.y), new THREE.Vector3())
-      if (hit && hit.distanceTo(w.man.pos) < 30) {
+      if (w.man.carried) return
+      const hit = ground(ev.clientX, ev.clientY), twice = performance.now() - tapped.current < 420; tapped.current = performance.now()
+      if (hit) {
         if (w.man.root.parent) (ring.current ??= new Mark()).show(w.man.root.parent, hit.x, w.man.ground.height?.(hit.x, hit.z) ?? w.man.pos.y, hit.z, w.man.free(hit.x, hit.z))
-        void w.man.walk([[hit.x, hit.z]], 1.5, true); setWalked(true) }
+        void w.man.walk([[hit.x, hit.z]], twice ? 3.1 : 1.5, true); setWalked(true) }
     },
-    onPointerCancel: () => { grab.current = null },
+    onPointerCancel: () => { grab.current = null; letGo(); unlead() },
   }
 
   // the clock over the gates, and the display on the platform
@@ -2111,8 +2139,8 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {stage === 'city' && done && !close && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}
       {stage === 'city' && !onWay && !close && <div className="st-chart" ref={chart} aria-hidden><canvas /><p /></div>}
-      {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<em ref={job} role="status" /><span>W A S D or the arrow keys. Space is the handbrake, H the horn.</span></p>}
-      {flying && <p className="st-dial"><b ref={dial}>0</b> m up<span>W A S D to fly. Space climbs, Shift comes down.</span></p>}
+      {driving && <p className="st-dial"><b ref={dial}>0</b> km/h<em ref={job} role="status" /><span>Hold the mouse button and steer with the mouse. The right button goes back. Or use the arrow keys, with Space as the handbrake and H for the horn.</span></p>}
+      {flying && <p className="st-dial"><b ref={dial}>0</b> m up<span>Hold the mouse button and it flies where you point, up or down too. Or use the arrow keys, with Space to climb and Shift to come down.</span></p>}
       {flying && <Pad air press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={fare}>0</b><p>New York taxi pickups since you got in</p><p className="note">{ny.rate.toLocaleString('en-US')} an hour is usual at {ny.when}. From <a href="/work/urbanflow">UrbanFlow</a>'s January 2024 data.</p></section>}
@@ -2157,7 +2185,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           {at && <button className="main" onClick={() => void ride(then!.id)}>Next stop: {then!.project}</button>}
         </div>
       )}
-      {roam && !walked && <p className="st-keys up"><span>W A S D to walk, Shift to run, E to use what is near. Drag to look around.</span><span>Tap where he should go. Drag to look around.</span></p>}
+      {roam && !walked && <p className="st-keys up"><span>Click where he should go, or hold to keep walking. The arrow keys work too. Drag to look around.</span><span>Tap where he should go, or hold to keep walking. Drag to look around.</span></p>}
       {roam && (stamps.length > 0 || fresh) && <Ticket stamps={stamps} fresh={fresh} again={again} />}
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站</span> Next stop: {next.project}</p>}
       {next && stage === 'moving' && <button className="st-skip" onClick={() => { hurry = 12 }}>Skip the ride</button>}
@@ -2176,7 +2204,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {((stage === 'loading' && still) || opening || stage === 'harbour') && (
         <>
           {!letter && <div className="st-who st-front"><p>{profile.name}</p><p>{profile.role}</p><p>{CLAIM}</p></div>}
-          {!walked && stage === 'harbour' && <p className="st-keys"><span>Press a name on the skyline to see that project.<br />W&nbsp;A&nbsp;S&nbsp;D to walk, drag to look around.</span><span>Tap a name on the skyline to see that project.</span></p>}
+          {!walked && stage === 'harbour' && <p className="st-keys"><span>Press a name on the skyline to see that project.<br />Click where he should walk, drag to look around.</span><span>Tap a name on the skyline to see that project.</span></p>}
         </>
       )}
       {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
@@ -2268,7 +2296,7 @@ function Ticket({ stamps, fresh, again }: { stamps: string[]; fresh: string; aga
   )
 }
 /** Said by a screen reader on arriving somewhere. */
-const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', drive: 'At the start of a car race at night, in the rain. W, A, S and D or the arrow keys drive, the space bar is the handbrake.', cafe: 'In a tea café. The menu over the counter lists what he works with.', city: 'On the harbour front, by the clock tower. Six projects are shown on the walls of the buildings around it.', rooms: 'In a furnished two-bedroom flat, high above the harbour, in the evening.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
+const WHERE: Partial<Record<Stage, string>> = { harbour: 'At the harbour, outside the station.', hall: 'In the entrance hall.', map: 'The map. Every stop is a project: pick one to ride there.', ferry: 'On the Star Ferry, crossing the harbour.', night: 'On a street of neon signs. Four shops show projects.', peak: 'At the Peak, above the city.', market: 'In the night market.', court: 'On the basketball court. Press the space bar to aim, and again to shoot.', dawn: 'At the foot of the steps to the Big Buddha, before sunrise.', races: 'At the horse races. Pick a horse to start the race.', drive: 'At the start of a car race at night, in the rain. The gas is on by itself. The mouse or the left and right arrow keys steer, the mouse button or the space bar drifts, the right button or the down arrow brakes.', cafe: 'In a tea café. The menu over the counter lists what he works with.', city: 'On the harbour front, by the clock tower. Six projects are shown on the walls of the buildings around it.', rooms: 'In a furnished two-bedroom flat, high above the harbour, in the evening.', floor: 'On the trading floor. Buy and sell with the two buttons; tickforge matches the orders.' }
 /** What makes this city his. index.html says the same before any code is there. */
 const CLAIM = 'The exchange, the poker table and the 3D truck in this city come from projects I built.'
 /** Seen from the aisle: the benches in the café have high backs. */

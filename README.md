@@ -31,8 +31,9 @@ waterfront, where my projects play on the walls and each one has something to do
 
 The line along the bottom goes to every place, and lists what there is to do where you are.
 
-Keys: W A S D or the arrows to walk, drive or fly (Space climbs, Shift comes down), E for the main button, H for the
-taxi's horn, 1 to 3 to wave, clap and point, drag to look around, Esc for the map. In the city, "Wait for night" and then "Let it rain". At night the fronts by the water carry
+The mouse is enough. Click where he should go, twice to run, or hold the button to keep walking; drag to look around.
+In the taxi, the helicopter and the race, the pointer steers. The arrow keys do the same everywhere. Also: E for the main button, H for the
+taxi's horn, 1 to 3 to wave, clap and point, Esc for the map. In the city, "Wait for night" and then "Let it rain". At night the fronts by the water carry
 pictures in lights.
 
 ## Run it

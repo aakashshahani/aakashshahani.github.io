@@ -71,3 +71,6 @@ main:has(.nr.going) .st-line { opacity: 0; pointer-events: none; transition: opa
 .nr-hint { bottom: 116px; }
 @media (max-height: 480px) { .nr-hint, .nr.touch .nr-hint { bottom: 46px; } .nr-word { top: 50%; } }
 @media (max-width: 620px) { .nr-lights { left: 14px; top: 156px; transform: none; } }
+/* where the wheel is, for the mouse */
+.nr-wheel { position: absolute; left: 50%; bottom: 62px; width: 220px; height: 4px; margin-left: -110px; border-radius: 2px; background: rgb(255 255 255 / .28); transition: bottom .4s; } .nr.going .nr-wheel { bottom: 26px; }
+.nr-wheel i { position: absolute; left: 50%; top: -5px; width: 26px; height: 14px; margin-left: -13px; border-radius: 7px; background: #fff; transform: translateX(calc(var(--wheel, 0) * 97px)); }

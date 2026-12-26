@@ -1,3 +1,4 @@
+import { reins } from '../reins.ts'
 import * as THREE from 'three'
 import { blow, HEAVY, Spring, touch, WIDE, type Box, type Kind, type Shove, type Touch } from './impact.ts'
 
@@ -137,7 +138,7 @@ export class Drive {
   private jar(v: number) { this.knock = Math.max(this.knock, Math.min(1, v / 12)); this.onKnock?.(this.knock); if (v > 9 && !this.still) this.slow = 0.26 }
 
   step(dt: number, keys: Set<string>, others: Other[], thin: { x: number; z: number }[]) {
-    const gas = this.driven ? Number(keys.has('w')) - Number(keys.has('s')) : 0, turn = this.driven ? Number(keys.has('a')) - Number(keys.has('d')) : 0, hand = this.driven && keys.has('hand'); this.asked = gas ? this.asked + dt : 0
+    const gas = this.driven ? Number(keys.has('w')) - Number(keys.has('s')) || reins.gas : 0, turn = this.driven ? Number(keys.has('a')) - Number(keys.has('d')) || reins.turn : 0, hand = this.driven && keys.has('hand'); this.asked = gas ? this.asked + dt : 0
     if (this.slow > 0) { this.slow -= dt; dt *= 0.35 }
     this.hush -= dt; this.rub.v = 0
     // somebody is in the way and he sees them: the brakes go on by themselves

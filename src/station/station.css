@@ -3,6 +3,8 @@
 
 .st, .st-flat { --navy: #141c29; --ink: #1d2023; --paper: #fbfbf8; --lamp: #ffc35a; font-family: StationSans, 'Segoe UI', sans-serif; color: var(--ink); }
 .st { position: fixed; inset: 0; overflow: hidden; background: #050506; }
+/* pulling the view about must not mark text; what there is to read can still be copied */
+.st { -webkit-user-select: none; user-select: none; } .st :is(dialog, [role=dialog], .st-shop, .st-show, .st-dir, input, textarea) { -webkit-user-select: text; user-select: text; }
 .st > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .st [lang='zh-Hant'], .st-flat [lang='zh-Hant'] { font-family: StationSong, 'PMingLiU', serif; font-weight: 700; }
 .st button:not(:where(.st-live button)), .st-flat button { font: inherit; color: inherit; cursor: pointer; }

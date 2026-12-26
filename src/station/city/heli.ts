@@ -1,3 +1,4 @@
+import { reins } from '../reins.ts'
 import * as THREE from 'three'
 import { Spring } from './impact.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -154,11 +155,11 @@ export class Heli {
   step(dt: number, keys: Set<string>) {
     this.turns.value = (this.turns.value + Math.min(dt, 0.05) * 17) % (Math.PI * 2)
     if (!this.driven) { this.pose(); return }
-    const on = (k: string) => Number(keys.has(k)), go = on('w') - on('s'), way = on('a') - on('d')
+    const on = (k: string) => Number(keys.has(k)), go = on('w') - on('s') || reins.gas, way = on('a') - on('d') || reins.turn
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.02) {
       const h = Math.min(left, 0.02), low = this.floor(this.x, this.z), down = this.y <= low + 0.05
       // on the ground it first has to come up
-      const lift = on('hand') - on('shift') || (down && (go || way) ? 0.6 : 0), c = Math.cos(this.a), s = Math.sin(this.a), want = down ? 0 : go > 0 ? FAST : go < 0 ? -12 : 0
+      const lift = on('hand') - on('shift') || (down ? Math.max(0, reins.lift) : reins.lift) || (down && (go || way) ? 0.6 : 0), c = Math.cos(this.a), s = Math.sin(this.a), want = down ? 0 : go > 0 ? FAST : go < 0 ? -12 : 0
       const f = this.vx * c - this.vz * s, r = this.vx * s + this.vz * c, push = (want - f) * (go ? 0.55 : 0.75)
       const nf = f + THREE.MathUtils.clamp(push, -13, 10) * h, nr = r * Math.exp(-1.25 * h)
       this.vy += (lift * (lift > 0 ? 13 : 11) - this.vy) * Math.min(1, h * 1.9)
