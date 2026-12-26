@@ -135,7 +135,7 @@ export function renderer(skip: (shader: string) => boolean) {
   const grid = (rt: THREE.WebGLRenderTarget) => { const g = held.get(rt.texture) ?? { w: rt.width, h: rt.height, px: new Float32Array(rt.width * rt.height * 4) }; held.set(rt.texture, g); return g }
   const plain = (v: any): unknown => (typeof v !== 'object' ? (Number.isInteger(v) ? v : F(v)) : v.isDataTexture ? { w: v.image.width, h: v.image.height, px: v.image.data } : v.isTexture ? held.get(v) ?? { w: v.image.width, h: v.image.height, px: new Float32Array(v.image.width * v.image.height * 4) } : v.toArray().map(F))
   return {
-    autoClear: true, getRenderTarget: () => to, setRenderTarget: (t: THREE.WebGLRenderTarget | null) => { to = t }, clearColor() {}, compileAsync: async () => {},
+    autoClear: true, getRenderTarget: () => to, setRenderTarget: (t: THREE.WebGLRenderTarget | null) => { to = t }, clearColor() {}, compile: () => new Set(), extensions: { has: () => true },
     render(mesh: THREE.Mesh) {
       const { fragmentShader: text, uniforms } = mesh.material as THREE.RawShaderMaterial; if (skip(text)) return
       if (!made.has(text)) made.set(text, compile(text))

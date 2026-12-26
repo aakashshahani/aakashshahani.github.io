@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { compiled } from '../compiled.ts'
 import type { Pose } from '../engine'
 import { course, CREST, EBB, FIRST, gale, SIGNALS, stage, STRIKES, SURGE, THEN, WHOLE, type Shape } from './gale'
 import { DAYLIGHT, NOISE, sky } from './light'
@@ -144,7 +145,7 @@ export class Storm {
     this.warmed = true; this.make()
     const to = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }), { root } = this.c.wave, all = [...this.root.children, ...root.children.filter((o) => o instanceof THREE.Points)]
     const into = (f: () => void) => { const was = r.getRenderTarget(), tone = r.toneMapping; r.toneMapping = THREE.NoToneMapping; r.setRenderTarget(to); try { f() } finally { r.setRenderTarget(was); r.toneMapping = tone } }
-    const built: Promise<unknown>[] = []; into(() => { for (const o of all) built.push(r.compileAsync(o, camera, scene)) }); await Promise.all(built)
+    const built: Promise<unknown>[] = []; into(() => { for (const o of all) built.push(compiled(r, o, camera, scene)) }); await Promise.all(built)
     for (const o of all) {
       await new Promise((done) => setTimeout(done, 40))
       const hidden: THREE.Object3D[] = []; o.traverse((q) => { if (!q.visible) { q.visible = true; hidden.push(q) } })

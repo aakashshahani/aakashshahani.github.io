@@ -1,4 +1,5 @@
-import * as THREE from 'three'
+import * as THREE from 'three'
+import { compiled } from './compiled.ts'
 import type { Engine, Pose } from './engine'
 import type { Crowd, Passers, Stop } from './people'
 import { Blocks } from './city/blocks'
@@ -120,7 +121,7 @@ export class Promenade {
     this.near.add(...fixed)
     if (crowd) await this.folk(crowd)
     this.root.add(this.blocks.root, this.floor.root, this.plants.root, this.near); city.root.add(this.root)
-    this.blocks.step(e.camera); await e.renderer.compileAsync(this.root, e.camera, e.scene)
+    this.blocks.step(e.camera); await compiled(e.renderer, this.root, e.camera, e.scene)
   }
   /** Write the heights of here into the city's own maps, where he, the camera and the shaders look them up. */
   private maps() {

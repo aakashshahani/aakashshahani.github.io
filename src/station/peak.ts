@@ -1,4 +1,5 @@
-import * as THREE from 'three'
+import * as THREE from 'three'
+import { compiled } from './compiled.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { breath } from './breath'
@@ -675,7 +676,7 @@ export class Peak {
     alone.add(this.city)
     real?.look(this.under)
     renderer.setRenderTarget(rt)
-    const ready = renderer.compileAsync(alone, this.under)
+    const ready = compiled(renderer, alone, this.under)
     renderer.setRenderTarget(null)
     home.add(this.city)
     await ready

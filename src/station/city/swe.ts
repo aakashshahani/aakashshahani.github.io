@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { compiled } from '../compiled.ts'
 
 /** Shallow water on the graphics card: highwater's scheme (its engine/src/swe.wgsl) written for WebGL, so that it runs
  * inside this page's own picture and in every browser. HLLC fluxes, second order in space with minmod slopes, a bed
@@ -141,7 +142,7 @@ export class Water {
   /** The step is a long shader: built at its first use it holds the picture up for most of a second, so it is built beforehand, and tried once on the spare grid. */
   private async warm() {
     let built: Promise<unknown> | undefined
-    this.aside(() => { this.mesh.material = this.mats.step; this.r.setRenderTarget(this.b); built = this.r.compileAsync(this.mesh, this.cam) })
+    this.aside(() => { this.mesh.material = this.mats.step; this.r.setRenderTarget(this.b); built = compiled(this.r, this.mesh, this.cam) })
     await built; if (this.gone || this.time) return
     this.aside(() => { const u = this.u; u.uSecond.value = 0; u.uState.value = u.uOld.value = this.a.texture; this.draw(this.mats.step, this.b) })
   }

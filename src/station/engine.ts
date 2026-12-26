@@ -1,4 +1,5 @@
-import * as THREE from 'three'
+import * as THREE from 'three'
+import { compiled } from './compiled.ts'
 import { pace } from './breath'
 import { fetched } from './people'
 import { now, place, Sight, SOLID } from './placing'
@@ -372,7 +373,7 @@ export class Engine {
     const home = guest?.parent
     if (guest) root.add(guest) // someone who will walk in later
     this.scene.remove(root)
-    const built = this.renderer.compileAsync(root, this.camera, this.scene)
+    const built = compiled(this.renderer, root, this.camera, this.scene)
     this.scene.add(root)
     if (guest) home?.add(guest)
     this.renderer.setRenderTarget(null)
@@ -388,7 +389,7 @@ export class Engine {
     this.early.push(sample)
     this.show(which)
     this.renderer.setRenderTarget(this.film)
-    const done = this.renderer.compileAsync(sample, this.camera, this.scene)
+    const done = compiled(this.renderer, sample, this.camera, this.scene)
     this.renderer.setRenderTarget(rt)
     this.show(was)
     return done

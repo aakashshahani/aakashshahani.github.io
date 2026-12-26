@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { compiled } from './compiled.ts'
 
 /** The last step, which works like a camera: bright lights bleed a little, corners fall off, faint grain. And an eye behind it
  * that gets used to the light: out of a dark arcade it is bright for a moment and settles. Every place was lit to look right as it is, so what
@@ -114,7 +115,7 @@ export class Lens {
   /** for a check: not getting used to anything */
   still = false
 
-  ready(r: THREE.WebGLRenderer) { void r.compileAsync(this.last, this.cam); void r.compileAsync(this.first, this.cam) }
+  ready(r: THREE.WebGLRenderer) { void compiled(r, this.last, this.cam); void compiled(r, this.first, this.cam) }
 
   /** `hold`: a photograph, or a place still being built. */
   draw(r: THREE.WebGLRenderer, film: THREE.Texture, time: number, place: string, cam: THREE.Camera, hold: boolean) {

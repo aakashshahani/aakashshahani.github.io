@@ -1,4 +1,5 @@
-import * as THREE from 'three'
+import * as THREE from 'three'
+import { compiled } from '../compiled.ts'
 import { dew } from '../lens'
 
 /** The last step of the race's own pictures, in place of the page's lens: what moves is smeared along the way it moves, bright
@@ -65,7 +66,7 @@ export class Glass {
   fresh = true
   /** seconds the shutter stays open; 0 is no smear */
   shutter = 1 / 52
-  ready(r: THREE.WebGLRenderer) { void r.compileAsync(this.scene, this.cam) }
+  ready(r: THREE.WebGLRenderer) { void compiled(r, this.scene, this.cam) }
 
   /** The camera has moved for so many seconds of the race. */
   moved(c: THREE.PerspectiveCamera, dt: number) {

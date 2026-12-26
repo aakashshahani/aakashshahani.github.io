@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { compiled } from './compiled.ts'
 import type { Engine } from './engine'
 import type { Crowd, Ground, Walker } from './people'
 import type { Room } from './materials'
@@ -431,7 +432,7 @@ export class Dawn {
       c.shine = (s, u, k) => { this.sun.position.copy(s).multiplyScalar(60); this.sun.target.position.set(0, 1, 0); this.sun.color.setRGB(1, 0.42 + 0.24 * u, 0.2 + 0.2 * u); this.sun.intensity = (0.05 + 3.0 * u) * k; this.fill.intensity = 0.5 + 1.8 * u; this.rim.intensity = this.back.intensity = 0 }
       this.root.add(c.root)
       // its shaders now, or it would stand still for a moment as it sets off
-      const r = this.e.renderer, was = r.getRenderTarget(), like = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); r.setRenderTarget(like); const built = r.compileAsync(c.root, this.e.camera, this.e.scene); r.setRenderTarget(was)
+      const r = this.e.renderer, was = r.getRenderTarget(), like = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); r.setRenderTarget(like); const built = compiled(r, c.root, this.e.camera, this.e.scene); r.setRenderTarget(was)
       await Promise.race([built, new Promise((ok) => setTimeout(ok, 6000))]); like.dispose(); return (this.cabin = c)
     })().catch((err) => { this.hiring = null; throw err })
   }

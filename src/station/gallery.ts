@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { compiled } from './compiled.ts'
 import type { Crowd } from './people'
 import { breath } from './night'
 
@@ -41,7 +42,7 @@ async function shoot(renderer: THREE.WebGLRenderer, crowd: Crowd) {
     mats.push(...who.mats)
     who.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) bones.push(o.skeleton) })
     // one at a time, or the picture on screen would stop; and with the target in place, because the shaders depend on it
-    const now = renderer.getRenderTarget(); renderer.setRenderTarget(rt); ready.push(renderer.compileAsync(who.root, eye, scene)); renderer.setRenderTarget(now)
+    const now = renderer.getRenderTarget(); renderer.setRenderTarget(rt); ready.push(compiled(renderer, who.root, eye, scene)); renderer.setRenderTarget(now)
     rows[r].push(who.root)
     await breath()
   }
