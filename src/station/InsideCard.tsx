@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { Engine } from './engine'
 import type { Inside, View } from './city/inside'
 
-const CODE = 'https://github.com/aakashshahani/aakashshahani.github.io/blob/main/ARCHITECTURE.md'
 /** What the graphics card is doing, read off the renderer itself four times a second. */
 export default function InsideCard({ engine, inside, onClose }: { engine: Engine; inside: () => Inside | null; onClose: () => void }) {
   const [view, setView] = useState<View>('triangles'), el = useRef<HTMLDListElement>(null)
@@ -37,7 +36,7 @@ export default function InsideCard({ engine, inside, onClose }: { engine: Engine
         <dt>On their way</dt><dd data-k="coming">–</dd>
         <dt>Roof above the sea</dt><dd data-k="high">press a building</dd>
       </dl>
-      <p className="go"><a href={CODE} target="_blank" rel="noreferrer">How it works</a><button onClick={onClose}>Close</button></p>
+      <p className="go"><button onClick={onClose}>Close</button></p>
     </section>
   )
 }

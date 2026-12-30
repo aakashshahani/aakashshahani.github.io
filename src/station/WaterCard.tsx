@@ -70,7 +70,7 @@ export default function WaterCard({ renderer, onClose }: { renderer: WebGLRender
         <tbody>{GRIDS.map((n, i) => <tr key={n}><td><button aria-pressed={shown === i} aria-label={`Draw the one with ${n} cells`} onClick={() => setShown(i)}>{n}</button></td><td>{so.off[i] === undefined ? '–' : millimetres(so.off[i])}</td></tr>)}</tbody>
       </table>
       <p className="fig end" role="status">{so.over && so.off.length ? `${GRIDS[3] / GRIDS[0]} times the cells, ${(so.off[0] / so.off[3]).toFixed(1)} times less error.` : '\u00a0'}</p>
-      <p className="go"><button onClick={() => setGo((n) => n + 1)}>Once more</button><a href="https://highwater-brown.vercel.app/proof.html" target="_blank" rel="noreferrer">More checks in highwater</a><button onClick={onClose}>Close</button></p>
+      <p className="go"><button onClick={() => setGo((n) => n + 1)}>Once more</button><button onClick={onClose}>Close</button></p>
     </section>
   )
 }

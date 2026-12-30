@@ -18,7 +18,7 @@ export const gale = {
 export const FIRST = { x: -0.6, y: 0.8 }, THEN = { x: 0.31, y: -0.951 }
 /** The least sustained wind for the Hurricane Signal No. 10: 118 km/h, in m/s. */
 export const HURRICANE = 118 / 3.6
-/** How hard wind of `w` m/s drags on water, over the water's density, in m2/s2: highwater's law (Garratt 1977, capped at 0.002). */
+/** How hard wind of `w` m/s drags on water, over the water's density, in m2/s2: after Garratt 1977, capped at 0.002. */
 export const drag = (w: number) => (1.15 * Math.min((0.75 + 0.067 * w) * 1e-3, 0.002) * w * w) / 1025
 
 /** How far the sea is pushed up, in metres: from this city's still sea at 1.25 m to the level the tide gauge at Quarry Bay

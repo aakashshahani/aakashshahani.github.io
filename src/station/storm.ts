@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 /**
  * Heng Fa Chuen in a typhoon. In September 2018 Mangkhut's storm surge came over this estate's sea wall
- * and put its lights out, which is the kind of flood highwater models. The train stays dry: the sea
+ * and put its lights out. The train stays dry: the sea
  * climbs the outside of the glass.
  */
 export class Storm {

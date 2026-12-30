@@ -72,7 +72,7 @@ export class Rain {
     if (!town.plants || !town.cars || !town.posts.length) return
     if (!this.contact) { this.contact = new Contact(town); this.haze = new Haze(); this.lamps = heads(town); this.root.add(this.contact.mesh, this.haze.root) }
     const cam = town['e'].camera, p = cam.position, m = cam.matrixWorld.elements; this.contact.step(p); this.haze!.step(p, this.lamps, town.cars.near.map((c) => ({ ...c, y: town.level(c.x, c.z) })), sky.uDusk.value > 0.12, sky.uRain.value > 0.02)
-    // looking up into it, for the first moments, or a bus that goes by through the wet; never in front of a project's wall
+    // looking up into it, for the first moments, or a bus that goes by through the wet; never in front of a wall with a screen
     const wet = sky.uRain.value > 0.5 && !still && this.on(p) && !town.sight, up = -m[9]
     this.looked = up > 0.12 ? this.looked + dt : Math.max(0, this.looked - dt * 0.5)
     if (wet && up > 0.12 && this.looked < 2.5) dew.on(Math.min(0.6, up * 1.8), dt)

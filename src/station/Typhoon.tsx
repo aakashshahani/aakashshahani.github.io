@@ -20,8 +20,8 @@ export function Typhoon({ now, onAgain, onDone }: { now: () => Now; onAgain: () 
       <h2 aria-live="polite">{q ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={DRAWN[q.shape]} /></svg><span>{q.name} No.{'\u00a0'}{q.no}</span></> : so.stage === 5 ? 'All signals are down' : 'A typhoon is coming'}</h2>
       <p className="zh" lang="zh-HK">{q?.zh ?? '\u00a0'}</p>
       <p className="fig">{so.stage === 3 ? <>The wind turns, and the sea comes in: <b>{Math.round(so.reached * 100)}%</b> of this waterfront reached</> : SAYS[so.stage] || '\u00a0'}</p>
-      <p className="note">highwater's equations work out the water, live: the drag of a wind of 118 km/h, the least for signal No. 10, and a sea that rises to the level measured at Quarry Bay in Typhoon Mangkhut in 2018. I chose the height of the waves and the depth of the harbour. The weather and the lights are staged, and most of a day passes in a minute.</p>
-      <p className="brief">highwater's equations work out the water, live. The rest is staged.</p>
+      <p className="note">The water is worked out live: the drag of a wind of 118 km/h, the least for signal No. 10, and a sea that rises to the level measured at Quarry Bay in Typhoon Mangkhut in 2018. The height of the waves, the depth of the harbour, the weather and the lights are staged, and most of a day passes in a minute.</p>
+      <p className="brief">The water is worked out live. The rest is staged.</p>
       {so.stage === 5 && <button className="act" onClick={() => { setSo(FRESH); onAgain() }}>Once more</button>}
       <p className="go"><button onClick={onDone}>Back to the street</button></p>
     </section>

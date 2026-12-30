@@ -8,7 +8,7 @@ import type { Rain } from './rain'
 import type { Wave } from './wave'
 
 /** A typhoon over the harbour front, from the Standby Signal No. 1 to the Hurricane Signal No. 10 and down again, with its eye
- * passing over. The water is worked out with highwater's equations: the sea that rises, the waves that come in on it and
+ * passing over. The water is worked out with the shallow water equations: the sea that rises, the waves that come in on it and
  * the wind's drag (swe.ts). Everything else here is staged round it. */
 
 /** What it needs of the city, all of which it puts back as it was. */

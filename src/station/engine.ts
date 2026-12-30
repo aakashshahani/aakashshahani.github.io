@@ -1,4 +1,5 @@
-import * as THREE from 'three'
+import * as THREE from 'three'
+
 import { compiled } from './compiled.ts'
 import { pace } from './breath'
 import { fetched } from './people'
@@ -642,8 +643,6 @@ export class Engine {
   private film = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   /** public for a check of what the eye does */
   readonly lens = new Lens()
-  /** 0 is the plain picture; 1 to 5 breaks it into larger and larger splats. */
-  splat(v: number) { this.lens.look.uniforms.splat.value = v }
 
   /** The people in each place. Each has some eighty bones to be put in their places, which nobody needs who is out of the picture. */
   bodies: Partial<Record<Place, THREE.Object3D[]>> = {}

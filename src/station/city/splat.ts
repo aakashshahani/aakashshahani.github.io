@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { sky } from './light'
 
 /**
- * A real vehicle on the square: the truck splatforge learned from 219 photographs, cut out of its scene
+ * A real vehicle on the square: a lorry worked out from 219 photographs, cut out of its scene
  * (station/city/truck.py) and drawn here as what it is, some 286,000 soft ellipsoids laid over one another
  * from back to front. A worker keeps them in order as the camera moves.
  */

@@ -38,7 +38,7 @@ test('the signals go up in the order the Observatory issues them', () => {
 
 test('the numbers on the card are the ones the water is worked out with', () => {
   assert.ok(Math.abs(HURRICANE * 3.6 - 118) < 1e-9)
-  assert.ok(Math.abs(drag(HURRICANE) - (1.15 * 0.002 * HURRICANE ** 2) / 1025) < 1e-12, 'the drag is capped, as in highwater')
+  assert.ok(Math.abs(drag(HURRICANE) - (1.15 * 0.002 * HURRICANE ** 2) / 1025) < 1e-12, 'the drag is capped')
   assert.ok(Math.abs(drag(10) - (1.15 * 0.00142 * 100) / 1025) < 1e-12)
   assert.ok(Math.abs(1.25 + SURGE + 0.146 - 3.88) < 1e-9, 'the sea rises to the level of 16 September 2018')
   const card = read('src/station/Typhoon.tsx'); assert.match(card, /118 km\/h/); assert.match(card, /Quarry Bay in Typhoon Mangkhut in 2018/)

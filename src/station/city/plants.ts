@@ -159,7 +159,7 @@ const FRAG = `uniform sampler2D map; uniform float uPalm; varying vec3 w, n; var
   }`
 
 const NEAR = 75
-/** The avenue by the clock tower stops a little short of the wall that carries a project: its last eight palms stood right
+/** The avenue by the clock tower stops a little short of the wall with a screen on it: its last eight palms stood right
  * in front of the name, seen from where people first set foot in the city. */
 const BEFORE_WALL = (x: number, z: number) => x > -150 && x < -127 && z > 138 && z < 166 && x * 0.75 + z * 0.66 > -10
 export class Plants {

@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { compiled } from '../compiled.ts'
 
-/** Shallow water on the graphics card: highwater's scheme (its engine/src/swe.wgsl) written for WebGL, so that it runs
+/** Shallow water on the graphics card: a flood model's scheme written for WebGL, so that it runs
  * inside this page's own picture and in every browser. HLLC fluxes, second order in space with minmod slopes, a bed
  * treated so that still water stays still, wetting and drying, Manning friction, and two stages to a step (SSP-RK2).
- * For a storm it also has highwater's wind on the water, a sea that rises, and waves coming in from outside.
+ * For a storm it also has the wind's drag on the water, a sea that rises, and waves coming in from outside.
  * What it leaves out is what a harbour does not need for two minutes: pressure, the turning earth, nested grids. */
 
 /** What comes in from outside: a long hump of water, `high` over the still sea, whose middle is at `at` and which moves
