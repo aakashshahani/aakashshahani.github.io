@@ -150,10 +150,10 @@ export class Strollers {
   private seed = 5
   private brollies: THREE.InstancedMesh
   /** Those who only stand at the railing are pictures from further off, and one of these bodies from close by. `real`: how near that is, for the pictures */
-  private rail: { x: number; y: number; z: number; kind: number; own: Look; n: number }[] = []
+  private rail: { x: number; y: number; z: number; kind: number; own: Look; n: number; /** how far the head is turned, and bowed */ look: number; bow: number }[] = []
   real = { value: 0 }
   stand(at: { x: number; y: number; z: number }[]) {
-    this.rail = at.map((q, n) => { const kind = this.grown[(n * 5 + (n >> 3)) % this.grown.length]; return { ...q, kind, own: look(BODIES[kind], kind * 1000 + 700 + n), n } })
+    this.rail = at.map((q, n) => { const kind = this.grown[(n * 5 + (n >> 3)) % this.grown.length]; return { ...q, kind, own: look(BODIES[kind], kind * 1000 + 700 + n), n, look: 0, bow: 0 } })
   }
   private get grown() { return [...BODIES.keys()].filter((i) => this.kinds[i] && BODIES[i].age !== 'child') }
   /** nobody walks through a flood */
@@ -656,8 +656,12 @@ export class Strollers {
       row.n++; const shot = w.n % 7 === 3, face = Math.sin(w.n * 7.1) * 0.35, turn = Math.sin(t * 2.3) * 0.7 * Math.sin(t * 0.77 + w.n); const holds = shot ? 'photo' : own.things & THING.phone ? 'read' : own.things & THING.cup ? 'cup' : 'stand'; between(PART[holds], t % 1, AT)
       M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, face), s.setScalar(own.tall)); for (const m of row.meshes) m.setMatrixAt(i, M)
       if (shot && clear > 0.5) { this.brollies.setMatrixAt(dry, M.multiply(PHONE)); this.brollies.setColorAt(dry++, SCREEN) }
-const look = shot ? 0 : holds === 'read' ? 4 * NOD : turn; row.step.setXYZW(i, AT.a, AT.b, AT.k, look); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, BODIES[w.kind].woman ? -1 : 1)
-      row.live.setXYZW(i, clear, 0, blink < 0.16 ? Math.sin((blink / 0.16) * Math.PI) : 0, 0); this.cast.put(casts++, w.x, w.y, w.z, own.tall, 0, 0, clear, face)
+      // whoever comes and stands by them is looked at for a while, over the telephone too; then the water has them again
+      let want = shot ? 0 : holds === 'read' ? 0 : turn, eyes = 0; const by = him && !shot ? Math.hypot(him.x - w.x, him.z - w.z) : 99, meets = by < 4.5 && by > 0.4 && (this.clock * 0.11 + w.n * 0.37) % 1 < 0.55
+      if (meets) { const to = turnTo(face, Math.atan2(him!.x - w.x, him!.z - w.z)); if (Math.abs(to) < 2.2) { want = THREE.MathUtils.clamp(to * 0.85, -1.1, 1.1); eyes = THREE.MathUtils.clamp(to - w.look, -0.42, 0.42) } }
+      w.look += (want - w.look) * (1 - Math.exp(-tick * 4)); w.bow += ((holds === 'read' && !meets ? 1 : 0) - w.bow) * (1 - Math.exp(-tick * 4))
+      const look = w.look + 4 * Math.round(w.bow * NOD); row.step.setXYZW(i, AT.a, AT.b, AT.k, look); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, BODIES[w.kind].woman ? -1 : 1)
+      row.live.setXYZW(i, clear, eyes, Math.max(w.bow * 0.4, blink < 0.16 ? Math.sin((blink / 0.16) * Math.PI) : 0), 0); this.cast.put(casts++, w.x, w.y, w.z, own.tall, 0, 0, clear, face)
       const has = own.things & ~(shot ? THING.phone | THING.cup : 0); if (has) this.bag(this.kinds[w.kind]!, M.compose(p.set(w.x, w.y, w.z), q, s.setScalar(own.tall)), AT, look, has, own, 1, clear)
     }
     for (const k of this.kinds) if (k) for (const q of k.rows) { for (const m of q.meshes) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = q.n > 0 } if (q.n) q.step.needsUpdate = q.dye.needsUpdate = q.legs.needsUpdate = q.face.needsUpdate = q.live.needsUpdate = true }
