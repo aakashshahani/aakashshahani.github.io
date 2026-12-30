@@ -518,7 +518,8 @@ export class Abroad {
   /** Into the helicopter on the hotel's roof; getting out puts him back where he was. */
   fly() {
     const { heli } = this.city, { man } = this
-    this.unboard(); this.ground_ = [man.pos.x, man.pos.z, man.view]
+    this.unboard(); this.ground_ = this.city.away ? [this.city.start.x, this.city.start.z, this.city.start.heading] : [man.pos.x, man.pos.z, man.view]
+    if (this.city.away && Math.hypot(heli.x - man.pos.x, heli.z - man.pos.z) > 60) heli.park(this.city.open(man.pos.x, man.pos.z)) // it comes to him
     man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.root.visible = false; man.watch = null; heli.take()
     heli.onKnock = (k) => sound.bump(k); this.city.crash.ear.graph = () => sound.graph()
     const g = sound.graph(); if (g) this.blades = heli.rotor(g.ctx, g.room)
@@ -563,6 +564,10 @@ export class Abroad {
   private dry = true
   unboard() {
     const { man } = this; if (!man.carried) return
+    if (this.city.heli.driven && this.city.away) { // on the island it stays where it has come down, and he stands beside it
+      const { heli } = this.city; this.blades?.stop(); this.blades = null; heli.park(heli.down && heli.y < this.city.level(heli.x, heli.z) + 2 && !this.city.road(heli.x, heli.z) ? [heli.x, heli.z] : this.city.open(heli.x, heli.z))
+      const s = Math.sin(heli.a), c = Math.cos(heli.a), [x, z] = this.city.near(heli.x - s * 3.4 + c * 2, heli.z - c * 3.4 - s * 2); man.carried = null; man.root.visible = true; man.put(x, z, Math.atan2(c, -s), this.city.ground); return
+    }
     if (this.city.heli.driven) { this.city.heli.leave(); this.blades?.stop(); this.blades = null; man.carried = null; man.root.visible = true; const [x, z, v] = this.ground_; man.put(x, z, v, this.city.ground); return }
     if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); this.city.table.sit(false); this.city.table.playing = false; this.city.truck.size(1); man.carried = null; man.root.visible = true; return }
     const { taxi } = this.city, s = Math.sin(taxi.a), c = Math.cos(taxi.a); this.city.fares?.stopped()

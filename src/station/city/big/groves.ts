@@ -28,6 +28,9 @@ export class Groves {
   private cells = new Map<string, number[]>()
   private plan: Plan
   private at = { x: 1e9, z: 1e9 }
+  /** a piece with trees of its own: x0, z0, x1, z1 */
+  gap: readonly [number, number, number, number] | null = null
+  again() { this.at = { x: 1e9, z: 1e9 } }
   constructor(all: Float32Array, plan: Plan) {
     this.all = all; this.plan = plan
     for (let i = 0; i < all.length; i += 3) { const k = `${Math.floor((all[i] - BIG.x) / CELL)}_${Math.floor((all[i + 1] - BIG.z) / CELL)}`; const l = this.cells.get(k); if (l) l.push(i); else this.cells.set(k, [i]) }
@@ -47,6 +50,7 @@ export class Groves {
     const near: [number, number[]][] = []; for (let j = -k; j <= k; j++) for (let i = -k; i <= k; i++) { const l = this.cells.get(`${c + i}_${r + j}`), d = Math.hypot(i, j); if (l && d <= k) near.push([d, l]) }
     for (const [, l] of near.sort((p, q) => p[0] - q[0])) for (const i of l) {
       if (n >= MOST) break
+      if (this.gap && a[i] > this.gap[0] && a[i + 1] > this.gap[1] && a[i] < this.gap[2] && a[i + 1] < this.gap[3]) continue
       if (bare && Math.hypot(a[i] - x, a[i + 1] - z) < bare) continue
       const h = a[i + 2], w = Math.min(h * 1.05, 11), t = (i * 2.4) % 6.283, q = Math.cos(t) * w, s = Math.sin(t) * w; M.set([q, 0, -s, 0, 0, h, 0, 0, s, 0, q, 0, a[i], this.plan.level(a[i], a[i + 1]), a[i + 1], 1], n++ * 16)
     }

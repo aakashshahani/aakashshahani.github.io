@@ -14,12 +14,13 @@ const FINENESS: [number, number][] = [[62, 420], [30, 1100], [12, 1e9]]
 /** What is drawn in full detail by other parts of the city: here this ground is not. x0, z0, x1, z1. */
 export const LEFT_OUT = [-560, -99, 592, 260] as const
 
-const TINTS = `uniform sampler2D uAir, uNear; uniform vec4 uPatch; uniform float uHole;
+const TINTS = `uniform sampler2D uAir, uNear; uniform vec4 uPatch; uniform float uHole; uniform vec4 uGap;
   // leaves seen from above: bumps of several metres, lit on one side
   float leafy( vec3 c ) { return smoothstep( 1.0, 1.16, c.g / max( c.r, c.b * 1.1 ) ) * smoothstep( 0.34, 0.16, c.g ); }`
 const FRAG = `${NOISE} ${WIDE} ${TINTS}
   void main() {
     if ( uHole > 0.5 && w.x > ${LEFT_OUT[0]}.0 && w.x < ${LEFT_OUT[2]}.0 && w.z > ${LEFT_OUT[1]}.0 && w.z < ${LEFT_OUT[3]}.0 ) discard;
+    if ( w.x > uGap.x && w.z > uGap.y && w.x < uGap.z && w.z < uGap.w ) discard;
     vec2 k = ways( w.xz ); if ( k.y < 0.0 ) discard;
     vec3 E = eye_ - w; float dist = length( E ); E /= dist; vec2 at = ( w.xz - AREA.xy ) / AREA.zw; vec3 far = texture2D( uAir, at ).rgb, a = far;
     if ( uPatch.z > 0.0 ) a = texture2D( uNear, ( w.xz - uPatch.xy ) / uPatch.z ).rgb;
@@ -65,6 +66,8 @@ export class Earth {
   private from: string
   /** 1 while the harbour front draws its own ground */
   hole = { value: 1 }
+  /** another piece that brings its own ground: x0, z0, x1, z1 */
+  gap = { value: new THREE.Vector4() }
   private fine: THREE.BufferGeometry
   private going = 0
   /** pictures of the ground from close by are fetched within this far */
@@ -81,7 +84,7 @@ export class Earth {
     const lift = `p.xz = at_.xy + position.xz * at_.z; p.y = textureLod( uLand, ( p.xz - vec2( ${BIG.x}.0, ${BIG.z}.0 ) ) / vec2( ${BIG.w}.0, ${BIG.d}.0 ), 0.0 ).r - position.y * ${SKIRT}.0;`
     FINENESS.forEach(([n]) => {
       const { p, id } = patch(n), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id)
-      const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { ...lights(), uAir: this.air, uHole: this.hole, uNear: { value: null }, uPatch: { value: new THREE.Vector4() } }, vertexShader: corners('uniform sampler2D uLand;', lift.replaceAll('at_.', 'spot_.')).replace('vec3 p = position;', 'vec3 p = position; vec3 spot_ = instanceMatrix[3].xyz;'), fragmentShader: dots(FRAG) }), this.all.length)
+      const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { ...lights(), uAir: this.air, uHole: this.hole, uGap: this.gap, uNear: { value: null }, uPatch: { value: new THREE.Vector4() } }, vertexShader: corners('uniform sampler2D uLand;', lift.replaceAll('at_.', 'spot_.')).replace('vec3 p = position;', 'vec3 p = position; vec3 spot_ = instanceMatrix[3].xyz;'), fragmentShader: dots(FRAG) }), this.all.length)
       m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.hill = n === FINENESS[2][0]; this.sets.push(m); this.root.add(m)
     })
     const { p, id } = patch(125); this.fine = new THREE.BufferGeometry(); this.fine.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); this.fine.setIndex(id)
@@ -120,7 +123,7 @@ export class Earth {
   }
   private async lay(s: Sheet) {
     const map = await this.pics(`${this.from}/g${s.x}_${s.z}.ktx2`, 8), x = s.x * SHEET, z = s.z * SHEET
-    const m = new THREE.Mesh(this.fine, new THREE.ShaderMaterial({ uniforms: { ...lights(), uAir: this.air, uHole: this.hole, uNear: { value: map }, uPatch: { value: new THREE.Vector4(x, z, SHEET, 0) } }, vertexShader: corners('uniform sampler2D uLand; uniform vec4 uPatch;', this.lift.replaceAll('at_.', 'uPatch.')), fragmentShader: dots(FRAG) }))
+    const m = new THREE.Mesh(this.fine, new THREE.ShaderMaterial({ uniforms: { ...lights(), uAir: this.air, uHole: this.hole, uGap: this.gap, uNear: { value: map }, uPatch: { value: new THREE.Vector4(x, z, SHEET, 0) } }, vertexShader: corners('uniform sampler2D uLand; uniform vec4 uPatch;', this.lift.replaceAll('at_.', 'uPatch.')), fragmentShader: dots(FRAG) }))
     m.frustumCulled = false; m.userData.box = new THREE.Box3(new THREE.Vector3(x, -5, z), new THREE.Vector3(x + SHEET, 480, z + SHEET)); s.map = map; s.mesh = m; m.layers.mask = this.sets[0].layers.mask; this.root.add(m)
   }
 }

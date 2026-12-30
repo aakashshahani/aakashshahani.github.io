@@ -34,6 +34,8 @@ export class Streams {
   private tint: THREE.InstancedBufferAttribute
   private clock = 0
   private mids: Float32Array
+  /** where better cars drive just now: x0, z0, x1, z1 */
+  own: readonly [number, number, number, number] = LEFT_OUT
   constructor(w: Ways) {
     this.w = w; this.mids = new Float32Array(w.roads.length * 2); w.roads.forEach((r, i) => { const m = Math.floor(r.s.length / 2) * 3; this.mids[i * 2] = r.p[m]; this.mids[i * 2 + 1] = r.p[m + 2] })
     const { p, id, part } = box(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); g.setIndex(id)
@@ -81,7 +83,7 @@ export class Streams {
       c.s += c.v * dt; const r = this.w.roads[c.road]
       if (c.s > r.long) { const on = onward(this.w, c.road, c.forth); if (!on.length) { c.on = false; c.s = r.long } else { const big = on.filter((q) => this.w.roads[q.road].half > r.half * 0.7), l = big.length && Math.random() < 0.8 ? big : on, q = l[Math.floor(Math.random() * l.length)]; c.s -= r.long; c.road = q.road; c.forth = q.forth } }
       this.lane(c); this.put(c); if (!c.on) continue
-      const own = c.x > LEFT_OUT[0] && c.x < LEFT_OUT[2] && c.z > LEFT_OUT[1] && c.z < LEFT_OUT[3]; if (own) continue // the harbour front has its own cars
+      const q = this.own; if (c.x > q[0] && c.x < q[2] && c.z > q[1] && c.z < q[3]) continue
       const d = Math.hypot(c.x - x, c.y - y, c.z - z); if (d < 700) near.push(c)
       this.pos.setXYZ(n, c.x, c.y + 0.9, c.z); this.dir.setXYZ(n++, c.dx, 0, c.dz)
     }

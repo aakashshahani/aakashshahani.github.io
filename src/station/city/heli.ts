@@ -2,7 +2,7 @@ import { reins } from '../reins.ts'
 import * as THREE from 'three'
 import { Spring } from './impact.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { DAYLIGHT, NOISE, sky } from './light.ts'
+import { DAYLIGHT, NOISE, sky } from './where.ts'
 import { BIG, brink } from './big/plan.ts'
 
 /** The helicopter on the roof of the grand hotel, which in the real city has two pads up there too. It is flown like
@@ -129,6 +129,10 @@ export class Heli {
   /** the highest thing the blades could touch */
   private round(x: number, z: number) { let h = 0; for (let k = 0; k < 8; k++) h = Math.max(h, this.air.top(x + Math.cos(k * 0.785) * 5.4, z + Math.sin(k * 0.785) * 5.4)); return h }
   take() { this.driven = true; this.fresh = true; this.look = this.a }
+  /** Is it on the ground, or as good as? */
+  get down() { return this.y < this.floor(this.x, this.z) + 1.2 }
+  /** He gets out and it stays where it is, or on another spot that has room for it. */
+  park(at?: readonly [number, number]) { const { a } = this; this.leave(); this.a = a; if (at) [this.x, this.z] = at; else return; this.y = this.floor(this.x, this.z); this.pose() }
   /** Back on its pad for the next one. */
   leave() { this.driven = false; this.x = PAD.x; this.z = PAD.z; this.a = -Math.PI / 2; this.vx = this.vy = this.vz = this.turn = this.pitch = this.roll = this.knock = 0; this.nod.still(); this.tip.still(); this.y = this.floor(this.x, this.z); this.pose() }
 
