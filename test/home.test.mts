@@ -1,22 +1,51 @@
-// The front page: what it says, where its links go, and that old links to the 3D city still arrive there
+// The written pages: that their links lead somewhere, that what they say agrees, and that old links still arrive
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { profile, projects } from '../src/data/content.ts'
-import { inCity } from '../src/lib/addresses.ts'
-import { FILM } from '../src/world/film.ts'
+import { KINDS, PAGES } from '../src/data/pages.ts'
+import { FILM } from '../src/home/stops.ts'
+import { placeFor } from '../src/lib/addresses.ts'
 import { files, read } from './kit.mts'
 
-const home = [...['Nav', 'Hero', 'Work', 'Experience', 'NewYork', 'Globe', 'Contact'].map((f) => `src/home/${f}.tsx`), 'src/views/WorldHome.tsx'].map(read).join('\n')
+const views = ['Home', 'Work', 'About', 'Contact', 'CaseStudy'].map((f) => `src/views/${f}.tsx`)
+const pages = [...views, 'src/home/Page.tsx', 'src/home/Film.tsx', 'src/components/CommandPalette.tsx'].map(read).join('\n')
 
-test('every link inside the front page has a part to go to, and none of those is taken for a place in the city', () => {
-  const links = new Set([...home.matchAll(/(?:href="|\[')#([a-z-]+)['"]/g)].map((m) => m[1]))
-  assert.ok(links.size >= 5)
-  for (const id of links) { assert.match(home, new RegExp(`id="${id}"`), `#${id} leads nowhere`); assert.ok(!inCity(`#${id}`), id) }
-  assert.ok(!inCity(''))
+test('every address the pages link to is one the app answers and one with a file of its own', () => {
+  const app = read('src/App.tsx'), routes = read('scripts/spa-routes.mjs')
+  const to = new Set([...pages.matchAll(/(?:to="|\['|navigate\(')(\/[a-z]*)['"]/g)].map((m) => m[1]))
+  for (const at of ['/', '/work', '/about', '/contact', '/hk']) assert.ok(to.has(at) || at === '/hk', `nothing links to ${at}`)
+  for (const at of to) { assert.ok(app.includes(`path="${at}"`), at); if (at !== '/') assert.ok(routes.includes(`'${at}'`), `${at} has no file`) }
 })
 
-test('links to places in the city from when it was the front page still go there', () => {
-  for (const h of ['#city', '#ferry', '#water', '#inside', '#tickforge', '#drive', '#trade=abc', '#night']) assert.ok(inCity(h), h)
+test('links from when everything was one page, or the city was the front page, still arrive', () => {
+  for (const [hash, at] of [['', '/'], ['#top', '/'], ['#work', '/work'], ['#experience', '/about'], ['#journey', '/about'], ['#contact', '/contact'], ['#new-york', '/work/urbanflow'], ['#ferry', '/hk#ferry'], ['#trade=abc', '/hk#trade=abc'], ['#city', '/hk#city']]) assert.equal(placeFor(hash), at)
+})
+
+test('every project has its plain page, of a kind that the list knows', () => {
+  assert.deepEqual(Object.keys(PAGES).sort(), projects.map((p) => p.id).sort())
+  for (const [id, page] of Object.entries(PAGES)) {
+    assert.ok(page.kind.length && page.kind.every((k) => KINDS.includes(k)), id)
+    assert.ok(page.parts.length >= 3 && page.parts[0][0] === 'What it does', id)
+  }
+  for (const k of KINDS) assert.ok(projects.some((p) => PAGES[p.id].kind.includes(k)), `nothing under ${k}`)
+})
+
+test('every number in the plain text is also in the detailed text', () => {
+  const words: Record<string, string> = { three: '3', four: '4', five: '5', eight: '8', ten: '10' }
+  // said in another unit or form there
+  const same: Record<string, string[]> = { tickforge: ['12', '1.8'], highwater: ['9'], proteinbind: ['2'], urbanflow: ['3'], fraudguard: ['15'], newsrec: ['99', '100'], splatforge: ['2', '3'], jobhunt: [] }
+  const numbers = (t: string) => t.replace(/(?<=\d),(?=\d{3})/g, '').match(/\d+(?:\.\d+)?/g) ?? []
+  for (const p of projects) {
+    const detail = [p.tagline, p.blurb, ...p.highlights, ...p.metrics.flatMap((m) => [m.value, m.label])].join(' ')
+    const known = new Set([...numbers(detail), ...detail.toLowerCase().split(/\W+/).map((w) => words[w]).filter(Boolean), ...(same[p.id] ?? [])])
+    const page = PAGES[p.id]
+    for (const n of numbers([page.headline, page.data, ...page.parts.map((q) => q[1])].join(' '))) assert.ok(known.has(n), `${p.id}: ${n} is not in the detailed text`)
+  }
+})
+
+test('how many can be tried, and that all the code is public', () => {
+  assert.match(read('src/views/Work.tsx'), /Ten have a live site/); assert.equal(projects.filter((p) => p.demo).length, 10)
+  assert.ok(projects.every((p) => p.repo))
 })
 
 test('the film is about real projects, and every place in it is where it says', () => {
@@ -28,23 +57,14 @@ test('the film is about real projects, and every place in it is where it says', 
   }
 })
 
-test('the first screen in index.html says what the page says', () => {
-  const html = read('index.html')
-  assert.ok(html.split(profile.intro).length === 4, 'in the description, in the link preview and on the screen')
-  // the same classes, so that nothing moves when the page takes over
-  for (const [tag, k] of [['h1', 'font-display text-[clamp(50px,min(8.2vw,15svh),118px)] font-extrabold leading-[0.88] tracking-[-0.045em]'], ['p', 'mt-5 max-w-[36ch] text-[clamp(18px,1.6vw,22px)] leading-snug text-white/90']]) {
-    assert.ok(html.includes(`<${tag} class="${k}">`), `index.html: ${tag}`)
-    assert.ok(home.includes(`<${tag} className="${k}">`), `Hero.tsx: ${tag}`)
-  }
-})
-
-test('"Seven more" is how many are left after the large ones', () => {
-  const work = read('src/home/Work.tsx'), large = work.match(/const LARGE = \[([^\]]*)\]/)![1].split(',').length
-  assert.match(work, />Seven more</)
-  assert.equal(projects.length - large, 7)
+test('the first screen in index.html says what the page says, in the same place', () => {
+  const html = read('index.html'), home = read('src/views/Home.tsx'), ui = read('src/home/ui.ts')
+  assert.ok(html.includes(`>${profile.headline}</h1>`) && html.includes(`>${profile.intro}</p>`))
+  const at = (tag: string) => html.match(new RegExp(`<${tag} class="([^"]+)">`))![1]
+  assert.ok(ui.includes(`h1 = '${at('h1')}'`)); assert.ok(home.includes(`<p className="${at('p')}">{profile.intro}`))
 })
 
 test('the credit for the city data is under every picture of it', () => {
   assert.match(read('src/home/ui.ts'), /Lands Department, HKSAR Government, CSDI Portal/)
-  for (const f of ['Hero', 'Globe']) { const src = read(`src/home/${f}.tsx`); assert.ok(src.includes('/world/hongkong.mp4') && /\{?CREDIT\}/.test(src), f) }
+  const film = read('src/home/Film.tsx'); assert.ok(film.includes('/world/hongkong.mp4') && /\bCREDIT\}/.test(film))
 })

@@ -13,23 +13,21 @@ test('project ids are unique and every image exists', () => {
   for (const p of projects) if (p.image) assert.ok(exists(`public${p.image}`), `${p.id}: ${p.image} is missing`)
 })
 
-test('every project has its own shape in orbit and its own tile', () => {
-  const glyphs = read('src/world/glyphs.tsx')
+test('every project has its own tile', () => {
   const tiles = read('src/live/LiveTile.tsx')
   for (const p of projects) {
-    assert.ok(glyphs.includes(`case '${p.id}':`), `${p.id} has no glyph`)
     assert.ok(tiles.includes(`case '${p.id}':`), `${p.id} has no live tile`)
   }
 })
 
-test('files the tiles and glyphs load exist', () => {
-  const source = [...readdirSync(new URL('../src/live', import.meta.url)).map((f) => `src/live/${f}`), 'src/world/glyphs.tsx'].map(read).join('\n')
+test('files the tiles load exist', () => {
+  const source = readdirSync(new URL('../src/live', import.meta.url)).map((f) => `src/live/${f}`).map(read).join('\n')
   for (const [, path] of source.matchAll(/['"](\/demos\/[\w./-]+\.\w+)['"]/g)) assert.ok(exists(`public${path}`), `${path} is missing`)
 })
 
 test('the written project count is right', () => {
   const word = WORDS[projects.length]
-  for (const f of ['src/components/CommandPalette.tsx', 'src/views/CaseStudy.tsx', 'src/home/Globe.tsx']) {
+  for (const f of ['src/components/CommandPalette.tsx', 'src/views/CaseStudy.tsx', 'src/views/Home.tsx', 'src/views/Work.tsx']) {
     assert.match(read(f), new RegExp(`\\b${word} projects`, 'i'), `${f} should say "${word} projects"`)
   }
 })
