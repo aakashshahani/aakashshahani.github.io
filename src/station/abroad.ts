@@ -7,6 +7,7 @@ import type { Room } from './materials'
 import type { rotor } from './city/heli'
 import { sky } from './city/light'
 import { stir } from './city/stir'
+import { bodyOf } from './city/cast'
 import { footing, Passers, type Crowd, type Ground, type Stop, type Walker } from './people'
 import type { Peak } from './peak'
 import type { Night } from './night'
@@ -368,14 +369,16 @@ export class Abroad {
     // and along the railing, looking across
     const { DAYLIGHT, NOISE, sky: box } = await import('./city/light'), { gallery } = await import('./gallery'), rail: { x: number; y: number; z: number; sit: boolean; light: number }[] = []
     for (let i = 0, x = -196; x < 330; i++, x += [1.1, 7, 0.9, 1, 12, 5, 0.8, 9][i % 8]) { const [u, v] = m.near(x, m.rail(x) - 0.7 - ((i * 0.618) % 1) * 1.6); if (m.level(u, v) > 3.4) rail.push({ x: u, y: m.level(u, v), z: v, sit: false, light: 1 }) }
-    m.root.add(m.folk = await gallery(this.e.renderer, this.crowd, rail, { ...box, cheer: { value: 0 } }, `${NOISE} ${DAYLIGHT.replace('vec3 air(', 'vec3 mist(')} vec3 air( vec3 c, vec3 p ) { return mist( c * light( p, vec3( 0.0, 0.4, 0.92 ) ) * 1.3, p ); }`, true))
+    const real = { value: 0 } // so near that somebody real stands in for the picture
+    m.root.add(m.folk = await gallery(this.e.renderer, this.crowd, rail, { ...box, cheer: { value: 0 } }, `${NOISE} ${DAYLIGHT.replace('vec3 air(', 'vec3 mist(')} vec3 air( vec3 c, vec3 p ) { return mist( c * light( p, vec3( 0.0, 0.4, 0.92 ) ) * 1.3, p ); }`, true, real))
     // and a street full of people going somewhere. They are left out of the wet ground's mirror
     if (!this.calm) {
       m.shells.onBang = () => { sound.bang(true); stir.tell('fireworks', -300, 520) }
       m.weather.onFlash = m.storm.onFlash = () => { sound.thunder(); stir.tell('thunder', -200, 600) }
       const { Strollers } = await import('./city/strollers'), small = matchMedia('(hover: none) and (pointer: coarse)').matches
-      m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 120, [-330, 420, -157, 190], () => this.e.rest())
-      m.others.beside(people.all.flatMap(({ who }) => { const pos = who.move.pos; return who.worn < 0 ? [] : [{ kind: Number(who.file[1]), dye: who.worn, get x() { return pos.x }, get z() { return pos.z } }] }))
+      m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 150, [-330, 420, -157, 190], () => this.e.rest(), small)
+      m.others.real = real; m.others.stand(rail)
+      m.others.guests = people.all.flatMap(({ who }) => { const pos = who.move.pos, own = who.own; return own ? [{ kind: bodyOf(who.file), own, get x() { return pos.x }, get z() { return pos.z } }] : [] })
       m.root.add(m.others.root); this.e.floor.push(m.others.root); people.mats.push(...m.others.mats)
     }
     const { Fares } = await import('./city/fares'), riders = [4, 3].map((k) => { const p = this.crowd.people[k].twin(1); p.root.add(footing(p)); people.mats.push(...p.mats); return p })
@@ -384,6 +387,7 @@ export class Abroad {
     const own = this.man.brolly?.mats ?? this.man.shelter(); this.man.brolly!.root.visible = false
     const spot = await this.open('city', m.root, { ground: m.ground, start: m.start, room: room(m.start.x, 6.2, m.start.z), people })
     this.e.wear(own, spot.room)
+    if (m.others) { m.others.onMats = (mats) => this.e.wear(mats, spot.room); void m.others.crowdIn().catch(() => {}) } // more kinds of people, once the city stands
     return spot
   }
   /** Straight to where one of the walls is seen best. */

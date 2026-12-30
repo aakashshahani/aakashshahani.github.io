@@ -88,7 +88,7 @@ export async function riders(renderer: THREE.WebGLRenderer, crowd: Crowd, n: num
 
 /** Seats: where each one is (their feet, or the floor under the chair), whether they sit, and how much
  * light falls there. With `away` they face +z instead. Whoever is `front` is only ever seen from the front, such as a shopkeeper. */
-export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats: { x: number; y: number; z: number; sit: boolean; light: number; front?: boolean; who?: number }[], box: Record<string, THREE.IUniform>, air: string, away = false) {
+export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats: { x: number; y: number; z: number; sit: boolean; light: number; front?: boolean; who?: number }[], box: Record<string, THREE.IUniform>, air: string, away = false, real = { value: 0 }) {
   const map = await pictures(renderer, crowd)
   const at = new Float32Array(seats.length * 4), who = new Float32Array(seats.length * 4)
   let s = 11
@@ -106,18 +106,20 @@ export async function gallery(renderer: THREE.WebGLRenderer, crowd: Crowd, seats
   g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3))
   g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('who', new THREE.InstancedBufferAttribute(who, 4)); g.instanceCount = seats.length
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { ...box, map: { value: map } },
-    vertexShader: `attribute vec4 at; attribute vec4 who; uniform float t, cheer; varying vec2 q; varying vec3 w; varying float k;
+    uniforms: { ...box, map: { value: map }, real },
+    vertexShader: `attribute vec4 at; attribute vec4 who; uniform float t, cheer; varying vec2 q; varying vec3 w; varying float k, off;
       void main() {
         vec3 o = ( modelMatrix * vec4( at.xyz, 1.0 ) ).xyz; vec2 e = cameraPosition.xz - o.xz, d = normalize( e ); float pose = mod( who.y, 10.0 ), row = pose;
         if ( who.y < 9.0 && d.y ${away ? '<' : '>'} 0.0 ) row = pose == 1.0 || pose == 2.0 ? ${BACK}.0 : 6.0; // seen from behind
         w = o + step( 0.7, length( e ) ) * vec3( d.y, 0.0, -d.x ) * position.x * ${WIDE} * at.w + vec3( 0.0, position.y * ${TALL} * at.w, 0.0 ); // the step: nobody flat against the camera
         if ( pose == 1.0 || pose == 2.0 ) w.y += cheer * 0.16 * step( 0.35, who.z ) * abs( sin( t * 6.5 + who.z * 40.0 ) ); // on their feet at the finish
-        q = ( vec2( who.x + 0.5 + position.x * ( who.z < 0.5 ? 0.97 : -0.97 ), row + position.y * 0.985 ) ) / vec2( ${COLS}.0, ${ROWS.length}.0 ); k = who.w;
+        q = ( vec2( who.x + 0.5 + position.x * ( who.z < 0.5 ? 0.97 : -0.97 ), row + position.y * 0.985 ) ) / vec2( ${COLS}.0, ${ROWS.length}.0 ); k = who.w; off = distance( cameraPosition, o + vec3( 0.0, 1.4, 0.0 ) );
         gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 );
       }`,
-    fragmentShader: `${READ} varying vec2 q; varying vec3 w; varying float k; ${air}
-      void main() { vec4 a = texture2D( map, q ); if ( a.a < 0.42 ) discard; gl_FragColor = vec4( air( seen( a ) * k, w ), 1.0 ); }`,
+    fragmentShader: `${READ} uniform float real; varying vec2 q; varying vec3 w; varying float k, off; ${air}
+      void main() { vec4 a = texture2D( map, q ); if ( a.a < 0.42 ) discard;
+        if ( off < real && fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) >= ( off - real ) * 0.25 + 1.0 ) discard; // from here on somebody real stands there
+        gl_FragColor = vec4( air( seen( a ) * k, w ), 1.0 ); }`,
   }))
   m.frustumCulled = false
   // where their feet meet the ground
