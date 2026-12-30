@@ -1,132 +1,66 @@
 import { Link, useParams } from 'react-router-dom'
-import { projects, profile } from '../data/content'
+import { profile, projects } from '../data/content'
+import { PAGES } from '../data/pages'
 import { PLAIN } from '../data/plain'
-import { byId } from '../station/data'
 import { useSeo } from '../lib/useSeo'
-import ResumeButton from '../components/ResumeButton'
-import SocialLinks from '../components/SocialLinks'
 import NotFound from '../components/NotFound'
 import LiveTile from '../live/LiveTile'
-import { ArrowLeft, ArrowRight, GitHubIcon } from '../components/Icons'
+import Away from '../home/Away'
+import Page from '../home/Page'
+import { h2, link, plain, solid, wrap } from '../home/ui'
 
+/** One project: what came of it, the facts at a glance, the thing itself, then the story in plain words and the details. */
 export default function CaseStudy() {
   const { id } = useParams()
-  const idx = projects.findIndex((p) => p.id === id)
-  const p = projects[idx]
-
+  const at = projects.findIndex((p) => p.id === id), p = projects[at]
   useSeo(p ? `${p.name}: ${p.tagline}` : `Not found: ${profile.name}`, p?.blurb)
-
   if (!p) return <NotFound />
-  const next = projects[(idx + 1) % projects.length]
-
+  const page = PAGES[p.id], next = projects[(at + 1) % projects.length]
+  const facts = [['When', p.period], ['Data', page.data], ['Built with', p.stack.join(', ')]]
   return (
-    <main className="min-h-screen bg-page text-text">
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-line/70 bg-page/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1120px] items-center justify-between px-4 py-3 sm:px-6">
-          <Link to="/#work" className="inline-flex items-center gap-2 text-[14px] text-dim hover:text-text">
-            <ArrowLeft width={16} height={16} /> All eleven projects
-          </Link>
-          <ResumeButton />
+    <Page>
+      <div className={`${wrap} pt-9`}>
+        <Link to="/work" className={`text-dim ${link}`}>All eleven projects</Link>
+        <p className="mt-8 text-[19px] font-semibold text-accent">{p.name}</p>
+        <h1 className="mt-2 max-w-[24ch] font-display text-[clamp(34px,4.2vw,56px)] leading-[1.08] tracking-[-0.02em]">{page.headline}</h1>
+        <p className="mt-6 max-w-[58ch] text-[20px] leading-relaxed text-dim">{p.tagline}</p>
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+          {p.demo && <Away href={p.demo} className={solid}>Open the live site</Away>}
+          {p.repo && <Away href={p.repo} className={p.demo ? plain : solid}>Read the code</Away>}
+          {p.feature && <Away href={p.feature.href} className={link}>{p.feature.label}</Away>}
         </div>
-      </header>
+        <dl className="mt-12 grid gap-x-10 gap-y-5 border-t border-line pt-6 sm:grid-cols-[1fr_1.4fr_2fr]">
+          {facts.map(([name, text]) => <div key={name}><dt className="text-[15.5px] text-dim">{name}</dt><dd className="mt-1 leading-snug">{text}</dd></div>)}
+        </dl>
+      </div>
 
-      <div className="mx-auto max-w-[1120px] px-4 pt-28 sm:px-6 md:pt-32">
-        <p className="text-[14px] text-faint">{p.period}</p>
-        <h1 className="mt-2 font-display text-[clamp(48px,8vw,104px)] font-extrabold leading-[0.92] tracking-[-0.035em]">
-          {p.name}
-        </h1>
-        <p className="mt-4 max-w-[46ch] text-[21px] leading-snug text-dim">{p.tagline}</p>
+      <div className="mt-12 bg-surface py-10"><div className={wrap}><LiveTile id={p.id} className="h-[480px] sm:h-[560px]" /></div></div>
 
-        <dl className="mt-10 grid grid-cols-3 gap-4 border-t border-line pt-6">
+      <div className={wrap}>
+        <dl className="grid gap-x-10 gap-y-6 py-12 sm:grid-cols-3">
           {p.metrics.map((m) => (
-            <div key={m.label}>
-              <dt className="sr-only">{PLAIN[m.label] ?? m.label}</dt>
-              <dd className="tnum font-display text-[clamp(26px,4vw,44px)] font-extrabold leading-none tracking-tight">
-                {m.value}
-              </dd>
-              <dd className="mt-1.5 text-[13.5px] leading-snug text-dim">{PLAIN[m.label] ?? m.label}</dd>
+            <div key={m.label} className="flex flex-col-reverse justify-end">
+              <dt className="mt-2 max-w-[30ch] leading-snug text-dim">{PLAIN[m.label] ?? m.label}</dt>
+              <dd className="tnum font-display text-[clamp(32px,3.6vw,46px)] leading-none tracking-[-0.02em]">{m.value}</dd>
             </div>
           ))}
         </dl>
-
-        <div className="mt-10 grid">
-          <LiveTile id={p.id} className="h-[480px] sm:h-[560px]" />
+        {page.parts.map(([title, text]) => (
+          <section key={title} className="grid gap-x-16 gap-y-3 border-t border-line py-9 lg:grid-cols-[1fr_1.6fr]">
+            <h2 className="font-display text-[26px] leading-tight tracking-[-0.01em]">{title}</h2>
+            <p className="max-w-[62ch] text-[19px] leading-relaxed">{text}</p>
+          </section>
+        ))}
+        <section className="grid gap-x-16 gap-y-4 border-t border-line py-9 lg:grid-cols-[1fr_1.6fr]">
+          <h2 className="font-display text-[26px] leading-tight tracking-[-0.01em]">For engineers</h2>
+          <ul className="space-y-4">{p.highlights.map((h) => <li key={h} className="max-w-[72ch] leading-relaxed text-dim">{h}</li>)}</ul>
+        </section>
+        <div className="border-t border-line pt-9">
+          <p className="text-dim">Next project</p>
+          <Link to={`/work/${next.id}`} className={`${h2} mt-1 inline-block hover:text-accent`}>{next.name}</Link>
+          <p className="mt-1 max-w-[60ch] text-dim">{PAGES[next.id].headline}</p>
         </div>
-
-        <section className="mt-16 grid gap-6 md:grid-cols-[220px_1fr]">
-          <h2 className="font-display text-[22px] font-bold tracking-tight">What it is</h2>
-          <p className="max-w-[64ch] text-[19px] leading-relaxed">{p.blurb}</p>
-        </section>
-
-        <section className="mt-14 grid gap-6 md:grid-cols-[220px_1fr]">
-          <h2 className="font-display text-[22px] font-bold tracking-tight">What I built</h2>
-          <ul className="max-w-[70ch] space-y-4">
-            {p.highlights.map((h) => (
-              <li key={h} className="border-l-2 border-line-strong pl-4 text-[16px] leading-relaxed text-dim">
-                {h}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="mt-14 grid gap-6 md:grid-cols-[220px_1fr]">
-          <h2 className="font-display text-[22px] font-bold tracking-tight">Built with</h2>
-          <div>
-            <p className="max-w-[70ch] text-[16px] leading-relaxed text-dim">{p.stack.join(', ')}</p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              {p.demo && (
-                <a
-                  href={p.demo}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-full bg-accent px-5 py-2.5 text-[14px] font-semibold text-accent-ink hover:opacity-90"
-                >
-                  Open the live site ↗
-                </a>
-              )}
-              {byId(p.id) && (
-                <Link to={`/hk#${p.id}`} className="rounded-full border border-line px-5 py-2.5 text-[14px] font-semibold hover:border-line-strong">
-                  See it in the station
-                </Link>
-              )}
-              {p.feature && (
-                <a
-                  href={p.feature.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-full border border-line px-5 py-2.5 text-[14px] font-semibold hover:border-line-strong"
-                >
-                  {p.feature.label} ↗
-                </a>
-              )}
-              {p.repo && (
-                <a
-                  href={p.repo}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-[14px] font-semibold hover:border-line-strong"
-                >
-                  <GitHubIcon width={16} height={16} /> Read the code
-                </a>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <footer className="mt-24 border-t border-line pb-16 pt-10">
-          <p className="text-[14px] text-faint">Next project</p>
-          <Link to={`/work/${next.id}`} className="group mt-2 inline-flex items-center gap-4">
-            <span className="font-display text-[clamp(36px,6vw,64px)] font-extrabold tracking-[-0.03em] group-hover:underline group-hover:underline-offset-8">
-              {next.name}
-            </span>
-            <ArrowRight width={28} height={28} className="text-dim transition-transform group-hover:translate-x-2" />
-          </Link>
-          <p className="mt-1 text-dim">{next.tagline}</p>
-          <div className="mt-12">
-            <SocialLinks />
-          </div>
-        </footer>
       </div>
-    </main>
+    </Page>
   )
 }

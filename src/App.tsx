@@ -1,67 +1,40 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { inCity } from './lib/addresses'
-import Lenis from 'lenis'
-const WorldHome = lazy(() => import('./views/WorldHome'))
-const StationHome = lazy(() => import('./station/StationHome'))
-const CaseStudy = lazy(() => import('./views/CaseStudy'))
+import { lazy, Suspense, useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import CommandPalette from './components/CommandPalette'
 import Fallback from './components/Fallback'
 import NotFound from './components/NotFound'
-import { usePrefersReducedMotion } from './lib/usePrefersReducedMotion'
+import { placeFor } from './lib/addresses'
+const Home = lazy(() => import('./views/Home'))
+const Work = lazy(() => import('./views/Work'))
+const About = lazy(() => import('./views/About'))
+const Contact = lazy(() => import('./views/Contact'))
+const CaseStudy = lazy(() => import('./views/CaseStudy'))
+const StationHome = lazy(() => import('./station/StationHome'))
+
+/** Addresses from earlier versions of the site. */
+const OLD = ['/globe', '/classic', '/poker', '/chess', '/straight']
 
 export default function App() {
-  const location = useLocation()
-  const reduced = usePrefersReducedMotion()
-
-  // Lenis smooth scroll — app-wide so every route feels the same. Skipped for
-  // reduced motion, where native (instant) scrolling is the right behavior.
-  const lenisRef = useRef<Lenis | null>(null)
-  useEffect(() => {
-    if (reduced) return
-    const lenis = new Lenis({ autoRaf: true, anchors: true })
-    lenisRef.current = lenis
-    return () => {
-      lenis.destroy()
-      lenisRef.current = null
-    }
-  }, [reduced])
-
-  // Route changes: honor #hash targets (e.g. /#work from a case page),
-  // otherwise start at the top.
-  useEffect(() => {
-    if (location.hash) {
-      const t = setTimeout(() => {
-        // getElementById, not querySelector: a hash like "#2024" or "#a.b" is not
-        // a valid CSS selector and would throw.
-        const id = decodeURIComponent(location.hash.slice(1))
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
-      }, 80)
-      return () => clearTimeout(t)
-    }
-    // Lenis keeps its own scroll position; jump through it so the reset sticks.
-    if (lenisRef.current) lenisRef.current.scrollTo(0, { immediate: true })
-    else window.scrollTo(0, 0)
-  }, [location.pathname, location.hash])
-
+  const { pathname, hash } = useLocation(), how = useNavigationType()
+  // a new page starts at its top; Back and Forward are left where the browser puts them
+  useEffect(() => { if (how !== 'POP') window.scrollTo(0, 0) }, [pathname, how])
+  const place = placeFor(hash)
   return (
     <>
       <CommandPalette />
       <Fallback>
-      <Suspense fallback={null}>
-      <Routes>
-        <Route path="/" element={inCity(location.hash) ? <Navigate to={{ pathname: '/hk', hash: location.hash }} replace /> : <WorldHome />} />
-        <Route path="/hk" element={<StationHome />} />
-        <Route path="/globe" element={<Navigate to="/" replace />} />
-        <Route path="/classic" element={<Navigate to="/" replace />} />
-        <Route path="/work/:id" element={<CaseStudy />} />
-        {/* Old multi-view routes — keep deep links alive */}
-        <Route path="/poker" element={<Navigate to="/" replace />} />
-        <Route path="/chess" element={<Navigate to="/" replace />} />
-        <Route path="/straight" element={<Navigate to="/" replace />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-      </Suspense>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={place === '/' ? <Home /> : <Navigate to={place} replace />} />
+            <Route path="/work" element={<Work />} />
+            <Route path="/work/:id" element={<CaseStudy />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/hk" element={<StationHome />} />
+            {OLD.map((path) => <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
       </Fallback>
     </>
   )
