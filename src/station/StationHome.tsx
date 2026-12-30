@@ -308,7 +308,7 @@ export default function StationHome() {
   const [letter, setLetter] = useState<{ from: string } | null>(null) // words for the drones: open, and what a link brought
   const letterNow = useRef(letter), sent = useRef(words(location.hash))
   useEffect(() => { letterNow.current = letter }, [letter])
-  const keen = useRef(faraway(address()) || location.hash === '#tour' ? address() : '') // what was asked for meanwhile: 'in', 'map' or an address
+  const keen = useRef(faraway(address()) || ['#tour', '#map'].includes(location.hash) ? address() : '') // what was asked for meanwhile: 'in', 'map' or an address
   const [stamps, setStamps] = useState<string[]>(() => { try { return JSON.parse(read('station-stamps') ?? '[]') as string[] } catch { return [] } })
   const [fresh, setFresh] = useState('') // the stamp just pressed
   const [again, setAgain] = useState(false) // which was there already
@@ -378,7 +378,7 @@ export default function StationHome() {
     history[same ? 'replaceState' : 'pushState']({ ...rest, st: where, h: hash }, '', url(hash))
   }, [])
   useEffect(() => {
-    const hash = address(), known = !!byId(hash) || !!faraway(hash)
+    const hash = address(), known = !!byId(hash) || !!faraway(hash) || hash === 'map'
     here.current = known ? hash : 'harbour'
     history.replaceState({ ...(history.state as object | null), st: here.current, h: known ? hash : '' }, '', known ? `#${hash}` : undefined)
   }, [])
@@ -2088,7 +2088,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
   useEffect(() => { wish.current = want })
   // put on once and left on: the router draws the page anew while the browser is still telling everybody, and a listener that is changed just then hears nothing
   useEffect(() => {
-    const go = () => { const h = address(); if ((history.state as { st?: string } | null)?.st) return; if (isTrade(h)) setTrade(h); if (isLetter(h) && words(h)) { location.reload(); return } if (stageNow.current !== 'flat' && (byId(h) || faraway(h))) { setList(false); returning.current = h; wish.current(h) } }
+    const go = () => { const h = address(); if ((history.state as { st?: string } | null)?.st) return; if (isTrade(h)) setTrade(h); if (isLetter(h) && words(h)) { location.reload(); return } if (stageNow.current !== 'flat' && (byId(h) || faraway(h) || h === 'map')) { setList(false); returning.current = h; wish.current(h) } }
     // Back and Forward
     const back = (ev: PopStateEvent) => { const st = (ev.state as { st?: string } | null)?.st; if (!st || stageNow.current === 'flat') return; setList(false); setPhoto(''); here.current = returning.current = st; wish.current(st) }
     addEventListener('hashchange', go); addEventListener('popstate', back)
