@@ -38,6 +38,7 @@ const cityLooks = () => towns.flatMap(({ dir, single }) => index(dir).flatMap(({
   return [name, ...parts.map((p) => `${dir}/${id}_${p.q}${far}.ktx2`)]
 })))
 const tiles: [number, number][] = JSON.parse(read('public/city/tiles.json'))
+const big = (f: string) => JSON.parse(read(`public/city/big/${f}.json`)), squares: string[] = [...big('far'), ...big('near')].map((q: { id: string }) => q.id)
 const FILMED = ['tickforge', 'highwater', 'splatforge', 'scholarlens', 'pokersim', 'urbanflow', 'tradepulse', 'fraudguard', 'newsrec', 'jobhunt'] // for the front page
 const MADE: Record<string, () => string[]> = {
   '/station/live/*.mp4': () => FILMED.map((id) => `/station/live/${id}.mp4`),
@@ -54,11 +55,17 @@ const MADE: Record<string, () => string[]> = {
   '*/index.json': () => [...towns.map((t) => `${t.dir}/index.json`)],
   '*/**.hk': cityLooks,
   '*/*_**.ktx2': cityLooks,
+  '*/*.hk': () => squares.map((q) => `/city/big/${q}.hk`),
+  '*/*.ktx2': () => squares.map((q) => `/city/big/${q}.ktx2`),
+  '*/*.json': () => ['/city/big/far.json', '/city/big/near.json'],
+  '*/sheets.json': () => ['/city/big/sheets.json'],
+  '*/ground.ktx2': () => ['/city/big/ground.ktx2'],
+  '*/g*_*.ktx2': () => (big('sheets') as string[]).map((q) => `/city/big/g${q}.ktx2`),
   '*/g*_*_0s.ktx2': () => tiles.map(([x, z]) => `/city/g${x}_${z}_0s.ktx2`),
   '*/g*_*_0.ktx2': () => tiles.map(([x, z]) => `/city/g${x}_${z}_0.ktx2`),
 }
 /** Files whose folder is added by a helper in the same source file. */
-const FOLDER: Record<string, string> = { [`${S}city.ts`]: '/city/', [`${S}city/splat.ts`]: '/city/', 'src/live/nyc.tsx': '/demos/urbanflow/' }
+const FOLDER: Record<string, string> = { [`${S}city.ts`]: '/city/', [`${S}city/splat.ts`]: '/city/', [`${S}city/big/big.ts`]: '/city/big/', 'src/live/nyc.tsx': '/demos/urbanflow/' }
 const FILE = /^[^\s:]+\.(webp|png|jpe?g|gif|mp3|mp4|glb|ktx2|woff2|pdf|svg|json|gz|bin|hk|wasm|ico)$/
 
 /** Every file the site asks for, and where it says so. */
@@ -111,7 +118,7 @@ test('no file is empty, cut short or something other than its name says', () => 
     webmanifest: (b) => JSON.parse(b.toString('utf8')) !== null,
     gz: (b) => gunzipSync(b).length > 0,
     svg: (b) => /<svg[\s\S]*<\/svg>\s*$/.test(b.toString('utf8')),
-    hk: (b) => { const n = b.readUInt32LE(0); return n < b.length && Array.isArray(JSON.parse(b.toString('utf8', 4, 4 + n)).parts) },
+    hk: (b) => { if (b[0] === 0x1f && b[1] === 0x8b) return gunzipSync(b).length > 0; const n = b.readUInt32LE(0); return n < b.length && Array.isArray(JSON.parse(b.toString('utf8', 4, 4 + n)).parts) },
   }
   for (const [f, size] of files) {
     if (!size) { bad.push(`${f} is empty`); continue }
