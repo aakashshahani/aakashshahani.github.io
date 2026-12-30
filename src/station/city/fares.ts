@@ -3,19 +3,21 @@ import type { Pose } from '../engine'
 import type { Person } from '../people'
 import { sky } from './light'
 
-/** Fares for the taxi. Somebody waits at a kerb and names a project; where the ride ends, that project is on the wall. */
+/** Fares for the taxi. Somebody waits at a kerb and says where to; the ride ends in front of one of the big walls. */
 
 const S = 2, X0 = -420, Z0 = -100, W = 420, H = 170 // the roads, in squares of two metres
 export interface Goal { id: string; x: number; z: number; at: THREE.Vector3 }
 interface Town { road(x: number, z: number): boolean; paved(x: number, z: number): boolean; free(x: number, z: number): boolean; level(x: number, z: number): number; tall(x: number, z: number): number }
 interface Car { x: number; z: number; a: number; speed: number; asked: number }
 /** where on the road each wall is seen well, and how high the camera goes up there to look over the trees */
-const SEATS: Record<string, [x: number, z: number, up: number]> = { pokersim: [-203, 99, 12.5], tickforge: [-217, 59, 12.5], highwater: [145, 19, 12.5], splatforge: [131, 5, 15], urbanflow: [-135, 1, 12.5], scholarlens: [-79, -23, 12.5] }
+const SEATS: Record<string, [x: number, z: number, up: number]> = { chess: [-203, 99, 12.5], prices: [-217, 59, 12.5], tides: [145, 19, 12.5], oldfilm: [131, 5, 15], racing: [-135, 1, 12.5], lesson: [-79, -23, 12.5] }
 /** the clips and the words: what they ask for, and what they say on the way out */
 const ASK: Record<string, string> = {
-  tickforge: 'tickforge, please. I am late for the opening bell.', pokersim: 'PokerSim, please. I feel lucky tonight.', urbanflow: 'UrbanFlow, please. And turn the meter on.',
-  splatforge: 'splatforge, please. It is by the blue truck.', scholarlens: 'ScholarLens, please. I have a paper due.', highwater: 'highwater, please. Before it floods.',
+  prices: 'The old stock exchange, please. I am late for the opening bell.', chess: 'The chess table by the water, please. I feel lucky tonight.', racing: 'The big screen with the horses, please. And turn the meter on.',
+  oldfilm: 'The square with the old lorry, please. My film is starting.', lesson: 'The language school, please. Class starts at seven.', tides: 'The sea wall, please. Before it floods.',
 }
+/** what the driver is told in writing */
+const TO: Record<string, string> = { prices: 'the old exchange', chess: 'the chess table', racing: 'the racing screen', oldfilm: 'the old lorry', lesson: 'the language school', tides: 'the sea wall' }
 /** What the fare in the back says when he hits something: `w` a woman, `m` a man. The last word is always about the thing that was hit. */
 export const SHAKEN: Record<'wall' | 'car' | 'post', { id: string; yue: string; en: string }[]> = {
   wall: [
@@ -172,9 +174,8 @@ export class Fares {
   get job() {
     const m = `${Math.max(5, Math.round(this.left / 5) * 5)} m`
     const n = this.done, sum = n ? `${n} ${n === 1 ? 'fare' : 'fares'} so far` : ''
-    return this.state === 'waits' ? `Pick up the passenger, ${m}${sum && ` (${sum})`}` : this.state === 'comes' ? 'Wait for them to get in' : this.state === 'rides' ? `Drive to ${this.name(this.goal!.id)}, ${m}` : sum
+    return this.state === 'waits' ? `Pick up the passenger, ${m}${sum && ` (${sum})`}` : this.state === 'comes' ? 'Wait for them to get in' : this.state === 'rides' ? `Drive to ${TO[this.goal!.id]}, ${m}` : sum
   }
-  name: (id: string) => string = (id) => id
 
   step(dt: number, car: Car) {
     if (!this.on) return
