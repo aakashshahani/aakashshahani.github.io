@@ -72,6 +72,7 @@ export class Drive {
   /** for how long it has been told to go and could not, and the way out */
   private jam = 0
   private out: [number, number] | null = null
+  high(x: number, z: number) { return this.town.level(x, z) }
   take() { this.driven = true; this.fresh = true; this.look = this.a }
   leave() { this.driven = false; this.vx = this.vz = 0; this.steer = this.slip = 0; this.spin = this.slow = this.knock = this.rub.v = 0; this.dive.still(); this.tip.still() }
   /** how deep it would be in another car there. One it is in already may only be left, not entered further */

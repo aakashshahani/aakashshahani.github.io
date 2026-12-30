@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Hand } from '../hands'
 import { Person, type Crowd } from '../people'
 import { Umbrella, plainUmbrella } from '../umbrella'
-import { DAYLIGHT, NOISE, sky } from './light'
+import { DAYLIGHT, NOISE, sky } from './where'
 import { alike, bodyOf, BODIES, look, shares, THING, type Look } from './cast'
 import { things } from './things'
 import { belongings, distant, fewer, many, measured, painted, shadows } from './folk'
@@ -92,6 +92,8 @@ function held() {
 
 /** the two crossings by the end of Nathan Road, by way of the islands in the middle */
 const ZEBRA: [number, number][][] = [[[74, -27.5], [74, -6.4], [83.2, -6.4], [83.2, 8.2]], [[134.4, -31.6], [134.4, -12], [124.6, -12], [124.6, 8]]]
+/** Where one can walk in one place: corners on open pavement, which of them are joined, and the ways over the road. */
+interface Net { nodes: [number, number][]; ways: number[][]; pool: number[]; corners: [number, number][][]; front: boolean }
 /** `stay`: not over the road but a few steps on the pavement, and `end` is nowhere: they go on where they were going */
 interface Trip { path: [number, number][]; i: number; side: number; secs: number; end: number; stay?: boolean }
 
@@ -100,7 +102,6 @@ export class Strollers {
   busy = false
   /** the green man shows; undefined where there are no lights */
   green: boolean | undefined
-  private corners = ZEBRA.flatMap((line) => [line, [...line].reverse()])
   private slow_ = 1
   /** where a way over the road comes out, as the corner of the net to go on from; -1 for nowhere */
   private beyond(path: [number, number][]) { const [u, v] = path[path.length - 1]; let end = -1, d = 14; this.nodes.forEach(([p, q], i) => { const l = Math.hypot(p - u, q - v); if (l < d && this.ways[i].length) { d = l; end = i } }); return end }
@@ -135,9 +136,23 @@ export class Strollers {
   mats: THREE.MeshStandardMaterial[] = []
   private kinds: Kind[] = []
   private all: Stroller[] = []
-  private nodes: [number, number][] = []
-  private ways: number[][] = []
-  private pool: number[] = []
+  private home!: Net
+  private net: Net = { nodes: [], ways: [], pool: [], corners: [], front: true }
+  private get nodes() { return this.net.nodes }
+  private get ways() { return this.net.ways }
+  private get pool() { return this.net.pool }
+  private get corners() { return this.net.corners }
+  /** Get to know the pavements of another place. Nothing changes yet. */
+  learn(box: [number, number, number, number], zebra: [number, number][][], rest: () => Promise<unknown>) { return this.map(box, zebra, false, rest) }
+  /** They are all out there from now on, whatever they were doing; without a place, at the harbour front again. */
+  move(to: Net | null) {
+    const n = this.net = to ?? this.home; if (!n.pool.length) return
+    for (const w of this.all) {
+      w.trip = w.wait = undefined; w.act = undefined; w.rest = w.scare = w.u = w.v = 0; w.off = true; w.clear = 0; w.lost = false; w.gone = true; if (w.way) { w.rest = 4; if (!n.front) { w.x = 1e5; w.z = 1e5 } continue }
+      w.from = n.pool[Math.floor(this.r() * n.pool.length)]; w.to = n.ways[w.from][0]; [w.x, w.z] = n.nodes[w.from]; w.y = this.town.level(w.x, w.z)
+    }
+    this.busy = false; this.last.set(1e6, 0, 0)
+  }
   /** somebody has just jumped out of the way of his taxi; whoever says what they think of that takes it */
   yell: Stroller | null = null
   private was = new THREE.Vector3()
@@ -163,7 +178,7 @@ export class Strollers {
   static async make(crowd: Crowd, town: Town, count: number, box: [number, number, number, number], rest: () => Promise<unknown>, small: boolean) {
     const s = new Strollers(town, count), here = crowd.people.map((p) => bodyOf(p.file)).filter((i) => i >= 0), order = small ? here : [...here, ...BODIES.keys()].filter((i, k, l) => l.indexOf(i) === k), share = shares(order.map((i) => BODIES[i]), count), body = async (k: number) => { const i = order[k]; s.kinds[i] = await s.kind(crowd.people.find((p) => p.file === BODIES[i].file)?.twin(0) ?? await new Person().load(BODIES[i].file, 1.6, BODIES[i].woman), Math.ceil(share[k] * 1.4) + 6, rest); await rest() }
     const first = here.length; for (let k = 0; k < first; k++) await body(k)
-    await s.net(box, rest); s.fill(order.slice(0, first), share, 0)
+    s.home = s.net = await s.map(box, ZEBRA, true, rest); s.fill(order.slice(0, first), share, 0)
     s.crowdIn = async () => { for (let k = first; k < order.length; k++) { const from = s.mats.length; await body(k); s.fill([order[k]], share.slice(k), 1); s.onMats?.(s.mats.slice(from)) } s.stand(s.rail) }
     return s
   }
@@ -305,7 +320,7 @@ export class Strollers {
   }
   /** Whoever has stopped, or has a place of their own. Returns whether they stay where they are. */
   private stays(w: Stroller, dt: number, wet: number, seen: (x: number, y: number, z: number) => boolean) {
-    const p = w.post
+    const p = this.net.front ? w.post : undefined
     if (p) {
       if (w.off) { // back to it when nobody sees how
         if (wet > 0.02 || this.away || seen(w.x, w.y, w.z)) return false
@@ -320,6 +335,7 @@ export class Strollers {
       w.x += (p.x - w.x) * Math.min(1, dt); w.z += (p.z - w.z) * Math.min(1, dt); w.face = p.face
       return true
     }
+    if (w.way && !this.net.front) return true
     if (w.way) { // runs, is gone, and some time later runs again
       if (w.gone) { if (w.clear > 0.03 || (w.rest -= dt) > 0 || wet > 0.3) return true; const [x, z] = this.nodes[w.way[0]]; if (seen(x, this.town.level(x, z), z)) return true; w.x = x; w.z = z; w.y = this.town.level(x, z); w.i = 1; w.from = w.way[0]; w.to = w.way[1]; w.heading = Math.atan2(this.nodes[w.to][0] - x, this.nodes[w.to][1] - z); w.gone = false; w.rest = 0 }
       return false
@@ -381,26 +397,28 @@ export class Strollers {
   }
 
   /** Corners a few metres apart on open pavement, joined wherever the way between two is clear. */
-  private async net([x0, x1, z0, z1]: [number, number, number, number], rest: () => Promise<unknown>) {
+  private async map([x0, x1, z0, z1]: [number, number, number, number], zebra: [number, number][][], front: boolean, rest: () => Promise<unknown>): Promise<Net> {
+    const nodes: [number, number][] = [], pool: number[] = []
     let from = performance.now(); const pause = async () => { if (performance.now() - from > 7) { await rest(); from = performance.now() } }
     const { free, level } = this.town, S = 7, at = new Map<string, number>()
     const room = (x: number, z: number, by = 0.6) => { if (!free(x, z) || level(x, z) < 2.6) return false; for (let a = 0; a < 6.28; a += 0.785) if (!free(x + Math.cos(a) * by, z + Math.sin(a) * by)) return false; return true }
     for (let i = 0; x0 + i * S < x1; i++) { await pause(); for (let j = 0; z0 + j * S < z1; j++) for (let k = 0; k < 12; k++) {
       const x = x0 + (i + this.r()) * S, z = z0 + (j + this.r()) * S
-      if (room(x, z)) { at.set(`${i},${j}`, this.nodes.length); this.nodes.push([x, z]); break }
+      if (room(x, z)) { at.set(`${i},${j}`, nodes.length); nodes.push([x, z]); break }
     } }
     const clear = ([ax, az]: [number, number], [bx, bz]: [number, number]) => {
       const l = Math.hypot(bx - ax, bz - az), n = Math.ceil(l / 0.5); let was = level(ax, az)
       for (let q = 1; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, z = az + ((bz - az) * q) / n, y = level(x, z); if (Math.abs(y - was) > 0.3 || !room(x, z, 0.3)) return false; was = y }
       return true
     }
-    this.ways = this.nodes.map(() => [])
-    for (const [key, a] of at) { await pause(); const [i, j] = key.split(',').map(Number); for (const [u, v] of [[1, 0], [0, 1], [1, 1], [1, -1], [2, 0], [0, 2]]) { const b = at.get(`${i + u},${j + v}`); if (b !== undefined && clear(this.nodes[a], this.nodes[b])) { this.ways[a].push(b); this.ways[b].push(a) } } }
+    const ways: number[][] = nodes.map(() => [])
+    for (const [key, a] of at) { await pause(); const [i, j] = key.split(',').map(Number); for (const [u, v] of [[1, 0], [0, 1], [1, 1], [1, -1], [2, 0], [0, 2]]) { const b = at.get(`${i + u},${j + v}`); if (b !== undefined && clear(nodes[a], nodes[b])) { ways[a].push(b); ways[b].push(a) } } }
     // small islands of pavement are left empty: whoever stood there would only go to and fro
-    const seen = new Uint8Array(this.nodes.length)
-    for (let i = 0; i < seen.length; i++) { if (seen[i]) continue; const isle = [i]; seen[i] = 1; for (let q = 0; q < isle.length; q++) for (const b of this.ways[isle[q]]) if (!seen[b]) { seen[b] = 1; isle.push(b) } if (isle.length < 7) for (const q of isle) this.ways[q] = [] }
+    const seen = new Uint8Array(nodes.length)
+    for (let i = 0; i < seen.length; i++) { if (seen[i]) continue; const isle = [i]; seen[i] = 1; for (let q = 0; q < isle.length; q++) for (const b of ways[isle[q]]) if (!seen[b]) { seen[b] = 1; isle.push(b) } if (isle.length < 7) for (const q of isle) ways[q] = [] }
     // most of them are on the pavements along the streets, by the shops
-    this.nodes.forEach(([x, z], i) => { if (!this.ways[i].length) return; let by = false; for (let a = 0; a < 6.28 && !by; a += 0.785) by = this.town.road(x + Math.cos(a) * 6, z + Math.sin(a) * 6); for (let k = by ? 5 : 1; k--;) this.pool.push(i) })
+    nodes.forEach(([x, z], i) => { if (!ways[i].length) return; let by = false; for (let a = 0; a < 6.28 && !by; a += 0.785) by = this.town.road(x + Math.cos(a) * 6, z + Math.sin(a) * 6); for (let k = by ? 5 : 1; k--;) pool.push(i) })
+    return { nodes, ways, pool, corners: zebra.flatMap((line) => [line, [...line].reverse()]), front }
   }
   get size() { return [this.nodes.length, this.ways.filter((w) => w.length).length, this.all.length] }
 

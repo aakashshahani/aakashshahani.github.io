@@ -97,7 +97,7 @@ const free = (x: number, z: number) => z < 112 && z > -112 && Math.abs(x) < 112 
 const people = async (count: number) => {
   const s = new (Strollers as any)({ free, road, level: () => 3 }, count), a = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array((count + 8) * n), n)
   s.kinds = BODIES.map(() => ({ rows: [0, 1, 2, 3].map(() => ({ meshes: [], step: a(4), dye: a(4), legs: a(4), face: a(4), live: a(4), n: 0 })), held: Array.from({ length: 64 }, () => new THREE.Matrix4()), stride: 1.4, slow: 1.1, run: 2.4 }))
-  await s.net([-110, 110, -110, 110], async () => {}); s.fill([...BODIES.keys()], shares(BODIES, count), 0)
+  s.home = s.net = await s.map([-110, 110, -110, 110], [[[74, -27.5], [74, -6.4], [83.2, -6.4], [83.2, 8.2]], [[134.4, -31.6], [134.4, -12], [124.6, -12], [124.6, 8]]], true, async () => {}); s.fill([...BODIES.keys()], shares(BODIES, count), 0)
   for (const w of s.all) if (w.post) { w.post = undefined; w.off = false } // those stand where the real square is
   return s
 }

@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { ease } from '../engine'
 import { Bits, Dents, DENTS, FORMS, Jolt, Loose, WIDE as SIZES, type Kind } from './impact'
 
-const WIDE = { ...SIZES, car: 0.925, suv: 0.93, mpv: 0.925, van: 0.85 }
-import { DAYLIGHT, NOISE, sky } from './light'
+const WIDE = { ...SIZES, car: 0.925, suv: 0.93, mpv: 0.925, van: 0.85, tram: 1 }
+import { DAYLIGHT, NOISE, sky } from './where'
 import { Crunch } from './crunch'
 import type { Blow, Drive } from './drive'
 import type { Auto } from '../autos'
@@ -21,7 +21,7 @@ export interface Town {
   level(x: number, z: number): number; paved(x: number, z: number): boolean; road(x: number, z: number): boolean; inside(x: number, z: number): number; strewn(x: number, z: number): boolean; tall(x: number, z: number): number
 }
 /** What the traffic hands over for each car: how fast it goes, how far along it is, and which lane, below nought for the taxi that is driven. */
-interface Car { kind: Kind | Auto; lane: number; s: number; v: number; brake: number }
+interface Car { kind: Kind | Auto | 'tram'; lane: number; s: number; v: number; brake: number }
 type Near = { x: number; z: number; v: number; long: number; ax: number; az: number; mine: boolean }
 
 const NOBODY: { x: number; z: number; y?: number }[] = []
