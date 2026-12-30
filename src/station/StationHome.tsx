@@ -1717,6 +1717,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         { id: 'taxi', name: 'Drive the taxi', x: taxi.x, y: taxi.y + 0.8, z: taxi.z, r: 1.7, go: () => void drive() },
         { id: 'heli', name: 'Fly a helicopter', x: heli.x, y: heli.y + 2, z: heli.z, go: () => { if (!heli.driven) void fly() } },
         { id: 'over', name: 'Drive under the harbour', go: () => void (async () => { await drive(); await tunnel() })() },
+        { id: 'walls', name: 'See the big screens', go: () => { did('walls'); void beside(WALLS[0]) } },
         { id: 'wave', name: 'Send a wave through the city', go: () => { sound.tap(); raise(f.city.lively ? 4 : 0) } },
         ...(f.city.lively ? [{ id: 'water', name: 'Check the water', go: () => { sound.tap(); if (xrayNow()) foldUp(); setProof((on) => !on) } }] : []),
         ...(f.city.lively ? [{ id: 'typhoon', name: 'Sit out a typhoon', go: () => { raise(4); blow(); did('typhoon') } }] : []),
@@ -2245,7 +2246,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {poster && <About key={poster} id={poster} act={about(poster).go?.[1]} onAct={() => { const to = about(poster).go![0]; setPoster(null); want(to) }} onClose={() => setPoster(null)} />}
       {stage === 'city' && close === 'book' && <Skyline ready={() => !!world.current?.far.city.ledger.market} quote={() => { const w = world.current; return w?.far?.city?.ledger.quote(w.e.camera) ?? null }} onTrade={(sell) => { sound.tap(); world.current?.far.city.ledger.trade(sell) }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={() => world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
-      {stage === 'city' && !onWay && !side && !driving && !flying && <nav className="st-walls" aria-label="On the big walls"><b>On the walls</b>{WALLS.map((id) => <button key={id} aria-pressed={shop === id} className={walls.includes(id) ? 'seen' : undefined} onClick={() => void beside(id)}>{REELS[id].short}</button>)}</nav>}
+      {stage === 'city' && !onWay && !side && !driving && !flying && (WALLS as string[]).includes(shop) && <nav className="st-walls" aria-label="On the big walls"><b>On the walls</b>{WALLS.map((id) => <button key={id} aria-pressed={shop === id} className={walls.includes(id) ? 'seen' : undefined} onClick={() => void beside(id)}>{REELS[id].short}</button>)}</nav>}
       {(REAL.includes(stage) || inbound || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {stage === 'city' && xray && !close && world.current && <Suspense fallback={null}><InsideCard engine={world.current.e} inside={xrayNow} onClose={foldUp} /></Suspense>}
       {stage === 'city' && proof && world.current?.far.city.lively && <Suspense fallback={null}><WaterCard renderer={world.current.e.renderer} onClose={() => setProof(false)} /></Suspense>}
