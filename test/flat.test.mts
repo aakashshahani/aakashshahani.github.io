@@ -79,6 +79,7 @@ test('the light on file is the light of this furniture', () => {
 })
 
 test('the television has its pictures', () => {
-  const list = /CHANNELS = \[([^\]]+)\]/.exec(read('src/station/flat.ts'))![1].match(/\w+/g)!
-  for (const id of list) assert.ok(files.has(`/station/live/${id}.webp`), id)
+  const list = /CHANNELS[^=]*= \[([^\]]+)\]/.exec(read('src/station/flat.ts'))![1].match(/\w+/g)!
+  assert.ok(list.length > 3)
+  for (const id of list) assert.match(read('src/station/data.ts'), new RegExp(`^  ${id}: \\{ name:`, 'm'), id)
 })

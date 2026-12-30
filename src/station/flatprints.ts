@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
-/** Three framed pictures of projects on the long wall of the living room: the ones the television does not show. */
-export const PRINTS = ['scholarlens', 'urbanflow', 'newsrec']
+/** Three framed photographs on the long wall of the living room: places in this city, each a way there. */
+export const PRINTS = ['ferry', 'peak', 'dawn']
 const AT = [3.34, 4.42, 5.5], Y = 1.47, WALL = 1.698, W = 0.94, H = 0.6, DEEP = 0.026
 /** Where he and the camera look at all three from. */
 export const PRINTS_VIEW = { p: [4.42, 1.47, 0.14] as [number, number, number], t: [4.42, 1.46, 1.7] as [number, number, number], fov: 66 }
@@ -32,7 +32,7 @@ export function prints(on: { value: THREE.Vector4 }) {
     const o = new THREE.Mesh(box, m), s = new THREE.Mesh(soft, shade)
     o.position.set(AT[i], Y, WALL - DEEP / 2); s.position.set(AT[i], Y - 0.035, WALL - 0.002); s.rotation.y = Math.PI; s.renderOrder = 1
     root.add(s, o)
-    new THREE.TextureLoader().loadAsync(`/station/live/${id}.webp`).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; map.value = x; there.value = 1 }).catch(() => {}) // the card stays empty
+    new THREE.TextureLoader().loadAsync(`/station/wait/${id}.webp`).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; map.value = x; there.value = 1 }).catch(() => {}) // the card stays empty
   })
   return root
 }

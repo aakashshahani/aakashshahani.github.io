@@ -4,6 +4,8 @@ import type { Ground } from './people'
 import * as sound from './sound'
 import { beenAway, still } from './stands'
 import { prints } from './flatprints'
+import type { ReelId } from './data'
+import { play, reel } from './reels'
 import { BAYS, BLOCKS, DEEDS, EDGES, EXIT, FLAT_SEATS, LIGHT, ROOMS, START, TALL, follow, roomAt, type Deed, sees } from './flatplan'
 import { BRONZE, CLOTH, GLASS, GLOW, GRILLE, LACQUER, LEAF, LEATHER, PANEL, PRINT, RUG, SHADE, SHEET, STEEL, STONE, TILE, WOOD, Shape, furnish, lay, lit, type Furnished, type Glass } from './flatshape'
 
@@ -15,8 +17,8 @@ import { BRONZE, CLOTH, GLASS, GLOW, GRILLE, LACQUER, LEAF, LEATHER, PANEL, PRIN
 const SWITCH: [number, number][] = [[1, 1], [0, 1], [0, 0]]
 /** how strong the coves, the lamps, the evening outside and the television are when they are on */
 const FULL = [0.76, 0.95, 0.32, 1.5]
-/** what the television can show: pictures of these projects, the same as in the shop windows */
-export const CHANNELS = ['tickforge', 'highwater', 'splatforge', 'pokersim']
+/** what is on television, one after the other: the same programmes as on the walls outside */
+export const CHANNELS: ReelId[] = ['racing', 'oldfilm', 'tides', 'lesson', 'prices']
 /** Where everything shiny in a room is seen from. */
 const SPOTS: Record<'living' | 'main' | 'small' | 'bath', [number, number, number]> = { living: [5.2, 1.35, 0.2], main: [2.7, 1.35, 4.35], small: [3.6, 1.35, 3.0], bath: [0.35, 1.45, 2.55] }
 const f = (v: number) => v.toFixed(3), v3 = (a: number[]) => `vec3( ${a.map(f).join(', ')} )`
@@ -223,7 +225,6 @@ export class Flat {
   /** nothing on it yet */
   private dark = new THREE.DataTexture(new Uint8Array([4, 5, 7, 255]), 1, 1)
   private set_ = { map: { value: this.dark as THREE.Texture }, was: { value: this.dark as THREE.Texture }, k: { value: 0 }, show: { value: 0 } }
-  private films: Promise<THREE.Texture>[] = []
   private ajar = 0
   private cold = 0
   private leaving = -1
@@ -393,19 +394,17 @@ export class Flat {
     m.uniforms.k_ = this.set_.k
     const o = new THREE.Mesh(g, m); o.position.set(7.75, 0.903, 1.4315); o.rotation.y = Math.PI; this.root.add(o)
   }
-  private film(i: number) { return this.films[i] ??= new THREE.TextureLoader().loadAsync(`/station/live/${CHANNELS[i]}.webp`).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x }) }
 
   // -------------------------------------------------------------- things to do
   /** The switch: everything, only the lamps, nothing, and everything again. */
   lights() { this.set = (this.set + 1) % SWITCH.length; sound.switchClick() }
   /** Draw the curtains, or open them. */
   curtains() { this.open = !this.open; sound.hangers(0.7) }
-  /** The television: on, the next picture, off after the last. Says which project it shows. */
-  async tv() {
+  /** The television: on, the next picture, off after the last. Says what is on. */
+  tv(): ReelId | null {
     const to = this.channel + 1 >= CHANNELS.length ? -1 : this.channel + 1; this.channel = to; sound.switchClick()
     if (to < 0) return null
-    const pic = await this.film(to); if (this.channel !== to) return CHANNELS[this.channel] ?? null
-    this.set_.was.value = this.set_.map.value; this.set_.map.value = pic; this.set_.k.value = 0
+    this.set_.was.value = this.set_.map.value; this.set_.map.value = reel(CHANNELS[to]); this.set_.k.value = 0
     return CHANNELS[to]
   }
   /** Open the fridge; it falls shut again after a while. Done when it is open far enough to take something out. */
@@ -413,7 +412,7 @@ export class Flat {
   /** Out through the front door: it opens, and then `onOut` is told. */
   leave() { if (this.leaving < 0) { this.leaving = 0; sound.closing() } }
   /** Anything there is to do, by name; sitting down is left to him. */
-  act(what: Deed): void | Promise<string | null> { if (what === 'lights') this.lights(); else if (what === 'curtains') this.curtains(); else if (what === 'tv') return this.tv(); else if (what === 'fridge') void this.chill(); else if (what === 'out') this.leave() }
+  act(what: Deed): void | ReelId | null { if (what === 'lights') this.lights(); else if (what === 'curtains') this.curtains(); else if (what === 'tv') return this.tv(); else if (what === 'fridge') void this.chill(); else if (what === 'out') this.leave() }
   /** Close to the glass, looking out: for the camera. */
   get view() { return { p: [8.05, 1.5, 1.82] as [number, number, number], t: [7.35, 1.36, 4.9] as [number, number, number], fov: 58 } }
 
@@ -451,6 +450,7 @@ export class Flat {
     calm ||= still()
     this.use.t.value += calm ? 0 : dt
     this.level(calm, dt)
+    if (this.channel >= 0 && !still()) play(CHANNELS[this.channel])
     this.set_.k.value = Math.min(1, this.set_.k.value + dt / 0.35)
     if (this.cold > 0) { this.cold -= dt; if (this.cold <= 0) sound.switchClick() }
     const want = this.cold > 0 ? 1 : 0; this.ajar = calm ? want : this.ajar + (want - this.ajar) * Math.min(1, dt * 5); this.fridge.rotation.y = -1.75 * this.ajar

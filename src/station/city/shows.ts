@@ -1,12 +1,11 @@
-import { shows as shown } from '../extras'
 import * as THREE from 'three'
-import { projects } from '../../data/content'
-import { STATIONS } from '../data'
+import { REELS, type ReelId } from '../data'
 import { bulbSheet } from '../neon'
+import { play, reel } from '../reels'
 import { sky } from './light'
 
 /** After dark the big blank walls by the harbour carry light shows, as they do in the real city. Here each one is a
- * recording of a project, thrown on the wall by a lamp far off, so it follows every curve and buttress. */
+ * programme drawn while it is watched (reels.ts), thrown on the wall by a lamp far off, so it follows every curve and buttress. */
 
 export const SHOWS = 6
 export const show = {
@@ -18,14 +17,14 @@ export const show = {
 }
 /** `w` wide and `h` high, thrown at `at` from the direction `from`; `spot` is where to stand for it,
  * `look` what to look at from there when it is not the middle, `name` how tall the letters of the name are. */
-interface Screen { id: string; at: [number, number, number]; from: [number, number, number]; w: number; deep: number; spot: [number, number]; face: number; look?: [number, number, number]; name?: number }
+interface Screen { id: ReelId; at: [number, number, number]; from: [number, number, number]; w: number; deep: number; spot: [number, number]; face: number; look?: [number, number, number]; name?: number }
 const SCREENS: Screen[] = [
-  { id: 'pokersim', at: [-103, 27, 141], from: [-0.84, 0.05, 0.54], w: 37, deep: 26, spot: [-130, 163], face: 2.2 },
-  { id: 'tickforge', at: [-234, 43, 12], from: [0.21, 0.03, 0.98], w: 46, deep: 22, spot: [-210, 82], face: -2.86 },
-  { id: 'highwater', at: [72, 14.6, 40], from: [0.95, 0.16, 0.06], w: 38, deep: 40, spot: [131, 50], face: -1.78, look: [72, 14.6, 26], name: 68 },
-  { id: 'splatforge', at: [93, 27, 94], from: [0.12, 0.08, -1], w: 24, deep: 30, spot: [97, 58], face: -0.55 },
-  { id: 'urbanflow', at: [-161, 28, 46], from: [0.05, 0.05, -1], w: 36, deep: 12, spot: [-130, -5], face: -0.5 },
-  { id: 'scholarlens', at: [-104, 18.3, 20], from: [0.05, 0.05, -1], w: 18.8, deep: 7, spot: [-88, -9.5], face: -0.5 },
+  { id: 'chess', at: [-103, 27, 141], from: [-0.84, 0.05, 0.54], w: 37, deep: 26, spot: [-130, 163], face: 2.2 },
+  { id: 'prices', at: [-234, 43, 12], from: [0.21, 0.03, 0.98], w: 46, deep: 22, spot: [-210, 82], face: -2.86 },
+  { id: 'tides', at: [72, 14.6, 40], from: [0.95, 0.16, 0.06], w: 38, deep: 40, spot: [131, 50], face: -1.78, look: [72, 14.6, 26], name: 72 },
+  { id: 'oldfilm', at: [93, 27, 94], from: [0.12, 0.08, -1], w: 24, deep: 30, spot: [97, 58], face: -0.55 },
+  { id: 'racing', at: [-161, 28, 46], from: [0.05, 0.05, -1], w: 36, deep: 12, spot: [-130, -5], face: -0.5 },
+  { id: 'lesson', at: [-104, 18.3, 20], from: [0.05, 0.05, -1], w: 18.8, deep: 7, spot: [-88, -9.5], face: -0.5 },
 ]
 const RATIO = 1.45 // width to height: the film with its name underneath
 
@@ -65,50 +64,39 @@ export const BULB_GLSL = `
     return vec3( 0.0 );
   }`
 
-export interface Sight { id: string; x: number; z: number; face: number; at: THREE.Vector3; w: number }
+export interface Sight { id: ReelId; x: number; z: number; face: number; at: THREE.Vector3; w: number }
 
 export class Shows {
   sights: Sight[] = []
-  private films: { id: string; v: HTMLVideoElement | null; still: THREE.Texture; at: THREE.Vector3 }[] = []
+  private films: { id: ReelId; at: THREE.Vector3 }[] = []
   build(near: (x: number, z: number) => [number, number]) {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 142 * SHOWS
     const g = c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'
     SCREENS.forEach((s, i) => {
-      const p = projects.find((q) => q.id === s.id)!, y = i * 142
-      g.font = `700 ${s.name ?? 82}px "StationSans", sans-serif`; g.fillText(p.name, 34, y + 98)
+      const r = REELS[s.id], y = i * 142, px = s.name ?? 82
+      g.font = `700 ${px}px "StationSong", serif`; g.fillText(r.zh, 30, y + 98); const a = 30 + g.measureText(r.zh).width + 24
+      g.font = `700 ${px * 0.86}px "StationSans", sans-serif`; g.fillText(r.name, a, y + 96)
       // the line after it as large as there is room for: it is read from across a road
-      const x = 34 + g.measureText(p.name).width + 30, font = (px: number) => { g.font = `600 ${px}px "StationSans", sans-serif` }; font(46)
-      font(Math.min(s.name ? 36 : 46, (46 * (1024 - x - 34)) / g.measureText(WHAT[s.id]).width)); g.fillText(WHAT[s.id], x, y + 96)
+      const x = a + g.measureText(r.name).width + 26, room = 1024 - x - 24, font = (px: number) => { g.font = `600 ${px}px "StationSans", sans-serif` }; font(44)
+      const size = Math.min(44, (44 * room) / g.measureText(r.what).width); if (size > 21) { font(size); g.fillText(r.what, x, y + 94) }
       const at = new THREE.Vector3(...s.at), from = new THREE.Vector3(...s.from).normalize(), right = new THREE.Vector3(0, 1, 0).cross(from).normalize(), up = from.clone().cross(right), h = s.w / RATIO
       // the wall's points to a square from 0 to 1, and how deep they lie
       const m = new THREE.Matrix4().set(right.x / s.w, right.y / s.w, right.z / s.w, 0.5 - right.dot(at) / s.w, up.x / h, up.y / h, up.z / h, 0.5 - up.dot(at) / h, from.x / s.deep, from.y / s.deep, from.z / s.deep, -from.dot(at) / s.deep, 0, 0, 0, 1)
       show.uShow.value.set(m.elements, i * 16); show.uDir.value.set([from.x, from.y, from.z, 1], i * 4)
-      const still = new THREE.TextureLoader().load(`/station/live/${s.id}.webp`); still.generateMipmaps = true
-      show.uFilm.value[i] = still
-      this.films.push({ id: s.id, v: null, still, at })
+      show.uFilm.value[i] = reel(s.id, true); this.films.push({ id: s.id, at })
       const [x0, z0] = near(...s.spot); this.sights.push({ id: s.id, x: x0, z: z0, face: s.face, at: s.look ? new THREE.Vector3(...s.look) : at, w: s.w })
     })
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8; show.uName.value = t; show.uBulbs.value = bulbSheet()
   }
   private tick = 0
-  /** Only the two nearest films run; the others hold a frame. */
-  step(dt: number, eye: THREE.Vector3, still: boolean, card: THREE.WebGLRenderer) {
+  private live: ReelId[] = []
+  /** Only the two nearest are drawn on; the others hold a picture. */
+  step(dt: number, eye: THREE.Vector3, still: boolean) {
+    for (const id of this.live) if (play(id, 95)) break // never two in one picture
     if ((this.tick -= dt) > 0) return
     this.tick = 0.6
-    const lit = sky.uDusk.value > 0.12, order = this.films.map((f, i) => ({ f, i, d: f.at.distanceTo(eye) * (f.v ? 0.85 : 1) })).sort((a, b) => a.d - b.d)
-    order.forEach(({ f, i }, n) => {
-      const on = lit && !still && n < 2
-      if (on && !f.v) {
-        const v = f.v = document.createElement('video')
-        Object.assign(v, { crossOrigin: 'anonymous', src: `/station/live/${f.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
-        // some browsers play a film but hand over a black picture: the wall keeps its still one until the film is seen to show
-        let tries = 0
-        const begin = () => { if (f.v !== v) return; if (!shown(card, v)) { if (tries++ < 6) setTimeout(begin, 700); return } show.uFilm.value[i] = new THREE.VideoTexture(v) }
-        v.addEventListener('playing', begin, { once: true })
-        void v.play().catch(() => {})
-      } else if (!on && f.v) { const t = show.uFilm.value[i]; f.v.pause(); f.v.removeAttribute('src'); f.v.load(); f.v = null; if (t !== f.still) t?.dispose(); show.uFilm.value[i] = f.still }
-    })
+    const on = sky.uDusk.value > 0.12 && !still
+    this.live = on ? this.films.map((f) => ({ id: f.id, d: f.at.distanceTo(eye) * (this.live.includes(f.id) ? 0.85 : 1) })).sort((a, b) => a.d - b.d).slice(0, 2).map((f) => f.id) : []
   }
-  stop() { for (const [i, f] of this.films.entries()) if (f.v) { f.v.pause(); f.v.removeAttribute('src'); f.v.load(); f.v = null; show.uFilm.value[i]?.dispose(); show.uFilm.value[i] = f.still } }
+  stop() { this.live = [] }
 }
-const WHAT = Object.fromEntries(STATIONS.map((s) => [s.id, s.what]))

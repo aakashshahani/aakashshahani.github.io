@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import { projects } from '../data/content'
-import { LINES, type Station } from './data'
+import { LINES, REELS, START, type ReelId, type Station } from './data'
 import { EXPOSURE, type Engine } from './engine'
 import { Passers, type Crowd, type Walker } from './people'
+import { play, reel } from './reels'
 import * as S from './signs'
 
 /**
- * What makes each platform a place to get off at: the project on a wall of light, a stamp for your
+ * What makes each platform a place to get off at: a wall of light, a stamp for your
  * ticket, a lift up to the hall, and other people waiting for the train.
  */
 
@@ -19,28 +19,6 @@ const SIGN = 1.3 / EXPOSURE
 const lit = (map: THREE.Texture | null, k = 1) => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(k, k, k).multiplyScalar(SIGN) })
 const flat = (color: string, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k * SIGN) })
 
-/** Does a frame of this film reach the graphics card as anything but black? */
-let proven = false // once it has worked in this browser there is no need to ask again: the answer takes the graphics card a tenth of a second
-export function shows(r: THREE.WebGLRenderer, v: HTMLVideoElement) {
-  if (proven) return true
-  const gl = r.getContext() as WebGL2RenderingContext, id = gl.createTexture(), fb = gl.createFramebuffer(), px = new Uint8Array(4)
-  let light = 0
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null) // the wave may be waiting for its numbers
-  r.state.bindTexture(gl.TEXTURE_2D, id)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v)
-  r.state.bindFramebuffer(gl.FRAMEBUFFER, fb)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, id, 0)
-  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) for (let i = 0; i < 25; i++) {
-    gl.readPixels(Math.floor((v.videoWidth * (0.5 + (i % 5))) / 5), Math.floor((v.videoHeight * (0.5 + Math.floor(i / 5))) / 5), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
-    light += px[0] + px[1] + px[2]
-  }
-  r.state.bindFramebuffer(gl.FRAMEBUFFER, null)
-  r.state.unbindTexture()
-  gl.deleteFramebuffer(fb)
-  gl.deleteTexture(id)
-  return (proven = light > 60)
-}
-
 export class Extras {
   people: Passers
   private e: Engine
@@ -52,8 +30,7 @@ export class Extras {
   private name: THREE.MeshBasicMaterial
   private ink: THREE.Mesh
   private press = 0
-  private big: THREE.Mesh
-  private film: HTMLVideoElement | null = null
+  private card: THREE.MeshBasicMaterial
   private flaps = [0, 0, 0, 0, 0, 0]
   onLift: (() => void) | null = null
   onStamp: (() => void) | null = null
@@ -93,7 +70,9 @@ export class Extras {
     // the wall of light across from the doors
     box(5.36, 2.36, 0.09, 0, 1.78, 5.13, this.dim)
     this.wall = lit(null, 0.9)
-    this.big = pane(5.2, 1.95, 0, 1.63, 5.08, this.wall)
+    pane(3.467, 1.95, 0.8665, 1.63, 5.08, this.wall)
+    this.card = lit(null, 0.9)
+    pane(1.733, 1.95, -1.7335, 1.63, 5.08, this.card)
     this.name = lit(null, 0.95)
     pane(5.2, 0.27, 0, 2.78, 5.08, this.name) // along the top, where the bins and whoever stands there do not hide it
 
@@ -172,65 +151,28 @@ export class Extras {
 
   wear() { this.e.wear(this.people.mats, this.e.room) }
 
-  /** Put a station's project on the wall. */
+  private now: ReelId = 'tides'
+  /** Put what belongs to a station on the wall. */
   set(s: Station | null) {
-    const p = s && projects.find((x) => x.id === s.id)
-    this.film?.pause()
-    this.film = null
-    this.wall.map?.dispose()
-    this.name.map?.dispose()
-    this.wall.map = this.name.map = null
-    if (!s || !p) {
-      this.wall.map = S.sign(1600, 600, (c, w, h) => {
-        c.fillStyle = '#0c1a2b'; c.fillRect(0, 0, w, h)
-        c.fillStyle = '#fff'; c.textAlign = 'center'
-        c.font = '700 170px "StationSong", serif'; c.fillText('搭車啦', w / 2, 290)
-        c.font = '700 84px "StationSans", sans-serif'; c.fillText('Six stops, six projects', w / 2, 440)
-      })
-    } else {
-      const v = document.createElement('video')
-      Object.assign(v, { crossOrigin: 'anonymous', src: `/station/live/${s.id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
-      let tries = 0
-      const show = () => {
-        if (this.film !== v) return
-        // some browsers play a film but hand over only black: then the still picture stays up
-        if (!shows(this.e.renderer, v)) { if (tries++ < 6) setTimeout(show, 700); return }
-        const t = new THREE.VideoTexture(v)
-        t.colorSpace = THREE.SRGBColorSpace
-        crop(t, v.videoWidth / v.videoHeight)
-        this.wall.map?.dispose()
-        this.wall.map = t
-        this.wall.needsUpdate = this.big.visible = true
-      }
-      v.addEventListener('playing', show, { once: true })
-      this.film = v
-      void S.poster(s.id).then((t) => { if (this.film === v && !this.wall.map) { crop(t, 16 / 9); this.wall.map = t; this.wall.needsUpdate = this.big.visible = true } }).catch(() => {})
-    }
+    this.now = s?.reel ?? 'tides'
+    this.card.map?.dispose(); this.name.map?.dispose()
+    this.wall.map = reel(this.now); this.card.map = S.above(s ?? START)
     this.name.map = S.sign(2048, 106, (c, w, h) => {
+      const r = REELS[this.now]
       c.fillStyle = s ? LINES[s.line].color : '#141c29'; c.fillRect(0, 0, w, h)
-      if (!p) return
-      c.fillStyle = '#fff'
-      c.font = '700 62px "StationSans", sans-serif'; c.fillText(p.name, 44, 74)
-      const at = 44 + c.measureText(p.name).width + 34
-      c.font = '500 44px "StationSans", sans-serif'; c.fillText(p.tagline, at, 71, w - at - 30)
+      c.fillStyle = '#fff'; c.font = '700 64px "StationSong", serif'; c.fillText(r.zh, 44, 76); let at = 44 + c.measureText(r.zh).width + 30
+      c.font = '700 60px "StationSans", sans-serif'; c.fillText(r.name, at, 74); at += c.measureText(r.name).width + 34
+      c.font = '500 44px "StationSans", sans-serif'; c.fillText(r.what, at, 71, w - at - 30)
     })
-    this.big.visible = !!this.wall.map
-    this.wall.needsUpdate = this.name.needsUpdate = true
+    for (const m of [this.wall, this.card, this.name]) m.needsUpdate = true
   }
-  /** The film runs only while someone is out there to see it. */
-  still = false // for people who asked for less movement
   /** the tour is looking at it, though nobody is walking about */
   watched = false
-  private roll(v: boolean) {
-    const f = this.film
-    if (!f || this.still || f.paused !== v) return
-    if (v) void f.play().catch(() => {}); else f.pause()
-  }
 
   step(dt: number, man: Walker) {
     this.people.step(dt, man)
     const p = man.pos
-    this.roll(p.z > -0.9 && (man.on || this.watched))
+    if (!this.calm && (p.z < -0.9 || man.on || this.watched)) play(this.now) // the one in the train is the same
     this.ride(dt)
     const inside = man.on && p.z > 3.9 && Math.abs(p.x - LIFT.x) < 0.7
     if (inside && !this.left) this.lifting = true
@@ -289,11 +231,4 @@ export class Extras {
       if (was !== this.flaps[lane]) this.e.setGate(lane, this.flaps[lane])
     }
   }
-}
-
-/** Fill the wall's wide shape with a picture of another shape. */
-function crop(t: THREE.Texture, shape: number) {
-  const k = shape / (5.2 / 1.95)
-  t.repeat.set(1, Math.min(1, k))
-  t.offset.set(0, (1 - Math.min(1, k)) / 2)
 }

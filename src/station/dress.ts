@@ -3,6 +3,7 @@ import { EXPOSURE, type Engine } from './engine'
 import { LINES, STATIONS, type Station } from './data'
 import * as S from './signs'
 import { picture, tex } from './materials'
+import { reel } from './reels'
 import { shade } from './people'
 import { MAP_H, MAP_W, PATHS } from './map'
 
@@ -110,11 +111,10 @@ export class Platform {
     swap(this.back, S.hanging(s, true))
     swap(this.strip, S.strip(s))
     this.e.mats.tile.color.set(s.tile).lerp(new THREE.Color('#8a8782'), 0.14).multiplyScalar(0.92)
-    this.picture.color.setScalar(0)
-    if (s.project) void S.poster(s.id).then((t) => { if (this.station === s) { swap(this.picture, t); this.picture.color.setScalar(0.62) } }).catch(() => {}) // without it the screen stays dark
+    this.picture.map = s.reel ? reel(s.reel) : null; this.picture.needsUpdate = true; this.picture.color.setScalar(s.reel ? 0.62 : 0)
     this.ends.color.set(s.tile).multiplyScalar(0.55)
     this.e.accent(LINES[s.line].color)
-    // adverts for the other projects, nearest first the ones on this line
+    // posters of the other stops, first the ones on this line
     const others = STATIONS.filter((x) => x.id !== s.id).sort((a, b) => Number(b.line === s.line) - Number(a.line === s.line))
     const order = [2, 3, 1, 4, 0, 5]
     order.forEach((slot, i) => {
@@ -137,8 +137,7 @@ export class Hall {
     this.gate = S.gateSign('00:00') as THREE.CanvasTexture
     plane(g, 6.56, 0.505, lit(this.gate), [0, 2.79, 2.7245])
     plane(g, 6.56, 0.505, lit(S.wayOut()), [0, 2.79, 2.4955], Math.PI)
-    const projects = STATIONS
-    const art = projects.map(S.advert)
+    const art = STATIONS.map(S.advert)
     const spots: [number, number][] = [[-1, 7.8], [1, 7.8], [-1, 5.4], [1, 5.4], [-1, -1.8], [1, -1.8], [-1, -4.2], [1, -4.2], [-1, -6.6], [1, -6.6]]
     spots.forEach(([side, z], i) => plane(g, 1.755, 1.695, lit(art[i % art.length], 0.95), [side * 6.42, 1.52, z], (-side * Math.PI) / 2))
     S.mapPicture().then((t) => plane(g, 4.236, 2.38, lit(t, 0.98), [0, 1.81, -8.93]))
