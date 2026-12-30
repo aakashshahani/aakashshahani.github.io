@@ -6,7 +6,7 @@ import type { SimModule } from './sim.js'
  * the orders, never a score. It has an engine of its own, and the floor's market goes on undisturbed.
  *
  * The bots draw their luck from the seed, and an order changes who trades next. What the stock is worth follows a
- * seed of its own (tf_init_paired), so it takes the same path whoever is trading, as in tickforge's bot lab. */
+ * seed of its own (tf_init_paired), so it takes the same path whoever is trading. */
 
 /** To be raised when anything changes what a round comes to: the engine, the steps, the size of an order. */
 export const VERSION = 1
@@ -86,7 +86,7 @@ export function write({ seed, orders }: Challenge) {
   return `trade=${s}${check(s)}`
 }
 
-/** Whether an address asks for a round at all: '#trade=...', and not '#trading' or '#tradepulse'. */
+/** Whether an address asks for a round at all: '#trade=...', and not '#trading'. */
 export const isTrade = (hash: string) => /^#?trade(=|%3d|$)/i.test(hash)
 
 /** What a link holds, or what is wrong with it: 'old' when it was made for another version of the market. */

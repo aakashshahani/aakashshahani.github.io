@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { LOT, MOST } from '../data'
 import createModule, { type SimModule } from './sim.js'
 
-/** The market on the trading floor. sim.js is tickforge's C++ matching engine and its trading bots, compiled to
- * WebAssembly, copied unchanged from tickforge/web/src/wasm. Every order, trade and price here comes out of it.
+/** The market on the trading floor. sim.js is a matching engine and its trading bots, written in C++ and compiled
+ * to WebAssembly. Every order, trade and price here comes out of it.
  * The book is sampled into two small pictures that the graphics card reads: the last frames of it, and the best
  * prices of each. */
 

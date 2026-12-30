@@ -4,8 +4,8 @@ import { test } from 'node:test'
 import { read } from './kit.mts'
 import { sky } from '../src/station/city/light.ts'
 import { ALONG, depth, hush, homes, Ledger, LEVELS, LIFE, PRESSES, quiet, REACH, slow, tap, told, touched, UP } from '../src/station/city/touch.ts'
-import { engine } from '../src/station/tickforge/duel.ts'
-import type { Market } from '../src/station/tickforge/market.ts'
+import { engine } from '../src/station/exchange/duel.ts'
+import type { Market } from '../src/station/exchange/market.ts'
 
 const showing = () => touched.uPress.value.x
 

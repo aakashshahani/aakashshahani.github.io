@@ -1,7 +1,7 @@
 // A minute of trading sent as a link: the same orders end in the same profit, and a bad link does no harm
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ORDERS, Round, SEEDS, STEPS, VERSION, engine, isTrade, parse, write, type Challenge, type Order } from '../src/station/tickforge/duel.ts'
+import { ORDERS, Round, SEEDS, STEPS, VERSION, engine, isTrade, parse, write, type Challenge, type Order } from '../src/station/exchange/duel.ts'
 
 /** Luck that is the same in every run. */
 const dice = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }

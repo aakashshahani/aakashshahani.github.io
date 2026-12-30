@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { sky } from './light.ts'
-import type { Market } from '../tickforge/market'
+import type { Market } from '../exchange/market'
 
 /** The walls answer. A press on a facade puts the light on behind that window, and from there it runs along the
  * floor, up and down the house and on to the next ones, window by window, until everybody has gone back to bed. In
@@ -80,7 +80,7 @@ export function depth(ladder: ArrayLike<number>) {
   return { out, most }
 }
 /** The order book of a market on the windows across the harbour: what buyers offer in green on the left, what sellers
- * ask in red on the right, the best prices in the middle. The market is simulated, and matched by tickforge. */
+ * ask in red on the right, the best prices in the middle. The market is simulated. */
 export class Ledger {
   market: Market | null = null
   private on = 0
@@ -91,7 +91,7 @@ export class Ledger {
   async show(market?: Market | null) {
     this.want = true
     if (market) this.market = market
-    else if (!this.market) { const { Market } = await import('../tickforge/market'), m = new Market(); await m.start(1 + Math.floor(Math.random() * 1e6)); this.market ??= m }
+    else if (!this.market) { const { Market } = await import('../exchange/market'), m = new Market(); await m.start(1 + Math.floor(Math.random() * 1e6)); this.market ??= m }
     this.seen = this.market!.trades
   }
   /** Put it away; `at_once` when he leaves, since nobody is there to fade it. */

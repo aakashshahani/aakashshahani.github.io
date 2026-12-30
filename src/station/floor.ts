@@ -4,11 +4,11 @@ import type { Crowd, Ground } from './people'
 import { riders } from './gallery'
 import { sign } from './signs'
 import { Bag, FLAT_V, NOISE, SANS, SONG, WET, breath, hue, type Three } from './night'
-import { EVERY, FRAMES, Market, WINDOW } from './tickforge/market'
+import { EVERY, FRAMES, Market, WINDOW } from './exchange/market'
 import { EXITS } from './stands'
 
 /** A trading hall, after the round one the Hong Kong exchange used until 2017, its brokers in red vests. In the pit
- * is tickforge's order book, drawn as a city: each tower is the shares waiting at one price, buyers on the left,
+ * is the order book, drawn as a city: each tower is the shares waiting at one price, buyers on the left,
  * sellers on the right, and the street between them is where they trade. New rows come in at the front. */
 
 const R = 12.4, H = 6.1, PX = 4.15, PZ = 4.85, LOW = -0.42, FRONT = 4.35, DX = 0.108, DZ = 0.094, COLS = 76
@@ -238,7 +238,7 @@ export class Floor {
   private write() {
     const m = this.market, P = this.print.bind(this), mid = (m.bid + m.ask) / 2, off = mid - m.open, signed = (x: number) => (x < 0 ? '-' : '+') + Math.abs(Math.round(x)).toLocaleString('en-US'), L = m.ladder
     const line = (a: string, b: string, w: number) => a + b.padStart(w - a.length)
-    P(line('tickforge', 'TICK', 28), 0, 1, 3, 28)
+    P(line('LION SPINNERS', '0008', 28), 0, 1, 3, 28)
     P(line(mid.toFixed(2), `${off < 0 ? '\u25bc' : '\u25b2'} ${Math.abs(off).toFixed(2)}`, 28), 0, 2, off < 0 ? 2 : 1, 28)
     P(line('TRADES', m.trades.toLocaleString('en-US'), 28), 0, 3, 0, 28)
     const names = ['YOU', 'MARKET MAKERS', 'NOISE TRADERS', 'MOMENTUM TRADERS']

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOT, MOST } from './data'
-import type { SimModule } from './tickforge/sim.js'
-import { ORDERS, Round, SEEDS, STEP, STEPS, engine, parse, write, type Order } from './tickforge/duel'
+import type { SimModule } from './exchange/sim.js'
+import { ORDERS, Round, SEEDS, STEP, STEPS, engine, parse, write, type Order } from './exchange/duel'
 import * as sound from './sound'
 import './duel.css'
 
@@ -137,7 +137,7 @@ export function Duel({ link = '', onDeal, onDone }: { link?: string; onDeal?: (s
   const copy = async () => { try { await navigator.clipboard.writeText(address()); setCopied('yes') } catch { setCopied('no') } }
 
   const chart = <canvas ref={pic} role="img" aria-label={rival ? 'The price, your profit and the sender\u2019s profit over the round' : 'The price and your profit over the round'} />
-  const mineOwn = <p className="note">My own C++ matching engine, tickforge, is running in this page and fills your orders. No real money.</p>
+  const mineOwn = <p className="note">The market is simulated in this page, with traders who react to you. No real money.</p>
   const back = <button onClick={onDone}>Back to the floor</button>
 
   if (phase === 'ready') return (
