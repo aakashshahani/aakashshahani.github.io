@@ -28,7 +28,7 @@ function Nav() {
         <Link to="/" className="mr-auto whitespace-nowrap font-display text-[18px] sm:text-[20px] tracking-[-0.01em]">{profile.name}</Link>
         <nav aria-label="Pages" className="mr-2 hidden items-center gap-7 text-[16px] md:flex">{menu}</nav>
         <Link to={CITY} className="flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-line-strong pl-1 pr-2.5 text-[15px] font-semibold hover:border-accent hover:text-accent">
-          <img src="/world/hongkong-small.webp" alt="" width={100} height={80} className="h-8 w-8 rounded object-cover sm:w-11" />
+          <img src="/world/hongkong-small.webp" alt="" width={200} height={160} className="h-8 w-8 rounded object-cover sm:w-11" />
           <span><span className="hidden sm:inline">Explore </span>Hong Kong</span>
         </Link>
         <Away href={resumes[0].file} className="flex h-10 shrink-0 items-center rounded-md bg-accent px-3 sm:px-4 text-[15px] font-semibold text-accent-ink hover:bg-accent-deep">Resume</Away>
