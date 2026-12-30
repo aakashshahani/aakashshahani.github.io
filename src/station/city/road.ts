@@ -13,5 +13,5 @@ export const ROAD_GLSL = `
     vec2 q = p - vec2( ${ROAD.x}.0, ${ROAD.z}.0 ), dx = dFdx( p ) / vec2( ${ROAD.w / 2}.0, ${ROAD.d * 2}.0 ), dy = dFdy( p ) / vec2( ${ROAD.w / 2}.0, ${ROAD.d * 2}.0 );
     if ( uRoads < 0.5 || q.x < 0.0 || q.y < 0.3 || q.x > ${ROAD.w}.0 || q.y > ${ROAD.d}.0 - 0.3 ) return vec4( -1.0, 0.0, 1.0, 0.0 );
     float east = step( ${ROAD.w / 2}.0, q.x ); vec3 v = textureGrad( uRoad, vec2( q.x - east * ${ROAD.w / 2}.0, q.y + east * ${ROAD.d}.0 ) / vec2( ${ROAD.w / 2}.0, ${ROAD.d * 2}.0 ), dx, dy ).rgb;
-    return vec4( ( v.r - 0.5 ) * 0.8, v.g, v.b * 2.0, smoothstep( 0.3, 4.0, min( q.y, ${ROAD.d}.0 - q.y ) ) );
+    return vec4( ( v.r - 0.5 ) * 0.5, v.g, v.b * 2.0, smoothstep( 0.3, 4.0, min( q.y, ${ROAD.d}.0 - q.y ) ) );
   }`
