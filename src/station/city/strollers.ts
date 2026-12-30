@@ -22,7 +22,7 @@ const FRAMES = 64, FAR = 175
 /** after the walk come the walk under an umbrella, with a telephone and with a cup (these two with half as many moments), and then everything else they do. In half the digits, so that it takes no more room than those two did */
 const HALF = FRAMES / 2, PART = parts(FRAMES * 3), ROWS = FRAMES * 3 + MOMENTS
 /** how near one has to be to see what they carry, in metres, and how far they bow their heads over a telephone, in hundredths */
-const BAG = 42, NOD = 40
+const BAG = 34, NOD = 40
 /** a colour no cloth has: this one is a telephone */
 const SCREEN = new THREE.Color(-1, 0, 0)
 const AT = { a: 0, b: 0, k: 0 }

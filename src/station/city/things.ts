@@ -28,8 +28,9 @@ class Shapes {
 
 /** A box with its edges taken off. */
 function soft(w: number, h: number, d: number, r: number, bulge = 0) {
-  const g = new THREE.BoxGeometry(w, h, d, 5, 6, 4), p = g.getAttribute('position'), v = new THREE.Vector3(), i_ = new THREE.Vector3(w / 2 - r, h / 2 - r, d / 2 - r), q = new THREE.Vector3()
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); q.copy(v).clamp(i_.clone().negate(), i_); const l = v.clone().sub(q); if (l.length() > 1e-6) v.copy(q).addScaledVector(l.normalize(), r); if (bulge && v.z > 0) v.z += bulge * (1 - (2 * v.x / w) ** 2) * (1 - (2 * v.y / h) ** 2); p.setXYZ(i, v.x, v.y, v.z) }
+  // three by three on each side is enough when the lines run where the edges begin to turn
+  const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3), p = g.getAttribute('position'), v = new THREE.Vector3(), i_ = new THREE.Vector3(w / 2 - r, h / 2 - r, d / 2 - r), q = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const [k, a, b] of [['x', w / 2, i_.x], ['y', h / 2, i_.y], ['z', d / 2, i_.z]] as const) if (Math.abs(v[k]) < a * 0.9) v[k] = Math.sign(v[k]) * b; q.copy(v).clamp(i_.clone().negate(), i_); const l = v.clone().sub(q); if (l.length() > 1e-6) v.copy(q).addScaledVector(l.normalize(), r); if (bulge && v.z > 0) v.z += bulge * (1 - (2 * v.x / w) ** 2) * (1 - (2 * v.y / h) ** 2); p.setXYZ(i, v.x, v.y, v.z) }
   g.computeVertexNormals(); return g
 }
 
@@ -43,7 +44,7 @@ export function things(f: Frame) {
   // spectacles: two rims, a bridge, and the arms back to the ears. Glass so thin that only its shine is seen is left out
   const wide = headWide(f, mid.y) / m
   for (const k of [-1, 1]) {
-    const rim = new THREE.TorusGeometry(0.0225, 0.0014, 5, 22); rim.scale(1.08, 0.86, 1).rotateY(k * 0.10); s.add(M(rim, mid.clone().add(V(k * (apart + 0.001), -0.002, 0.0265))), 'glasses', '#141416', 0, head)
+    const rim = new THREE.TorusGeometry(0.0225, 0.0014, 4, 18); rim.scale(1.08, 0.86, 1).rotateY(k * 0.10); s.add(M(rim, mid.clone().add(V(k * (apart + 0.001), -0.002, 0.0265))), 'glasses', '#141416', 0, head)
     s.add(M(new THREE.BoxGeometry(0.0022, 0.0035, 0.10).rotateY(k * -0.07), mid.clone().add(V(k * Math.max(apart + 0.028, wide - 0.004), 0.003, -0.026))), 'glasses', '#141416', 0, head)
   }
   s.add(M(new THREE.TorusGeometry(0.009, 0.0013, 4, 8, Math.PI), mid.clone().add(V(0, 0, 0.0285))), 'glasses', '#141416', 0, head)
@@ -119,7 +120,7 @@ export function things(f: Frame) {
     const x = half * 0.88 * m, t = top(x), y = t.y, off = 0.07
     s.add(M(soft(0.10, 0.27, 0.33, 0.03), new THREE.Vector3(x + off * m, y - 0.47 * m, t.z - 0.03 * m)), 'tote', '#ffffff', 1, spine)
     const loop = new THREE.CatmullRomCurve3([[0.05, -0.34, 0.09], [0.035, -0.16, 0.07], [0.0, 0.004, 0.03], [0.0, 0.004, -0.03], [0.035, -0.16, -0.09], [0.05, -0.34, -0.11]].map(([a, b, c]) => new THREE.Vector3(a, b, c)))
-    s.add(M(new THREE.TubeGeometry(loop, 18, 0.0065, 5), new THREE.Vector3(x, y, t.z)), 'tote', '#8a8a8a', 1, spine)
+    s.add(M(new THREE.TubeGeometry(loop, 14, 0.0065, 4), new THREE.Vector3(x, y, t.z)), 'tote', '#8a8a8a', 1, spine)
   }
   // in the hands, hanging: a paper bag on the left, a flat case on the right
   const lh = f.at('LFinger2'), rh = f.at('RFinger2'), left = f.index('LHand'), right = f.index('RHand')
