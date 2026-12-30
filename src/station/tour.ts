@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import type { Pose } from './engine'
 import type { Far } from './abroad'
-import { byId } from './data'
+import { byId, REELS, type ReelId } from './data'
 
 /** The city in half a minute, for people who would rather watch than walk: a list of shots, each a way for the camera
- * to go. First the wave, then every project where it lives, and at the end whose they are. */
+ * to go. First the wave, then one thing after another, and at the end the harbour. */
 
 export interface Shot {
   room: 'harbour' | 'hall' | 'platform' | Far
@@ -15,7 +15,7 @@ export interface Shot {
   him?: [x: number, z: number, heading: number]
   walk?: [number, number][]
   pace?: number
-  /** the project playing on the wall across the platform */
+  /** which stop, for what is on across the platform */
   stop?: string
   /** in the city: what happens there while the camera looks on. Those with a view of their own need no path */
   act?: 'taxi' | 'wave' | 'table' | 'truck' | 'heli'
@@ -29,18 +29,17 @@ export interface Shot {
 
 const shot = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, fov = 46): Pose => ({ p: [px, py, pz], t: [tx, ty, tz], fov })
 
-/** A project, as a caption. */
-const made = (id: string): [string, string] => { const s = byId(id)!; return [s.project, s.what] }
+const stop = (id: string): [string, string] => { const s = byId(id)!; return [s.name, s.what] }, wall = (id: ReelId): [string, string] => [REELS[id].name, REELS[id].what]
 const none: Pose[] = [shot(0, 9, 0, 1, 9, 0), shot(0, 9, 0, 1, 9, 0)]
 
 export const TOUR: Shot[] = [
-  { room: 'city', secs: 9, dusk: 0.42, act: 'wave', say: made('highwater'), path: none },
-  { room: 'city', secs: 3.6, dusk: 0.7, act: 'truck', say: made('splatforge'), path: none },
-  { room: 'city', secs: 3.6, dusk: 0.85, act: 'table', say: made('pokersim'), path: none },
-  { room: 'city', secs: 3.4, dusk: 0.6, him: [-88, -9.5, -0.5], say: made('scholarlens'), path: [shot(-83.6, 8.6, -17.4, -101, 16.5, 20, 54), shot(-85.8, 8.1, -14.2, -103, 17.5, 20, 50)] },
-  { room: 'city', secs: 4, dusk: 1, rain: true, act: 'taxi', say: made('urbanflow'), path: none },
-  { room: 'floor', secs: 4, him: [2.6, 7.4, Math.PI - 0.35], say: made('tickforge'), path: [shot(-2.6, 2.5, 9.6, 0.4, 3.2, -6, 52), shot(-1.2, 2.2, 7.4, 0.4, 3.4, -6, 48)] },
-  { room: 'harbour', secs: 5, him: [0, -1.55, Math.PI - 0.62], say: ['Aakash Shahani', 'Software and ML engineer'], path: [shot(-3.4, 1.0, 1.7, 26, 9, -60, 50), shot(-2.0, 1.9, 2.0, 26, 11, -60, 48), shot(-1.1, 2.3, 2.5, 26, 9.5, -60, 46)] },
+  { room: 'city', secs: 9, dusk: 0.42, act: 'wave', say: ['Typhoon', 'The sea comes over the sea wall'], path: none },
+  { room: 'city', secs: 3.6, dusk: 0.7, act: 'truck', say: ['The old lorry', 'Rebuilt from photographs, dot by dot'], path: none },
+  { room: 'city', secs: 3.6, dusk: 0.85, act: 'table', say: ['Chinese chess', 'Watch, or take a seat'], path: none },
+  { room: 'city', secs: 3.4, dusk: 0.6, him: [-88, -9.5, -0.5], say: wall('lesson'), path: [shot(-83.6, 8.6, -17.4, -101, 16.5, 20, 54), shot(-85.8, 8.1, -14.2, -103, 17.5, 20, 50)] },
+  { room: 'city', secs: 4, dusk: 1, rain: true, act: 'taxi', say: ['Red taxi', 'Pick people up, mind the traffic'], path: none },
+  { room: 'floor', secs: 4, him: [2.6, 7.4, Math.PI - 0.35], say: stop('exchange'), path: [shot(-2.6, 2.5, 9.6, 0.4, 3.2, -6, 52), shot(-1.2, 2.2, 7.4, 0.4, 3.4, -6, 48)] },
+  { room: 'harbour', secs: 5, him: [0, -1.55, Math.PI - 0.62], say: ['Hong Kong', 'Now have a walk yourself'], path: [shot(-3.4, 1.0, 1.7, 26, 9, -60, 50), shot(-2.0, 1.9, 2.0, 26, 11, -60, 48), shot(-1.1, 2.3, 2.5, 26, 9.5, -60, 46)] },
 ]
 
 const A = new THREE.Vector3()

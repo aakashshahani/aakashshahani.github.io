@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RUNNERS } from './runners'
 import type { Engine } from './engine'
-import { shows } from './extras'
+import { play } from './reels'
 import type { Harbour } from './harbour'
 import type { Room } from './materials'
 import type { rotor } from './city/heli'
@@ -25,7 +25,6 @@ import type { Floor } from './floor'
 import type { City } from './city'
 import type { Pose } from './engine'
 import { STOPS } from './stands'
-import { poster } from './signs'
 import * as sound from './sound'
 
 /** The places further off: a street of neon, the ferry over to it, and the Peak. Each is fetched and put up
@@ -130,7 +129,6 @@ export class Abroad {
     // shopkeepers, and people under the awnings across the road
     const { gallery, riders } = await import('./gallery'), across = [-25.4, -22.1, -19.7, -13.9, -12.6, -9.8, -5.1, -1.7, 2.2, 5.3, 9.6, 12.4, 13.3, 18.2, 21.5, 24.9].map((x, i) => ({ x, y: UP, z: -9.75 + (i % 3) * 0.3, sit: false, light: 0.2 + (i % 4) * 0.05, front: true }))
     night.root.add(await gallery(e.renderer, this.crowd, [...night.keepers, ...across], { ...night.box, cheer: { value: 0 } }, LIGHT))
-    await Promise.all(night.shops.map(async (s) => { const m = s.screen.material as THREE.MeshBasicMaterial; m.map = await poster(s.id); m.color.setScalar(1); m.needsUpdate = true }))
     const lane = (z: number, from: number, to: number): Stop[] => [[from, z], [to, z]]
     const people = new Passers(this.crowd, [
       { who: 0, pace: 1.32, stops: [...lane(7.5, -19, 24), [24.6, 9.0], [18.3, 9.1, 'look', 8, 0], [-5.7, 9.1, 'look', 7, 0], [-19, 8.7]], rain: '#8a1f24' },
@@ -357,7 +355,7 @@ export class Abroad {
       { who: 5, pace: 1.36, stops: on([[-172, 126], [-160, 150], [-140, 160], [-100, 158], [-140, 157, 'text', 9, 0.2], [-168, 140]]) },
       { who: 1, pace: 1.3, stops: on([[-205, 60], [-190, 90], [-180, 122], [-150, 158, 'look', 9, 0], [-178, 126], [-196, 84]]) },
       { who: 4, pace: 1.32, stops: on([[-186, 100], [-172, 132], [-130, 166, 'text', 10, 0.3], [-170, 138]]) },
-      player(3, 0, ['think', 'scratch']), player(0, 1, ['think']), player(5, 2, ['think', 'scratch']),
+      player(3, 0, ['think', 'scratch']), player(0, 1, ['think']), // at the chess table
       { who: 3, pace: 1.4, stops: on([[100, 6], [104, 40], [106, 80], [112, 120], [100, 60]]) },
       { who: 6, stops: on([[-150, 160, 'stand', 0, 0.1]]), rest: 'ftext', phone: true },
       { who: 7, stops: on([[-176, 121, 'stand', 0, 2.4]]), rest: 'talk', does: ['excited', 'look'] },
@@ -366,7 +364,7 @@ export class Abroad {
       { who: 9, stops: on([[-163.6, 151.8, 'stand', 0, -1.6]]), rest: 'talk', does: ['look'], friend: true },
     ])
     people.height = (x, z) => m.level(x, z)
-    m.table.onCard = () => sound.card(); m.table.onChips = () => sound.chips()
+    m.table.onPlace = (check) => sound.placed(check); const red = people.all[4].who; m.table.onSeat = (taken) => { red.root.visible = !(red.indoors = taken) } // a visitor who sits down has his seat
     // and along the railing, looking across
     const { DAYLIGHT, NOISE, sky: box } = await import('./city/light'), { gallery } = await import('./gallery'), rail: { x: number; y: number; z: number; sit: boolean; light: number }[] = []
     for (let i = 0, x = -196; x < 330; i++, x += [1.1, 7, 0.9, 1, 12, 5, 0.8, 9][i % 8]) { const [u, v] = m.near(x, m.rail(x) - 0.7 - ((i * 0.618) % 1) * 1.6); if (m.level(u, v) > 3.4) rail.push({ x: u, y: m.level(u, v), z: v, sit: false, light: 1 }) }
@@ -390,7 +388,7 @@ export class Abroad {
   }
   /** Straight to where one of the walls is seen best. */
   beside(id: string) { const s = this.city.shows.sights.find((q) => q.id === id); if (s) this.man.put(s.x, s.z, s.face, this.city.ground); return !!s }
-  /** The trading floor: tickforge's own engine runs the market in the pit. */
+  /** The trading floor: a real matching engine runs the market in the pit. */
   private async exchange() {
     const { Floor } = await import('./floor')
     const m = this.floor = new Floor(this.e)
@@ -473,28 +471,9 @@ export class Abroad {
   }
 
   // ---- the shop windows
-  private films = new Map<string, HTMLVideoElement>()
   calm = false
-  /** The film in a window runs while he is at it. */
-  private windows(at: string) {
-    for (const [id, v] of this.films) if (id !== at && !v.paused) v.pause()
-    if (!at || this.calm) return
-    const old = this.films.get(at)
-    if (old) { if (old.paused) void old.play().catch(() => {}); return }
-    const v = document.createElement('video'), m = this.night.shops.find((s) => s.id === at)!.screen.material as THREE.MeshBasicMaterial
-    Object.assign(v, { crossOrigin: 'anonymous', src: `/station/live/${at}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto' })
-    this.films.set(at, v)
-    let tries = 0
-    const show = () => {
-      if (!shows(this.e.renderer, v)) { if (tries++ < 6) setTimeout(show, 700); return }
-      const t = new THREE.VideoTexture(v)
-      t.colorSpace = THREE.SRGBColorSpace
-      m.map = t
-      m.needsUpdate = true
-    }
-    v.addEventListener('playing', show, { once: true })
-    void v.play().catch(() => {})
-  }
+  /** The set in a shop's window runs while he is at it. */
+  private windows(at: string) { const q = at && !this.calm ? this.night.shops.find((s) => s.id === at) : null; if (q) play(q.reel) }
   private beat = 0
   plane!: Airliner
   private crossing = -12
@@ -541,7 +520,7 @@ export class Abroad {
   aloft(view: ((secs: number) => Pose) | null, away = 3.6) {
     const { man } = this
     this.away = away
-    if (!view) { this.city.tide = 0; this.city.table.playing = false; this.city.truck.size(1); this.up_ = false; return }
+    if (!view) { this.city.tide = 0; this.city.table.sit(false); this.city.table.playing = false; this.city.truck.size(1); this.up_ = false; return }
     this.unboard()
     const q = man.shot(), from = { p: [...q.p], t: [...q.t], fov: q.fov ?? 50 }, t0 = performance.now(); this.high = 0; this.up_ = true
     man.stop(); man.orbit = man.tilt = 0; man.keys.clear(); man.watch = null
@@ -572,7 +551,7 @@ export class Abroad {
   unboard() {
     const { man } = this; if (!man.carried) return
     if (this.city.heli.driven) { this.city.heli.leave(); this.blades?.stop(); this.blades = null; man.carried = null; man.root.visible = true; const [x, z, v] = this.ground_; man.put(x, z, v, this.city.ground); return }
-    if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); this.city.table.playing = false; this.city.truck.size(1); man.carried = null; man.root.visible = true; return }
+    if (!this.city.taxi.driven) { this.up_ = false; this.high = 0; this.city.calm(); this.city.table.sit(false); this.city.table.playing = false; this.city.truck.size(1); man.carried = null; man.root.visible = true; return }
     const { taxi } = this.city, s = Math.sin(taxi.a), c = Math.cos(taxi.a); this.city.fares?.stopped()
     man.carried = null; taxi.leave(); man.root.visible = true
     const [x, z] = this.city.near(taxi.x - s * 2.3, taxi.z - c * 2.3); man.put(x, z, Math.atan2(c, -s), this.city.ground)
