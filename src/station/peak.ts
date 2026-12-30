@@ -359,7 +359,7 @@ export class Peak {
 
   /** Everything is made in pieces, with a breath between them, so that the page goes on moving. */
   async build() {
-    real = await Below.open(this.e, SEA).catch((err) => { console.warn('the city below did not load', err); return null })
+    real = await Below.open(this.e).catch((err) => { console.warn('the city below did not load', err); return null })
     if (real) this.city.add(real.root)
     this.famous(); await breath()
     const maps = this.plan(); await breath()
@@ -681,7 +681,7 @@ export class Peak {
     renderer.setRenderTarget(null)
     home.add(this.city)
     await ready
-    alone.add(this.city)
+    alone.add(this.city); real?.look(this.under)
     const tm = renderer.toneMapping
     renderer.toneMapping = THREE.NoToneMapping
     renderer.setRenderTarget(rt)
@@ -1053,7 +1053,7 @@ export class Peak {
 
   step(dt: number, _cam: THREE.Vector3) {
     this.time.value += dt
-    real?.look(this.e.camera)
+    real?.look(this.e.camera, dt)
     const now = performance.now()
     if (beenAway(this.seen, now)) this.asked = false
     this.seen = now

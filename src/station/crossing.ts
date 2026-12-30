@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import type { Engine } from './engine'
+import { Big } from './city/big/big'
 import { Blocks } from './city/blocks'
 import { sky } from './city/light'
 import { beams, panels } from './city/panels'
 import { show, Shows } from './city/shows'
 
-/** Both shores of the real harbour, for the ferry: the Island as it is seen on the way over (station/city/cross.sh) and
+/** Both shores of the real harbour, for the ferry: the big map (city/big) and
  * the streets of the harbour front, in their far look, behind her. Both are the open 3D map the walk round the city is
  * made from. It is put in the harbour's own frame (+x is west, -z is south, from the promenade), so the water, the
  * other boats and the way across go on as they were; what the harbour makes up itself is hidden for the crossing. */
@@ -18,30 +19,32 @@ const TRUE = 1 / 0.68
 export class Crossing {
   root = new THREE.Group()
   private sets: Blocks[]
+  private big: Big
   private eye = { value: new THREE.Vector3() }
   private home = { value: new THREE.Matrix4() }
   private cam = new THREE.PerspectiveCamera()
   private hidden: THREE.Object3D[] = []
   private moved: { o: { x: number; z: number }; x: number; z: number }[] = []
 
+  private then = 0
+  private e: Engine
   private look_: Record<string, THREE.IUniform>
 
-  private constructor(e: Engine, under: THREE.Texture) {
+  private constructor(e: Engine) {
+    this.e = e
     this.root.rotation.y = Math.PI
     this.root.position.set(HERE.x, -RISE, HERE.z)
     const dark = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dark.needsUpdate = true
-    const look = this.look_ = { ...sky, uDusk: { value: 1 }, uTall: { value: dark }, uLamp: { value: dark }, uEye: this.eye, uHome: this.home, uUnder: { value: under }, uMap: { value: new THREE.Vector4(-2760, -1360, 4700, 3720) }, uHill: { value: 0 } }
-    this.sets = [new Blocks(e.renderer, '/city/cross', true, look), new Blocks(e.renderer, '/city', false, look)]
-    this.sets[1].near = -1 // never closer than its far look
+    const look = this.look_ = { ...sky, uDusk: { value: 1 }, uTall: { value: dark }, uLamp: { value: dark }, uEye: this.eye, uHome: this.home, uUnder: { value: dark }, uMap: { value: new THREE.Vector4(0, 0, 1, 1) }, uHill: { value: 0 } }
+    this.sets = [new Blocks(e.renderer, '/city', false, look)]; this.big = Big.of(e)
+    this.sets[0].near = -1 // never closer than its far look
     for (const s of this.sets) this.root.add(s.root)
     this.root.add(land())
   }
   static async open(e: Engine) {
-    const t = await new THREE.TextureLoader().loadAsync('/city/peak/under.png')
-    t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true
     if (!show.uName.value) new Shows().build((x, z) => [x, z]) // the screens on the walls, whoever comes first puts them there
-    const c = new Crossing(e, t)
-    await Promise.all([...c.sets.map((s) => s.open().then(() => s.outline())), panels(c.look_).then((p) => { c.root.add(p) }), beams(c.look_).then((b) => { c.root.add(b) })])
+    const c = new Crossing(e)
+    await Promise.all([c.big.build().then(() => c.big.all), ...c.sets.map((s) => s.open().then(() => s.outline())), panels(c.look_).then((p) => { c.root.add(p) }), beams(c.look_).then((b) => { c.root.add(b) })])
     return c
   }
 
@@ -52,7 +55,7 @@ export class Crossing {
     harbour.traverse((o) => { if (o.visible && !stay.has(o) && (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite)) this.hidden.push(o) })
     for (const o of this.hidden) o.visible = false
     for (const o of far) { this.moved.push({ o, x: o.x, z: o.z }); o.x *= TRUE; o.z *= TRUE }
-    harbour.add(this.root)
+    harbour.add(this.root); this.big.into(this.root)
   }
   leave() {
     this.root.removeFromParent()
@@ -68,6 +71,8 @@ export class Crossing {
     c.matrixWorld.multiplyMatrices(this.home.value, from.matrixWorld); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.projectionMatrix.copy(from.projectionMatrix); c.position.setFromMatrixPosition(c.matrixWorld)
     this.eye.value.copy(c.position)
     for (const s of this.sets) s.step(c)
+    if (from !== this.e.camera) return // not again for the mirror
+    const now = performance.now(); this.big.step((now - this.then) / 1000, this.e.camera, { dusk: 1 }); this.then = now
   }
 }
 
