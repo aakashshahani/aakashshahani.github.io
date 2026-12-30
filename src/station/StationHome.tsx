@@ -68,6 +68,8 @@ const FAR: Record<Far, { loading: string; hash: string }> = { night: { loading: 
 const roomy = () => { const n = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } }; return (n.deviceMemory ?? 16) > 8 && !n.connection?.saveData }
 const faraway = (what: string): Far | null => (what === 'inside' || what === 'water' || ERRANDS.includes(what) ? 'city' : SHOPS.includes(what) ? 'night' : isTrade(what) ? 'floor' :  ((Object.keys(FAR) as Far[]).find((f) => FAR[f].hash === what) ?? null))
 /** Things to do in the city with an address of their own: he gets there and does them. */
+/** places where he walks about freely: until his first step it says how */
+const FREE = ['city', 'night', 'market', 'court', 'peak']
 const ERRANDS = ['taxi', 'fly', 'chess', 'lorry', 'cantonese', 'typhoon']
 /** What the address asks for, in today's words. */
 const address = () => today(location.hash.slice(1))
@@ -2261,7 +2263,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           {at && <button className="main" onClick={() => void ride(then!.id)}>Next stop: {then!.name}</button>}
         </div>
       )}
-      {roam && !walked && <p className="st-keys up"><span>Click where he should go, or hold to keep walking. The arrow keys work too. Drag to look around.</span><span>Tap where he should go, or hold to keep walking. Drag to look around.</span></p>}
+      {!walked && (roam || (lined && !shop && !onWay && FREE.includes(stage))) && <p className={`st-keys ${roam ? 'up' : 'how'}`}><span>Click where he should go, or hold to keep walking. The arrow keys work too. Drag to look around.</span><span>Tap where he should go, or hold to keep walking. Drag to look around.</span></p>}
       {roam && (stamps.length > 0 || fresh) && <Ticket stamps={stamps} fresh={fresh} again={again} />}
       {next && stage === 'moving' && <p className="st-next" role="status"><span lang="zh-Hant">下一站</span> Next stop: {next.name}</p>}
       {inbound && stage === 'moving' && <button className="st-skip" onClick={() => land.current?.()}>Skip the flight</button>}

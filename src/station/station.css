@@ -173,6 +173,9 @@
   
 }
 /* a finger or a keyboard: each is told its own way to walk */
+.st .st-keys.how { inset: 92px 0 auto; width: fit-content; max-width: min(33em, calc(100vw - 32px)); box-sizing: border-box; margin: 0 auto; padding: 7px 14px 8px; border-radius: 4px; background: rgb(8 10 15 / .72); text-align: center; text-wrap: balance; text-shadow: none; }
+@media (max-width: 819px) and (min-height: 520px) { .st .st-keys.how { inset: auto 0 104px; } }
+@media (max-height: 519px) { .st .st-keys.how { inset: auto auto 62px 16px; max-width: 300px; margin: 0; text-align: left; font-size: 15px; } }
 .st-keys span + span { display: none; }
 @media (pointer: coarse) { .st-keys span { display: none; } .st-keys span + span { display: inline; } }
 /* a phone on its side is wide and low */
