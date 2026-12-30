@@ -31,8 +31,8 @@ for (const [at, title, what] of [
 copyFileSync('dist/work.html', 'dist/work/index.html') // there is a folder of that name too, and a host may look in it first
 writeFileSync('dist/hk.html', page({
   fonts: false,
-  at: '/hk', title: 'Hong Kong, a 3D city in the browser', picture: '/og-hk.jpg', front: readFileSync('scripts/front-hk.html', 'utf8'),
-  what: 'Walk, drive and fly around the Hong Kong harbour front, built from the government\'s open 3D map. It runs in the browser.',
+  at: '/hk', title: 'Hong Kong in 3D: walk, fly or take a taxi', picture: '/og-hk.jpg', front: readFileSync('scripts/front-hk.html', 'utf8'),
+  what: 'The harbour front of Hong Kong at night, in your browser. Walk along the water, fly a helicopter, drive a red taxi, or sit out a typhoon.',
   head: '<link rel="preload" as="image" href="/station/first.webp" fetchpriority="high" />',
 }))
 const other = once(index, FRONT, '')
