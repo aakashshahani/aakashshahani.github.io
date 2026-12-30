@@ -46,6 +46,7 @@ interface Stroller { kind: number; x: number; z: number; y: number; heading: num
   /** walked into by him: seconds since, on which side, and the way they are pushed */ hit: number; hitSide: number; hx: number; hz: number
   /** how far along they have got, and for how long they have got no further */ on: number; held: number
   /** something they do all of a sudden: seconds since it began, and how long it takes; small steps as they turn, 0 to 1 */ s: number; len: number; foot: number
+  /** at the kerb until the light changes: over which crossing, on which spot, facing where */ wait?: { path: [number, number][]; x: number; z: number; face: number }
   /** how far what is in the right hand is held up, 0 to 1 */ hand: number
   /** time that has gone by without them, while nobody saw them */ late: number }
 
@@ -97,19 +98,35 @@ interface Trip { path: [number, number][]; i: number; side: number; secs: number
 export class Strollers {
   /** somebody is on the road, so the cars wait */
   busy = false
-  /** whoever is close by sets out across the road; a few from each side */
+  /** the green man shows; undefined where there are no lights */
+  green: boolean | undefined
+  private corners = ZEBRA.flatMap((line) => [line, [...line].reverse()])
+  private slow_ = 1
+  /** where a way over the road comes out, as the corner of the net to go on from; -1 for nowhere */
+  private beyond(path: [number, number][]) { const [u, v] = path[path.length - 1]; let end = -1, d = 14; this.nodes.forEach(([p, q], i) => { const l = Math.hypot(p - u, q - v); if (l < d && this.ways[i].length) { d = l; end = i } }); return end }
+  private straight(w: Stroller, x: number, z: number) { const d = Math.hypot(x - w.x, z - w.z); for (let k = 1; k < d; k++) if (!this.town.free(w.x + ((x - w.x) * k) / d, w.z + ((z - w.z) * k) / d)) return false; return this.town.free(x, z) }
+  private idle(w: Stroller) { return !w.trip && w.clear > 0.5 && (!w.led || w.lost) && !w.act && !w.way && !(w.post && !w.off) && w.scare <= 0 }
+  /** While the light is red, those who come by and want to cross stop at the kerb, side by side, and look over the road. */
+  private gather(dt: number, wet: number) {
+    if (this.green !== false || (this.slow_ -= dt) > 0 || this.away) return
+    this.slow_ = 0.4 + this.r() * 0.5; const path = this.corners[Math.floor(this.r() * this.corners.length)], [a, b] = path, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, here = this.all.filter((w) => w.wait?.path === path)
+    if (here.length > 6) return
+    for (let k = 0; k < 5; k++) {
+      const side = ((k + here.length) * 0.83 % 1) * 5 - 2.5, back = 0.7 + ((k * 3 + here.length) % 3) * 0.75; let x = a[0] - ux * back + uz * side, z = a[1] - uz * back - ux * side
+      for (let q = 0; q < 6 && !this.town.free(x, z); q++) { x -= ux * 0.5; z -= uz * 0.5 }
+      if (!this.town.free(x, z) || here.some((o) => Math.hypot(o.wait!.x - x, o.wait!.z - z) < 0.8)) continue
+      const w = this.all.filter((q) => this.idle(q) && Math.hypot(q.x - x, q.z - z) < (wet > 0.3 ? 12 : 32) && this.straight(q, x, z)).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0]; if (!w) return
+      w.wait = { path, x, z, face: Math.atan2(ux, uz) }; w.trip = { path: [[w.x, w.z], [x, z]], i: 1, side: 0, secs: 0, end: -3, stay: true }; return
+    }
+  }
+  /** Whoever waits at the kerb sets out across the road, and a few who are close by with them. */
   cross(most = 7) {
-    for (const line of ZEBRA) for (const path of [line, [...line].reverse()]) {
-      const [x, z] = path[0], [u, v] = path[path.length - 1]; let end = -1, d = 14
-      this.nodes.forEach(([p, q], i) => { const l = Math.hypot(p - u, q - v); if (l < d && this.ways[i].length) { d = l; end = i } })
-      if (end < 0) continue
-      const by = this.all.filter((w) => !w.trip && w.clear > 0.5 && (!w.led || w.lost) && !w.act && !w.way && !(w.post && !w.off)).map((w) => ({ w, d: Math.hypot(w.x - x, w.z - z) })).filter((q) => q.d < 14).sort((a, b) => a.d - b.d)
+    for (const path of this.corners) {
+      const [x, z] = path[0], end = this.beyond(path); if (end < 0) continue
+      const wait = this.all.filter((w) => w.wait?.path === path), by = this.all.filter((w) => !w.wait && this.idle(w)).map((w) => ({ w, d: Math.hypot(w.x - x, w.z - z) })).filter((q) => q.d < 14).sort((a, b) => a.d - b.d)
       let n = 0
-      for (const { w, d } of by) {
-        if (n >= most) break
-        let open = true; for (let k = 1; k < d && open; k++) open = this.town.free(w.x + ((x - w.x) * k) / d, w.z + ((z - w.z) * k) / d)
-        if (open) { w.trip = { path: [[w.x, w.z], ...path], i: 1, side: ((n * 0.618) % 1) * 4.4 - 2.2, secs: 0, end }; n++ }
-      }
+      for (const w of wait) { const near = Math.hypot(w.x - w.wait!.x, w.z - w.wait!.z) < 4, side = (w.x - x) * (path[1][1] - z) - (w.z - z) * (path[1][0] - x); w.wait = undefined; if (!near || w.scare > 0) continue; w.rest = 0; this.begin(w); w.trip = { path: [[w.x, w.z], ...path], i: 1, side: THREE.MathUtils.clamp(side / (Math.hypot(path[1][0] - x, path[1][1] - z) || 1), -2.2, 2.2), secs: 0, end }; n++ }
+      for (const { w } of by) if (n < most && this.straight(w, x, z)) { w.trip = { path: [[w.x, w.z], ...path], i: 1, side: ((n * 0.618) % 1) * 4.4 - 2.2, secs: 0, end }; n++ }
     }
   }
   root = new THREE.Group()
@@ -309,6 +326,7 @@ export class Strollers {
     }
     const s = this.sight
     if (s && !(stir.live && stir.of(w)?.step) && w.bold > 0.12 && this.since > w.bold * 2.4 && wet < 0.2 && !w.trip && w.scare <= 0) { w.rest = 0.6 + w.bold * 2.5; w.face = Math.atan2(s.x - w.x, s.z - w.z) + (w.bold - 0.5) * 0.3; if (!w.act) this.begin(w, w.bold > 0.62 ? 'photo' : 'stand') }
+    if (w.wait && !w.trip && (w.rest <= 0 || w.act !== 'stand')) w.wait = undefined
     if (w.rest <= 0) return false
     w.rest -= dt
     if (w.rest > 0 && w.scare <= 0 && wet < 0.3) return true
@@ -492,7 +510,7 @@ export class Strollers {
     among.street = street
     if (stir.asking) for (const w of street as Stroller[]) { const pal = w.pal && !w.lost && !w.pal.lost ? w.pal : undefined; stir.hear({ body: w, x: w.x, z: w.z, bold: w.bold, open: this.open(w, wet), pal }) }
     for (const q of among.people) about.push(q)
-    if (tick > 0) this.asks(tick, him, wet)
+    if (tick > 0) { this.asks(tick, him, wet); this.gather(tick, wet) }
     for (const w of this.all) {
       // most have one with them, and put it up when it gets serious; each at a different moment
       const mine = (who++ * 0.618) % 1, away = Math.hypot(w.x - eye.x, w.z - eye.z)
@@ -580,7 +598,8 @@ export class Strollers {
         if (near || ((who + this.turns) & 3) === 0) w.y += (this.town.level(w.x, w.z) - w.y) * Math.min(1, dt * (near ? 12 : 40))
         if (trip) {
           trip.secs += dt; if (trip.stay) { // there, a while to look, and back again
-            if (on > l - (trip.end < -1 ? 0.5 : 0.25) || trip.secs > 5) { w.trip = trip.end < -1 ? undefined : { path: [[w.x, w.z], trip.path[0]], i: 1, side: 0, secs: 0, end: -2, stay: true }; if (w.trip) { w.rest = 2.2 + this.r() * 1.4; w.face = Math.atan2(b[0] - a[0], b[1] - a[1]); this.begin(w, 'stand') } }
+            if (trip.end === -3) { if (on > l - 0.3 || trip.secs > 24 || !w.wait) { w.trip = undefined; if (w.wait && on > l - 1) { w.rest = 36; w.face = w.wait.face; this.begin(w, 'stand') } else w.wait = undefined } }
+            else if (on > l - (trip.end < -1 ? 0.5 : 0.25) || trip.secs > 5) { w.trip = trip.end < -1 ? undefined : { path: [[w.x, w.z], trip.path[0]], i: 1, side: 0, secs: 0, end: -2, stay: true }; if (w.trip) { w.rest = 2.2 + this.r() * 1.4; w.face = Math.atan2(b[0] - a[0], b[1] - a[1]); this.begin(w, 'stand') } }
           } else if (on > l - 0.9 || trip.secs > 60) { trip.i++; if (trip.i >= trip.path.length || trip.secs > 60) { w.trip = undefined; w.from = w.to = trip.end } }
         } else if (w.led && !w.lost && w.pal) { w.from = w.pal.from; w.to = w.pal.to
         } else if (w.way) { if (on > l - 1.3) { w.from = w.to; w.i++; if (w.i < w.way.length) w.to = w.way[w.i]; else { w.gone = true; w.rest = 14 + this.r() * 30 } }
@@ -637,7 +656,7 @@ export class Strollers {
       row.n++; const shot = w.n % 7 === 3, face = Math.sin(w.n * 7.1) * 0.35, turn = Math.sin(t * 2.3) * 0.7 * Math.sin(t * 0.77 + w.n); const holds = shot ? 'photo' : own.things & THING.phone ? 'read' : own.things & THING.cup ? 'cup' : 'stand'; between(PART[holds], t % 1, AT)
       M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, face), s.setScalar(own.tall)); for (const m of row.meshes) m.setMatrixAt(i, M)
       if (shot && clear > 0.5) { this.brollies.setMatrixAt(dry, M.multiply(PHONE)); this.brollies.setColorAt(dry++, SCREEN) }
-      const look = shot ? 0 : holds === 'read' ? 4 * NOD : turn; row.step.setXYZW(i, AT.a, AT.b, AT.k, look); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, BODIES[w.kind].woman ? -1 : 1)
+const look = shot ? 0 : holds === 'read' ? 4 * NOD : turn; row.step.setXYZW(i, AT.a, AT.b, AT.k, look); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, BODIES[w.kind].woman ? -1 : 1)
       row.live.setXYZW(i, clear, 0, blink < 0.16 ? Math.sin((blink / 0.16) * Math.PI) : 0, 0); this.cast.put(casts++, w.x, w.y, w.z, own.tall, 0, 0, clear, face)
       const has = own.things & ~(shot ? THING.phone | THING.cup : 0); if (has) this.bag(this.kinds[w.kind]!, M.compose(p.set(w.x, w.y, w.z), q, s.setScalar(own.tall)), AT, look, has, own, 1, clear)
     }

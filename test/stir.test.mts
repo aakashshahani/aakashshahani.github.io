@@ -96,7 +96,7 @@ const house = (x: number, z: number) => m60(x) > 13 && m60(z) > 13 && !(x > -30 
 const free = (x: number, z: number) => z < 112 && z > -112 && Math.abs(x) < 112 && !road(x, z) && !house(x, z)
 const people = async (count: number) => {
   const s = new (Strollers as any)({ free, road, level: () => 3 }, count), a = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array((count + 8) * n), n)
-  s.kinds = BODIES.map(() => ({ rows: [0, 1, 2].map(() => ({ meshes: [], step: a(4), dye: a(4), legs: a(4), face: a(4), live: a(4), n: 0 })), held: Array.from({ length: 64 }, () => new THREE.Matrix4()), stride: 1.4, slow: 1.1, run: 2.4 }))
+  s.kinds = BODIES.map(() => ({ rows: [0, 1, 2, 3].map(() => ({ meshes: [], step: a(4), dye: a(4), legs: a(4), face: a(4), live: a(4), n: 0 })), held: Array.from({ length: 64 }, () => new THREE.Matrix4()), stride: 1.4, slow: 1.1, run: 2.4 }))
   await s.net([-110, 110, -110, 110], async () => {}); s.fill([...BODIES.keys()], shares(BODIES, count), 0)
   for (const w of s.all) if (w.post) { w.post = undefined; w.off = false } // those stand where the real square is
   return s
@@ -122,4 +122,14 @@ test('ten minutes in the street: nobody in the road or the water for it, nobody 
   assert.ok(asked.size > 1, 'somebody asked the way, and thanked for it')
   assert.ok(stood < 40, `somebody stood for ${stood} s`)
   for (const w of s.all) { assert.ok(!w.trip || w.trip.stay, 'on a trip for good'); assert.ok(Number.isFinite(w.x + w.z + w.heading + w.look)) }
+})
+
+test('at a red light they wait at the kerb, off the road, and cross when it is their turn', async () => {
+  const s = await people(160), him = new THREE.Vector3(74, 3, -40), dt = 1 / 30; cam.position.set(74, 5, -44); cam.lookAt(him); cam.updateMatrixWorld(); let most = 0, over = 0
+  for (let i = 0, t = 0; t < 176; i++, t += dt) {
+    const clock = t % 44, was = s.green; s.green = clock > 28 && clock < 41; if (s.green && !was) { over += s.all.filter((w: any) => w.wait).length; s.cross() }
+    stir.step(dt); s.step(dt, cam, him, 0.6)
+    const wait = s.all.filter((w: any) => w.wait && !w.trip); most = Math.max(most, wait.length); for (const w of wait) assert.ok(free(w.x, w.z), `waits in the road at ${w.x}, ${w.z}`)
+  }
+  assert.ok(most > 3, `${most} waited`); assert.ok(over > 5, `${over} set out`)
 })
