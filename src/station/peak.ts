@@ -758,11 +758,11 @@ export class Peak {
         float fbm( vec2 p ) { float a = 0.5, s = 0.0; for ( int i = 0; i < 5; i ++ ) { s += a * n( p ); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
         void main() {
           vec3 q = normalize( d ); float up = max( q.y, 0.0 ), over = 0.42 + 0.58 * exp( -1.3 * pow( q.x / max( 0.25, -q.z ) - 0.10, 2.0 ) );
-          vec3 c = mix( vec3( 0.088, 0.069, 0.064 ) * over, vec3( 0.026, 0.026, 0.037 ) * ( 0.6 + 0.4 * over ), smoothstep( 0.0, 0.16, up ) );
-          c = mix( c, vec3( 0.0060, 0.0080, 0.0150 ), smoothstep( 0.10, 0.62, up ) );
+          vec3 c = mix( vec3( 0.084, 0.069, 0.057 ) * over, vec3( 0.0175, 0.0215, 0.0350 ) * ( 0.6 + 0.4 * over ), smoothstep( 0.0, 0.16, up ) );
+          c = mix( c, vec3( 0.0040, 0.0064, 0.0165 ), smoothstep( 0.10, 0.62, up ) );
           vec2 p = q.xz / ( up + 0.13 ) * 1.2 + vec2( t * 0.005, 0.0 );
           float cl = smoothstep( 0.40, 0.86, fbm( p + fbm( p * 1.6 ) * 0.8 ) ) * smoothstep( 0.015, 0.14, up );
-          c += vec3( 0.100, 0.076, 0.070 ) * cl * exp( -up * 3.0 ) * over * 1.1;
+          c += vec3( 0.050, 0.043, 0.042 ) * cl * exp( -up * 3.0 ) * over * 1.1;
           vec2 s = q.xz / ( q.y + 0.4 ) * 160.0; float st = step( 0.9965, h( floor( s ) ) ) * smoothstep( 0.5, 0.1, length( fract( s ) - 0.5 ) );
           c += vec3( 0.7, 0.8, 1.0 ) * st * 0.35 * smoothstep( 0.30, 0.7, up ) * ( 1.0 - cl );
           gl_FragColor = vec4( c, 1.0 );

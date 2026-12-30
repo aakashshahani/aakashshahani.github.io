@@ -100,7 +100,7 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
     // over the streets it is shallow and brown, with froth along every wall it stands against
     float froth = 0.0; vec2 u = ( w.xz - AREA.xy ) / AREA.zw;
     // from high up one sees no waves, but where the wind lies on the water and where it is smooth, and the tracks the boats leave
-    if ( dist > 120.0 ) { vec2 along = vec2( dot( w.xz, vec2( 0.94, 0.34 ) ), dot( w.xz, vec2( -0.34, 0.94 ) ) ); float slick = ns( along * vec2( 0.0035, 0.021 ) + ns( w.xz * 0.004 ) * 1.6 ) * 0.5 + ns( along * vec2( 0.014, 0.085 ) + 7.0 ) * 0.5, far_ = smoothstep( 120.0, 600.0, dist ); deep *= 1.0 + far_ * 0.42 * ( slick - 0.5 ); f = min( f * ( 1.0 + far_ * 0.55 * ( slick - 0.5 ) ), 0.72 ); }
+    if ( dist > 120.0 ) { vec2 along = vec2( dot( w.xz, vec2( 0.94, 0.34 ) ), dot( w.xz, vec2( -0.34, 0.94 ) ) ); float bend = ns( w.xz * 0.0045 ), slick = ns( along * vec2( 0.0048, 0.013 ) + bend * 3.2 ) * 0.55 + ns( along * vec2( 0.026, 0.062 ) + bend * 5.0 ) * 0.45, far_ = smoothstep( 120.0, 600.0, dist ); deep *= 1.0 + far_ * 0.42 * ( slick - 0.5 ); f = min( f * ( 1.0 + far_ * 0.42 * ( slick - 0.5 ) ), 0.72 ); }
     vec3 zenith = heaven( vec3( 0.0, 1.0, 0.0 ) ), glim = lamps( w, vec3( 0.0, 1.0, 0.0 ) );
     {
       #ifdef WAVE
