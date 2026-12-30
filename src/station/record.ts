@@ -3,7 +3,7 @@
 
 /** seconds, at most */
 export const MOST = 15
-const RATE = 30, SITE = 'aakashshahani.github.io', FONT = '"StationSans", "Segoe UI", sans-serif'
+const RATE = 30, FONT = '"StationSans", "Segoe UI", sans-serif'
 /** the real city is a licensed data set: whoever sees a picture of it must be able to read whose it is */
 export const CREDIT = '3D city data: Lands Department, HKSAR Government, CSDI Portal'
 export const credited = (room: string) => ['city', 'peak', 'ferry', 'rooms', 'landing'].includes(room)
@@ -72,7 +72,7 @@ export function record(e: Source, { sound, dark, done }: { sound: AudioNode | nu
     g.fillStyle = 'rgba(8,10,15,.8)'; g.fillRect(x, y, w, h)
     g.fillStyle = '#fff'; g.fillText(text, x + 8, y + h / 2 + 1)
   }
-  const both = g.measureText(CREDIT).width + g.measureText(SITE).width + pad * 3 + 32 <= W
+  const both = g.measureText(CREDIT).width + g.measureText(location.host).width + pad * 3 + 32 <= W
   const next = pacer()
   let shade = 0, was = performance.now()
   const draw = () => {
@@ -89,7 +89,7 @@ export function record(e: Source, { sound, dark, done }: { sound: AudioNode | nu
     if (shade) { g.fillStyle = `rgba(5,5,6,${shade})`; g.fillRect(0, 0, W, H) }
     const real = credited(e.room_)
     if (real) label(CREDIT, false, 0)
-    label(SITE, true, real && !both ? Math.round(px * 1.6) + 6 : 0)
+    label(location.host, true, real && !both ? Math.round(px * 1.6) + 6 : 0)
   }
 
   const stream = c.captureStream()
