@@ -68,7 +68,7 @@ export function fronts(at: (x: number, z: number) => Parts, bays: Bay[], town: T
       }
     }
     // over the arcade of the old hotel big panes in stone, a bay each
-    if (dice === 137 && up > 9 && Math.abs(Math.cos(turn)) < 0.3) { const q = Math.floor(rnd(40) * 8), u = Math.floor(rnd(41) * 8); p.box([-1.8, 4.2, -0.1], [1.8, 7.9, 0.16], [0.74, 0.69, 0.60], 'plain', 'flrtb').quad([[-1.45, 4.6, 0.165], [1.45, 4.6, 0.165], [1.45, 7.5, 0.165], [-1.45, 7.5, 0.165]], [0.30, 0.27, 0.22], 'pane', [q / 8, u / 8, (q + 1) / 8 - 0.0005, (u + 1) / 8 - 0.0005]); big.push({ x, z, y0: g + 4.2, y1: g + 7.9 }) }
+    if (dice === 137 && up > 9 && Math.abs(Math.cos(turn)) < 0.3) { const q = Math.floor(rnd(40) * 8), u = Math.floor(rnd(41) * 8); p.box([-1.8, 4.2, -0.1], [1.8, 7.9, 0.33], [0.74, 0.69, 0.60], 'plain', 'flrtb').quad([[-1.45, 4.6, 0.335], [1.45, 4.6, 0.335], [1.45, 7.5, 0.335], [-1.45, 7.5, 0.335]], [0.30, 0.27, 0.22], 'pane', [q / 8, u / 8, (q + 1) / 8 - 0.0005, (u + 1) / 8 - 0.0005]); big.push({ x, z, y0: g + 4.2, y1: g + 7.9 }) }
     // the stone between two shops stands out a little, with what people stick on it
     const stone: Hue = bit(dice, 3) < 0.5 ? [0.60, 0.56, 0.51] : [0.45, 0.45, 0.47], post = (r: number, w: number) => { p.box([r - w, -0.5, -0.05], [r + w, UNDER, 0.075], stone, 'plain', 'flr') }
     if (!(whole && s.id !== k)) post(-BAY / 2, 0.21); if (!next) post(BAY / 2, 0.21)
