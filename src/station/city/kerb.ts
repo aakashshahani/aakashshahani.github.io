@@ -70,7 +70,7 @@ export function kerbs(at: (x: number, z: number) => Parts, lines: Line[], town: 
   for (const [x, z, dx, dz, way] of WORDS) { const p = at(x, z).at(x, 0, z, Math.atan2(dx, dz)), y = (r: number, o: number) => { const q = p.to([r, 0, o]); return town.level(q[0], q[2]) + 0.012 }, l = 0.75; // read walking on, so its foot is at one's own feet
     p.print([[l, y(l, -0.7), -0.7], [-l, y(-l, -0.7), -0.7], [-l, y(-l, 0.7), 0.7], [l, y(l, 0.7), 0.7]], LOOK[way], 0, 1, 'floor') }
   // orange bins, every so often where nothing else stands
-  all.forEach((q, i) => { if (i % 23 !== 7) return; const x = q.x + q.nx * 0.55, z = q.z + q.nz * 0.55; if (x < -240 || x > 300 || !town.free(x, z) || solid.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6) || WORDS.some(([a, b]) => Math.hypot(a - x, b - z) < 7)) return
+  all.forEach((q, i) => { if (i % 23 !== 7) return; const x = q.x + q.nx * 0.55, z = q.z + q.nz * 0.55; if (x < -240 || x > 300 || (x > 10 && x < 62 && z > -42 && z < -18) || !town.free(x, z) || solid.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6) || WORDS.some(([a, b]) => Math.hypot(a - x, b - z) < 7)) return
     const y = town.level(x, z), p = at(x, z).at(x, y, z, Math.atan2(q.nx, q.nz)); p.tube([0, 0, 0], [0, 0.82, 0], 0.24, ORANGE, 'plain', 12).tube([0, 0.80, 0], [0, 0.98, 0], 0.255, [0.12, 0.12, 0.12], 'plain', 12); for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.2832, b = ((k + 1) / 6) * 6.2832; p.quad([[0, 1.02, 0], [Math.sin(a) * 0.27, 0.97, Math.cos(a) * 0.27], [Math.sin(b) * 0.27, 0.97, Math.cos(b) * 0.27], [0, 1.02, 0]], ORANGE) } solid.push([x, z, 0.3]) })
   return { solid, queues }
 }

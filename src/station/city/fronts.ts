@@ -68,7 +68,7 @@ export function fronts(at: (x: number, z: number) => Parts, bays: Bay[], town: T
       }
     }
     // over the arcade of the old hotel big panes in stone, a bay each
-    if (dice === 137 && up > 9 && bare && Math.abs(Math.cos(turn)) < 0.3) { const q = Math.floor(rnd(40) * 8), u = Math.floor(rnd(41) * 8); p.box([-1.8, 4.2, -0.1], [1.8, 7.9, 0.16], [0.74, 0.69, 0.60], 'plain', 'flrtb').quad([[-1.45, 4.6, 0.165], [1.45, 4.6, 0.165], [1.45, 7.5, 0.165], [-1.45, 7.5, 0.165]], [0.30, 0.27, 0.22], 'pane', [q / 8, u / 8, (q + 1) / 8 - 0.0005, (u + 1) / 8 - 0.0005]); big.push({ x, z, y0: g + 4.2, y1: g + 7.9 }) }
+    if (dice === 137 && up > 9 && Math.abs(Math.cos(turn)) < 0.3) { const q = Math.floor(rnd(40) * 8), u = Math.floor(rnd(41) * 8); p.box([-1.8, 4.2, -0.1], [1.8, 7.9, 0.16], [0.74, 0.69, 0.60], 'plain', 'flrtb').quad([[-1.45, 4.6, 0.165], [1.45, 4.6, 0.165], [1.45, 7.5, 0.165], [-1.45, 7.5, 0.165]], [0.30, 0.27, 0.22], 'pane', [q / 8, u / 8, (q + 1) / 8 - 0.0005, (u + 1) / 8 - 0.0005]); big.push({ x, z, y0: g + 4.2, y1: g + 7.9 }) }
     // the stone between two shops stands out a little, with what people stick on it
     const stone: Hue = bit(dice, 3) < 0.5 ? [0.60, 0.56, 0.51] : [0.45, 0.45, 0.47], post = (r: number, w: number) => { p.box([r - w, -0.5, -0.05], [r + w, UNDER, 0.075], stone, 'plain', 'flr') }
     if (!(whole && s.id !== k)) post(-BAY / 2, 0.21); if (!next) post(BAY / 2, 0.21)
@@ -82,7 +82,7 @@ export function fronts(at: (x: number, z: number) => Parts, bays: Bay[], town: T
       const kind = s.trade === 14 ? 2 : s.trade === 15 || s.trade === 0 ? 1 : 0; stand(0.8, 0.5); p.box([c - 0.92, 0, 0.1], [c + 0.92, 0.34, 0.92], [0.30, 0.27, 0.23], 'plain', 'flr').box([c - 0.92, 0.34, 0.1], [c + 0.92, 0.66, 0.5], [0.33, 0.29, 0.24], 'plain', 'flr')
       for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) { const l = c - 0.9 + i * 0.61, y = row ? 0.68 : 0.36, d0 = row ? 0.10 : 0.50, t = (kind + ((i + row * 2 + Math.floor(rnd(24) * 4)) % 3 === 0 ? 1 : 0)) % 4; p.box([l, y - 0.02, d0], [l + 0.57, y + 0.10, d0 + 0.42], [0.62, 0.50, 0.36], 'plain', 'flr').print([[l + 0.02, y + 0.09, d0 + 0.41], [l + 0.55, y + 0.09, d0 + 0.41], [l + 0.55, y + 0.20, d0], [l + 0.02, y + 0.20, d0]], goods(t), 0) }
     } else if (!s.shut && [1, 6].includes(s.trade)) { stand(0.7, 0.4); p.box([c - 0.86, 0, 0.12], [c + 0.86, 0.45, 0.62], [0.26, 0.24, 0.22], 'plain', 'flrt').print([[c - 0.84, 0.46, 0.60], [c + 0.84, 0.46, 0.60], [c + 0.84, 1.32, 0.16], [c - 0.84, 1.32, 0.16]], PAPERS, 0.12).box([c - 0.86, 0.45, 0.10], [c + 0.86, 1.34, 0.15], [0.26, 0.24, 0.22], 'plain', 'lrt') }
-    else if (!s.shut && [4, 8, 10, 11].includes(s.trade) && q < 0.6) { solid.push([x + c * cs + sn * 1.0, z - c * sn + cs * 1.0, 0.35]); const i = q < 0.3 ? 0 : 1; for (const e of [1, -1]) { const a: V3[] = [[c - 0.28, 0.03, 1.0 + 0.26 * e], [c + 0.28, 0.03, 1.0 + 0.26 * e], [c + 0.28, 1.12, 1.0 + 0.03 * e], [c - 0.28, 1.12, 1.0 + 0.03 * e]]; p.print((e > 0 ? a : [a[1], a[0], a[3], a[2]]) as [V3, V3, V3, V3], POSTER[i], 0.05) } }
+    else if (!s.shut && [4, 8, 10, 11].includes(s.trade) && q < 0.6) { solid.push([x + c * cs + sn * 1.0, z - c * sn + cs * 1.0, 0.35]); const i = q < 0.3 ? 0 : 1; for (const e of [1, -1]) { const a: V3[] = [[c - 0.28, 0.03, 1.0 + 0.26 * e], [c + 0.28, 0.03, 1.0 + 0.26 * e], [c + 0.28, 1.12, 1.0 + 0.03 * e], [c - 0.28, 1.12, 1.0 + 0.03 * e]]; p.print((e > 0 ? a : [a[1], a[0], a[3], a[2]]) as [V3, V3, V3, V3], POSTER[i], 0.05); const w: Hue = [0.62, 0.60, 0.56], b = a.map(([px, py, pz]) => [px, py, pz - 0.025 * e] as V3); p.quad((e > 0 ? [b[1], b[0], b[3], b[2]] : b) as [V3, V3, V3, V3], [0.20, 0.16, 0.12]); for (const [m, n] of [[0, 3], [2, 1]]) { const l: V3[] = [b[m], a[m], a[n], b[n]]; p.quad((e > 0 ? l : [l[1], l[0], l[3], l[2]]) as [V3, V3, V3, V3], w) } } }
     // boxes that came this morning or go tonight
     if (rnd(25) < (s.shut ? 0.55 : s.dear ? 0.04 : 0.24)) { let y = 0; const r = side * 1.62; for (let i = 0; i < 1 + Math.floor(rnd(26) * 3); i++) { const w = 0.20 + 0.10 * rnd(27 + i), h = 0.24 + 0.16 * rnd(30 + i), o = (rnd(33 + i) - 0.5) * 0.12; p.box([r - w + o, y, 0.10], [r + w + o, y + h, 0.10 + w * 1.7], CARD[Math.floor(rnd(36 + i) * CARD.length)], 'plain', 'flrt'); y += h } solid.push([x + r * cs + sn * 0.3, z - r * sn + cs * 0.3, 0.3]) }
   }
@@ -127,4 +127,13 @@ export function scaffold(p: Parts, wide: number, from: number, to: number) {
   for (let r = -h; r < h; r += 3) for (let y = from + 0.8; y < to; y += 3.6) if (bit(Math.round(r * 3), Math.round(y)) < 0.9) p.quad([[r, y, 1.42], [r + 3, y, 1.42], [r + 3, Math.min(to, y + 3.6), 1.42], [r, Math.min(to, y + 3.6), 1.42]], [0.16, 0.42, 0.25], 'net', [0, 0, 1, (Math.min(to, y + 3.6) - y) / 3.6])
   // the roof that catches what falls
   p.quad([[-h - 0.4, from - 0.2, 0.2], [h + 0.4, from - 0.2, 0.2], [h + 0.4, from + 0.7, 2.7], [-h - 0.4, from + 0.7, 2.7]].reverse() as [V3, V3, V3, V3], [0.52, 0.42, 0.29], 'bamboo'); for (let r = -h; r <= h; r += 3) p.tube([r, from - 0.25, 0], [r, from + 0.68, 2.75], 0.04, pole(n++), 'bamboo', 4); p.tube([-h - 0.4, from + 0.72, 2.7], [h + 0.4, from + 0.72, 2.7], 0.05, pole(n++), 'bamboo', 5)
+}
+
+/** Plain boards over the names of real houses that the photographs still show: on the three roofs over the old hotel's doors, and in an arch
+ * of the western road. Each: the middle, which way it looks, from what height to what height, half as wide, and its colour. */
+const PLATES: [number, number, number, number, number, number, Hue][] = [
+  [13.16, -24.10, 0.079, 8.05, 9.07, 3.06, [0.55, 0.51, 0.45]], [78.14, -29.58, 0.079, 7.66, 8.68, 3.06, [0.55, 0.51, 0.45]], [44.25, -43.25, 0.080, 8.74, 9.77, 7.45, [0.085, 0.075, 0.075]], [-188.38, -69.26, -1.40, 9.70, 10.26, 1.35, [0.05, 0.045, 0.04]],
+]
+export function plates(at: (x: number, z: number) => Parts) {
+  for (const [x, z, turn, y0, y1, h, hue] of PLATES) { const p = at(x, z).at(x, 0, z, turn).box([-h, y0, -0.05], [h, y1, 0.07], hue, 'plain', 'flrtb'); if (h > 2) p.box([-h, y0, 0.07], [h, y0 + 0.05, 0.09], [0.62, 0.47, 0.20], 'metal', 'ftb').box([-h, y1 - 0.05, 0.07], [h, y1, 0.09], [0.62, 0.47, 0.20], 'metal', 'ftb') }
 }

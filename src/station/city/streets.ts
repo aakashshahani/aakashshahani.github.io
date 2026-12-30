@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { load } from '../net'
 import type { Sight } from '../placing'
-import { fronts, panes, scaffold, walls, type Bay, type Door, type Glow, type Spot, type Town } from './fronts'
+import { fronts, panes, plates, scaffold, walls, type Bay, type Door, type Glow, type Spot, type Town } from './fronts'
 import { kerbs, lids, type Line } from './kerb'
 import { DAYLIGHT, FIELD, NOISE, sky } from './light'
 import { CORNER, Parts, STUFF, type Hue } from './parts'
@@ -85,7 +85,7 @@ export class Streets {
     panes(at, plan.walls, (d) => ({ 137: [[0.74, 0.69, 0.60], [0.90, 0.89, 0.85]], 234: [[0.36, 0.36, 0.37], [0.20, 0.20, 0.21]], 120: [[0.62, 0.58, 0.52], [0.72, 0.72, 0.70]], 190: [[0.58, 0.52, 0.45], [0.26, 0.24, 0.22]], 150: [[0.52, 0.53, 0.55], [0.22, 0.23, 0.25]] } as Record<number, [Hue, Hue]>)[d], f.big)
     const k = kerbs(at, plan.kerbs, town); this.queues = k.queues; lids(at, town, [-235, -96, 300, 28], 150)
     // the house that is being mended: the west side of the big hotel by the wide road
-    const x = 113.9, z = -76; scaffold(at(x, z).at(x, town.level(x - 1, z), z, -Math.PI / 2 - 0.055), 21, 4.9, 24)
+    plates(at); const x = 113.9, z = -76; scaffold(at(x, z).at(x, town.level(x - 1, z), z, -Math.PI / 2 - 0.055), 21, 4.9, 24)
     const solid = new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.u }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), thin = new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.u }, vertexShader: VERT, fragmentShader: THIN, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
     for (const p of cells.values()) {
       const make = (q: Parts, m: THREE.Material) => { const g = new THREE.BufferGeometry(), b = q.bytes, f32 = new THREE.InterleavedBuffer(new Float32Array(b), CORNER / 4), i8 = new THREE.InterleavedBuffer(new Int8Array(b), CORNER), u16 = new THREE.InterleavedBuffer(new Uint16Array(b), CORNER / 2), u8 = new THREE.InterleavedBuffer(new Uint8Array(b), CORNER)
