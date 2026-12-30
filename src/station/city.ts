@@ -96,11 +96,11 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
     vec3 r = reflect( -E, n ); r.y = abs( r.y ); vec4 s = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = s.xy / s.w * 0.5 + 0.5; v.x = 1.0 - v.x;
     // the city upside down, pulled into long broken streaks
     vec3 m = vec3( 0.0 ); float sum = 0.0; for ( int i = -3; i <= 3; i++ ) { float k = 1.0 - abs( float( i ) ) * 0.2; vec2 o = v + vec2( -n.x * 0.10, n.z * 0.16 + float( i ) * 0.010 * ( 0.4 + min( dist / 300.0, 1.0 ) ) ); m += min( textureLod( uMirror, clamp( o, 0.003, 0.997 ), 1.0 + min( dist / 350.0, 1.6 ) ).rgb, vec3( 6.0 ) ) * k; sum += k; }
-    vec3 deep = mix( vec3( 0.020, 0.062, 0.070 ), vec3( 0.0028, 0.0046, 0.0098 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
+    vec3 deep = mix( vec3( 0.022, 0.052, 0.063 ), vec3( 0.0028, 0.0046, 0.0098 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
     // over the streets it is shallow and brown, with froth along every wall it stands against
     float froth = 0.0; vec2 u = ( w.xz - AREA.xy ) / AREA.zw;
     // from high up one sees no waves, but where the wind lies on the water and where it is smooth, and the tracks the boats leave
-    if ( dist > 120.0 ) { float slick = ns( w.xz * vec2( 0.0042, 0.0105 ) + ns( w.xz * 0.0031 + 4.0 ) * 2.2 ) * 0.6 + ns( w.xz * vec2( 0.021, 0.034 ) + 7.0 ) * 0.4, far_ = smoothstep( 120.0, 600.0, dist ); deep *= 1.0 + far_ * 0.85 * ( slick - 0.5 ); f = min( f * ( 1.0 + far_ * 1.5 * ( slick - 0.35 ) ), 0.72 ); }
+    if ( dist > 120.0 ) { vec2 along = vec2( dot( w.xz, vec2( 0.94, 0.34 ) ), dot( w.xz, vec2( -0.34, 0.94 ) ) ); float slick = ns( along * vec2( 0.0035, 0.021 ) + ns( w.xz * 0.004 ) * 1.6 ) * 0.5 + ns( along * vec2( 0.014, 0.085 ) + 7.0 ) * 0.5, far_ = smoothstep( 120.0, 600.0, dist ); deep *= 1.0 + far_ * 0.42 * ( slick - 0.5 ); f = min( f * ( 1.0 + far_ * 0.55 * ( slick - 0.5 ) ), 0.72 ); }
     vec3 zenith = heaven( vec3( 0.0, 1.0, 0.0 ) ), glim = lamps( w, vec3( 0.0, 1.0, 0.0 ) );
     {
       #ifdef WAVE
