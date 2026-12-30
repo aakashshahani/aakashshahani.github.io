@@ -303,7 +303,7 @@ export default function StationHome() {
   /** which button was pressed before there was anything to walk into */
   const [asked, setAsked] = useState('')
   /** the first view, as a picture, until the real one is there. A link to one stop skips the harbour */
-  const [still] = useState(() => !byId(address()))
+  const [still] = useState(() => !byId(address())), [first, setFirst] = useState(() => faraway(address())) // an address that leads straight to a place: its picture is there from the start
   useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own first picture
   const [linked] = useState(() => byId(address()))
   const [letter, setLetter] = useState<{ from: string } | null>(null) // words for the drones: open, and what a link brought
@@ -387,18 +387,20 @@ export default function StationHome() {
   const busy = useRef(false)
   /** on the way in over the water: what puts him on the ground at once */
   const land = useRef<(() => void) | null>(null), [inbound, setInbound] = useState(false)
-  /** Through black; or straight, as in a film: the last picture stays until the first of the next one is drawn. */
-  const cut = useCallback(async (change: () => void | Promise<void>, straight = false, more = false) => {
+  /** since when the curtain is down over a change of scene (0: it is not) */
+  const shut = useRef(0)
+  /** Through black, or a picture of the place that is still being built; or straight, as in a film: the last picture stays until the first of the next one is drawn. */
+  const cut = useCallback(async (change: () => void | Promise<void>, straight = false, more = false, picture: Far | null = null) => {
     busy.current = true
     if (straight) held.current = true
-    else { setAhead(null); setDark(true); await wait(0.38) }
+    else { setAhead(picture); setDark(true); shut.current = performance.now(); await wait(0.38) }
     const far = world.current?.far
     far?.land() // the harbour goes back where it belongs
     far?.hush()
     try { await change() } catch (err) { console.error(err); to('flat') } // a file that never came: everything is on the list
     if (world.current?.far) world.current.far.paused = false
     ambience()
-    held.current = false
+    held.current = false; shut.current = 0; setFirst(null)
     if (!straight) await drawn()
     busy.current = false
     if (!straight && !more) setDark(false) // `more`: another change follows at once, and nobody need see this one
@@ -582,7 +584,7 @@ export default function StationHome() {
       try {
         if (!far.spots[where]) { setLate(FAR[where].loading); setAhead(where) }
         const spot = await far.raise(where)
-        if (where === 'city' && (!over || keen.current)) await far.city.painted // he starts close to a wall, without a flight in
+        if (where === 'city' && (!over || keen.current)) await Promise.all([far.city.painted, far.city.peopled]) // he starts close to a wall and among people, without a flight in
         if (up) await far.cable().catch((err) => { console.error(err); up = false }) // no cable car: he is at the top
         ease()
         setLate('')
@@ -618,7 +620,7 @@ export default function StationHome() {
         else w.man.put(spot.start.x, spot.start.z, spot.start.heading, spot.ground)
         w.e.pose(() => w.man.shot())
       }
-    }, false, black)
+    }, false, black, w.far?.spots[where] ? null : where)
     setRiding(false)
     if (black && !there) setDark(false)
     if (!there) { const was = from === 'moving' ? 'night' : from, hash = was in FAR ? FAR[was as Far].hash : ''; returning.current = hash || was; mark(hash || was, hash); to(was); if (walking) { roamNow.current = true; setRoam(true); w.man.on = true } tell(LOST, 8000); return }
@@ -1146,6 +1148,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const real = t - last
       last = t
       if (document.hidden || held.current) return
+      if (shut.current && e.haste && t - shut.current > 1000 && ++frames % 6) return // nobody sees it, and the place that is being built needs the time
       // standing still in the train or at the map, leave the graphics card to the screen
       const s = stageNow.current
       const still = !e.settling && !roamNow.current && s === 'map'
@@ -2265,9 +2268,9 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {next && stage === 'moving' && <button className="st-skip" onClick={() => { hurry = 12 }}>Skip the ride</button>}
 
       <div className={`st-dark ${dark ? 'on' : ''} ${still && (stage === 'loading' || opening) ? 'still' : ahead ? 'still ahead' : ''}`} aria-hidden>
-        {ahead && <img className="ahead" src={`/station/wait/${ahead}.webp`} alt="" />}
+        {(ahead ?? first) && <img className="ahead" src={`/station/wait/${ahead ?? first}.webp`} alt="" />}
         {ahead && REAL.includes(ahead) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, CSDI Portal</p>}
-        {still && (stage === 'loading' || opening) && <img src="/station/first.webp" alt="" />}
+        {still && !first && (stage === 'loading' || opening) && <img src="/station/first.webp" alt="" />}
         {linked && stage === 'loading' && <img className="shot" src={`/station/wait/${linked.pic}.webp`} alt="" />}
         {(stage === 'loading' || late) && <div className="st-load"><i />{(late || linked) && <span>{late || !linked ? late || 'Opening the station' : <><b>{linked.name}</b> {linked.what}</>}</span>}</div>}
       </div>
