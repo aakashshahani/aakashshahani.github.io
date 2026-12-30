@@ -17,7 +17,7 @@ const AT: Record<string, [number, number, 'n' | 's' | 'e' | 'w']> = {
   neon: [800, 448, 'w'],
   stalls: [675, 265, 'w'],
   exchange: [650, 840, 's'],
-  summit: [330, 840, 'n'],
+  summit: [270, 840, 's'],
   seawall: [1490, 840, 'n'],
 }
 
