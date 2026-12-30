@@ -31,7 +31,7 @@ export async function panels(aloft?: Record<string, THREE.IUniform>) {
       void main() { float on = smoothstep( 0.15, 0.5, uDusk ), seed = floor( w.x / 40.0 ); vec3 a = mix( hue_( h.x ), vec3( 1.0 ), 0.12 ), c;
         if ( h.y < 0.5 ) { float s = u.x * 3.0 + u.y * 0.7 - t * 0.12 + seed, wave = ns( vec2( s, floor( t * 0.11 + seed * 0.37 ) * 5.0 + u.y * 2.0 ) ); vec2 e = min( u, 1.0 - u ); c = mix( a, mix( hue_( h.x + 0.12 ), vec3( 1.0 ), 0.5 ), smoothstep( 0.45, 0.8, wave ) ) * ( 1.3 + 0.9 * wave ) * mix( 0.45, 1.0, smoothstep( 0.02, 0.10, min( e.x, e.y * 0.6 ) ) ); }
         else c = a * ( 0.5 + 1.6 * smoothstep( 0.35, 0.0, abs( fract( u.y * 1.5 - t * 0.09 + seed * 0.31 ) - 0.5 ) ) );
-        float a_ = 1.0;
+        float a_ = h.y > 0.5 ? smoothstep( 160.0, 340.0, distance( w, cameraPosition ) ) : 1.0; // up close a strip is a plain slab: they are for the far side of the water
         if ( h.y > 1.5 ) { vec2 q = texture2D( uRows, vec2( gl_FrontFacing ? u.x : 1.0 - u.x, 1.0 - ( h.y - 2.0 + 1.0 - u.y ) / ${STATIONS.length}.0 ) ).rg; vec3 lit = mix( hue_( h.x ), vec3( 1.0 ), 0.30 ); c = mix( lit * 1.1, lit * 1.9, q.r ); a_ = clamp( q.r + q.g * q.g * 0.42 * on, 0.0, 1.0 ); }
         gl_FragColor = vec4( air( mix( vec3( 0.05 ), c * 1.5, on ), w ), a_ ); }`.replaceAll('cameraPosition', aloft ? 'uEye' : 'cameraPosition') }), n)
   const M = new THREE.Matrix4(), S = new THREE.Vector3(), how = new Float32Array(n * 2)
