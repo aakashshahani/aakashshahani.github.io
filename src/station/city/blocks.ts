@@ -76,15 +76,21 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
       flat_ = true; mirrors = soak_ * mix( 0.5, 0.95, pud ) * fr; c += mirrors * here * min( m_, vec3( 5.0 ) ); mirrors *= 1.0 - here;
     }
     if ( glassy >= 0.0 ) { vec3 r = reflect( -E, n ); float f = 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 30.0, 4.0 ), sky_ = smoothstep( away - 14.0, away + 6.0, w.y + r.y * 30.0 ); c += shine_; mirrors = f * glassy * ( 0.25 + 0.75 * sky_ ); }
+    // the grid of the windows and what many of them make together, once for both kinds of wall below: written twice, the shader takes noticeably longer to build
+    vec2 side_ = normalize( vec2( -n.z, n.x ) + 1e-6 ), g_ = vec2( dot( w.xz, side_ ) / 2.7, w.y / 3.3 ), px_ = fwidth( g_ ); float blur_ = smoothstep( 0.35, 1.1, max( px_.x, px_.y ) ), work_ = 0.0, wave_ = 0.0; vec4 H_ = vec4( 0.0 ), sum_ = H_;
+    if ( abs( n.y ) < 0.35 && ( plain_ || glassy < 0.0 ) && ( lum < 0.24 || blur_ > 0.01 ) ) {
+      H_ = house( dice ); work_ = offices( H_, w.xz ); if ( plain_ || blur_ > 0.0 ) sum_ = throng( g_, px_, dice, H_, work_ );
+      if ( uPress.x > 0.0 && ( plain_ || kind < 0.5 || kind == 8.0 ) ) { float many = exp2( max( 0.0, ceil( log2( max( px_.x, px_.y ) * 1.5 ) ) ) ); vec2 m_ = ( floor( g_ / many ) + 0.5 ) * many; float on_ = m_.x * 2.7 - dot( w.xz, side_ ); wave_ = stir( vec3( w.x + side_.x * on_, m_.y * 3.3, w.z + side_.y * on_ ), h2( floor( g_ / many ) + dice * 1.7 + 0.5 ), dice ); }
+    }
     if ( glassy < 0.0 && ( kind < 0.5 || kind > 5.5 ) && abs( n.y ) < 0.35 && !( w.y < 10.5 && w.x > -215.0 && w.x < -40.0 && w.z > 112.0 && w.z < 195.0 ) && !plain_ ) {
       // windows: whatever is dark in the photograph is glass. It mirrors the sky, and after sunset some of it is lit from inside
       vec3 around = textureLod( map, u, 5.0 ).rgb; float ar = dot( around, vec3( 0.3, 0.59, 0.11 ) ), glass = max( smoothstep( 0.03, 0.12, ar - lum ), smoothstep( 0.10, 0.04, ar ) ) * smoothstep( 0.24, 0.10, lum ); vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 );
       float away = tall( w.xz + r.xz * 30.0, 4.0 ), clear = smoothstep( away + 6.0, away - 14.0, w.y + r.y * 30.0 ); clear = 1.0 - clear;
       mirrors = ( glass * ( 0.16 + f ) + 0.02 ) * clear; c += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear;
-      vec2 side = normalize( vec2( -n.z, n.x ) ); vec2 g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ); float k = h2( id + dice * 1.7 ); vec4 H = house( dice ); float work = offices( H, w.xz ); vec2 px = fwidth( g ); float blur_ = smoothstep( 0.35, 1.1, max( px.x, px.y ) ); vec4 one = vec4( 0.0 ); if ( blur_ < 1.0 ) one = inside( id, dice, H, work );
+      vec2 side = side_, id = floor( g_ ), q = fract( g_ ), px = px_; float k = h2( id + dice * 1.7 ); vec4 one = vec4( 0.0 ); if ( blur_ < 1.0 && glass > 0.005 ) one = inside( id, dice, H_, work_ );
       float on = one.a * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ), blur = blur_;
-      float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ); vec4 sum = vec4( 0.0 ); if ( blur > 0.0 ) sum = throng( g, px, dice, H, work ); on = mix( on, sum.a * smoothstep( 0.2, 0.7, uDusk ), blur );
-      if ( uPress.x > 0.0 && ( kind < 0.5 || kind == 8.0 ) && max( glass, blur ) > 0.01 ) { vec2 m_ = ( floor( g / many ) + 0.5 ) * many; on = max( on, stir( vec3( w.x + side.x * ( m_.x * 2.7 - dot( w.xz, side ) ), m_.y * 3.3, w.z + side.y * ( m_.x * 2.7 - dot( w.xz, side ) ) ), h2( floor( g / many ) + dice * 1.7 + 0.5 ), dice ) ); }
+      float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); vec4 sum = sum_; on = mix( on, sum.a * smoothstep( 0.2, 0.7, uDusk ), blur );
+      if ( max( glass, blur ) > 0.01 ) on = max( on, wave_ );
       // behind the glass: a ceiling lamp, darker below, and in many a curtain drawn part of the way
       float h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * smoothstep( 0.0, 0.04, h5 * 0.8 - abs( q.x - 0.5 ) * 1.4 + 0.1 ); float room = mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + k * 40.0, q.y * 4.0 + id.y ) ) ); room = mix( room, 0.62, drawn * 0.7 );
       // near enough to look in: the room itself, found by following the line of sight into a box
@@ -106,11 +112,11 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
       named = kind == 8.0;
     }
     if ( plain_ && LEAFLESS && abs( n.y ) < 0.35 ) {
-      vec2 side = normalize( vec2( -n.z, n.x ) ), g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ), px = fwidth( g ); float glass = smoothstep( 0.24, 0.10, lum ), blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) ), late_ = h2( id + 3.0 );
-      float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), on; vec4 H = house( dice ); float work = offices( H, w.xz ); vec4 one = vec4( 0.0 ), sum = one; if ( uDusk > 0.1 ) { if ( blur < 1.0 ) one = inside( id, dice, H, work ); if ( blur > 0.0 ) sum = throng( g, px, dice, H, work ); } on = one.a * smoothstep( 0.1 + 0.5 * late_, 0.25 + 0.55 * late_, uDusk ); float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y );
-      on = mix( on, sum.a * smoothstep( 0.2, 0.7, uDusk ), blur ); if ( uPress.x > 0.0 && max( glass, blur ) > 0.01 ) { vec2 m_ = ( floor( g / many ) + 0.5 ) * many; on = max( on, stir( vec3( w.x + side.x * ( m_.x * 2.7 - dot( w.xz, side ) ), m_.y * 3.3, w.z + side.y * ( m_.x * 2.7 - dot( w.xz, side ) ) ), h2( floor( g / many ) + dice * 1.7 + 0.5 ), dice ) ); }
+      vec2 id = floor( g_ ), q = fract( g_ ); float glass = smoothstep( 0.24, 0.10, lum ), blur = blur_, late_ = h2( id + 3.0 );
+      vec4 sum = sum_; float on = step( 0.16, sum.a ) * smoothstep( 0.1 + 0.5 * late_, 0.25 + 0.55 * late_, uDusk ); float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y );
+      on = mix( on, sum.a * smoothstep( 0.2, 0.7, uDusk ), blur ); if ( max( glass, blur ) > 0.01 ) on = max( on, wave_ );
       pane = mix( pane, 0.55, blur ) * 0.8; mirrors += glass * 0.2 + 0.01; // a shop has its own already
-      glow = mix( one.rgb * 1.2, sum.rgb, blur ) * on * pane * mix( glass, 0.3, blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
+      glow = sum.rgb * mix( 0.8, 1.0, blur ) * on * pane * mix( glass, 0.3, blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
       named = kind == 8.0;
     }
     // written once for every kind of wall: a longer shader is a slower one, also where it is skipped

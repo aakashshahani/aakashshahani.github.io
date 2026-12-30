@@ -64,17 +64,18 @@ export const DAYLIGHT = `
   // the sky, by direction: warm round the sun, blue away from it
   vec3 heaven( vec3 d ) {
     float up = max( d.y, 0.0 ), s = max( dot( normalize( vec3( d.x, 0.0, d.z ) + 1e-5 ), normalize( vec3( uSun.x, 0.0, uSun.z ) ) ), -1.0 ) * 0.5 + 0.5, near = s * s * s;
-    if ( uDusk > 0.995 && uRain < 0.001 ) return night_( up ); // most of the time it is one hour, and the others need not be worked out
-    vec3 now = mix( mix( mix( vec3( 0.150, 0.165, 0.235 ), vec3( 0.62, 0.27, 0.16 ), near ), vec3( 0.060, 0.105, 0.235 ), smoothstep( 0.0, 0.25, up ) ), vec3( 0.014, 0.036, 0.115 ), smoothstep( 0.15, 0.8, up ) );
+    // most of the time it is one hour, and the others need not be worked out. One way out only: this is built into every shader many times over, and each further one costs start-up time
+    vec3 now = uDusk > 0.5 ? night_( up ) : vec3( 0.0 );
+    if ( uDusk > 0.005 && uDusk < 0.995 ) { vec3 dusk = mix( mix( mix( vec3( 0.150, 0.165, 0.235 ), vec3( 0.62, 0.27, 0.16 ), near ), vec3( 0.060, 0.105, 0.235 ), smoothstep( 0.0, 0.25, up ) ), vec3( 0.014, 0.036, 0.115 ), smoothstep( 0.15, 0.8, up ) ); now = mix( dusk, now, smoothstep( 0.5, 1.0, uDusk ) ); }
     if ( uDusk < 0.5 ) {
       vec3 low = mix( vec3( 0.47, 0.42, 0.42 ), vec3( 1.35, 0.64, 0.26 ), near ), mid = mix( vec3( 0.26, 0.35, 0.52 ), vec3( 0.74, 0.52, 0.42 ), near ), top = vec3( 0.095, 0.205, 0.42 );
-      vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) ); if ( uDusk < 0.005 && uRain < 0.001 ) return day;
+      vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) );
       now = mix( day, now, smoothstep( 0.0, 0.5, uDusk ) );
-    } else now = mix( now, night_( up ), smoothstep( 0.5, 1.0, uDusk ) );
-    if ( uRain < 0.001 ) return now;
+    }
     // in the rain the clouds hang low and the city lights them from below
-    vec3 grey = mix( mix( vec3( 0.108, 0.090, 0.078 ), vec3( 0.045, 0.047, 0.056 ), smoothstep( 0.0, 0.35, up ) ), vec3( 0.022, 0.026, 0.038 ), smoothstep( 0.2, 0.9, up ) );
-    return mix( now, grey + uFlash * vec3( 0.30, 0.34, 0.50 ) * ( 0.4 + 0.6 * up ), uRain * 0.92 );
+    if ( uRain > 0.001 ) { vec3 grey = mix( mix( vec3( 0.108, 0.090, 0.078 ), vec3( 0.045, 0.047, 0.056 ), smoothstep( 0.0, 0.35, up ) ), vec3( 0.022, 0.026, 0.038 ), smoothstep( 0.2, 0.9, up ) );
+    now = mix( now, grey + uFlash * vec3( 0.30, 0.34, 0.50 ) * ( 0.4 + 0.6 * up ), uRain * 0.92 ); }
+    return now;
   }
   float tall( vec2 p, float lod ) { vec2 u = ( p - AREA.xy ) / AREA.zw; return u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ? 0.0 : textureLod( uTall, u, lod ).r * ${FIELD.high}.0; }
   float noise_( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }

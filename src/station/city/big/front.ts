@@ -11,7 +11,7 @@ import { corners, dots, lights, swap, WIDE } from './wide'
 
 /** What is the same all over a wall is found once at its corner: the house's own numbers, offices or homes in place of the last, and whether one of the towers
  * everybody knows may be near. */
-const owned = (s: string) => swap(s, ['gl_Position =', `H = house( dice ); H.w = offices( H, w.xz ); known = 0.0; vec2 T[ 6 ] = vec2[ 6 ]( ${TOWERS.map(([x, z]) => `vec2( ${x}.0, ${z}.0 )`).join(', ')} ); for ( int i = 0; i < 6; i++ ) if ( dot( w.xz - T[ i ], w.xz - T[ i ] ) < 14400.0 ) known = 1.0; gl_Position =`])
+const owned = (s: string) => swap(s, ['gl_Position =', `H = house( dice ); H.w = offices( H, w.xz ); known = ${TOWERS.map(([x, z]) => `step( distance( w.xz, vec2( ${x}.0, ${z}.0 ) ), 120.0 )`).join(' + ')}; gl_Position =`])
 const NEAR_V = owned(corners(`${HOUSE} attribute float what; attribute vec4 way, grid; varying vec2 u, here; flat varying vec4 H; flat varying float known; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice;`,
   // from floor to floor, from bay to bay, and where both begin
   `here = position.xz * vec2( length( modelMatrix[0].xyz ), length( modelMatrix[2].xyz ) ); u = uv; N = way.xyz; G = vec4( 2.5 + way.w * 2.54, grid.x * 255.0 / 32.0, grid.y, grid.z ); float c_ = floor( grid.w * 255.0 + 0.5 ); S = vec2( floor( c_ / 16.0 ), mod( c_, 16.0 ) ) / 15.0; kind = mod( what, 256.0 ); dice = floor( what / 256.0 );`))
@@ -50,7 +50,7 @@ const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; fla
         }
         vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 40.0, 4.0 ), clear = smoothstep( away - 16.0, away + 6.0, w.y + r.y * 40.0 );
         mirrors = ( glass * ( 0.14 + f + 0.10 * curtain ) + 0.02 ) * clear; shine += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear * sunny( w, n );
-        if ( night > 0.0 ) {
+        if ( night > 0.0 && max( pane * glass, blur ) > 0.01 ) {
           vec4 one = vec4( 0.0 ), sum = one; if ( blur < 1.0 ) one = inside( id, dice, H, H.w ); if ( blur > 0.0 ) sum = throng( c, px, dice, H, H.w ); float on = one.a * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ), h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * ( 1.0 - 0.75 * H.w ), room = mix( mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + h5 * 40.0, q.y * 4.0 + id.y ) ) ), 0.70 + 0.12 * sin( q.x * 80.0 ) * ( 1.0 - blur ), drawn * 0.8 ), peek = smoothstep( 120.0, 60.0, dist ) * ( 1.0 - drawn * 0.85 );
           if ( peek > 0.0 && on > 0.0 ) room = mix( room, chamber( q, G.yx, vec3( dot( -E.xz, side ), -E.y, max( dot( E, n ), 0.03 ) ), id, H.w ), peek );
           glow = mix( one.rgb * on * room * pane * glass * 1.5, sum.rgb * sum.a * smoothstep( 0.42, 0.10, ar ) * 0.75 * smoothstep( 0.2, 0.7, uDusk ), blur );
@@ -74,7 +74,7 @@ const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varyi
       vec2 side = normalize( vec2( n0.z, -n0.x ) + 1e-6 ), g = vec2( dot( w.xz, side ) / 3.0, w.y / 3.15 ), id = floor( g ), q = fract( g ), px = fwidth( g ); float size = max( px.x, px.y ), blur = smoothstep( 0.35, 1.0, size ), glass = smoothstep( 0.24, 0.07, lum ), pane = smoothstep( 0.10, 0.18, q.x ) * smoothstep( 0.90, 0.82, q.x ) * smoothstep( 0.22, 0.30, q.y ) * smoothstep( 0.86, 0.78, q.y );
       a = mix( a, a * mix( 1.18, 0.55, pane ), 1.0 - blur );
       vec3 r = reflect( -E, n ); mirrors = glass * ( 0.16 + pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ) ) * smoothstep( -0.02, 0.10, r.y );
-      if ( uDusk > 0.15 ) { vec3 one = vec3( 0.0 ), sum = one; if ( blur < 1.0 ) { vec4 o = inside( id, dice, H, H.w ); one = o.rgb * o.a * pane; } if ( blur > 0.0 ) { vec4 o = throng( g, px, dice, H, H.w ); sum = o.rgb * o.a * 0.62; } glow = mix( one, sum, blur ) * smoothstep( 0.15, 0.65, uDusk ) * mix( glass, 0.45, blur * 0.8 ) * 1.6; }
+      if ( uDusk > 0.15 && max( pane * glass, blur ) > 0.01 ) { vec3 one = vec3( 0.0 ), sum = one; if ( blur < 1.0 ) { vec4 o = inside( id, dice, H, H.w ); one = o.rgb * o.a * pane; } if ( blur > 0.0 ) { vec4 o = throng( g, px, dice, H, H.w ); sum = o.rgb * o.a * 0.62; } glow = mix( one, sum, blur ) * smoothstep( 0.15, 0.65, uDusk ) * mix( glass, 0.45, blur * 0.8 ) * 1.6; }
       glow *= smoothstep( 2.0, 6.0, over_ );
     }
     // the towers everybody knows wear their own lights
