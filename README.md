@@ -5,11 +5,11 @@
 **[The portfolio](https://aakashshahani.github.io)** · **[Hong Kong in 3D](https://aakashshahani.github.io/hk)** ·
 [Resume](https://aakashshahani.github.io/resumes/Aakash_Shahani_Resume.pdf)
 
-![The front page: the globe, with a project beside the place it is about](public/og.jpg)
+![The front page: a globe drawn like a printed map, with a project beside the place it is about](public/og.jpg)
 
-Two things are in this repo. The front page is a globe with today's real day and night on it, which turns to the places my
-projects are about; below it are the projects with their measured numbers, my experience and how to reach me. The other
-is a 3D Hong Kong at `/hk`: you walk from the harbour into the real waterfront, and drive, sail and fly from there.
+Two things are in this repo. One is the portfolio, as short pages: the front page, [work](https://aakashshahani.github.io/work)
+with a page for each of the eleven projects, [about](https://aakashshahani.github.io/about) and
+[contact](https://aakashshahani.github.io/contact). The other is a 3D Hong Kong at `/hk`: you walk from the harbour into the real waterfront, and drive, sail and fly from there.
 
 ![The harbour at night, with the skyline of Hong Kong Island](public/og-hk.jpg)
 

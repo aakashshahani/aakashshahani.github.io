@@ -1,10 +1,10 @@
 # Architecture
 
-A static React app. Routes are in `src/App.tsx`: `/` is the front page with the globe (`src/views/WorldHome.tsx`,
-its sections in `src/home/`, the 3D in `src/world/`), `/hk` is the 3D city (`src/station/`), `/work/:id` a project page
-(`src/views/CaseStudy.tsx`, with the live tiles in `src/live/`). Text about projects and jobs is all in
-`src/data/content.ts`. The city was at `/` until 30 December 2026: a link such as `/#ferry` is passed on to `/hk#ferry`
-(`src/lib/addresses.ts`).
+A static React app. Routes are in `src/App.tsx`: `/`, `/work`, `/work/:id`, `/about` and `/contact` are written pages (`src/views/`, with
+what they share in `src/home/` and the running tiles of the projects in `src/live/`), `/hk` is the 3D city (`src/station/`).
+Facts about projects and jobs are in `src/data/content.ts`; `src/data/pages.ts` says the same in plain words, and a test
+checks that it has no number that the facts do not have. Everything was on one long page, and the city at `/`, until
+30 December 2026: `src/lib/addresses.ts` sends old links such as `/#work` and `/#ferry` to where these are now.
 
 GitHub Pages cannot rewrite addresses, so `scripts/spa-routes.mjs` writes one file per address from the built
 `index.html`, each with its own title, description and preview picture. What is on the screen before any code has loaded
@@ -12,10 +12,10 @@ is in `index.html` for the front page and in `scripts/front-hk.html` for the cit
 
 ## The front page
 
-`world/film.ts` holds the four places of the opening. `Hero.tsx` runs the film and says which place is on, `rig.ts` turns the
-camera to it around the planet, and `Pin.tsx` finds the place on the screen every frame so that the line can follow it.
-Further down the camera follows the scroll: each section with `data-station` is a stop. The written part has `data-cover`:
-while it hides the planet, nothing is drawn. Without WebGL the page is whole, only without the planet.
+`home/stops.ts` holds the four places of the opening, `Film.tsx` runs them and `Planet.tsx` draws the globe: one shader on one
+rectangle, no 3D library. It gets its land from `world/map-*.webp`, a grey picture made from NASA's Earth in which black is
+sea. It draws only while the globe turns. `world/globe.webp` is a photograph of the first stop: it is there before
+the code is, and stays if the browser has no WebGL.
 
 ## Which file does what (`src/station/`)
 

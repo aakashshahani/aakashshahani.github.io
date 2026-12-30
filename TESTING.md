@@ -9,7 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 30 December 2026 there were 214 tests and all of them passed, in about half a minute.
+On 30 December 2026 there were 216 tests and all of them passed, in about half a minute.
 
 The poker test starts the real Python engine and needs Python 3.11 or later. Without it the test is skipped on
 your own machine and fails in CI.
@@ -39,7 +39,7 @@ lists fails the test with a message saying so.
 
 ## Pages opened in a browser
 
-`scripts/open-pages.mjs` opens the built site in Chrome with software graphics: the front page, the harbour, the city,
+`scripts/open-pages.mjs` opens the built site in Chrome with software graphics: the written pages, the harbour, the city,
 the ferry by its old address, a project page, a wrong address, and both the front page and the city without WebGL. It fails if one does not come up, writes an
 error in the console, asks for a file that is not there or has a shader that does not build. In the city it runs "Check
 the water" and reads its numbers. The 3D places are opened without drawing them, so it says nothing about how they look.
@@ -69,7 +69,7 @@ It is the job `pages` in `ci.yml`.
 
 - No test renders a component by itself. The pages are opened (see above), but beyond coming up, only "Check the
   water" is used there: most of `StationHome.tsx`, `engine.ts`, `abroad.ts` and `people.ts` can break unseen.
-- The live tiles, and the globe beyond opening the page.
+- The live tiles, and how the globe looks.
 - The contact form.
 - Behaviour when the graphics context is lost. Asking again for a dropped download is tested (`net.test.mts`), the message shown
   when it fails for good is not.
