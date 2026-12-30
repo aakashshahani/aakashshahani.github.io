@@ -21,8 +21,9 @@ const names = () => sign(1024, 1024, (c) => {
 export interface Hook { x: number; y: number; z: number; nx: number; nz: number; top: number }
 
 export function hang(hooks: Hook[], look: typeof still = still) {
-  const root = new THREE.Group(), lit: [number[], number[], number[], number[]][] = [[[], [], [], []], [[], [], [], []]], iron: number[] = []
-  const tri = (p: THREE.Vector3[]) => { for (const k of [0, 1, 2, 0, 2, 3]) iron.push(...p[k].toArray()) }
+  const root = new THREE.Group(), lit: [number[], number[], number[], number[]][] = [[[], [], [], []], [[], [], [], []]], iron: number[] = [], paint: number[] = []
+  const TIN = [[0.030, 0.035, 0.040], [0.050, 0.012, 0.014], [0.012, 0.035, 0.028], [0.014, 0.020, 0.045], [0.045, 0.030, 0.012]], POLE = [0.05, 0.05, 0.052]
+  const tri = (p: THREE.Vector3[], c: number[] = POLE) => { for (const k of [0, 1, 2, 0, 2, 3]) { iron.push(...p[k].toArray()); paint.push(...c) } }
   let own = 0, other = 0
   hooks.forEach((h, i) => {
     const mine = i % 3 === 1, s = SIGNS[other % SIGNS.length], q = own % OWN.length
@@ -31,15 +32,18 @@ export function hang(hooks: Hook[], look: typeof still = still) {
     const wide = mine ? 2.16 : tall * (s.at[2] / s.at[3]), y = h.y + 5.8 + (h.top > 24 ? (i % 2) * 7.5 : 0) + ((i * 0.618) % 1) * 2.2, a = 0.7, b = a + wide, g = lit[mine ? 1 : 0]
     const at = (o: number, up: number, side: number) => new THREE.Vector3(h.x + h.nx * o - h.nz * side, up, h.z + h.nz * o + h.nx * side)
     for (const side of [-1, 1]) {
-      const l = side > 0 ? a : b, e = side > 0 ? b : a, p = [at(l, y, side * 0.13), at(e, y, side * 0.13), at(e, y + tall, side * 0.13), at(l, y + tall, side * 0.13)], v0 = 1 - r[1] - r[3], v1 = 1 - r[1]
+      const l = side > 0 ? a : b, e = side > 0 ? b : a, p = [at(l, y, side * 0.20), at(e, y, side * 0.20), at(e, y + tall, side * 0.20), at(l, y + tall, side * 0.20)], v0 = 1 - r[1] - r[3], v1 = 1 - r[1]
       const uv = [[r[0], v0], [r[0] + r[2], v0], [r[0] + r[2], v1], [r[0], v1]]
       for (const k of [0, 1, 2, 0, 2, 3]) { g[0].push(...p[k].toArray()); g[1].push(...uv[k]); g[2].push(i); g[3].push(h.nz * side * -1, 0, h.nx * side) }
-      tri([at(a, y, side * 0.1), at(b, y, side * 0.1), at(b, y + tall, side * 0.1), at(a, y + tall, side * 0.1)])
+      tri([at(a, y, side * 0.17), at(b, y, side * 0.17), at(b, y + tall, side * 0.17), at(a, y + tall, side * 0.17)], TIN[(i * 7) % 5])
     }
+    // its four edges, a little proud of the faces, and the wires that hold it back to the wall
+    const e_ = 0.09, s_ = 0.22, rim = TIN[(i * 7) % 5].map((q) => q * 3 + 0.05); for (const [l, r_, lo, up] of [[a - e_, b + e_, y - e_, y], [a - e_, b + e_, y + tall, y + tall + e_], [a - e_, a, y, y + tall], [b, b + e_, y, y + tall]]) { for (const k of [-s_, s_]) tri([at(l, lo, k), at(r_, lo, k), at(r_, up, k), at(l, up, k)], rim); tri([at(l, lo, -s_), at(r_, lo, -s_), at(r_, lo, s_), at(l, lo, s_)], rim); tri([at(l, up, -s_), at(r_, up, -s_), at(r_, up, s_), at(l, up, s_)], rim); tri([at(l, lo, -s_), at(l, lo, s_), at(l, up, s_), at(l, up, -s_)], rim); tri([at(r_, lo, -s_), at(r_, lo, s_), at(r_, up, s_), at(r_, up, -s_)], rim) }
+    for (const k of [-1.6, 1.6]) tri([at(b - 0.4, y + tall, 0), at(b - 0.36, y + tall, 0), at(-0.2, y + tall + 1.5, k), at(-0.2, y + tall + 1.46, k)])
     for (const up of [0.15, 0.85]) for (const [u, v] of [[0.05, 0], [0, 0.05]]) tri([at(-0.2, y + tall * up - u, -v), at(b, y + tall * up - u, -v), at(b, y + tall * up + u, v), at(-0.2, y + tall * up + u, v)])
   })
-  const flat = new THREE.BufferGeometry(); flat.setAttribute('position', new THREE.Float32BufferAttribute(iron, 3))
-  const back = new THREE.Mesh(flat, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...look }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w; ${NOISE} ${DAYLIGHT} void main() { vec3 n = normalize( cross( dFdx( w ), dFdy( w ) ) ); if ( dot( n, cameraPosition - w ) < 0.0 ) n = -n; gl_FragColor = vec4( air( vec3( 0.035, 0.04, 0.045 ) * light( w, n ), w ), 1.0 ); }` }))
+  const flat = new THREE.BufferGeometry(); flat.setAttribute('position', new THREE.Float32BufferAttribute(iron, 3)); flat.setAttribute('paint', new THREE.Float32BufferAttribute(paint, 3))
+  const back = new THREE.Mesh(flat, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...look }, vertexShader: 'attribute vec3 paint; varying vec3 w, c; void main() { c = paint; w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w, c; ${NOISE} ${DAYLIGHT} void main() { vec3 n = normalize( cross( dFdx( w ), dFdy( w ) ) ); if ( dot( n, cameraPosition - w ) < 0.0 ) n = -n; gl_FragColor = vec4( air( c * ( 0.6 + 0.8 * ns( vec2( w.x + w.z, w.y * 0.4 ) * 2.0 ) ) * light( w, n ), w ), 1.0 ); }` }))
   back.frustumCulled = false; root.add(back)
   lit.forEach(([p, uv, one], k) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('one', new THREE.Float32BufferAttribute(one, 1))
