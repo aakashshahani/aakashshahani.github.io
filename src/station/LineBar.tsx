@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onward, PLACES, type Sight } from './places'
 import './places.css'
 
+/** these have buttons of their own on the screen */
+const BUTTONS = ['taxi', 'heli', 'back']
+
 /** The line along the bottom: every place is a stop, and the train stands where he is. Over the stop he is at,
  * a list of what there is to do there. On a phone the same thing opens from one button. */
 export default function Places({ now, been, sights, done, moving, quiet, onGo }: { now: string; been: ReadonlySet<string>; sights: Sight[]; done: ReadonlySet<string>; moving: boolean; quiet: boolean; onGo: (id: string) => void }) {
@@ -37,7 +40,7 @@ export default function Places({ now, been, sights, done, moving, quiet, onGo }:
     addEventListener('pointerdown', out)
     return () => removeEventListener('pointerdown', out)
   }, [open, here])
-  const row = sights.filter((s) => !done.has(s.id)).slice(0, 3)
+  const row = sights.filter((s) => !done.has(s.id) && !BUTTONS.includes(s.id)).slice(0, 3)
   const go = (id: string) => { setOpen(false); setHint(false); if (id === now && !moving) { setHere(!here); return } setHere(false); onGo(id) }
   return (
     <nav ref={box} className="st-line" aria-label="Places" style={{ '--n': PLACES.length } as React.CSSProperties} data-open={open || undefined} onKeyDown={(ev) => { if (ev.key === 'Escape' && (open || here)) { ev.stopPropagation(); setOpen(false); setHere(false) } }}>
