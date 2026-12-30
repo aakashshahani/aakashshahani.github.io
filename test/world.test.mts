@@ -42,7 +42,7 @@ const tiles: [number, number][] = JSON.parse(read('public/city/tiles.json'))
 const MADE: Record<string, () => string[]> = {
   '/station/live/*.mp4': () => inWorld.map((id) => `/station/live/${id}.mp4`),
   '/station/live/*.webp': () => inWorld.map((id) => `/station/live/${id}.webp`),
-  '/station/live/small/*.webp': () => inWorld.map((id) => `/station/live/small/${id}.webp`),
+  '/station/live/small/*.webp': () => projects.map((p) => `/station/live/small/${p.id}.webp`),
   '/station/tex/*.webp': () => sources.flatMap((p) => [...read(p).matchAll(/\btex\('(\w+)'/g)].map((m) => `/station/tex/${m[1]}.webp`)),
   '/station/*_light.webp': () => sources.flatMap((p) => [...read(p).matchAll(/\blightmap\('(\w+)'/g)].map((m) => `/station/${m[1]}_light.webp`)),
   '/station/people/*.glb': () => ['man', ...cast.map((c) => c.file)].map((f) => `/station/people/${f}.glb`),

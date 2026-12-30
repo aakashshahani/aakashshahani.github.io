@@ -29,7 +29,7 @@ test('files the tiles and glyphs load exist', () => {
 
 test('the written project count is right', () => {
   const word = WORDS[projects.length]
-  for (const f of ['src/components/CommandPalette.tsx', 'src/views/CaseStudy.tsx', 'src/views/WorldHome.tsx']) {
+  for (const f of ['src/components/CommandPalette.tsx', 'src/views/CaseStudy.tsx', 'src/home/Globe.tsx']) {
     assert.match(read(f), new RegExp(`\\b${word} projects`, 'i'), `${f} should say "${word} projects"`)
   }
 })
