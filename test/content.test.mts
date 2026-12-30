@@ -39,41 +39,21 @@ test('a test count in the metrics matches the one in the text', () => {
   }
 })
 
-test('every stop holds a real project and is on the map', () => {
-  const data = read('src/station/data.ts')
-  const map = read('src/station/map.ts')
-  const stops = [...data.matchAll(/^  \{ id: '(\w+)', project: '(\w+)'/gm)].map((m) => [m[1], m[2]])
-  assert.equal(stops.length, 6)
-  for (const [id, name] of stops) {
-    assert.equal(projects.find((p) => p.id === id)?.name, name, `${id} is not a project called ${name}`)
-    assert.match(map, new RegExp(`^  ${id}: \\[`, 'm'), `${id} is not on the map`)
-    assert.match(data, new RegExp(`project: '${name}', what: '[^']{8,34}'`), `${id} does not say what it is`)
+test('every stop is a landmark, in both languages, and is on the map', async () => {
+  const { STATIONS } = await import('../src/station/data.ts'), map = read('src/station/map.ts')
+  assert.equal(STATIONS.length, 6)
+  for (const s of STATIONS) {
+    assert.match(map, new RegExp(`^  ${s.id}: \\[`, 'm'), `${s.id} is not on the map`)
+    assert.match(s.zh, /^[\u4e00-\u9fff]{2,5}$/, s.id)
+    assert.ok(s.what.length >= 8 && s.what.length <= 34, `${s.id} does not say what it is`)
+    assert.ok(s.far && s.act && s.reel && s.pic, `${s.id} leads nowhere`)
   }
+  assert.equal(new Set(STATIONS.map((s) => s.reel)).size, 6, 'two stops show the same thing')
 })
 
-test('the tour shows real projects, and is short enough to sit through', () => {
-  const src = read('src/station/tour.ts')
-  const stops = [...src.matchAll(/(?:made\(|stop: )'([a-z]+)'/g)].map((m) => m[1])
-  assert.equal(new Set(stops).size, 6)
-  for (const id of stops) {
-    assert.ok(projects.some((p) => p.id === id), id)
-    assert.ok(exists(`public/station/live/${id}.mp4`), `${id} has no film`)
-  }
+test('the tour goes to stops there are, and is short enough to sit through', async () => {
+  const src = read('src/station/tour.ts'), { STATIONS } = await import('../src/station/data.ts')
+  for (const [, id] of src.matchAll(/(?:\bstop\(|stop: )'([a-z]+)'/g)) assert.ok(STATIONS.some((s) => s.id === id), id)
   const secs = [...src.matchAll(/secs: ([\d.]+)/g)].reduce((n, m) => n + Number(m[1]), 0)
   assert.ok(secs > 25 && secs < 40, `${secs} s`)
-})
-
-test('the recorded poker hands play out to the payoffs in the record', async () => {
-  const { moments } = await import('../src/station/city/hand.ts')
-  const hands = JSON.parse(readFileSync(new URL('../public/demos/pokersim/hands.json', import.meta.url), 'utf8'))
-  assert.equal(hands.length, 17)
-  for (const h of hands) {
-    const all = moments(h), chips = h.stacks.reduce((a: number, b: number) => a + b, 0), last = all.at(-1)!
-    for (const m of all) assert.equal(m.pot + [...m.stacks, ...m.bets].reduce((a, b) => a + b, 0), chips, `seed ${h.seed}: ${m.say}`)
-    assert.equal(last.board, h.board.length)
-    assert.deepEqual(last.stacks.map((n: number, i: number) => n - h.stacks[i]), h.payoffs)
-    // before the pot is paid out, everybody else has lost exactly what the record says
-    const won = h.payoffs.findIndex((p: number) => p > 0), before = all.at(-2)!
-    if (!before.bets.some((b) => b)) h.payoffs.forEach((p: number, i: number) => { if (i !== won) assert.equal(before.stacks[i] - h.stacks[i], p, `seed ${h.seed}`) })
-  }
 })

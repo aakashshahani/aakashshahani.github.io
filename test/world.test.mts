@@ -6,19 +6,18 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
-import { projects } from '../src/data/content.ts'
-import { SHOPS, STATIONS, picture } from '../src/station/data.ts'
+import { SHOPS, STATIONS, WALLS } from '../src/station/data.ts'
+import { card } from '../src/station/guide.ts'
+import { LESSONS } from '../src/station/lessons.ts'
 import { PLACES } from '../src/station/places.ts'
 import { bytes, constant, files, glb, read, sources, texts } from './kit.mts'
 
 const S = 'src/station/'
-const stops = STATIONS.map((s) => s.id), all = projects.map((p) => p.id)
+const stops = STATIONS.map((s) => s.id)
 const screens: { id: string }[] = constant(`${S}city/shows.ts`, 'SCREENS')
 const cast: { file: string }[] = constant(`${S}people.ts`, 'CAST')
 const windows: { id: string }[] = constant(`${S}night.ts`, 'SHOPS')
-const cards: [string, string, string][] = constant(`${S}StationHome.tsx`, 'CARDS')
 const places = Object.keys(constant(`${S}StationHome.tsx`, 'FAR'))
-const inWorld = [...new Set([...stops, ...SHOPS])]
 /** The folders of the city, and which of them are only ever seen from afar and so have one look, not two. */
 const towns = sources.flatMap((p) => [...read(p).matchAll(/new Blocks\([\w.]+, '([^']+)'(?:, (true|false))?/g)].map((m) => ({ dir: m[1], single: m[2] === 'true' })))
 const index = (dir: string): { id: string }[] => JSON.parse(read(`public${dir}/index.json`))
@@ -27,7 +26,7 @@ const index = (dir: string): { id: string }[] => JSON.parse(read(`public${dir}/i
 interface Line { id: string; yue: string; en: string; by?: string; at?: string }
 const C = `${S}chatter.ts`, lines: Line[] = [...constant(C, 'CHATTER'), ...Object.values(constant(C, 'TREAT')), ...Object.values(constant(C, 'SHOT')), ...constant(C, 'YELL'), ...constant(C, 'BUMP'), ...Object.values(constant(C, 'SOLD'))] as Line[]
 const runners: { id: string; name: string }[] = constant(`${S}runners.ts`, 'RUNNERS')
-const said = [...lines.map((l) => l.id), ...constant(`${S}sound.ts`, 'FAR'), 'race-off', 'race-home', ...runners.map((r) => `win-${r.id}`), ...[...stops, 'thanks'].flatMap((id) => ['w', 'm'].map((w) => `fare-${id}-${w}`))].map((n) => `say-${n}`)
+const said = [...lines.map((l) => l.id), ...constant(`${S}sound.ts`, 'FAR'), 'race-off', 'race-home', ...runners.map((r) => `win-${r.id}`), ...[...WALLS, 'thanks'].flatMap((id) => ['w', 'm'].map((w) => `fare-${id}-${w}`))].map((n) => `say-${n}`)
 const announced = ['doors', 'gap', 'to-central', 'to-tsuenwan', ...stops.map((id) => `next-${id}`)].flatMap((n) => ['yue', 'cmn', 'en'].map((l) => `${n}.${l}`))
 
 // ---- file names that are put together while the page runs: each kind, and all it can come to
@@ -40,17 +39,14 @@ const cityLooks = () => towns.flatMap(({ dir, single }) => index(dir).flatMap(({
 })))
 const tiles: [number, number][] = JSON.parse(read('public/city/tiles.json'))
 const MADE: Record<string, () => string[]> = {
-  '/station/live/*.mp4': () => inWorld.map((id) => `/station/live/${id}.mp4`),
-  '/station/live/*.webp': () => inWorld.map((id) => `/station/live/${id}.webp`),
-  '/station/live/small/*.webp': () => projects.map((p) => `/station/live/small/${p.id}.webp`),
   '/station/tex/*.webp': () => sources.flatMap((p) => [...read(p).matchAll(/\btex\('(\w+)'/g)].map((m) => `/station/tex/${m[1]}.webp`)),
   '/station/*_light.webp': () => sources.flatMap((p) => [...read(p).matchAll(/\blightmap\('(\w+)'/g)].map((m) => `/station/${m[1]}_light.webp`)),
   '/station/people/*.glb': () => ['man', ...cast.map((c) => c.file)].map((f) => `/station/people/${f}.glb`),
   '/station/fonts/*.woff2': () => ['/station/fonts/song.woff2', '/station/fonts/sans.woff2'],
   '/station/voice/*.mp3': () => [...said, ...announced].map((n) => `/station/voice/${n}.mp3`),
   '/station/wait/*.webp': () => places.map((p) => `/station/wait/${p}.webp`),
-  '/station/cards/*.webp': () => [...cards.map(([p]) => p), ...PLACES.map((p) => p.pic)].map((p) => `/station/cards/${p}.webp`),
   '/world/map-*.webp': () => [2048, 4096].map((n) => `/world/map-${n}.webp`),
+  '/station/cards/*.webp': () => PLACES.map((p) => p.pic).map((p) => `/station/cards/${p}.webp`),
   '*/index.json': () => [...towns.map((t) => `${t.dir}/index.json`)],
   '*/**.hk': cityLooks,
   '*/*_**.ktx2': cityLooks,
@@ -82,10 +78,6 @@ test('every file the site asks for is there, with the same capitals', () => {
   for (const f of ['/og.jpg', '/station/first.webp', '/resumes/Aakash_Shahani_Resume.pdf', '/favicon.svg', '/station/voice/say-win-tarts.mp3']) assert.ok(need.has(f), `nothing asks for ${f}: this test has gone blind`)
   for (const [f, by] of need) if (!files.has(f)) lost.push(`${f} (${by})${lower.has(f.toLowerCase()) ? ` is there as ${lower.get(f.toLowerCase())}` : ''}`)
   assert.deepEqual(lost, [])
-})
-
-test('every project has a picture to show, filmed or not', () => {
-  for (const p of projects) assert.ok(files.has(picture(p)), `${p.id}: ${picture(p)}`)
 })
 
 test('git has those files under the same names, and leaves none of them out', () => {
@@ -179,36 +171,32 @@ test('the people carry their own pictures, and the height map is read as it lies
   for (const p of sources) for (const m of read(p).matchAll(/loadAsync\('\/city\/peak\/under\.png'\)/g)) assert.match(read(p).slice(m.index, m.index + 420), /\.flipY = false/, `${p}: the land's heights are read upside down`)
 })
 
-// ---- the projects
-test('every project shown in the world is a real one with its film, pictures and voices', () => {
-  const tour = [...read(`${S}tour.ts`).matchAll(/(?:made\(|stop: )'(\w+)'/g)].map((m) => m[1])
-  assert.ok(tour.length > 5)
+// ---- the walls, the shops and the stops
+test('everything shown in the city has its card and its voices', () => {
   assert.deepEqual(windows.map((w) => w.id).sort(), [...SHOPS].sort(), 'the shops on the street and in data.ts differ')
-  assert.deepEqual(screens.map((s) => s.id).sort(), [...stops].sort(), 'a project with a stop has no wall in the city, or the other way round')
+  assert.deepEqual(screens.map((s) => s.id).sort(), [...WALLS].sort(), 'the walls in the city and in data.ts differ')
   assert.equal(screens.length, constant(`${S}city/shows.ts`, 'SHOWS'))
-  for (const id of new Set([...inWorld, ...screens.map((s) => s.id), ...tour, ...Object.keys(constant(`${S}signs.ts`, 'ART'))])) {
-    assert.ok(all.includes(id), `${id} is not in src/data/content.ts`)
-    for (const f of [`${id}.mp4`, `${id}.webp`, `small/${id}.webp`]) assert.ok(files.has(`/station/live/${f}`), `${id} has no ${f}`)
-  }
-  for (const id of tour) assert.ok(stops.includes(id), `the tour names ${id}, which has no stop`)
+  for (const id of [...WALLS, ...SHOPS, ...stops]) { const c = card(id); assert.ok(c?.name && c.zh && c.text, `${id} has no card`) }
   const ask = constant(`${S}city/fares.ts`, 'ASK')
-  for (const id of stops) {
+  for (const id of WALLS) {
     assert.ok(ask[id], `no taxi passenger asks for ${id}`)
-    for (const v of [...['yue', 'cmn', 'en'].map((l) => `next-${id}.${l}`), `say-fare-${id}-w`, `say-fare-${id}-m`]) assert.ok(files.has(`/station/voice/${v}.mp3`), `${id} has no ${v}.mp3`)
+    for (const v of [`say-fare-${id}-w`, `say-fare-${id}-m`]) assert.ok(files.has(`/station/voice/${v}.mp3`), `${id} has no ${v}.mp3`)
   }
+  for (const id of stops) for (const l of ['yue', 'cmn', 'en']) assert.ok(files.has(`/station/voice/next-${id}.${l}.mp3`), `${id} has no next-${id}.${l}.mp3`)
+  for (const l of LESSONS) { assert.ok(files.has(`/station/voice/say-${l.id}.mp3`), l.id); assert.equal(l.yue, lines.find((q) => q.id === l.id)?.yue ?? l.yue, l.id) }
 })
 
 test('the speech bubbles say what the voices say', () => {
   const py = read('station/voices.py'), spoken = new Map([...py.matchAll(/"([\w-]+)": \("([^"]+)", (?:(?:WOMAN|MAN)2?|"[ab][mf]_\w+")\)/g)].map((m) => [m[1], m[2]]))
   assert.ok(spoken.size > 80)
-  const plain = (s: string) => s.toLowerCase().replace('pie torch', 'pytorch').replace(/[^\p{L}\p{N}]/gu, '')
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
   for (const l of lines) assert.equal(plain(l.yue || l.en), plain(spoken.get(l.id) ?? ''), `${l.id}: the bubble and the recording differ`)
   for (const r of runners) assert.equal(plain(spoken.get(`win-${r.id}`) ?? ''), plain(`${r.name} wins it`), r.name)
   assert.equal(new Set(lines.map((l) => l.id)).size, lines.length, 'two lines share a recording')
   for (const l of lines) { if (l.by) assert.ok(cast.some((c) => c.file === l.by), `${l.id} is said by ${l.by}, who does not exist`); if (l.at) assert.ok(stops.includes(l.at), `${l.id} belongs to no stop`) }
 })
 
-test('files left in the voice, film and card folders are used', () => {
+test('files left in the voice and picture folders are used', () => {
   const used = new Set(wanted().keys())
-  assert.deepEqual([...files.keys()].filter((f) => /^\/station\/(voice|live|wait|cards|tex)\//.test(f) && !used.has(f)).map((f) => basename(f)), [])
+  assert.deepEqual([...files.keys()].filter((f) => /^\/station\/(voice|wait|cards|tex)\//.test(f) && !used.has(f)).map((f) => basename(f)), [])
 })
