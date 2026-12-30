@@ -87,6 +87,8 @@ export const SHOP_GLSL = `
   // a: the photographed colour. Gives the new colour and, in glow, the light that comes from inside. side is the way along the wall, to the right
   void shopfront( vec3 w, vec3 E, vec2 side, float dist, float dice, inout vec3 n, inout vec3 a, inout vec3 glow, inout float glassy ) {
     float wide = 3.6, s = dot( w.xz, side );
+    // no shops on the roofs over the doors of the old hotel and the pillars under them, which stand out before its walls
+    if ( w.x > 2.0 && w.x < 90.0 && w.z < -20.0 && ( w.z > -26.7 - 0.087 * w.x || ( w.x > 27.5 && w.x < 60.5 && w.z > -46.28 - 0.0816 * w.x ) ) ) return;
     // the old police headquarters keeps its own arches and stone, as photographed; the walls curve there, and no shop would fit
     if ( w.x > -186.0 && w.x < -106.0 && w.z > -96.0 && w.z < -28.0 ) { a *= 1.0 - 0.34 * uDusk * smoothstep( 62.0, 38.0, dist ); return; }
     vec2 id = vec2( floor( s / wide ), dice );
