@@ -2,15 +2,12 @@ import * as THREE from 'three'
 import { FAMOUS } from '../famous'
 import { NOISE } from '../light'
 import { SHOP_GLSL } from '../shops'
+import { WINDOWS } from '../windows.ts'
 import { touched } from '../touch'
 import { corners, dots, lights, swap, WIDE } from './wide'
 
 /** How the houses of the wide city are painted. The colours are photographed; the windows are drawn, at the step from floor to floor and
  * from bay to bay that was measured on each wall, so they are sharp from close by and where the real ones are. */
-
-const TINT = `vec3 lampy( vec2 id, float dice ) { return mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) ); }
-  // lit windows that are too small to tell apart: here a bright handful, there a dark one
-  float crowd( vec2 g, float size, float dice ) { float many = exp2( max( 0.0, ceil( log2( size * 1.5 ) ) ) ), some = h2( floor( g / many ) + dice * 3.1 ); return 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ); }`
 
 const NEAR_V = corners('attribute float what; attribute vec4 way, grid; varying vec2 u, here; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice;',
   // from floor to floor, from bay to bay, and where both begin
@@ -19,7 +16,7 @@ const NEAR_V = corners('attribute float what; attribute vec4 way, grid; varying 
 const SHOPS = swap(SHOP_GLSL.replace(/float ground_\( vec3 p, vec3 n \)[^\n]*/, 'float ground_( vec3 p, vec3 n ) { return land( p.xz + n.xz * 2.5 ); }'),
   ['if ( w.x > -186.0 && w.x < -106.0 && w.z > -96.0 && w.z < -28.0 ) {', 'if ( false ) {'], ['w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || ', ''])
 
-const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice; ${NOISE} ${WIDE} ${SHOPS} ${TINT} ${FAMOUS}
+const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice; ${NOISE} ${WIDE} ${SHOPS} ${WINDOWS} ${FAMOUS}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 n0 = normalize( N ), n = dot( n0, E ) < 0.0 && kind != 0.0 ? -n0 : n0;
     vec3 a = texture2D( map, u ).rgb, soft = textureLod( map, u, 3.0 ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), ar = dot( soft, vec3( 0.3, 0.59, 0.11 ) );
@@ -50,8 +47,8 @@ const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; fla
         vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 40.0, 4.0 ), clear = smoothstep( away - 16.0, away + 6.0, w.y + r.y * 40.0 );
         mirrors = ( glass * ( 0.14 + f + 0.10 * curtain ) + 0.02 ) * clear; shine += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear * sunny( w, n );
         if ( night > 0.0 ) {
-          float whole = h2( vec2( id.y, dice ) ), on = step( h2( id + dice * 1.7 ), 0.30 + 0.22 * step( 0.86, whole ) ) * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ), h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ), room = mix( mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + h5 * 40.0, q.y * 4.0 + id.y ) ) ), 0.70 + 0.12 * sin( q.x * 80.0 ) * ( 1.0 - blur ), drawn * 0.8 );
-          glow = lampy( id, dice ) * mix( on * room * pane * glass * 1.25, crowd( c, size, dice ) * smoothstep( 0.42, 0.10, ar ) * 0.75, blur );
+          vec4 H = house( dice ); float work = offices( H, w.xz ); vec4 one = inside( id, dice, H, work ), sum = throng( c, px, dice, H, work ); float on = one.a * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ), h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ), room = mix( mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + h5 * 40.0, q.y * 4.0 + id.y ) ) ), 0.70 + 0.12 * sin( q.x * 80.0 ) * ( 1.0 - blur ), drawn * 0.8 );
+          glow = mix( one.rgb * on * room * pane * glass * 1.5, sum.rgb * sum.a * smoothstep( 0.42, 0.10, ar ) * 0.75 * smoothstep( 0.2, 0.7, uDusk ), blur );
         }
       }
     } else if ( kind == 2.0 && n0.y > 0.8 ) a = mix( a, vec3( 0.085, 0.082, 0.080 ) * ( 0.8 + 0.4 * grit( mod( w.xz, 16.0 ) * 55.0 ) ), 0.45 );
@@ -64,7 +61,7 @@ const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; fla
 
 const FAR_V = corners('attribute float what; attribute vec4 way; varying vec2 u; flat varying vec3 N; flat varying float kind, dice;', 'u = uv; N = way.xyz; kind = mod( what, 256.0 ); dice = floor( what / 256.0 );')
 /** Further off: the photographed walls, a glint in the glass, and by night the windows. */
-const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying vec3 N; flat varying float kind, dice; ${NOISE} ${WIDE} ${TINT} ${FAMOUS}
+const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying vec3 N; flat varying float kind, dice; ${NOISE} ${WIDE} ${WINDOWS} ${FAMOUS}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 n0 = normalize( N ), n = dot( n0, E ) < 0.0 ? -n0 : n0;
     vec3 a = texture2D( map, u ).rgb, glow = vec3( 0.0 ); float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), mirrors = 0.0; a = mix( vec3( lum ), a, 1.12 );
@@ -72,7 +69,7 @@ const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varyi
       vec2 side = normalize( vec2( n0.z, -n0.x ) + 1e-6 ), g = vec2( dot( w.xz, side ) / 3.0, w.y / 3.15 ), id = floor( g ), q = fract( g ), px = fwidth( g ); float size = max( px.x, px.y ), blur = smoothstep( 0.35, 1.0, size ), glass = smoothstep( 0.24, 0.07, lum ), pane = smoothstep( 0.10, 0.18, q.x ) * smoothstep( 0.90, 0.82, q.x ) * smoothstep( 0.22, 0.30, q.y ) * smoothstep( 0.86, 0.78, q.y );
       a = mix( a, a * mix( 1.18, 0.55, pane ), 1.0 - blur );
       vec3 r = reflect( -E, n ); mirrors = glass * ( 0.16 + pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ) ) * smoothstep( -0.02, 0.10, r.y );
-      if ( uDusk > 0.1 ) glow = lampy( id, dice ) * mix( step( h2( id + dice * 1.7 ), 0.33 ) * pane * smoothstep( 0.15, 0.6, uDusk ), crowd( g, size, dice ) * 0.7, blur ) * mix( glass, 0.35, blur * 0.8 ) * 1.5;
+      if ( uDusk > 0.1 ) { vec4 H = house( dice ); float work = offices( H, w.xz ); vec4 one = inside( id, dice, H, work ), sum = throng( g, px, dice, H, work ); glow = mix( one.rgb * one.a * pane, sum.rgb * sum.a * 0.62, blur ) * smoothstep( 0.15, 0.65, uDusk ) * mix( glass, 0.45, blur * 0.8 ) * 1.6; }
       glow *= smoothstep( 2.0, 6.0, w.y - land( w.xz + n.xz * 4.0 ) );
     }
     // the towers everybody knows wear their own lights

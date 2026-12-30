@@ -4,6 +4,7 @@ import { ease } from '../engine'
 import { load } from '../net'
 import { breath } from '../breath'
 import { hollow } from './hollow'
+import { WINDOWS } from './windows.ts'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DAYLIGHT, NOISE, sky, WETTING } from './light'
@@ -30,7 +31,7 @@ const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; faces = wall; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${DAYLIGHT} ${WETTING} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
+const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${WINDOWS} ${DAYLIGHT} ${WETTING} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
@@ -80,9 +81,9 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
       vec3 around = textureLod( map, u, 5.0 ).rgb; float ar = dot( around, vec3( 0.3, 0.59, 0.11 ) ), glass = max( smoothstep( 0.03, 0.12, ar - lum ), smoothstep( 0.10, 0.04, ar ) ) * smoothstep( 0.24, 0.10, lum ); vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 );
       float away = tall( w.xz + r.xz * 30.0, 4.0 ), clear = smoothstep( away + 6.0, away - 14.0, w.y + r.y * 30.0 ); clear = 1.0 - clear;
       mirrors = ( glass * ( 0.16 + f ) + 0.02 ) * clear; c += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear;
-      vec2 side = normalize( vec2( -n.z, n.x ) ); vec2 g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ); float k = h2( id + dice * 1.7 ), whole = h2( vec2( id.y, dice ) );
-      float on = step( k, 0.30 + 0.25 * step( 0.86, whole ) ) * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ); vec2 px = fwidth( g ); float blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) );
-      float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), some = h2( floor( g / many ) + dice * 3.1 ); on = mix( on, 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ), blur ); // too small to tell apart: here a bright handful, there a dark one
+      vec2 side = normalize( vec2( -n.z, n.x ) ); vec2 g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ); float k = h2( id + dice * 1.7 ); vec4 H = house( dice ); float work = offices( H, w.xz ); vec4 one = inside( id, dice, H, work );
+      float on = one.a * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ); vec2 px = fwidth( g ); float blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) );
+      float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y ); pane = mix( pane, 0.55, blur ); float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ); vec4 sum = throng( g, px, dice, H, work ); on = mix( on, sum.a * smoothstep( 0.2, 0.7, uDusk ), blur );
       if ( uPress.x > 0.0 && ( kind < 0.5 || kind == 8.0 ) && max( glass, blur ) > 0.01 ) { vec2 m_ = ( floor( g / many ) + 0.5 ) * many; on = max( on, stir( vec3( w.x + side.x * ( m_.x * 2.7 - dot( w.xz, side ) ), m_.y * 3.3, w.z + side.y * ( m_.x * 2.7 - dot( w.xz, side ) ) ), h2( floor( g / many ) + dice * 1.7 + 0.5 ), dice ) ); }
       // behind the glass: a ceiling lamp, darker below, and in many a curtain drawn part of the way
       float h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * smoothstep( 0.0, 0.04, h5 * 0.8 - abs( q.x - 0.5 ) * 1.4 + 0.1 ); float room = mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + k * 40.0, q.y * 4.0 + id.y ) ) ); room = mix( room, 0.62, drawn * 0.7 );
@@ -98,7 +99,7 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
         vec2 bar_ = smoothstep( vec2( 0.012 ) + px * 0.5, vec2( 0.018 ) + px * 1.5, abs( vec2( q.x - 0.5, q.y - 0.70 ) ) ); bar_.x = mix( 0.12, 1.0, min( bar_.x, bar_.y ) ); v_ *= bar_.x; room = mix( room, v_, peek_ ); lit_ = on * pane * bar_.x * peek_ * glass * 1.25;
       }
       pane *= mix( room, 0.8, blur );
-      vec3 warm = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) );
+      vec3 warm = mix( one.rgb * 1.2, sum.rgb, blur );
       if ( kind < 0.5 || kind > 7.5 ) glow = warm * on * pane * mix( glass, 0.45 * smoothstep( 0.42, 0.12, ar ), blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
       if ( lit_ > 0.01 && uPress.y > 0.0 ) glow = home( w, n, dice, lit_, glow );
       if ( book_ ) glow = ledger( w, n, dice, glow );
@@ -106,10 +107,10 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
     }
     if ( plain_ && LEAFLESS && abs( n.y ) < 0.35 ) {
       vec2 side = normalize( vec2( -n.z, n.x ) ), g = vec2( dot( w.xz, side ) / 2.7, w.y / 3.3 ), id = floor( g ), q = fract( g ), px = fwidth( g ); float glass = smoothstep( 0.24, 0.10, lum ), blur = smoothstep( 0.35, 1.1, max( px.x, px.y ) ), late_ = h2( id + 3.0 );
-      float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), some = h2( floor( g / many ) + dice * 3.1 ), on = step( h2( id + dice * 1.7 ), 0.33 ) * smoothstep( 0.1 + 0.5 * late_, 0.25 + 0.55 * late_, uDusk ), pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y );
-      on = mix( on, 0.34 * ( 0.16 + 2.6 * some * some * some * some * some ) * smoothstep( 0.2, 0.7, uDusk ), blur ); if ( uPress.x > 0.0 && max( glass, blur ) > 0.01 ) { vec2 m_ = ( floor( g / many ) + 0.5 ) * many; on = max( on, stir( vec3( w.x + side.x * ( m_.x * 2.7 - dot( w.xz, side ) ), m_.y * 3.3, w.z + side.y * ( m_.x * 2.7 - dot( w.xz, side ) ) ), h2( floor( g / many ) + dice * 1.7 + 0.5 ), dice ) ); }
+      float many = exp2( max( 0.0, ceil( log2( max( px.x, px.y ) * 1.5 ) ) ) ), on; vec4 H = house( dice ); float work = offices( H, w.xz ); vec4 one = inside( id, dice, H, work ), sum = throng( g, px, dice, H, work ); on = one.a * smoothstep( 0.1 + 0.5 * late_, 0.25 + 0.55 * late_, uDusk ); float pane = smoothstep( 0.06, 0.14, q.x ) * smoothstep( 0.94, 0.86, q.x ) * smoothstep( 0.20, 0.28, q.y ) * smoothstep( 0.90, 0.82, q.y );
+      on = mix( on, sum.a * smoothstep( 0.2, 0.7, uDusk ), blur ); if ( uPress.x > 0.0 && max( glass, blur ) > 0.01 ) { vec2 m_ = ( floor( g / many ) + 0.5 ) * many; on = max( on, stir( vec3( w.x + side.x * ( m_.x * 2.7 - dot( w.xz, side ) ), m_.y * 3.3, w.z + side.y * ( m_.x * 2.7 - dot( w.xz, side ) ) ), h2( floor( g / many ) + dice * 1.7 + 0.5 ), dice ) ); }
       pane = mix( pane, 0.55, blur ) * 0.8; mirrors += glass * 0.2 + 0.01; // a shop has its own already
-      glow = mix( vec3( 1.0, 0.62, 0.30 ), vec3( 0.80, 0.90, 1.0 ), step( 0.66, h2( id + dice + 9.0 ) ) ) * ( 0.35 + 0.9 * h2( id + 21.0 ) ) * on * pane * mix( glass, 0.3, blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
+      glow = mix( one.rgb * 1.2, sum.rgb, blur ) * on * pane * mix( glass, 0.3, blur * 0.8 ) * ( kind == 8.0 ? 2.6 : 1.25 );
       named = kind == 8.0;
     }
     // written once for every kind of wall: a longer shader is a slower one, also where it is skipped
