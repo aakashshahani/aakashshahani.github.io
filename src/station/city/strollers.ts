@@ -28,7 +28,7 @@ const SCREEN = new THREE.Color(-1, 0, 0)
 const AT = { a: 0, b: 0, k: 0 }
 const CLOTH = ['#15171c', '#1c2436', '#15171c', '#8a1f24', '#1f4d46', '#20242c', '#c79a2e', '#5b6b80', '#3d2350', '#b9bfc6'].map((c) => new THREE.Color(c))
 
-export interface Town { free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
+export interface Town { /** more places to stand than POSTS */ posts?: readonly Post[]; free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
 interface Row { meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; legs: THREE.InstancedBufferAttribute; face: THREE.InstancedBufferAttribute; live: THREE.InstancedBufferAttribute; n: number }
 const BAGS = ['#17181b', '#1d2536', '#5a4632', '#8d8f92', '#b7aa8e', '#33402f', '#6d1f22', '#2c4a63', '#17181b'].map((c) => new THREE.Color(c))
 /** the full body, the one across the street, the one further off, and what they carry */
@@ -205,7 +205,7 @@ export class Strollers {
     const room = this.ways.map((w, i) => (w.length ? i : -1)).filter((i) => i >= 0); if (!room.length) return
     const count = share.reduce((a, b) => a + b, 0), small = this.shadow.instanceMatrix.count < 60, start = this.all.length
     kinds.forEach((kind, k) => {
-      const b = BODIES[kind], posts = POSTS.filter((p, i) => p.kind === kind && (!small || i < 3)); let runs = kind === 9 && !small
+      const b = BODIES[kind], posts = [...POSTS.slice(0, small ? 3 : undefined), ...(small ? [] : this.town.posts ?? [])].filter((p) => p.kind === kind); let runs = kind === 9 && !small
       for (let i = 0; i < share[k]; i++) {
         // of a few places, the one furthest from the next one like them
         let from = room[0], far = -1

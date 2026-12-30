@@ -380,7 +380,7 @@ export class Abroad {
         m.shells.onBang = () => { sound.bang(true); stir.tell('fireworks', -300, 520) }
         m.weather.onFlash = m.storm.onFlash = () => { sound.thunder(); stir.tell('thunder', -200, 600) }
         const { Strollers } = await import('./city/strollers'), small = matchMedia('(hover: none) and (pointer: coarse)').matches
-        m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z) }, small ? 24 : 150, [-330, 420, -157, 190], () => this.e.rest(), small)
+        m.others = await Strollers.make(this.crowd, { free: (x, z) => m.inside(x, z) === 0 && !m.strewn(x, z) && !m.paved(x, z), road: (x, z) => m.paved(x, z), level: (x, z) => m.level(x, z), posts: m.stands }, small ? 24 : 150, [-330, 420, -157, 190], () => this.e.rest(), small)
         m.others.real = real; m.others.stand(rail)
         m.others.guests = people.all.flatMap(({ who }) => { const pos = who.move.pos, own = who.own; return own ? [{ kind: bodyOf(who.file), own, get x() { return pos.x }, get z() { return pos.z } }] : [] })
         m.others.root.visible = false; m.root.add(m.others.root); this.e.floor.push(m.others.root); this.e.wear(m.others.mats, spot.room); people.mats.push(...m.others.mats)
