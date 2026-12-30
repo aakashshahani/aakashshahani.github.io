@@ -63,7 +63,7 @@ const SKY_F = `varying vec3 d; uniform float uGale, uScud, uEye; uniform vec2 uB
       // two decks of cloud, thin and streaked, lit from under by the low sun
       vec2 p = v.xz / ( v.y + 0.12 ); float a = fbm( p * vec2( 0.55, 1.1 ) + vec2( t * 0.004, 2.0 ) ), b = fbm( p * vec2( 1.6, 3.4 ) + vec2( 9.0 + t * 0.006, a * 1.6 ) );
       float k = smoothstep( 0.47, 0.80, a * 0.62 + b * 0.42 ) * smoothstep( 0.01, 0.16, v.y ); float round_ = pow( s, 3.0 );
-      vec3 lit = mix( mix( vec3( 0.52, 0.40, 0.47 ), vec3( 1.9, 0.86, 0.38 ), round_ * 0.85 + 0.15 ), vec3( 0.40, 0.17, 0.17 ) * ( 0.35 + round_ ), smoothstep( 0.0, 0.5, uDusk ) ); lit = mix( lit, vec3( 0.050, 0.036, 0.046 ), smoothstep( 0.45, 0.95, uDusk ) );
+      vec3 lit = mix( mix( vec3( 0.52, 0.40, 0.47 ), vec3( 1.9, 0.86, 0.38 ), round_ * 0.85 + 0.15 ), vec3( 0.40, 0.17, 0.17 ) * ( 0.35 + round_ ), smoothstep( 0.0, 0.5, uDusk ) ); lit = mix( lit, vec3( 0.0165, 0.0150, 0.0185 ) + vec3( 0.030, 0.021, 0.014 ) * exp( -v.y * 5.0 ), smoothstep( 0.45, 0.95, uDusk ) );
       c = mix( c, lit * ( 0.72 + 0.6 * b ), k * 0.82 );
       if ( uRain > 0.001 ) { float r_ = fbm( p * 1.3 + vec2( t * 0.03, t * 0.012 ) + uBlow * -uScud ); c = mix( c, heaven( v ) * ( 0.45 + 1.15 * r_ ) * ( 1.0 - uGale * ( 0.75 - 1.1 * r_ ) ) * ( 1.0 + 2.0 * uFlash * r_ ), uRain ); }
       if ( uEye > 0.001 ) { // clear overhead, and all round a wall of cloud that turns slowly
@@ -96,7 +96,7 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
     vec3 r = reflect( -E, n ); r.y = abs( r.y ); vec4 s = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = s.xy / s.w * 0.5 + 0.5; v.x = 1.0 - v.x;
     // the city upside down, pulled into long broken streaks
     vec3 m = vec3( 0.0 ); float sum = 0.0; for ( int i = -3; i <= 3; i++ ) { float k = 1.0 - abs( float( i ) ) * 0.2; vec2 o = v + vec2( -n.x * 0.10, n.z * 0.16 + float( i ) * 0.010 * ( 0.4 + min( dist / 300.0, 1.0 ) ) ); m += min( textureLod( uMirror, clamp( o, 0.003, 0.997 ), 1.0 + min( dist / 350.0, 1.6 ) ).rgb, vec3( 6.0 ) ) * k; sum += k; }
-    vec3 deep = mix( vec3( 0.020, 0.062, 0.070 ), vec3( 0.004, 0.010, 0.016 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
+    vec3 deep = mix( vec3( 0.020, 0.062, 0.070 ), vec3( 0.0025, 0.0055, 0.0105 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
     // over the streets it is shallow and brown, with froth along every wall it stands against
     float froth = 0.0; vec2 u = ( w.xz - AREA.xy ) / AREA.zw;
     vec3 zenith = heaven( vec3( 0.0, 1.0, 0.0 ) ), glim = lamps( w, vec3( 0.0, 1.0, 0.0 ) );
