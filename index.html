@@ -6,20 +6,19 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#05070a" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#05070a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" />
 
     <title>Aakash Shahani: software and ML engineer</title>
     <meta
       name="description"
-      content="Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish the results."
+      content="Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish what I measured."
     />
 
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Aakash Shahani: software and ML engineer" />
     <meta
       property="og:description"
-      content="Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish the results."
+      content="Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish what I measured."
     />
     <meta property="og:url" content="https://aakashshahani.github.io" />
     <meta property="og:image" content="https://aakashshahani.github.io/og.jpg" />
@@ -29,31 +28,20 @@
     <meta name="twitter:title" content="Aakash Shahani: software and ML engineer" />
     <meta name="twitter:image" content="https://aakashshahani.github.io/og.jpg" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media='all'"
-    />
-    <script>
-      try {
-        var t = localStorage.getItem('theme')
-        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
-      } catch (e) {}
-    </script>
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/serif.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/sans.woff2" crossorigin />
   </head>
   <body>
     <!-- the opening's words, there before any code is; the page takes over from it in the same place (src/home/Hero.tsx) -->
-    <div id="front" class="fixed inset-0 overflow-hidden bg-[#03050a] text-[#e9ecf0]">
-      <div class="flex h-16 items-center px-4 font-display text-[17px] font-bold tracking-tight sm:px-8">Aakash Shahani</div>
-      <div class="absolute inset-0 flex flex-col px-4 pt-[44svh] sm:px-8 lg:justify-center lg:pb-16 lg:pt-20">
-        <div class="max-w-[560px]">
-          <h1 class="font-display text-[clamp(50px,min(8.2vw,15svh),118px)] font-extrabold leading-[0.88] tracking-[-0.045em]">Aakash<br />Shahani</h1>
-          <p class="mt-5 max-w-[36ch] text-[clamp(18px,1.6vw,22px)] leading-snug text-white/90">Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish the results.</p>
-          <nav hidden class="mt-6 underline"><a class="mr-5" href="/resumes/Aakash_Shahani_Resume.pdf">Resume</a><a class="mr-5" href="https://github.com/aakashshahani">GitHub</a><a class="mr-5" href="https://linkedin.com/in/aakash-shahani">LinkedIn</a><a href="/">Load the page again</a></nav>
+    <div id="front" class="absolute inset-0 min-h-screen bg-page text-text">
+      <div class="border-b border-line"><div class="mx-auto flex h-16 w-full max-w-[1200px] items-center px-5 font-display text-[18px] sm:text-[20px] tracking-[-0.01em] sm:px-8">Aakash Shahani</div><div class="h-[43.25px] border-t border-line md:hidden"></div></div>
+      <div class="mx-auto grid w-full max-w-[1200px] items-center gap-x-12 gap-y-10 px-5 pb-16 pt-10 sm:px-8 lg:min-h-[calc(100svh-64px)] lg:grid-cols-[1fr_minmax(0,min(560px,64svh))] lg:py-10">
+        <div>
+          <h1 class="font-display text-[clamp(38px,5vw,66px)] leading-[1.06] tracking-[-0.02em]">I build trading systems, machine learning models and data pipelines.</h1>
+          <p class="mt-6 max-w-[46ch] text-[20px] leading-relaxed text-dim">I’m Aakash Shahani, a software and ML engineer in Tampa. I test what I build on real data and publish what I measured. B.S. in Computer Science from USF, December 2025.</p>
+          <nav class="invisible mt-8 flex flex-wrap gap-x-6 gap-y-4 underline"><a class="py-3" href="/resumes/Aakash_Shahani_Resume.pdf">Resume</a><a class="py-3" href="https://github.com/aakashshahani">GitHub</a><a class="py-3" href="https://linkedin.com/in/aakash-shahani">LinkedIn</a><a class="py-3" href="/">Load the page again</a></nav>
         </div>
+        <div class="relative mx-auto w-full max-w-[640px]"><img src="/world/globe.webp" alt="" width="1280" height="1280" fetchpriority="high" class="aspect-square w-full" /></div>
       </div>
     </div>
     <script>
@@ -63,7 +51,7 @@
       // if the code cannot be fetched the picture must not be a dead end. After a new release an old page can
       // ask for files that are gone: one fresh start puts that right
       (function () {
-        var links = function () { var n = document.querySelector('#front nav'); if (n) n.hidden = false }
+        var links = function () { var n = document.querySelector('#front nav'); if (n) n.classList.remove('invisible') }
         addEventListener('vite:preloadError', function () {
           try { if (navigator.onLine !== false && !sessionStorage.getItem('again')) { sessionStorage.setItem('again', '1'); location.reload(); return } } catch (e) {}
           links()
@@ -72,7 +60,7 @@
         setTimeout(links, 15000)
       })()
     </script>
-    <noscript><style>#front nav { display: block !important; }</style></noscript>
+    <noscript><style>#front nav { visibility: visible !important; }</style></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

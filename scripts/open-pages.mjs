@@ -25,13 +25,17 @@ async function water(tab) {
 const stage = (name) => `main.st[data-stage='${name}']`
 // every page: its address, what shows that it has come up, and the most seconds it may take in software
 const PAGES = [
-  { name: 'front page', at: '/', up: 'main #top h1', canvas: true, most: 60 },
+  { name: 'front page', at: '/', up: 'main h1', canvas: true, most: 60 },
+  { name: 'work', at: '/work', up: 'main h1:text("Work")', most: 30 },
+  { name: 'about', at: '/about', up: 'main h1:text("About")', most: 30 },
+  { name: 'contact', at: '/contact', up: 'main h1:text("Contact")', most: 30 },
+  { name: 'old link to work', at: '/#work', up: 'main h1:text("Work")', most: 30 },
   { name: 'harbour', undrawn: true, at: '/hk', up: stage('harbour'), most: 120 },
   { name: 'city', undrawn: true, at: '/hk#city', up: stage('city'), most: 180, then: water },
   { name: 'ferry, old link', undrawn: true, at: '/#ferry', up: stage('ferry'), most: 180 },
-  { name: 'project page', at: '/work/tickforge', up: 'main h1:text("tickforge")', most: 30 },
+  { name: 'project page', at: '/work/tickforge', up: 'main h1:text("Nasdaq")', most: 30 },
   { name: 'wrong address', at: '/no-such-page', up: 'main h1:text("Nothing here.")', status: 404, most: 20 },
-  { name: 'no WebGL', at: '/', up: 'main #top h1', blind: true, most: 30 },
+  { name: 'no WebGL', at: '/', up: 'main h1', blind: true, most: 30 },
   { name: 'city, no WebGL', at: '/hk', up: 'main.st-flat h1', blind: true, most: 30 },
 ]
 const KIND = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.webm': 'video/webm', '.pdf': 'application/pdf' }
