@@ -3,7 +3,7 @@ import { NOISE } from '../light'
 import { lanes, onward, type Ways } from './plan'
 import { LEFT_OUT } from './earth'
 import { strung } from './strings.ts'
-import { corners, dots, lights, WIDE } from './wide'
+import { corners, dots, lights, tone, WIDE } from './wide'
 
 /** Traffic on every road of the map, keeping left. Cars are put out around the camera and taken in behind it; from far off one sees their lamps. */
 
@@ -40,6 +40,7 @@ export class Streams {
   /** where better cars drive just now: x0, z0, x1, z1 */
   own: readonly [number, number, number, number] = LEFT_OUT
   /** The street lamps of the whole map as points of light: from the air they are what draws the roads. From close by the light on the ground has to do. */
+  private strings!: THREE.Points
   private posts(w: Ways, hole: { value: number }) {
     const at = strung(w.roads), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(at.length / 4 * 3), 3)); g.setAttribute('lamp', new THREE.BufferAttribute(at, 4))
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { ...lights(), uHole: hole }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -47,7 +48,7 @@ export class Streams {
         if ( uHole > 0.5 && lamp.x > ${LEFT_OUT[0]}.0 && lamp.x < ${LEFT_OUT[2]}.0 && lamp.z > ${LEFT_OUT[1]}.0 && lamp.z < ${LEFT_OUT[3]}.0 ) on = 0.0;
         float size = 3000.0 / d; c = mix( vec3( 1.0, 0.50, 0.17 ), vec3( 1.0, 0.84, 0.62 ), lamp.w ) * on * 2.6 * exp( -d / 3600.0 ) * min( 1.0, 0.12 + size * 0.36 ); gl_Position = projectionMatrix * viewMatrix * at; gl_Position.z -= 0.0003 * gl_Position.w; if ( on <= 0.0 ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( size, 2.6, 16.0 ); }`,
       fragmentShader: 'varying vec3 c; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( c * ( exp( -r * r * 9.0 ) + 0.10 * exp( -r * r * 2.5 ) ) * step( r, 1.0 ), 1.0 ); }' }))
-    m.frustumCulled = false; m.renderOrder = 5; return m
+    m.frustumCulled = false; m.renderOrder = 5; this.strings = m; return m
   }
   constructor(w: Ways, hole = { value: 0 }) {
     this.w = w; this.mids = new Float32Array(w.roads.length * 2); w.roads.forEach((r, i) => { const m = Math.floor(r.s.length / 2) * 3; this.mids[i * 2] = r.p[m]; this.mids[i * 2 + 1] = r.p[m + 2] })
@@ -87,6 +88,7 @@ export class Streams {
   /** the cars' bodies go on this layer; their lamps do shine in the water */
   cast(layer: number) { this.shapes.layers.set(layer) }
   step(dt: number, x: number, y: number, z: number) {
+    this.strings.visible = tone.uDusk.value > 0.1 // by day nobody sees them
     if ((this.clock -= dt) < 0) { this.clock = 0.7; this.cars = this.cars.filter((c) => c.on && Math.hypot(c.x - x, c.z - z) < REACH * 1.25); this.fill(x, z) }
     // who is ahead of whom on each road
     const by = new Map<number, Car[]>(); for (const c of this.cars) { const k = c.road * 16 + (c.forth ? 8 : 0) + c.lane, l = by.get(k); if (l) l.push(c); else by.set(k, [c]) }

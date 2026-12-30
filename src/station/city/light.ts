@@ -59,13 +59,15 @@ export const DAYLIGHT = `
   uniform float t, uDusk, uRain, uFlash; uniform vec3 uSun; uniform sampler2D uTall, uLamp;
   const vec4 AREA = vec4( ${FIELD.x}.0, ${FIELD.z}.0, ${FIELD.w}.0, ${FIELD.d}.0 );
   vec3 sunlight() { return mix( vec3( 3.5, 2.25, 1.28 ), vec3( 0.0 ), smoothstep( 0.0, 0.45, uDusk ) ); }
-  // the sky, by direction: warm round the sun, violet away from it
+  // by night blue-black, and low down the glow of the city on the damp air
+  vec3 night_( float up ) { return mix( vec3( 0.0105, 0.0155, 0.031 ), vec3( 0.0036, 0.0060, 0.0170 ), smoothstep( 0.05, 0.75, up ) ) + vec3( 0.047, 0.035, 0.019 ) * exp( -up * 11.0 ); }
+  // the sky, by direction: warm round the sun, blue away from it
   vec3 heaven( vec3 d ) {
-    float up = max( d.y, 0.0 ), s = max( dot( normalize( vec3( d.x, 0.0, d.z ) + 1e-5 ), normalize( vec3( uSun.x, 0.0, uSun.z ) ) ), -1.0 ) * 0.5 + 0.5, near = pow( s, 3.0 );
+    float up = max( d.y, 0.0 ), s = max( dot( normalize( vec3( d.x, 0.0, d.z ) + 1e-5 ), normalize( vec3( uSun.x, 0.0, uSun.z ) ) ), -1.0 ) * 0.5 + 0.5, near = s * s * s;
+    if ( uDusk > 0.995 && uRain < 0.001 ) return night_( up ); // most of the time it is one hour, and the others need not be worked out
     vec3 low = mix( vec3( 0.47, 0.42, 0.42 ), vec3( 1.35, 0.64, 0.26 ), near ), mid = mix( vec3( 0.26, 0.35, 0.52 ), vec3( 0.74, 0.52, 0.42 ), near ), top = vec3( 0.095, 0.205, 0.42 );
-    vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) );
-    // by night blue-black, and low down the glow of the city on the damp air
-    vec3 late = mix( vec3( 0.0105, 0.0155, 0.031 ), vec3( 0.0036, 0.0060, 0.0170 ), smoothstep( 0.05, 0.75, up ) ) + vec3( 0.047, 0.035, 0.019 ) * exp( -up * 11.0 );
+    vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) ); if ( uDusk < 0.005 && uRain < 0.001 ) return day;
+    vec3 late = night_( up );
     vec3 blue = mix( mix( mix( vec3( 0.150, 0.165, 0.235 ), vec3( 0.62, 0.27, 0.16 ), near ), vec3( 0.060, 0.105, 0.235 ), smoothstep( 0.0, 0.25, up ) ), vec3( 0.014, 0.036, 0.115 ), smoothstep( 0.15, 0.8, up ) );
     vec3 now = uDusk < 0.5 ? mix( day, blue, smoothstep( 0.0, 0.5, uDusk ) ) : mix( blue, late, smoothstep( 0.5, 1.0, uDusk ) );
     if ( uRain < 0.001 ) return now;
@@ -92,14 +94,16 @@ export const DAYLIGHT = `
     vec2 u = ( p.xz + n.xz * 1.6 - AREA.xy ) / AREA.zw; if ( u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ) return vec3( 0.0 ); vec4 l = textureLod( uLamp, u, 0.0 );
     float h = p.y - l.a * 64.0; return l.rgb * l.rgb * vec3( 0.92, 1.02, 1.30 ) * exp( -max( h - 3.0, 0.0 ) * 0.17 ) * smoothstep( -8.0, -1.0, h ) * smoothstep( 0.12, 0.6, uDusk ) * 3.2 * ( 1.0 - 0.78 * max( -n.y, 0.0 ) );
   }
-  vec3 light( vec3 p, vec3 n ) {
+  // all light but that of the lamps, for whoever has asked for theirs already
+  vec3 shade( vec3 p, vec3 n ) {
     float o = open( p, n ); float to = dot( n, uSun ); vec3 s = to > 0.0 ? sunlight() * to * sunny( p, n ) : vec3( 0.0 );
     vec3 h = heaven( normalize( n + vec3( 0.0, 0.55, 0.0 ) ) ); h = mix( vec3( dot( h, vec3( 0.3, 0.55, 0.15 ) ) ), h, 0.55 ); // light bounced about the streets has lost much of the sky's colour
     vec3 a = h * ( 0.62 + 0.38 * n.y ) * o * 1.15 + sunlight() * 0.045 * ( 1.0 - 0.6 * n.y ) * ( 0.35 + 0.65 * o );
-    return s + a + lamps( p, n ) + vec3( 0.030, 0.024, 0.026 ) * smoothstep( 0.2, 0.8, uDusk ) * ( 0.75 + 0.25 * n.y ) + 0.003; // and the glow of the whole city
+    return s + a + vec3( 0.030, 0.024, 0.026 ) * smoothstep( 0.2, 0.8, uDusk ) * ( 0.75 + 0.25 * n.y ) + 0.003; // and the glow of the whole city
   }
+  vec3 light( vec3 p, vec3 n ) { return shade( p, n ) + lamps( p, n ); }
   // (a value that is not a number would be spread into squares by the glow, so none leaves here)
   // distance: the air takes on the colour of the sky low down. It lies thickest over the ground, so that hills and high roofs stand out of it,
   // and it takes the red out of what is near and the blue last, which sets one row of houses off from the next
   vec3 air( vec3 c, vec3 p ) { vec3 v = p - cameraPosition; float d = length( v ); v /= d; vec3 far = heaven( normalize( vec3( v.x, 0.03, v.z ) ) ); float a = max( cameraPosition.y, 0.0 ) / 420.0, b = max( p.y, 0.0 ) / 420.0, thick = abs( a - b ) < 0.02 ? exp( -a ) : ( exp( -b ) - exp( -a ) ) / ( a - b );
-    float much = pow( d * thick / mix( 3600.0, 1050.0, uRain ), 1.25 ) + pow( d / 6800.0, 7.0 ) * exp( -b * 8.0 ); vec3 o = mix( far * mix( 0.92, 0.80, smoothstep( 0.4, 1.0, uDusk ) ), c, exp( -much * vec3( 0.82, 1.0, 1.26 ) ) ); return o.r + o.g + o.b < 1.0e4 ? o : vec3( 0.0 ); }`
+    float edge = d / 6800.0; edge *= edge; float much = pow( d * thick / mix( 3600.0, 1050.0, uRain ), 1.25 ) + ( edge > 0.1 ? edge * edge * edge * exp( -b * 8.0 ) : 0.0 ); vec3 o = mix( far * mix( 0.92, 0.80, smoothstep( 0.4, 1.0, uDusk ) ), c, exp( -much * vec3( 0.82, 1.0, 1.26 ) ) ); return o.r + o.g + o.b < 1.0e4 ? o : vec3( 0.0 ); }`

@@ -24,7 +24,7 @@ const high = area.replace(/float tall\( vec2 p, float lod \)[^\n]*/, `float tall
   float land( vec2 p ) { return textureLod( uLand, ( p - AREA.xy ) / AREA.zw, 0.0 ).r; }
   // metres to the kerb and to the water: more than nothing on the road, and on land
   vec2 ways( vec2 p ) { return ( textureLod( uWays, ( p - AREA.xy ) / AREA.zw, 0.0 ).rg * 255.0 - 128.0 ) / vec2( 12.0, 8.0 ); }`)
-export const WIDE = cut(high, 'vec3 lamps( vec3 p, vec3 n )', '  vec3 light( vec3 p, vec3 n )', `vec3 lamps( vec3 p, vec3 n ) {
+export const WIDE = cut(high, 'vec3 lamps( vec3 p, vec3 n )', '  // all light but that of the lamps', `vec3 lamps( vec3 p, vec3 n ) {
     float on = smoothstep( 0.12, 0.6, uDusk ); if ( on <= 0.0 ) return vec3( 0.0 );
     vec2 q = p.xz + n.xz * 4.0; float k = ways( q ).x, h = p.y - land( q ), dense = clamp( ( tall( q, 7.0 ) - p.y + h ) / 45.0, 0.12, 1.0 ), much = smoothstep( -11.0, 0.0, k ) * exp( -max( h - 3.0, 0.0 ) * 0.13 ) * smoothstep( -9.0, -1.0, h );
     vec3 tint = mix( mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.76, 0.50 ), smoothstep( 0.40, 0.60, ns( q * 0.006 ) ) ), mix( vec3( 1.0, 0.86, 0.68 ), vec3( 0.95, 0.42, 0.50 ), step( 0.72, ns( q * 0.045 + 9.0 ) ) ), smoothstep( 0.35, 0.75, ns( q * 0.03 ) ) * dense );

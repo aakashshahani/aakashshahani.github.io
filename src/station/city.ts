@@ -78,7 +78,7 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
   #else
   ${APART}
   #endif
-  vec2 swell( vec2 p ) { vec2 g = vec2( 0.0 ); float a = 0.055, f = 0.16; vec2 d = vec2( 0.83, 0.55 ); for ( int i = 0; i < 7; i++ ) { float h = dot( p, d ) * f + t * sqrt( f * 9.8 ) * 0.55; g += d * a * cos( h + 1.4 * ns( p * f * 0.4 ) ); d = mat2( 0.737, 0.676, -0.676, 0.737 ) * d; f *= 1.82; a *= 0.86; } return g; }
+  vec2 swell( vec2 p ) { vec2 g = vec2( 0.0 ); float a = 0.055, f = 0.16; vec2 d = vec2( 0.83, 0.55 ); int most = distance( p, cameraPosition.xz ) > 450.0 ? 4 : 7; for ( int i = 0; i < most; i++ ) { float h = dot( p, d ) * f + t * sqrt( f * 9.8 ) * 0.55; g += d * a * cos( h + 1.4 * ns( p * f * 0.4 ) ); d = mat2( 0.737, 0.676, -0.676, 0.737 ) * d; f *= 1.82; a *= 0.86; } return g; }
   void main() {
     #ifdef WAVE
     vec2 steep; vec4 run = water( w.xz, steep ); if ( run.g < 0.015 ) discard;

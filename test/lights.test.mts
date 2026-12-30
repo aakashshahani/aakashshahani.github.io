@@ -28,6 +28,6 @@ test('every wall of the city asks the same who is at home', () => {
   for (const f of ['src/station/city/blocks.ts', 'src/station/city/big/front.ts']) for (const l of read(f).split('\n')) if (l.includes('${WINDOWS}')) assert.ok(l.indexOf('${NOISE}') >= 0 && l.indexOf('${NOISE}') < l.indexOf('${WINDOWS}'))
 })
 test('by night the sky is blue-black overhead and the glow low down is warmer than it, not mauve', () => {
-  const s = read('src/station/city/light.ts').match(/vec3 late = mix\( vec3\(([^)]+)\), vec3\(([^)]+)\)[^+]+\+ vec3\(([^)]+)\) \* exp/)!, [low, top, glow] = [1, 2, 3].map((i) => s[i].split(',').map(Number)), rim = low.map((v, i) => v + glow[i])
+  const s = read('src/station/city/light.ts').match(/vec3 night_\( float up \) \{ return mix\( vec3\(([^)]+)\), vec3\(([^)]+)\)[^+]+\+ vec3\(([^)]+)\) \* exp/)!, [low, top, glow] = [1, 2, 3].map((i) => s[i].split(',').map(Number)), rim = low.map((v, i) => v + glow[i])
   assert.ok(top[2] > top[1] && top[1] > top[0] && top[2] < 0.03); assert.ok(rim[0] > rim[2] && rim[1] >= rim[2] * 0.98, rim.join(' ')) // mauve is where green is the least
 })
