@@ -75,3 +75,8 @@ test('the famous towers wear their own lights on the big map too, from close by 
   const at = [...read('src/station/city/famous.ts').matchAll(/vec[23]\( (-\d+\.0), (-?\d+\.0)(?:, \d+\.0)? \)/g)].map((m) => [+m[1], +m[2]])
   assert.ok(at.length >= 5); for (const [x, z] of at) assert.ok(x > BIG.x && x < BIG.x + BIG.w && z > BIG.z && z < BIG.z + BIG.d, `${x}, ${z}`)
 })
+
+test('no simple tree of the map stands in front of the lookout or the ferry, which have their own', () => {
+  assert.match(read('src/station/city/big/big.ts'), /groves\.step\([^)]*, own \? 60 : 0\)/)
+  assert.match(read('src/station/city/big/groves.ts'), /if \(bare && Math\.hypot\(a\[i\] - x, a\[i \+ 1\] - z\) < bare\) continue/)
+})

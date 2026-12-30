@@ -90,6 +90,6 @@ export class Big {
     if (Math.abs(from.near - near) > near * 0.1) { from.near = near; from.updateProjectionMatrix() }
     // the mirror has no use for the ground, the trees and the cars
     if (this.tiles.spare === !!own) { this.tiles.spare = !own; this.earth.root.traverse((o) => { if (!o.userData.hill) o.layers.set(own ? 0 : SOLID) }); this.groves.mesh.layers.set(own ? 0 : SOLID); this.streams.cast(own ? 0 : SOLID) }
-    this.tiles.high = over; this.tiles.step(c); this.earth.step(c); this.groves.step(c.position.x, c.position.y, c.position.z); this.streams.step(Math.min(dt, 0.1), c.position.x, c.position.y, c.position.z)
+    this.tiles.high = over; this.tiles.step(c); this.earth.step(c); this.groves.step(c.position.x, c.position.y, c.position.z, own ? 60 : 0); this.streams.step(Math.min(dt, 0.1), c.position.x, c.position.y, c.position.z)
   }
 }

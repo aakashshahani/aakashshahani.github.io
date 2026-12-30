@@ -40,12 +40,14 @@ export class Groves {
         vec3 c = mix( vec3( 0.040, 0.075, 0.022 ), vec3( 0.095, 0.120, 0.040 ), dice ) * ( 0.35 + 1.25 * leaf ) * smoothstep( 0.25, 0.75, q.y ); gl_FragColor = vec4( air( c * light( w, n ), w ), 1.0 ); }`), side: THREE.DoubleSide }), MOST)
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 400
   }
-  step(x: number, y: number, z: number) {
+  /** `bare`: how many metres round the camera are left without, where a place brings trees of its own (the lookout on the hill). */
+  step(x: number, y: number, z: number, bare = 0) {
     this.mesh.visible = y < 420 && this.mesh.count > 0; if (y > 420 || Math.hypot(x - this.at.x, z - this.at.z) < 40) return
     this.at = { x, z }; const M = this.mesh.instanceMatrix.array, c = Math.floor((x - BIG.x) / CELL), r = Math.floor((z - BIG.z) / CELL), k = Math.ceil(REACH / CELL), a = this.all; let n = 0
     const near: [number, number[]][] = []; for (let j = -k; j <= k; j++) for (let i = -k; i <= k; i++) { const l = this.cells.get(`${c + i}_${r + j}`), d = Math.hypot(i, j); if (l && d <= k) near.push([d, l]) }
     for (const [, l] of near.sort((p, q) => p[0] - q[0])) for (const i of l) {
       if (n >= MOST) break
+      if (bare && Math.hypot(a[i] - x, a[i + 1] - z) < bare) continue
       const h = a[i + 2], w = Math.min(h * 1.05, 11), t = (i * 2.4) % 6.283, q = Math.cos(t) * w, s = Math.sin(t) * w; M.set([q, 0, -s, 0, 0, h, 0, 0, s, 0, q, 0, a[i], this.plan.level(a[i], a[i + 1]), a[i + 1], 1], n++ * 16)
     }
     this.mesh.count = n; this.mesh.visible = n > 0; this.mesh.instanceMatrix.needsUpdate = true
