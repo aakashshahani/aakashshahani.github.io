@@ -18,7 +18,7 @@ const W = 324 * MM, D = 222 * MM
 const BASE_H = 11 * MM, LID_H = 6 * MM
 const OPEN = THREE.MathUtils.degToRad(112)
 
-const visibility = () => nearStation(['tpa', 'desk'], 0.7)
+const visibility = () => nearStation('desk', 0.6)
 
 function canvasTexture(w: number, h: number) {
   const c = document.createElement('canvas')

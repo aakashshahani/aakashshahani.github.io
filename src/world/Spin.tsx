@@ -18,7 +18,7 @@ const K = 5 // spring back to true north
 const C = 2.2 // damping
 const PER_PX = 0.006 // radians of spin per pixel dragged
 
-const farView = () => nearStation(['hero', 'orbit', 'exp', 'contact'], 0.5) > 0.5
+const farView = () => Math.max(...['hero', 'orbit', 'contact'].map((s) => nearStation(s, 0.5))) > 0.5
 
 export function Spin({ children }: { children: ReactNode }) {
   const group = useRef<THREE.Group>(null)

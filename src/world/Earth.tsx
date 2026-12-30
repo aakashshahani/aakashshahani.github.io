@@ -55,7 +55,7 @@ const earthFrag = /* glsl */ `
     float lum = dot(lights, vec3(0.299, 0.587, 0.114));
     vec3 city = vec3(1.0, 0.74, 0.42) * pow(lum, 1.15) * lightsBoost;
     // faint moonlit land so coastlines still read on the night side
-    vec3 night = city + day * vec3(0.035, 0.045, 0.075);
+    vec3 night = city + day * vec3(0.085, 0.11, 0.18);
 
     vec3 col = mix(night, lit, dayMix);
     // dusk band
@@ -109,7 +109,7 @@ export function Earth({ sunDir, small }: { sunDir: THREE.Vector3; small: boolean
     return new THREE.ShaderMaterial({
       vertexShader: earthVert,
       fragmentShader: earthFrag,
-      uniforms: { dayMap: { value: day }, nightMap: { value: night }, waterMap: { value: water }, sunDir: { value: sunDir }, lightsBoost: { value: 3.2 }, dim: { value: 0 } },
+      uniforms: { dayMap: { value: day }, nightMap: { value: night }, waterMap: { value: water }, sunDir: { value: sunDir }, lightsBoost: { value: 4.2 }, dim: { value: 0 } },
     })
   }, [day, night, water, sunDir])
   const atmoMat = useMemo(
@@ -126,7 +126,7 @@ export function Earth({ sunDir, small }: { sunDir: THREE.Vector3; small: boolean
     [sunDir],
   )
   // the planet goes dark for the close-up over New York, where its photo would be a blur
-  useFrame(() => { earthMat.uniforms.dim.value = 0.88 * nearStation(['nyc-in', 'nyc'], 0.9) })
+  useFrame(() => { earthMat.uniforms.dim.value = 0.85 * nearStation('nyc', 0.6) })
   return (
     <group>
       {/* textures are equirectangular with Greenwich in the middle; this turn lines them up with latLng() */}

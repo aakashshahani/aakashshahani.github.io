@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CITIES, NYC, latLng, subsolarPoint } from './geo'
+import { FILM, film } from './film'
 
 /**
  * Scroll drives the camera. Sections mark themselves with data-station="<name>"; the rig
@@ -21,36 +22,51 @@ export interface Station {
 const sun = subsolarPoint()
 
 /**
- * The opening view: whichever of the three cities is closest to just past dusk right now
- * (about 110 degrees from the point under the sun), seen from a quarter of the way toward
- * the sun, so its lights are on and daylight still shows on the planet's edge.
+ * The opening looks at one place after another (film.ts). The camera stands a little south and east of it, so the
+ * place is up and to the left of the planet's middle, clear of the film that runs beside it, and then a little
+ * towards the sun, so that daylight or its edge is in the picture at any hour.
  */
-function heroView(): { lat: number; lng: number } {
-  const s = latLng(sun.lat, sun.lng)
-  let best: (typeof CITIES)[number] = CITIES[0], bestErr = Infinity
-  for (const c of CITIES) {
-    const sep = (latLng(c.lat, c.lng).angleTo(s) * 180) / Math.PI
-    if (Math.abs(sep - 110) < bestErr) { bestErr = Math.abs(sep - 110); best = c }
-  }
-  const c = latLng(best.lat, best.lng)
-  const angle = c.angleTo(s)
-  const t = 0.25
-  const v = c.clone().multiplyScalar(Math.sin((1 - t) * angle)).addScaledVector(s, Math.sin(t * angle)).normalize()
-  return { lat: (Math.asin(v.y) * 180) / Math.PI, lng: (Math.atan2(v.x, v.z) * 180) / Math.PI }
+function heroDir(i: number, out: THREE.Vector3) {
+  const s = FILM[i]
+  latLng(s.lat - 13, s.lng + 14, 1, out)
+  const sunward = latLng(sun.lat, sun.lng, 1)
+  return out.applyAxisAngle(sunward.crossVectors(out, sunward).normalize(), 0.16)
 }
-const hero = heroView()
+const hero = { from: heroDir(0, new THREE.Vector3()), to: heroDir(0, new THREE.Vector3()), now: heroDir(0, new THREE.Vector3()), stop: 0, t: 1, secs: 1, axis: new THREE.Vector3(), angle: 0, lift: 0 }
+
+/** Turns the opening's camera towards the place that is on, around the planet and never through it. */
+export function turnHero(dt: number, calm: boolean) {
+  const stop = film.get()
+  if (stop !== hero.stop) {
+    hero.stop = stop
+    hero.from.copy(hero.now); heroDir(stop, hero.to)
+    hero.angle = hero.from.angleTo(hero.to)
+    hero.axis.crossVectors(hero.from, hero.to)
+    if (hero.axis.lengthSq() < 1e-8) hero.axis.set(0, 1, 0)
+    hero.axis.normalize()
+    hero.secs = calm ? 0.01 : 1.1 + hero.angle * 0.75
+    hero.t = 0
+  }
+  if (hero.t >= 1) return
+  hero.t = Math.min(1, hero.t + dt / hero.secs)
+  const k = THREE.MathUtils.smootherstep(hero.t, 0, 1)
+  hero.now.copy(hero.from).applyAxisAngle(hero.axis, hero.angle * k)
+  hero.lift = Math.sin(Math.PI * k) * Math.min(0.9, hero.angle * 0.4)
+}
 
 /** Where the laptop floats: above the Gulf just west of Tampa, clear of the arc coming in from the east. */
 export const DESK = { lat: CITIES[2].lat + 1.5, lng: CITIES[2].lng - 6, r: 1.2 }
+
+const facing = (v: THREE.Vector3) => ({ lat: Math.asin(v.y) * DEG, lng: Math.atan2(v.x, v.z) * DEG })
+const DEG = 180 / Math.PI
 
 export function stationFor(name: string, narrow: boolean): Station {
   // on phones the text sits above the planet, so the planet moves down instead of right
   const side = (x: number, y: number) => (narrow ? { shiftX: 0, shiftY: y } : { shiftX: x, shiftY: 0 })
   switch (name) {
     case 'hero':
-      // one of the three cities just after dusk, for the visitor's own moment (heroView)
-      // phones: the name sits at the bottom, so the planet rides in the top half
-      return { lat: hero.lat, lng: hero.lng, dist: narrow ? 5.4 : 3.3, ...side(0.22, 0.24) }
+      // phones: the name is at the bottom, so the planet rides in the top half
+      return { ...facing(hero.now), dist: (narrow ? 5.2 : 3.15) + hero.lift, ...side(0.2, 0.25) }
     case 'hk':
     case 'hyd':
     case 'tpa': {
@@ -118,7 +134,7 @@ function lookPoint(s: Station, out: THREE.Vector3) {
 /** Camera position, what it looks at, and the screen shift for the current scroll. */
 export function cameraAt(pos: THREE.Vector3, look: THREE.Vector3): { shiftX: number; shiftY: number } {
   const n = rig.names.length
-  if (!n) { latLng(hero.lat, hero.lng, 3.3, pos); look.set(0, 0, 0); return { shiftX: 0.22, shiftY: 0 } }
+  if (!n) { pos.copy(hero.now).multiplyScalar(3.15); look.set(0, 0, 0); return { shiftX: 0.2, shiftY: 0 } }
   const i = Math.min(n - 1, Math.floor(rig.stationFloat))
   const j = Math.min(n - 1, i + 1)
   const t = rig.stationFloat - i

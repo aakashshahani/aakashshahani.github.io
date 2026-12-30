@@ -18,8 +18,8 @@ const TILT = new THREE.Euler(THREE.MathUtils.degToRad(-23), 0, THREE.MathUtils.d
 
 function ringVisibility() {
   // on at the opening and around the work in orbit, off for the close-ups (New York and the
-  // journey's cities), back on for the last sections
-  return Math.max(nearStation(['hero', 'orbit'], 0.7), nearStation(['exp', 'contact'], 0.7))
+  // journey's cities), back on for the last section
+  return Math.max(nearStation('hero', 0.7), nearStation('orbit', 0.7), nearStation('contact', 0.7))
 }
 
 export function TradeRing() {

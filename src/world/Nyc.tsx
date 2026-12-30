@@ -108,8 +108,8 @@ export function NycSpikes() {
 
   useFrame((_, dt) => {
     const v = nycVisibility()
-    // start fetching once the visitor has scrolled down to the projects
-    if (!load && rig.stationFloat > rig.names.indexOf('orbit') - 0.5 && rig.names.includes('orbit')) setLoad(true)
+    // start fetching one stop before
+    if (!load && rig.names.includes('nyc-in') && rig.stationFloat > rig.names.indexOf('nyc-in') - 1) setLoad(true)
     const m = mesh.current
     if (!m) return
     m.visible = v > 0.01 && !!zones
@@ -119,6 +119,7 @@ export function NycSpikes() {
     }
     mat.uniforms.opacity.value = v
     lineMat.opacity = 0.6 * v
+    m.count = zones.length // the spare ones would stand as white blocks at the planet's centre
     if (nycClock.playing) nycClock.hour = (nycClock.hour + (dt * 24) / SECONDS_PER_DAY) % 24
     const hour = nycClock.hour
     const h0 = Math.floor(hour), h1 = (h0 + 1) % 24, f = hour - h0

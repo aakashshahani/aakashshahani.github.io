@@ -35,11 +35,10 @@ function behindEarth(cam: THREE.Vector3, p: THREE.Vector3) {
 function orbitVisibility() {
   const i = rig.names.indexOf('orbit')
   if (i < 0) return 0
-  // in from orbit onwards, but out of the way while the camera is down at New York
   // only around the Work section: in as the camera rises to orbit, out before New York, and
   // gone for the sections after it, where they would float over buttons
   const last = rig.names.lastIndexOf('orbit')
-  return THREE.MathUtils.smoothstep(rig.stationFloat, i - 0.85, i - 0.1) * (1 - THREE.MathUtils.smoothstep(rig.stationFloat, last + 0.15, last + 0.7))
+  return THREE.MathUtils.smoothstep(rig.stationFloat, i - 0.85, i - 0.1) * (1 - THREE.MathUtils.smoothstep(rig.stationFloat, last + 0.08, last + 0.4))
 }
 
 function Satellite({ index, id }: { index: number; id: string }) {

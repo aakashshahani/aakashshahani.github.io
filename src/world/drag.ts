@@ -1,10 +1,8 @@
 import type { ThreeEvent } from '@react-three/fiber'
 
 /**
- * Shared pointer handling for the things you can grab: the planet, the asteroids and the
- * laptop. A drag starts on the object and then follows the window, so it keeps going when
- * the pointer slides off the object. The body's cursor says grab or grabbing, which is
- * also what the glass cursor reads.
+ * Shared pointer handling for the things you can grab: the planet and the laptop. A drag starts on the
+ * object and then follows the window, so it keeps going when the pointer slides off the object.
  */
 
 let active = false

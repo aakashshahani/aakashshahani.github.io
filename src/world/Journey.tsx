@@ -73,14 +73,16 @@ function City({ city }: { city: (typeof CITIES)[number] }) {
   const pos = useMemo(() => latLng(city.lat, city.lng, 1.002), [city])
   const quat = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), pos.clone().normalize()), [pos])
   const ring = useRef<THREE.Mesh>(null)
+  const dot = useRef<THREE.Group>(null)
   useFrame(({ clock }) => {
     if (!ring.current) return
     const k = (clock.elapsedTime * 0.45 + city.lng / 360) % 1
     ring.current.scale.setScalar(1 + k * 3.5)
     ;(ring.current.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - k)
+    if (dot.current) dot.current.visible = nearStation(['hk', 'hyd', 'tpa', 'desk'], 0.8) > 0.05 // the opening marks its own places
   })
   return (
-    <group position={pos} quaternion={quat}>
+    <group ref={dot} position={pos} quaternion={quat}>
       <mesh>
         <circleGeometry args={[0.009, 24]} />
         <meshBasicMaterial color={AMBER} />

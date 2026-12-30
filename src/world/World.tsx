@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Earth } from './Earth'
@@ -7,14 +7,17 @@ import { Satellites } from './Satellites'
 import { TradeRing } from './TradeRing'
 import { NycSpikes } from './Nyc'
 import { Spin } from './Spin'
-import { Asteroids } from './Asteroids'
 import { Laptop } from './Laptop'
-import { cameraAt, measureStations, rig, sunDirection, updateStationFloat } from './rig'
+import { Pin } from './Pin'
+import { cameraAt, measureStations, rig, sunDirection, turnHero, updateStationFloat } from './rig'
+import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 
 /**
  * The one canvas behind the whole home page. Fixed to the viewport; the HTML scrolls
  * over it and the camera follows the scroll (rig.ts).
  */
+
+const SUN = sunDirection.clone().multiplyScalar(10)
 
 function Stars({ count }: { count: number }) {
   const geom = useMemo(() => {
@@ -48,13 +51,14 @@ function Stars({ count }: { count: number }) {
   return <points geometry={geom} material={mat} />
 }
 
-function CameraRig() {
+function CameraRig({ calm }: { calm: boolean }) {
   const { camera, size } = useThree()
   const target = useMemo(() => new THREE.Vector3(), [])
   const lookTarget = useMemo(() => new THREE.Vector3(), [])
   const look = useMemo(() => new THREE.Vector3(), [])
   const shift = useMemo(() => ({ x: 0, y: 0 }), [])
   useFrame((_, dt) => {
+    turnHero(Math.min(dt, 1 / 20), calm)
     const s = cameraAt(target, lookTarget)
     // ease toward the scroll target so wheel steps glide
     const k = 1 - Math.exp(-dt * 6)
@@ -71,16 +75,24 @@ function CameraRig() {
 }
 
 export default function World() {
+  const calm = usePrefersReducedMotion()
+  // nothing is drawn while the written part of the page hides the whole planet
+  const [hidden, setHidden] = useState(false)
   useEffect(() => {
-    const measure = () => { measureStations(); updateStationFloat() }
+    const follow = () => {
+      updateStationFloat()
+      const c = document.querySelector('[data-cover]')?.getBoundingClientRect()
+      setHidden(!!c && c.top <= 0 && c.bottom >= window.innerHeight)
+    }
+    const measure = () => { measureStations(); follow() }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(document.body)
-    window.addEventListener('scroll', updateStationFloat, { passive: true })
+    window.addEventListener('scroll', follow, { passive: true })
     window.addEventListener('resize', measure)
     return () => {
       ro.disconnect()
-      window.removeEventListener('scroll', updateStationFloat)
+      window.removeEventListener('scroll', follow)
       window.removeEventListener('resize', measure)
     }
   }, [])
@@ -88,6 +100,7 @@ export default function World() {
   return (
     <div className="fixed inset-0 -z-0" aria-hidden="true">
       <Canvas
+        frameloop={hidden ? 'never' : 'always'}
         dpr={[1, small ? 1.5 : 2]}
         camera={{ fov: 34, near: 0.004, far: 300, position: [0, 0, 3] }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
@@ -101,13 +114,16 @@ export default function World() {
           <Journey />
           <NycSpikes />
           <Laptop />
+          <Pin />
         </Spin>
         <TradeRing />
-        <Asteroids />
+        {/* the sun, for the laptop; the planet's own shader does its lighting. And a little earthshine */}
+        <directionalLight position={SUN} intensity={2.6} color="#fff4e6" />
+        <hemisphereLight args={['#8fb4ff', '#0b0f18', 0.18]} />
         <Suspense fallback={null}>
           <Satellites />
         </Suspense>
-        <CameraRig />
+        <CameraRig calm={calm} />
       </Canvas>
     </div>
   )
