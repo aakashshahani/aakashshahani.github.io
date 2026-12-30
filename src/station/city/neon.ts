@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { frame, neonSheet, SIGNS, tube } from '../neon'
 import { sign } from '../signs'
 import { gale } from './gale'
-import { DAYLIGHT, NOISE, sky } from './light'
+import { DAYLIGHT, NOISE, sky, still } from './where'
 
 /** Neon that hangs out over the road on iron arms, as it did over every street here. */
 
@@ -20,7 +20,7 @@ const names = () => sign(1024, 1024, (c) => {
 /** x, z: where the wall is; nx, nz: the way out from it over the road */
 export interface Hook { x: number; y: number; z: number; nx: number; nz: number; top: number }
 
-export function hang(hooks: Hook[]) {
+export function hang(hooks: Hook[], look: typeof still = still) {
   const root = new THREE.Group(), lit: [number[], number[], number[], number[]][] = [[[], [], [], []], [[], [], [], []]], iron: number[] = []
   const tri = (p: THREE.Vector3[]) => { for (const k of [0, 1, 2, 0, 2, 3]) iron.push(...p[k].toArray()) }
   let own = 0, other = 0
@@ -39,7 +39,7 @@ export function hang(hooks: Hook[]) {
     for (const up of [0.15, 0.85]) for (const [u, v] of [[0.05, 0], [0, 0.05]]) tri([at(-0.2, y + tall * up - u, -v), at(b, y + tall * up - u, -v), at(b, y + tall * up + u, v), at(-0.2, y + tall * up + u, v)])
   })
   const flat = new THREE.BufferGeometry(); flat.setAttribute('position', new THREE.Float32BufferAttribute(iron, 3))
-  const back = new THREE.Mesh(flat, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...sky }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w; ${NOISE} ${DAYLIGHT} void main() { vec3 n = normalize( cross( dFdx( w ), dFdy( w ) ) ); if ( dot( n, cameraPosition - w ) < 0.0 ) n = -n; gl_FragColor = vec4( air( vec3( 0.035, 0.04, 0.045 ) * light( w, n ), w ), 1.0 ); }` }))
+  const back = new THREE.Mesh(flat, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...look }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w; ${NOISE} ${DAYLIGHT} void main() { vec3 n = normalize( cross( dFdx( w ), dFdy( w ) ) ); if ( dot( n, cameraPosition - w ) < 0.0 ) n = -n; gl_FragColor = vec4( air( vec3( 0.035, 0.04, 0.045 ) * light( w, n ), w ), 1.0 ); }` }))
   back.frustumCulled = false; root.add(back)
   lit.forEach(([p, uv, one], k) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('one', new THREE.Float32BufferAttribute(one, 1))

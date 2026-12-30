@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { DAYLIGHT, FIELD, NOISE, sky } from './light'
+import { FIELD } from './light'
+import { DAYLIGHT, NOISE, at, still, type Part } from './where'
 import { MASK } from './ground'
 
 /** Lamp posts, standing where the light in the streets comes from (see station/city/maps.py). */
@@ -34,7 +35,7 @@ export class Posts {
   private down = new Set<Posts['all'][number]>()
   /** told when a post begins to go over, and when its head hits the ground */
   onFall: ((x: number, z: number, down: boolean, headX: number, headZ: number) => void) | null = null
-  constructor(rows: Row[], mask: (x: number, z: number) => number) { this.build(rows, mask) }
+  constructor(rows: Row[], mask: (x: number, z: number) => number, part?: Part) { this.build(rows, mask, part) }
   /** A car's outline, `long` ahead and `wide` to the side, comes this way: whatever stands in it goes over. */
   hit(x: number, z: number, a: number, vx: number, vz: number) {
     let n = 0; const c = Math.cos(a), s = Math.sin(a), v = Math.hypot(vx, vz)
@@ -55,10 +56,10 @@ export class Posts {
       p.put(p.dx, p.dz, p.a)
     }
   }
-  private build(rows: Row[], mask: (x: number, z: number) => number) {
+  private build(rows: Row[], mask: (x: number, z: number) => number, part?: Part) {
   const root = this.root
   for (const kind of [0, 1]) {
-    const mine = rows.filter((r) => r[3] === kind && r[0] > MASK.x && r[2] > MASK.z && r[0] < FIELD.x + FIELD.w), g = kind ? lowPost() : tallPost(), a = new Float32Array(mine.length * 4)
+    const mine = rows.filter((r) => r[3] === kind && (part || (r[0] > MASK.x && r[2] > MASK.z && r[0] < FIELD.x + FIELD.w))), g = kind ? lowPost() : tallPost(), a = new Float32Array(mine.length * 4)
     mine.forEach(([x, y, z], i) => {
       // the arm reaches out over the road
       let best = -1e9, turn = 0
@@ -68,7 +69,7 @@ export class Posts {
     g.setAttribute('where', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = mine.length
     const f = new THREE.InstancedBufferAttribute(new Float32Array(mine.length * 3), 3); f.setUsage(THREE.DynamicDrawUsage); g.setAttribute('fall', f)
     mine.forEach(([x, , z], i) => this.all.push({ x, z, a: 0, v: 0, dx: 0, dz: 0, since: 0, tall: kind ? 4 : 9, put: (p, q, r) => { f.setXYZ(i, p, q, r); f.needsUpdate = true } }))
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide })); m.frustumCulled = false; root.add(m)
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: part ? at(part) : { ...still }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide })); m.frustumCulled = false; root.add(m)
   }
   }
 }

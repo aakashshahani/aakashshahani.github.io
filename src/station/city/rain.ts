@@ -5,7 +5,7 @@ import { Contact, heads } from './contact'
 import { gale } from './gale'
 import { shine, soak } from './ground'
 import { Haze, type Lantern } from './haze'
-import { DAYLIGHT, NOISE, PUDDLE, sky } from './light'
+import { DAYLIGHT, NOISE, PUDDLE, sky } from './where'
 
 /** Rain over the city. The drops live in a box that goes along with the camera; each one knows from the height
  * picture whether something stands over it, so under a roof or a tree it is dry. Where they land in a puddle there is a ring, and on

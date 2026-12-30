@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { gale } from './gale'
-import { DAYLIGHT, NOISE, sky } from './light'
+import { DAYLIGHT, NOISE, still } from './where'
 
 /** Trees and palms, standing where the scan of the city has them, as tall and as wide as they are there. */
 
@@ -167,14 +167,14 @@ export class Plants {
   private sets: { mesh: THREE.Mesh; who: Plant[]; kind: number; far: number }[] = []
   private all: Plant[]
   private at = new THREE.Vector3(1e6, 0, 0)
-  constructor(every: Plant[]) {
+  constructor(every: Plant[], look: typeof still = still) {
     const all = this.all = every.filter((p) => !(p.palm && BEFORE_WALL(p.x, p.z)))
     const twig = leaves(), feather = frond()
     const make = (g: THREE.InstancedBufferGeometry, isPalm: boolean, kind: number, far: number) => {
       const n = Math.max(1, all.length)
       for (const k of ['where', 'made']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage))
       g.instanceCount = 0
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky, uGale: gale.uGale, uBlow: gale.uBlow, map: { value: isPalm ? feather : twig }, uPalm: { value: isPalm ? 1 : 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...look, uGale: gale.uGale, uBlow: gale.uBlow, map: { value: isPalm ? feather : twig }, uPalm: { value: isPalm ? 1 : 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true }))
       m.frustumCulled = false; this.root.add(m); this.sets.push({ mesh: m, who: [], kind, far })
     }
     ;[3, 8, 21].forEach((s, i) => { make(tree(s, 620, 0.075), false, i, 0); make(tree(s, 170, 0.125), false, i, 1) })

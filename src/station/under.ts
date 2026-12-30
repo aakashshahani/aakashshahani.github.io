@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FIELD, lit, sky } from './city/light'
+import { here } from './city/where'
 import { ease } from './engine'
 import type { Person } from './people'
 import { now } from './placing'
@@ -8,11 +9,11 @@ import { now } from './placing'
  * and under a street lamp their shadow, worked out from their bones: twelve rods, each thrown onto the ground from the lamp.
  * In the city it lies on the drawn ground itself, over kerbs and slopes. */
 
-/** the city's ground as it is drawn, set by ground.ts */
-export const laid = { uGround: { value: null as THREE.Texture | null } }
+/** the ground as it is drawn where the visitor is, set by the city: its picture, and which part of the map that shows */
+export const laid = { uGround: here.uGround, uArea: here.uArea }
 /** Its height at a spot: the same triangles as the sheet the ground is made of, a metre each way. */
-export const LAID = `uniform sampler2D uGround;
-  float dot_( vec2 p ) { return textureLod( uGround, ( p - vec2( ${FIELD.x}.0, ${FIELD.z}.0 ) ) / vec2( ${FIELD.w}.0, ${FIELD.d}.0 ), 0.0 ).r; }
+export const LAID = `uniform sampler2D uGround; uniform vec4 uArea;
+  float dot_( vec2 p ) { return textureLod( uGround, ( p - uArea.xy ) / uArea.zw, 0.0 ).r; }
   float laid( vec2 p ) { vec2 i = floor( p ), f = p - i; float b = dot_( i + vec2( 0.0, 1.0 ) ), d = dot_( i + vec2( 1.0, 0.0 ) );
     if ( f.x + f.y < 1.0 ) { float a = dot_( i ); return a + f.x * ( d - a ) + f.y * ( b - a ); } float c = dot_( i + 1.0 ); return c + ( 1.0 - f.x ) * ( b - c ) + ( 1.0 - f.y ) * ( d - c ); }
   // drawn where it is, but a hair nearer to the eye than what it lies on
@@ -49,7 +50,7 @@ const P = new THREE.Vector3(), L = new THREE.Vector4()
 /** The shadow somebody stands in: faint under the body, dark where a sole touches, gone where a foot is lifted. */
 export function footing(who: Person) {
   const v4 = (n: number) => Array.from({ length: n }, () => new THREE.Vector4())
-  const u = { uGround: laid.uGround, on: { value: 0 }, o: { value: new THREE.Vector2() }, box: { value: new THREE.Vector4() }, high: { value: new THREE.Vector2() }, soles: { value: v4(2) }, up: { value: new THREE.Vector2() }, j: { value: v4(JOINTS.length) }, thrown: { value: 0 }, clear: who.clear }
+  const u = { ...laid, on: { value: 0 }, o: { value: new THREE.Vector2() }, box: { value: new THREE.Vector4() }, high: { value: new THREE.Vector2() }, soles: { value: v4(2) }, up: { value: new THREE.Vector2() }, j: { value: v4(JOINTS.length) }, thrown: { value: 0 }, clear: who.clear }
   const m = new THREE.Mesh(SHEET, new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false,
     vertexShader: `uniform float on; uniform vec2 o, high; uniform vec4 box, soles[ 2 ]; varying vec2 p; ${LAID}

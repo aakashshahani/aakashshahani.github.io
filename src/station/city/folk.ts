@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Frame } from './things'
 import type { Person } from '../people'
-import { sky, DAYLIGHT, NOISE } from './light'
+import { sky, DAYLIGHT, NOISE } from './where'
 
 /** How one body becomes many people: the words for the graphics card that move it, give it a build and a face that lives,
  * and the same body again with fewer shapes for further off. */

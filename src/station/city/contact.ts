@@ -46,7 +46,7 @@ export class Contact {
     this.town = town; this.all = heads(town)
     const g = new THREE.InstancedBufferGeometry(), sheet = new THREE.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2)
     g.index = sheet.index; g.setAttribute('position', sheet.attributes.position); ['where', 'size', 'away'].forEach((n, i) => g.setAttribute(n, this.a[i])); g.instanceCount = 0
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uGround: laid.uGround }, vertexShader: VERT, fragmentShader: FRAG }))
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...laid }, vertexShader: VERT, fragmentShader: FRAG }))
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 1
     for (const [x, y, z, low] of town.posts) this.spots.push({ x, y, z, turn: 0, hx: low ? 0.13 : 0.16, hz: low ? 0.13 : 0.16, high: 0.8, round: 1 })
     for (const p of town.plants['all']) { const r = p.palm ? 0.15 : Math.min(0.3, 0.05 + p.r * 0.05); this.spots.push({ x: p.x, y: p.y, z: p.z, turn: 0, hx: r, hz: r, high: 1.2, round: 1 }) }

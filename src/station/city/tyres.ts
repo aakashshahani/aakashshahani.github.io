@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { DAYLIGHT, NOISE, sky } from './light'
+import { DAYLIGHT, NOISE, sky } from './where'
 import type { Drive } from './drive'
 
 /** What the tyres of his taxi leave: black marks where they slid, smoke while they do, and spray on a wet road. */
