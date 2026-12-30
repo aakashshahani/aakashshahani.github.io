@@ -123,7 +123,8 @@ when the graphics card has time to spare.
 The source is the Lands Department's 3D Visualisation Map (CSDI Portal). The scripts in `station/city/` turn
 map sheets into what the page fetches, roughly in this order: `pull.py` (download), `undraco.mjs`, `bake.py`
 (125 m blocks with packed textures), `seal.mjs` (near and far meshes, `.hk` and `.ktx2`), `maps.py` (walking,
-height, lamp and ground maps), then `kerbs.py`, `beds.py`, `quaylamps.py`, `ground.py`. `truck.py` packs the splat.
+height, lamp and ground maps), then `kerbs.py`, `beds.py`, `quaylamps.py`, `ground.py`. `sky.py` holds
+what the big map's `scan.py` shares with the older far views; `truck.py` packs the splat.
 
 ## The big map
 
@@ -137,10 +138,14 @@ their own world while they are on (`into`).
   to their edge, so kerbs and quays stay sharp from close by with a dot every two metres.
 - **Doubles**: a house that the quay or the promenade draws in detail carries a mark, and `Big.yield` hides it
   and sinks the ground under it, but only on foot. From the ferry and the Peak the big map's own houses show.
+- **Beyond the map** (`beyond.ts`) the land goes on from the real edge into made up hills and plain blocks.
+- **The mirror** under the promenade floor leaves out the ground, the trees and the cars, and on the visitor's own
+  shore the squares more than 250 m off (layer `SOLID`).
 - `plan.ts`, `squares.ts` and `approach.ts` have no three.js in them and are tested in `test/big.test.mts`.
 
 `station/city/big/bake.sh` makes the files, after `pull.py` (sheets in `sheets.sh`), `shape.py`, `land.py`,
-`scan.py` and `orth.py`. It takes shapes from the glTF models and colours from the scan. Like the rest it needs
+`scan.py` and `orth.py`. It takes shapes from the glTF models and colours from the scan. `names.py` paints over company names
+and advertisements found by looking; look again after painting more squares. Like the rest it needs
 a `sheets.json` with links that carry a key, and has not been run from a fresh clone.
 
 `station/city/requirements.txt` lists the Python packages. `pull.py` takes single files out of the zips on the

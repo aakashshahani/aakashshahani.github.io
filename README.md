@@ -93,7 +93,8 @@ More in [ARCHITECTURE.md](ARCHITECTURE.md). The tests are described in [TESTING.
 
 - Shops, railings, lights, trees, traffic, crowds, light shows and the helicopter are added by this site.
   Trees stand where the map's scan has them.
-- Which windows are lit, the traffic on the far streets and the hills beyond the map are invented. Where the map has
+- Which windows are lit, the traffic on the far streets, and the hills and plain blocks
+  beyond the map (north and east of it) are invented; the hills stand at their real summits. Where the map has
   no photographs (the hills south of the Peak) the woods are drawn.
 - The depth of the harbour is assumed, so the wave and the typhoon are demonstrations and not forecasts.
 - The cable car's cabin, ropes and clouds are modelled by eye, and its 25 minutes are cut to one.
