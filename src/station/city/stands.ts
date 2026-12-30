@@ -18,7 +18,7 @@ export function stands(doors: Door[], queues: Queue[], free: (x: number, z: numb
       const on = Math.atan2(-q.dx, -q.dz); out.push({ kind: WAIT[(i * 5 + n * 3) % WAIT.length], x, z, face: n % 4 === 3 ? q.turn : on + (bit(k, i + 50) - 0.5) * 0.5, act: WHILE[(i * 2 + n) % WHILE.length], late: bit(k, i) * 0.9 }); n++
     }
   })
-  const list = doors.filter((d) => free(d.x, d.z) && d.z > -96 && d.z < 60)
+  const list = doors.filter((d) => free(d.x, d.z) && d.z > -96 && d.z < 60 && !(d.x < -226 && d.z < -26)) // that yard behind the western mall is closed
   while (taken.length < many && list.length) {
     let best = 0, far = -1; list.forEach((d, i) => { let l = 60; for (const t of taken) l = Math.min(l, Math.hypot(t.x - d.x, t.z - d.z)); l += bit(i, 9) * 6; if (l > far) { far = l; best = i } })
     const [d] = list.splice(best, 1), i = taken.push(d) - 1, sn = Math.sin(d.turn), cs = Math.cos(d.turn)
