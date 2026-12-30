@@ -1,4 +1,4 @@
-# Aakash Shahani: portfolio
+# Hong Kong, and my portfolio
 
 [![ci](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml)
 
@@ -15,23 +15,24 @@ with a page for each of the eleven projects, [about](https://aakashshahani.githu
 
 ## What you can do in Hong Kong
 
-- **See the projects.** Their names are on the skyline across the water. "Resume and contact", on every
-  screen, also opens them as one plain page.
-- **Send a wave through the streets.** highwater's shallow water equations, worked out on your graphics card
-  over the measured streets.
+- **Walk** along the real waterfront, up to the clock tower and between the towers.
+- **Fly a helicopter** over the harbour, or **drive a taxi**: pick people up, and watch the meter, which charges what a
+  red taxi charges. Both can be damaged, and repaired.
+- **Sit out a typhoon.** The storm signals go up from No. 1 to No. 10, the eye passes over, and the shallow water
+  equations, worked out on your graphics card, bring the sea over the promenade.
+- **Send a wave through the streets**, over the measured ground.
 - **Check the water.** The same shader works out two dam breaks whose answers are known exactly, on your graphics
   card, and shows how far off it is and how that falls with a finer grid. Under "Here" in the city, or
   [/hk#water](https://aakashshahani.github.io/hk#water).
-- **Sit out a typhoon.** The storm signals go up from No. 1 to No. 10, the eye passes over, and the same equations bring
-  the sea over the promenade.
-- **Play poker** against PokerSim's own Python engine and bots, loaded into the page (about 6 MB), for play chips.
-- **Trade for 60 seconds** against tickforge's matching engine, then send a link so somebody can try to beat you.
-- **Drive a taxi, fly a helicopter, or ride the subway** from project to project. The taxi and the helicopter can be damaged,
-  and repaired.
+- **Play Chinese chess** at the table by the water, by the real rules, against an opponent with two strengths.
+- **Trade for 60 seconds** on the old stock exchange floor, then send a link so somebody can try to beat you.
+- **Learn some Cantonese**: hear a line people say in the street, and pick what it means.
+- **Go shopping on the neon street**: change money, crack a safe, read today's paper, drink a bowl of herbal tea.
+- **Take the subway** to six landmarks, and have your ticket stamped at each.
 - **Ride the cable car** with a glass floor up to the Big Buddha.
 - **Eat, sit down and say hello.** Buy something at the market and finish it, take a seat, press somebody to greet them.
 - **See how it is drawn**: every triangle of the map in its own colour, with the frame rate, the draw calls and the height of
-  any roof you press (`#inside`).
+  any roof you press (`/hk#inside`).
 - **Write in the sky**: 8,000 drones fly your message over the harbour, and a link sends it to a friend.
 - **Visit** the neon street, night market, tea café, ferry, races, the Peak, a basketball court and the Big Buddha.
 - **Save** a clip of up to 15 seconds, or a postcard. Nothing is uploaded.
@@ -50,7 +51,7 @@ Needs Node 22.
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm test          # Python 3.11 or later for the poker test
+npm test
 npm run lint
 npm run build     # type check, then build into dist/
 npm run preview
@@ -65,17 +66,14 @@ flowchart LR
   subgraph made["Made ahead of time (station/, scripts/)"]
     gov["Government 3D map"] --> city["public/city: 125 m blocks"]
     blender["Blender rooms and baked light"] --> rooms["public/station: models, light, voices"]
-    poker["PokerSim source"] --> zip["engine.zip"]
   end
   subgraph page["In the browser (src/)"]
     home["StationHome: where you are"] --> engine["engine: draws each frame"]
     home --> places["places, built when first visited"]
     places --> engine
-    home --> worker["worker: Python poker (Pyodide)"]
   end
   city --> places
   rooms --> places
-  zip --> worker
 ```
 
 More in [ARCHITECTURE.md](ARCHITECTURE.md). The tests are described in [TESTING.md](TESTING.md).
@@ -87,10 +85,9 @@ More in [ARCHITECTURE.md](ARCHITECTURE.md). The tests are described in [TESTING.
 - The waterfront, the harbour the ferry crosses and the city below the Peak come from the Hong Kong
   government's 3D map.
 - The cable car's towers are where the true ones stand, over the true ground.
-- The subway stops and lines are real MTR names.
-- The poker engine and the trading engine are the ones from those projects.
-- The taxi meter's pickup counts are UrbanFlow's January 2024 table.
-- The truck on the square is splatforge's reconstruction from 219 photographs.
+- The tide on the big wall follows the Hong Kong Observatory's tables for Quarry Bay, to within 0.14 m.
+- The lorry on the square was worked out from 219 photographs of a real one (Tanks and Temples data set).
+- The taxi fare is the Transport Department's for urban taxis.
 
 **Added or invented**
 
@@ -99,11 +96,13 @@ More in [ARCHITECTURE.md](ARCHITECTURE.md). The tests are described in [TESTING.
 - Lit streets on the far shore are invented where the map has none.
 - The depth of the harbour is assumed, so the wave and the typhoon are demonstrations and not forecasts.
 - The cable car's cabin, ropes and clouds are modelled by eye, and its 25 minutes are cut to one.
+- The subway stops are named after landmarks; only the spoken announcements name real stations. The lines are not the real ones.
+- Shop names, share prices, exchange rates and horses are invented.
 - Voices are synthetic.
 
 ## Tests
 
-`npm test` checks the game logic (driving, collisions, flight, the cable car ride, poker, shared trade links,
+`npm test` checks the game logic (driving, collisions, flight, the cable car ride, Chinese chess, shared trade links,
 clips) and the files the site asks for (present, spelled right, not cut short, every character in the fonts).
 It does not start a browser: pictures, sound and feel are checked by hand. See [TESTING.md](TESTING.md).
 
@@ -123,14 +122,13 @@ Frame rate and load time have not been measured formally, so none are quoted her
 
 ## Browsers and limits
 
-- Needs WebGL 2. Without it, or if the browser drops the graphics context, you get the plain list of projects.
-- The storm surge and 3D scene sites shown inside the page need WebGPU.
+- Needs WebGL 2. Without it, or if the browser drops the graphics context, you get a plain list of the places.
 - Weak machines get a coarser picture, fewer people and fewer reflections automatically.
 - With reduced motion switched on, most camera moves become cuts and nothing sways or shakes. The wave, the typhoon and the
   cable car still move.
 - Places stay in memory once visited, so a long visit uses more of it.
-- The poker table, the project sites, live prices and the contact form need outside services
-  (jsDelivr, Vercel, Coinbase, FormSubmit). Fonts on the project pages come from Google Fonts.
+- The simulator loads nothing from outside. On the project pages, live prices and the contact form need outside services
+  (Coinbase, FormSubmit), and fonts come from Google Fonts.
 
 ## Deploy and undo
 
@@ -167,8 +165,6 @@ Project and job details are in [`src/data/content.ts`](src/data/content.ts). To 
 - **Voices:** made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both Apache
   2.0). Other sounds are made by the browser as you hear them.
 - **Fonts:** Noto Serif HK, Source Sans 3 and Bricolage Grotesque.
-- **Poker:** PokerSim, pokerkit and treys (MIT), licences inside `public/station/poker/engine.zip`. Python runs
-  through Pyodide.
 - **Project pages:** Earth imagery from NASA; a sample of 644 news titles from the MIND data set, for
   non-commercial demonstration; 3Dmol.js.
 

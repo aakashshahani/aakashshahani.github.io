@@ -9,10 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 30 December 2026 there were 216 tests and all of them passed, in about half a minute.
-
-The poker test starts the real Python engine and needs Python 3.11 or later. Without it the test is skipped on
-your own machine and fails in CI.
+On 30 December 2026 there were 220 tests and all of them passed, in about half a minute.
 
 ## Covered by the tests
 
@@ -30,7 +27,9 @@ your own machine and fails in CI.
 | Cable car | length, tower heights, smooth ride, clears the ground, download size | `cable.test.mts` |
 | Weather and water | storm begins and ends cleanly, no more than three flashes a second, wave runs over real streets | `storm`, `wave` |
 | The water's equations | the shader's own text, worked out without a graphics card (`glsl.mts`): still water stays still over uneven ground, none is lost, two dam breaks come within millimetres of the exact answers and closer with a finer grid | `water.test.mts` |
-| Poker | recorded hands add up; many hands against the real engine with legal moves and no leaked cards | `seat.test.mts` |
+| Chinese chess | how every piece moves, check, mate, repetition, what the opponent finds | `chess.test.mts` |
+| The tide | against the Observatory's published hours | `tide.test.mts` |
+| No portfolio in the city | no project is named in any file of it, its maker once, every old address leads somewhere | `pure.test.mts` |
 | Trading round | the same link gives the same result; broken or hostile links are refused | `duel.test.mts` |
 | Video clips | size, format choice, frame pacing, credit line | `clip.test.mts` |
 
@@ -52,18 +51,16 @@ It is the job `pages` in `ci.yml`.
 - Walking, driving and flying feel; touch controls
 - Sound and voices
 - The clip recorder's real output, photos and postcards
-- The poker table's download through Pyodide
-- Project sites shown in frames
 
 ## Release check by hand
 
 1. A fresh visit: the first picture, the opening, walking.
 2. Every place from the line at the bottom, then Back.
-3. Resume, email, GitHub and LinkedIn links.
+3. The menu, its list of places, and the way back to the portfolio.
 4. A phone, and a narrow window.
 5. Reduced motion on.
 6. WebGL off: the plain list appears.
-7. One poker hand, one trading round opened from its link, one saved clip.
+7. A few moves of chess, one trading round opened from its link, one saved clip.
 
 ## Not covered
 

@@ -27,18 +27,24 @@ the code is, and stays if the browser has no WebGL.
 | `engine.ts` | The renderer: scene, camera moves, floor mirror, reflections, shader warm-up, the last lens pass, adapting to the graphics card |
 | `abroad.ts` | The places further off: builds each one once, moves you in, runs its frame logic |
 | `labels.ts` | Which floating signs fit between the bars and each other |
-| `poster.ts` | The project boards, and where the camera takes one in on arrival |
+| `poster.ts` | The information boards at four places, and where the camera takes one in on arrival |
+| `guide.ts` | Everything the cards say: walls, shops, boards, lanterns, stops; the temple's fortunes and the set meals |
+| `old.ts` | Addresses from when this was a portfolio, and where each leads now |
+| `reels.ts` | The six programmes on the big walls, the train's screen and the television, drawn live on canvases that are shared |
+| `tide.ts` | The tide, the moon and the sun for any moment |
+| `xiangqi.ts`, `chessworker.ts`, `match.ts` | Chinese chess: the rules, the opponent (in a worker), and the one game everybody watches |
+| `lessons.ts` | Lines of Cantonese with their recordings |
 | `places.ts` | The list of places, the line at the bottom, the next place to suggest |
 | `people.ts`, `moves.ts`, `poses.ts`, `feet.ts`, `hands.ts`, `food.ts`, `munch.ts`, `loose.ts` | The man you steer, passers-by, their animation, feet that stay where they are put, sitting, gestures, food eaten bite by bite, and things that swing |
 | `lobby.ts`, `promenade.ts`, `ways.ts` | The way from the flat to the harbour front: lift, footbridge, quay. Its map data is in `public/city/east` |
 | `city/haze.ts`, `city/contact.ts`, `under.ts`, `street-rain.ts` | Light in the rain, dark under feet and things, spray |
-| `flat.ts`, `flatplan.ts`, `flatshape.ts`, `flatprints.ts` | The flat: what moves, where things are, its walls and furniture, and the project pictures on the wall. After a change to the last one run `node scripts/flat-light.mjs 160` and put the number it prints into `LIGHT` |
+| `flat.ts`, `flatplan.ts`, `flatshape.ts`, `flatprints.ts` | The flat: what moves, where things are, its walls and furniture, and the pictures on the wall. After a change to the last one run `node scripts/flat-light.mjs 160` and put the number it prints into `LIGHT` |
 | `lens.ts` | The last step of each picture: glow, exposure that follows the light, grain |
 | `aside.ts`, `bump.ts`, `follow.ts`, `near.ts`, `placing.ts`, `breath.ts` | People keeping out of the view, bumps, the camera coming round, picking things, updating only what is seen, building in small pieces |
 | `materials.ts`, `signs.ts` | Lit materials and texture loading; every sign drawn on a canvas |
 | `net.ts` | Asking again for a download that was dropped |
 | `sound.ts`, `skyline.ts`, `chatter.ts` | Sounds made in the browser, the skyline's notes, what people say |
-| `Panels.tsx`, `LineBar.tsx`, `Show.tsx`, `Seat.tsx`, `Duel.tsx`, `Clip.tsx`, `Cable.tsx`, `Typhoon.tsx`, `WaterCard.tsx` | The interface panels |
+| `Panels.tsx`, `LineBar.tsx`, `Shops.tsx`, `Chess.tsx`, `Duel.tsx`, `Clip.tsx`, `Cable.tsx`, `Typhoon.tsx`, `WaterCard.tsx` | The interface panels |
 | `record.ts`, `tour.ts`, `map.ts` | Video clips, the tour's shots, the subway map |
 
 **Places**
@@ -47,13 +53,13 @@ the code is, and stays if the browser has no WebGL.
 |---|---|
 | `harbour.ts`, `street.ts`, `drones.ts`, `fireworks.ts`, `landmarks.ts`, `neon.ts` | The waterfront you start on |
 | `letter.ts`, `SkyNote.tsx` | A message the drones write over the harbour. It travels in the link (`#say=`) and is stored nowhere |
-| `dress.ts`, `between.ts`, `extras.ts`, `omens.ts`, `data.ts` | Entrance hall, platforms, train, and which project lives at which stop |
+| `dress.ts`, `between.ts`, `extras.ts`, `omens.ts`, `data.ts` | Entrance hall, platforms, train, and what there is at which stop |
 | `night.ts`, `traffic.ts`, `above.ts` | Neon street |
 | `market.ts`, `lion.ts`, `goddess.ts`, `stands.ts`, `cafe.ts` | Night market and tea café |
 | `court.ts`, `races.ts`, `horse.ts`, `runners.ts` | Basketball and racing |
 | `ferry.ts`, `FerryName.tsx`, `crossing.ts`, `peak.ts`, `below.ts` | Ferry and the Peak |
 | `dawn.ts`, `cabin.ts`, `cableway.ts`, `island.ts`, `lanterns.ts` | Cable car and Big Buddha |
-| `floor.ts`, `tickforge/` | Trading floor; `sim.js` is tickforge's C++ engine compiled to WebAssembly |
+| `floor.ts`, `exchange/` | The old stock exchange; `sim.js` is a matching engine in C++ compiled to WebAssembly |
 | `model.ts`, `sculptor.ts`, `sculpt.ts`, `shapes.ts` | Sculpted shapes, worked out in a web worker |
 
 **The city (`city.ts` and `city/`)**
@@ -69,7 +75,7 @@ the code is, and stays if the browser has no WebGL.
 | `touch.ts` | A press on a house: which windows light up, who comes to them, and the order book on the towers |
 | `hollow.ts` | The wall shader without what is only seen from close by. It is ready in about a third of the time, so walls start with it |
 | `inside.ts`, `../InsideCard.tsx` | The view of the city as triangles and as blocks, and what the renderer is doing |
-| `splat.ts`, `table.ts`, `seat.ts`, `hand.ts` | The truck of points and the card table |
+| `splat.ts`, `table.ts` | The lorry made of points and the chess table |
 
 ## Stages, loading and putting away
 
@@ -120,7 +126,7 @@ server (`rz.py`) and needs a `sheets.json` with the links to the sheets, which c
 Department's download page and so are not in the repository. The whole chain has not been run from a fresh clone.
 
 Rooms and light: `station/hall.py`, `bay.py`, `light.py` (Blender), `textures.py`, `people.py`, `voices.py`,
-`fonts.py`, `pack.mjs`. The poker engine: `scripts/poker-engine.py`.
+`fonts.py`, `pack.mjs`.
 
 ## Adding a place
 
@@ -128,8 +134,7 @@ Rooms and light: `station/hall.py`, `bay.py`, `light.py` (Blender), `textures.py
 2. `abroad.ts`: add the name to `Far`, map it in `raise()`, write the builder ending in `this.open(...)`, and
    call its `step` in `Abroad.step`.
 3. `engine.ts`: add it to `Place`.
-4. `StationHome.tsx`: add it to `FAR` (loading text and address), `AFOOT`, `WHERE`, `CARDS`, the place cards in
-   the list on small screens, and `ambience()` for its sound.
+4. `StationHome.tsx`: add it to `FAR` (loading text and address), `AFOOT`, `WHERE`, and `ambience()` for its sound.
 5. `places.ts`: add an entry to `PLACES` and map the stage in `OF`.
 6. Add the pictures `public/station/wait/<name>.webp` and `public/station/cards/<pic>.webp`.
 7. New Chinese text: run `python station/fonts.py`.
