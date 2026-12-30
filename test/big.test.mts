@@ -80,3 +80,10 @@ test('no simple tree of the map stands in front of the lookout or the ferry, whi
   assert.match(read('src/station/city/big/big.ts'), /groves\.step\([^)]*, own \? 60 : 0\)/)
   assert.match(read('src/station/city/big/groves.ts'), /if \(bare && Math\.hypot\(a\[i\] - x, a\[i \+ 1\] - z\) < bare\) continue/)
 })
+
+test('shaders are asked for the way they will be used, and the crowd waits until the flight has begun', () => {
+  assert.match(read('src/station/city/big/big.ts'), /this\.e\.ahead\('city', m\)/) // for the film's own target, or they would be built twice
+  const quarter = read('src/station/abroad.ts'), raised = quarter.indexOf("await this.open('city'")
+  assert.ok(raised > 0 && quarter.indexOf('void streets(spot, ok)') > raised)
+  assert.match(read('src/station/StationHome.tsx'), /far\.city\.painted, far\.city\.peopled/) // without a flight the people are waited for
+})

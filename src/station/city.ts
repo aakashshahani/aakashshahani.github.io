@@ -381,7 +381,7 @@ export class City {
     for (let a = -1.7; a <= 1.7; a += 0.25) for (let b = -1.7; b <= 1.7; b += 0.25) if (a * a + b * b < 2.9) this.walk[Math.floor((TABLE.z + b - FIELD.z) * 2) * N + Math.floor((TABLE.x + a - FIELD.x) * 2)] |= 0x8000
     this.big.into(this.root, true); this.root.add(this.cars.root, this.boats.root)
     this.crash = new Crash(this); this.lots = null; this.root.add(this.crash.root); this.e.floor.push(this.crash.root); this.cars.jolt = this.crash.jolt
-    this.e.ahead('city', this.root) // the shaders of all this, while the pictures of the buildings come in
+    this.weather.shade(this); this.e.ahead('city', this.root) // the shaders of all this, while the pictures of the buildings come in
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     await near
     this.across = this.big.all.then(async () => { const names = await panels(); this.signs = names.userData.signs; const lasers = await beams(); this.storm.dims(lasers); this.root.add(names, lasers) }).catch((err) => { console.warn('the island did not load', err) })
@@ -461,6 +461,8 @@ export class City {
     return { p: [V.x, V.y + tilt * 30, V.z], t: W.toArray(), fov: 58 }
   }
   still = false
+  /** done when there are people in the streets: they come after everything else */
+  peopled: Promise<void> = Promise.resolve()
   /** whoever else is about in the streets */
   others: Strollers | null = null
   /** the way here on foot, along the water from the east: there once somebody comes that way */
