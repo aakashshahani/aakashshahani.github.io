@@ -53,7 +53,7 @@ const FRAG = `uniform sampler2D map, uKerb, uGround, uMirror; uniform float uWet
     gl_FragColor = vec4( air( o, w ), 1.0 );
   }`
 /** What is painted on the road and the rails in it: thin strips that follow the ground, a hair above it. */
-const PAINT_V = 'attribute float what; attribute vec2 q; varying vec3 w; varying vec2 u; flat varying float k; void main() { w = position; u = q; k = what; vec4 v = viewMatrix * vec4( position, 1.0 ); float l = length( v.xyz ); v.xyz *= 1.0 - ( 0.015 + 0.003 * l ) / l; gl_Position = projectionMatrix * v; }'
+const PAINT_V = 'attribute float what; attribute vec2 q; varying vec3 w; varying vec2 u; flat varying float k; void main() { w = position; u = q; k = what; vec4 v = viewMatrix * vec4( position, 1.0 ); float l = length( v.xyz ); v.xyz *= 1.0 - ( 0.03 + 0.008 * l ) / l; gl_Position = projectionMatrix * v; }'
 const PAINT_F = `varying vec3 w; varying vec2 u; flat varying float k; ${NOISE} ${DAYLIGHT}
   void main() { vec3 E = cameraPosition - w; float dist = length( E ), px = length( fwidth( w.xz ) ), worn = ns( w.xz * 3.1 ) * 0.5 + ns( w.xz * 11.0 ) * 0.5, much, side = smoothstep( 1.0, 1.0 - clamp( fwidth( u.x ) * 1.5, 0.02, 1.0 ), abs( u.x ) ); vec3 a, o; E /= dist;
     if ( k < 0.5 ) { a = vec3( 0.50, 0.49, 0.46 ); much = 0.86 * smoothstep( 0.22, 0.42, worn ); } // white paint
@@ -64,13 +64,14 @@ const PAINT_F = `varying vec3 w; varying vec2 u; flat varying float k; ${NOISE} 
     gl_FragColor = vec4( air( o, w ), much * side * min( 1.0, 0.13 / max( px, 0.001 ) + ( k == 1.0 ? 1.0 : 0.0 ) ) ); }`
 
 class Strips {
+  /** side by side with others, only the outermost edges are soft */
   p: number[] = []; q: number[] = []; k: number[] = []; id: number[] = []
   private level: (x: number, z: number) => number
   constructor(level: (x: number, z: number) => number) { this.level = level }
   /** A strip `half` metres to each side of a line, from `from` to `to` metres along it. */
-  line(at: ReturnType<typeof every>, half: number, kind: number, from = 0, to = 1e9) {
+  line(at: ReturnType<typeof every>, half: number, kind: number, from = 0, to = 1e9, by = 0) {
     let was = -1
-    for (const s of at) { if (s.s < from || s.s > to) { was = -1; continue } const n = this.p.length / 3; for (const e of [-1, 1]) { const x = s.x + s.dz * half * e, z = s.z - s.dx * half * e; this.p.push(x, this.level(x, z), z); this.q.push(e, s.s); this.k.push(kind) } if (was >= 0) this.id.push(was, was + 1, n, n, was + 1, n + 1); was = n }
+    for (const s of at) { if (s.s < from || s.s > to) { was = -1; continue } const n = this.p.length / 3; for (const e of [-1, 1]) { const x = s.x + s.dz * half * e, z = s.z - s.dx * half * e; this.p.push(x, this.level(x, z), z); this.q.push(by ? (by - e * half) / 0.95 : e, s.s); this.k.push(kind) } if (was >= 0) this.id.push(was, was + 1, n, n, was + 1, n + 1); was = n }
   }
   mesh(part: Part) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(this.q, 2)); g.setAttribute('what', new THREE.Float32BufferAttribute(this.k, 1)); g.setIndex(this.id)
@@ -148,7 +149,7 @@ export class Isle {
   private lines_(lines: (p: Pt[], dash: [number, number] | null, over: [number, number][]) => void, s: Strips) {
     const { lanes, cross } = this.beat, over = (i: number) => cross.flatMap((c) => (c[i] ? [[c[i][0] - 1, c[i][1] + 1] as [number, number]] : [])), mid = (a: Pt[], by: number) => every(a, 3).map((q) => [q.x + q.dz * by, q.z - q.dx * by] as Pt)
     lanes.forEach((l, i) => {
-      if (l.tram) { const q = every(l.p, 1); s.line(q, 0.95, 1); for (const by of [-0.5335, 0.5335]) s.line(every(mid(l.p, by), 1), 0.035, 2); if (i % 2 === 0) lines(mid(l.p, 1.75), null, over(i)); else lines(mid(l.p, 1.75), null, over(i)) }
+      if (l.tram) { for (const by of [-0.7125, -0.2375, 0.2375, 0.7125]) s.line(every(mid(l.p, by), 1), 0.24, 1, 0, 1e9, by); for (const by of [-0.5335, 0.5335]) s.line(every(mid(l.p, by), 1), 0.035, 2); if (i % 2 === 0) lines(mid(l.p, 1.75), null, over(i)); else lines(mid(l.p, 1.75), null, over(i)) }
     })
     // between the two lanes of each side of the wide road
     for (const i of [4, 6]) lines(mid(lanes[i].p, -1.7), [2, 4], over(i))

@@ -54,3 +54,9 @@ test('in the tunnel the taxi keeps left with a lane to itself, and starts well i
 test('where two ways cross, each knows from where to where, and waits before it', () => {
   assert.equal(b.cross.length, 2); for (const c of b.cross) { const sides = new Set(Object.values(c).map((v) => v[2])); assert.equal(sides.size, 2); for (const [i, [from, to]] of Object.entries(c)) { assert.ok(from < to && to - from < 80, `lane ${i} is ${to - from} m in the crossing`); assert.ok(b.lanes[+i].stop.some((s) => s <= from)) } }
 })
+
+test('where one line comes near another is found without looking at every metre, and is the same', () => {
+  const slow = (a: Pt[], c: Pt[], wide: number) => { const near = every(a, 1).filter((s) => every(c, 1).some((t) => Math.hypot(s.x - t.x, s.z - t.z) < wide)).map((s) => s.s); return near.length ? [near[0], near[near.length - 1]] : null }
+  const a: Pt[] = [[0, 0], [60, 10], [90, 80], [20, 120], [0, 60]], lines: Pt[][] = [[[30, -40], [30, 140]], [[-20, 60], [120, 60]], [[200, 0], [200, 90]], [[0, 4], [60, 14], [140, 14]]]
+  for (const c of lines) for (const wide of [2, 3, 8]) assert.deepEqual(meets(a, c, wide), slow(a, c, wide))
+})

@@ -64,10 +64,10 @@ export class Ground {
   kerb(x: number, z: number) { return (this.smooth(x, z, 0) - 128) / 24 }
   /** Where a lane goes over a sliver of kerb or a gap in the map, there is road. Whatever stands higher than a kerb stays. */
   clear(lanes: readonly (readonly Pt[])[]) {
-    for (const l of lanes) for (const q of every(l, 0.5)) if (within(q.x, q.z, 3)) for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
+    for (const l of lanes) for (const q of every(l, 0.5)) if (within(q.x, q.z, 3)) { const road = this.kerb(q.x, q.z) > 0.9; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
       const far = Math.hypot(i, j) / 2, x = q.x + i / 2, z = q.z + j / 2; if (far > 1.9 || this.tall(x, z) > this.level(x, z) + 0.55) continue
-      const k = this.i(x, z); this.walk[k] &= 0x7fff; this.kerbs[k * 2] = Math.max(this.kerbs[k * 2], 128 + Math.round((2 - far) * 24));
-    }
+      const k = this.i(x, z); this.walk[k] &= 0x7fff; if (!road) this.kerbs[k * 2] = Math.max(this.kerbs[k * 2], 128 + Math.round((2 - far) * 24))
+    } }
   }
   lawn(x: number, z: number) { return this.smooth(x, z, 1) / 255 }
 }
@@ -99,8 +99,13 @@ export function every(p: readonly Pt[], gap: number, from = 0): { x: number; z: 
 }
 /** From where to where along `a` it comes within `wide` metres of `b`; nothing if it never does. */
 export function meets(a: readonly Pt[], b: readonly Pt[], wide = 3): [number, number] | null {
-  let lo = 1e9, hi = -1e9; const q = every(b, 1)
-  for (const s of every(a, 1)) for (const t of q) if (Math.hypot(s.x - t.x, s.z - t.z) < wide) { lo = Math.min(lo, s.s); hi = Math.max(hi, s.s); break }
+  let lo = 1e9, hi = -1e9; const p = every(a, 1), q = every(b, 1)
+  for (let i = 0; i < p.length;) {
+    // a metre along either line brings them no more than a metre nearer, so whatever is far off can be passed over
+    let near = 1e9; for (let j = 0; j < q.length && near >= wide;) { const d = Math.hypot(p[i].x - q[j].x, p[i].z - q[j].z); near = Math.min(near, d); j += Math.max(1, Math.floor(d - near)) }
+    if (near < wide) { lo = Math.min(lo, p[i].s); hi = Math.max(hi, p[i].s) }
+    i += Math.max(1, Math.floor(near - wide))
+  }
   return lo > hi ? null : [lo, hi]
 }
 
