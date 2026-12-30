@@ -264,7 +264,7 @@ const pace = (k: number) => { const q = Math.min(1, Math.max(0, Math.min(k, 1 - 
 /** The one landmark named across the water at a time: where its sign is in the world, and how wide, in metres. */
 export interface Named { id: string; name: string; at: THREE.Vector3; wide: number }
 /** how much larger than the panel it is written on */
-const LARGE = 6.9
+const LARGE = 2.6
 export class Ferry {
   root = new THREE.Group()
   /** what rolls: the boat without its water */
