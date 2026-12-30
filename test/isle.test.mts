@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
-import { beat, beside, bore, deep, every, Ground, inTube, ISLE, kept, LANDING, meets, off, pages, round, TUBE, within, type Pt } from '../src/station/city/isle-map.ts'
+import { beat, bore, inTube, ISLE, LANDING, MARGIN, off, TUBE, within } from '../src/station/city/isle-map.ts'
+import { beside, deep, every, Ground, kept, meets, pages, round, type Pt } from '../src/station/city/quarter-map.ts'
 
 const file = (f: string) => new Uint8Array(gunzipSync(readFileSync(new URL(`../public/city/isle/${f}`, import.meta.url)))), { w, d } = ISLE
-const g = new Ground(deep(file('walk.gz'), w * 2, d * 2), deep(file('tall.gz'), w, d), pages(file('kerb.gz'), w * 2, d * 2, 2)), b = beat()
-const lanes = b.lanes.map((l) => (l.tram ? l.p : kept(l.p, (x, z) => g.kerb(x, z)))), shut = (x: number, z: number) => !!(g.at(x, z) & 0x8000)
+const g = new Ground(deep(file('walk.gz'), w * 2, d * 2), deep(file('tall.gz'), w, d), pages(file('kerb.gz'), w * 2, d * 2, 2), ISLE, [MARGIN, MARGIN, MARGIN, MARGIN]), b = beat()
+const lanes = b.lanes.map((l) => (l.tram ? l.p : kept(l.p, (x, z) => g.kerb(x, z), 1.5, (x, z) => within(x, z, 2)))), shut = (x: number, z: number) => !!(g.at(x, z) & 0x8000)
 
 g.clear(lanes)
 
