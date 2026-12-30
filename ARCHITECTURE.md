@@ -68,11 +68,11 @@ the code is, and stays if the browser has no WebGL.
 | File | Job |
 |---|---|
 | `blocks.ts`, `walls.ts`, `shops.ts`, `ground.ts`, `light.ts` | The streets, shop fronts, ground and daylight |
-| `cars.ts`, `drive.ts`, `fares.ts`, `meter.ts`, `tyres.ts`, `crash.ts`, `impact.ts`, `crunch.ts` | Traffic, the taxi, collisions, dents and their sound |
+| `cars.ts`, `rules.ts`, `drive.ts`, `fares.ts`, `meter.ts`, `tyres.ts`, `crash.ts`, `impact.ts`, `crunch.ts` | Traffic, the taxi, collisions, dents and their sound |
 | `heli.ts`, `pads.ts`, `boats.ts`, `gate.ts`, `chart.ts` | Helicopter, boats, ways out, corner map |
 | `swe.ts`, `proof.ts` (exact answers to hold it against), `wave.ts`, `bed.ts`, `storm.ts`, `gale.ts`, `rain.ts`, `route.ts` | Water and weather |
 | `shows.ts`, `neon.ts`, `panels.ts`, `famous.ts`, `plants.ts`, `street.ts` | Light shows, signs, trees, lamps |
-| `cast.ts`, `folk.ts` | The bodies everybody else is made of, their clothes and faces, the simpler versions for further off, and shadows |
+| `cast.ts`, `folk.ts`, `things.ts` | The bodies everybody else is made of, their clothes and faces, the simpler versions for further off, shadows, and the bags, telephones, cups and umbrellas they carry |
 | `strollers.ts`, `acts.ts`, `stir.ts` | Crowds in the streets, and how news of a crash or a firework passes from one to the next |
 | `touch.ts` | A press on a house: which windows light up, who comes to them, and the order book on the towers |
 | `hollow.ts` | The wall shader without what is only seen from close by. It is ready in about a third of the time, so walls start with it |
