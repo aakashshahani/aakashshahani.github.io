@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 import * as THREE from 'three'
+import { BODIES, shares } from '../src/station/city/cast.ts'
 import { arms, parts, RISE, sudden, whole, type Sudden } from '../src/station/city/acts.ts'
 import { ACROSS, answers, OVER, Regard, RULES, SPEED, Stir, stir, type Ear, type Role, type Stirs } from '../src/station/city/stir.ts'
 
@@ -95,10 +96,9 @@ const house = (x: number, z: number) => m60(x) > 13 && m60(z) > 13 && !(x > -30 
 const free = (x: number, z: number) => z < 112 && z > -112 && Math.abs(x) < 112 && !road(x, z) && !house(x, z)
 const people = async (count: number) => {
   const s = new (Strollers as any)({ free, road, level: () => 3 }, count), a = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array((count + 8) * n), n)
-  s.women = Array.from({ length: 8 }, (_, i) => i % 2 === 0); s.kinds = s.women.map(() => ({ meshes: [], held: Array.from({ length: 64 }, () => new THREE.Matrix4()), stride: 1.4, slow: 1.1, run: 2.4, size: 1, step: a(4), dye: a(4), clear: a(1) }))
-  await s.net([-110, 110, -110, 110], async () => {}); s.fill(count)
+  s.kinds = BODIES.map(() => ({ rows: [0, 1, 2].map(() => ({ meshes: [], step: a(4), dye: a(4), legs: a(4), face: a(4), live: a(4), n: 0 })), held: Array.from({ length: 64 }, () => new THREE.Matrix4()), stride: 1.4, slow: 1.1, run: 2.4 }))
+  await s.net([-110, 110, -110, 110], async () => {}); s.fill([...BODIES.keys()], shares(BODIES, count), 0)
   for (const w of s.all) if (w.post) { w.post = undefined; w.off = false } // those stand where the real square is
-  s.others_ = s.all
   return s
 }
 const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 500)

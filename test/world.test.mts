@@ -15,7 +15,7 @@ import { bytes, constant, files, glb, read, sources, texts } from './kit.mts'
 const S = 'src/station/'
 const stops = STATIONS.map((s) => s.id)
 const screens: { id: string }[] = constant(`${S}city/shows.ts`, 'SCREENS')
-const cast: { file: string }[] = constant(`${S}people.ts`, 'CAST')
+const cast: { file: string }[] = constant(`${S}people.ts`, 'CAST'), bodies: { file: string }[] = constant(`${S}city/cast.ts`, 'BODIES'), folk = ['man', ...new Set([...cast, ...bodies].map((c) => c.file))]
 const windows: { id: string }[] = constant(`${S}night.ts`, 'SHOPS')
 const places = Object.keys(constant(`${S}StationHome.tsx`, 'FAR'))
 /** The folders of the city, and which of them are only ever seen from afar and so have one look, not two. */
@@ -45,7 +45,7 @@ const MADE: Record<string, () => string[]> = {
   '/station/live/small/*.webp': () => [...FILMED, 'proteinbind'].map((id) => `/station/live/small/${id}.webp`),
   '/station/tex/*.webp': () => sources.flatMap((p) => [...read(p).matchAll(/\btex\('(\w+)'/g)].map((m) => `/station/tex/${m[1]}.webp`)),
   '/station/*_light.webp': () => sources.flatMap((p) => [...read(p).matchAll(/\blightmap\('(\w+)'/g)].map((m) => `/station/${m[1]}_light.webp`)),
-  '/station/people/*.glb': () => ['man', ...cast.map((c) => c.file)].map((f) => `/station/people/${f}.glb`),
+  '/station/people/*.glb': () => folk.map((f) => `/station/people/${f}.glb`),
   '/station/fonts/*.woff2': () => ['/station/fonts/song.woff2', '/station/fonts/sans.woff2'],
   '/station/voice/*.mp3': () => [...said, ...announced].map((n) => `/station/voice/${n}.mp3`),
   '/station/wait/*.webp': () => places.map((p) => `/station/wait/${p}.webp`),
@@ -167,7 +167,7 @@ test('the baked light lies on the rooms the right way up', async () => {
 })
 
 test('the people carry their own pictures, and the height map is read as it lies', async () => {
-  for (const f of ['man', ...cast.map((c) => c.file)]) {
+  for (const f of folk) {
     const b = bytes(`public/station/people/${f}.glb`), json = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)))
     assert.ok(json.images?.length, `${f} has no pictures`)
     for (const i of json.images) assert.ok(i.bufferView !== undefined && !i.uri, `${f}: a picture outside the model, which nothing turns the right way up`)

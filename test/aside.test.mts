@@ -1,7 +1,7 @@
-// People keep out of the space between the camera and him, and nobody near by wears the same
+// People keep out of the space between the camera and him
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aside, blocks, double, outfit, WEAR, type Dressed, type View } from '../src/station/aside.ts'
+import { aside, blocks, type View } from '../src/station/aside.ts'
 
 /** One walker against him, small step by small step: how long they stood in the picture, and how near the lens they came. */
 function meet(x: number, z: number, u: number, v: number, him: number) {
@@ -36,11 +36,4 @@ test('whoever comes towards him, from behind or across keeps out of the picture'
 test('nobody who is out of the picture comes back on its very edge', () => {
   const q: View = { cx: 0, cz: -3, hx: 0, hz: 0, vx: 0, vz: 0 }
   assert.ok(blocks(0.3, -1.5, q)); assert.ok(!blocks(0.6, -1.0, q)); assert.ok(blocks(0.6, -1.0, q, true)); assert.ok(!blocks(1.8, -2, q, true))
-})
-
-test('a street of 120 people has no two alike near each other', () => {
-  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, all: Dressed[] = []
-  for (let i = 0; i < 120; i++) { const w = { kind: i % 8, dye: 0, x: r() * 120, z: r() * 80 }; w.dye = outfit(w, all, i); all.push(w) }
-  assert.equal(all.filter((w) => double(w, all, 25)).length, 0)
-  assert.ok(new Set(all.map((w) => w.dye)).size === WEAR.length, 'every colour is worn')
 })
