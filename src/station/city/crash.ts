@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { ease } from '../engine'
-import { Bits, Dents, DENTS, FORMS, Jolt, Loose, WIDE, type Kind } from './impact'
+import { Bits, Dents, DENTS, FORMS, Jolt, Loose, WIDE as SIZES, type Kind } from './impact'
+
+const WIDE = { ...SIZES, car: SIZES.taxi, van: 0.89 }
 import { DAYLIGHT, NOISE, sky } from './light'
 import { Crunch } from './crunch'
 import type { Blow, Drive } from './drive'
@@ -18,7 +20,7 @@ export interface Town {
   level(x: number, z: number): number; paved(x: number, z: number): boolean; road(x: number, z: number): boolean; inside(x: number, z: number): number; strewn(x: number, z: number): boolean; tall(x: number, z: number): number
 }
 /** What the traffic hands over for each car: how fast it goes, how far along it is, and which lane, below nought for the taxi that is driven. */
-interface Car { kind: Kind; lane: number; s: number; v: number; brake: number }
+interface Car { kind: Kind | 'car' | 'van'; lane: number; s: number; v: number; brake: number }
 type Near = { x: number; z: number; v: number; long: number; ax: number; az: number; mine: boolean }
 
 const NOBODY: { x: number; z: number; y?: number }[] = []
@@ -262,7 +264,7 @@ export class Crash {
     }
     let j = this.jolts.get(c)
     if (this.due && now && Math.hypot(now.x + (j?.x ?? 0) - this.due.x, now.z + (j?.z ?? 0) - this.due.z) < 1.4) {
-      const { b } = this.due; this.due = null; if (!j) this.jolts.set(c, (j = new Jolt())); j.hit(b.shove, now.ax, now.az, c.kind === 'taxi' ? 1.4 : c.kind === 'bus' ? 11 : 3.6)
+      const { b } = this.due; this.due = null; if (!j) this.jolts.set(c, (j = new Jolt())); j.hit(b.shove, now.ax, now.az, c.kind === 'taxi' || c.kind === 'car' ? 1.4 : c.kind === 'bus' ? 11 : c.kind === 'van' ? 2.4 : 3.6)
       // and its own dent, on whichever side it was
       let q = this.slots.find((s) => s.car === c); if (!q) { q = this.slots.slice(1).reduce((a, s) => (s.at < a.at ? s : a)); q.car = c; q.dents.mend() } q.at = ++this.n
       const u = b.x - now.x, w = b.z - now.z, f = u * now.ax + w * now.az, r = -u * now.az + w * now.ax, half = now.long / 2 - 0.05, wide = WIDE[c.kind] - 0.02, nx = -b.nx * now.ax - b.nz * now.az, nz = b.nx * now.az - b.nz * now.ax, front = Math.abs(nx) > Math.abs(nz) * 0.75

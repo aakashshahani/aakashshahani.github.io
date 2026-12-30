@@ -1,9 +1,9 @@
 import * as THREE from 'three'
+import { STATIONS } from './data'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { breath } from './breath'
 import { patch, sign } from './signs'
-import { STATIONS } from './data'
 
 /**
  * What drives past at night: double-decker trams, red taxis, light buses and double-decker buses.
@@ -109,7 +109,7 @@ interface Paint {
   m?: number // metal
   e?: number // glows by this much
   room?: Lit
-  /** 1 takes the vehicle's own colour, 2 is a brake lamp, 3 a door leaf that slides, 5 upright boards,
+  /** 1 takes the vehicle's own colour, 2 is a brake lamp, 3 a door leaf that slides, 4 an amber lamp that can blink, 5 upright boards,
    * 6 wood with upright grain, 7 wood with level grain, 8 boards running the length of a ceiling */
   f?: number
 }
@@ -544,11 +544,12 @@ function bus(): Built {
 // ---------------------------------------------------------------- the light bus
 
 export const MINI_AXLES = [2.32, -1.6]
-function minibus(): Built {
+/** `goods`: the same body as a delivery van, of one colour, shut behind the doors and without the signs. Smaller: see `van`. */
+function minibus(goods = false): Built {
   const k = new Kit(), g = new Kit()
   const sk = new Skin({ xf: (y) => 3.5 - 0.06 * ease((0.7 - y) / 0.4) - 0.62 * clamp((y - 1.1) / 1.3) ** 1.25, xr: (y) => -3.5 + 0.1 * clamp((y - 1.2) / 1.2), b: (y) => 1.03 - 0.09 * clamp((y - 1.2) / 1.2) ** 1.5 - 0.02 * clamp((0.7 - y) / 0.4), rf: 0.34, rr: 0.18, bow: 0.16, bowr: 0.05, y0: 1.0 })
   const lit: Lit = { c: [1.0, 0.97, 0.86], y: 2.3 }
-  const cream: Paint = { c: '#c0b698', r: 0.26 }, coat: Paint = { c: '#ffffff', r: 0.24, f: 1 }, seal: Paint = { c: '#0a0b0c', r: 0.35 }
+  const cream: Paint = goods ? { c: '#ffffff', r: 0.24, f: 1 } : { c: '#c0b698', r: 0.26 }, coat: Paint = { c: '#ffffff', r: 0.24, f: 1 }, seal: Paint = { c: '#0a0b0c', r: 0.35 }
   const inside = (c = '#a9a89c'): Paint => ({ c, r: 0.55, room: lit })
   const H = sk.half, X = (s: number, x: number) => sk.x(s, x), r = 0.47, dr: [number, number] = [0.78, 1.55]
   const sill = arch(MINI_AXLES, r, 0.34), low = (x: number) => sill(x) - (sill(x) > 0.4 ? 0.1 : 0)
@@ -566,18 +567,18 @@ function minibus(): Built {
   panel(k, sk, -H, H, 2.14, 2.42, coat, { ys: 3, t: 0.05, inner: inside() }); roof(k, sk, 2.42, 2.58, coat, { n: 5, flat: 0.55 })
   panel(k, sk, -H, H, 2.12, 2.15, seal, { o: 0.012 })
   const win = (s: number, a: number, b: number, bar = 0) => { const p = [X(s, a), X(s, b)].sort((m, n) => m - n); pane(k, g, sk, p[0] + 0.03, p[1] - 0.03, 1.32, 2.14, seal, 0.2, { w: 0.035, o: -0.004, t: 0.025, bar: 0 }); for (const q of p) panel(k, sk, q - 0.03, q + 0.03, 1.32, 2.14, cream, { t: 0.04, inner: inside() }); if (bar) panel(k, sk, (p[0] + p[1]) / 2 - 0.02, (p[0] + p[1]) / 2 + 0.02, 1.35, 2.11, { c: '#8f9296', r: 0.3, m: 0.7 }, { o: 0.0, t: 0.02 }) }
-  for (const s of [-1, 1]) { for (const [a, b] of [[-3.15, -2.2], [-2.2, -1.22], [-1.22, -0.24], [-0.24, 0.74]]) win(s, a, b, 1); if (s > 0) win(s, 0.74, 1.6, 1); win(s, 1.6, 2.68) }
+  for (const s of [-1, 1]) { for (const [a, b] of [[-3.15, -2.2], [-2.2, -1.22], [-1.22, -0.24], [-0.24, 0.74]]) if (goods) { panel(k, sk, Math.min(X(s, a), X(s, b)), Math.max(X(s, a), X(s, b)), 1.32, 2.14, cream, { ys: 2 }); panel(k, sk, Math.min(X(s, a), X(s, b)) + 0.05, Math.max(X(s, a), X(s, b)) - 0.05, 1.4, 2.06, cream, { o: -0.012 }) } else win(s, a, b, 1); if (s > 0) win(s, 0.74, 1.6, 1); win(s, 1.6, 2.68) }
   pane(k, g, sk, -1.24, 1.24, 1.24, 2.14, seal, 0.1, { w: 0.04, o: 0.0, t: 0.02 })
   for (const s of [-1, 1]) { panel(k, sk, s * 1.24, X(s, 2.68), 1.2, 2.14, cream, { t: 0.05, inner: inside() }) }
   // the folding door behind the front wheel
   for (let i = 0; i < 2; i++) { const p = [X(-1, mix(dr[0], dr[1], i / 2) + 0.01), X(-1, mix(dr[0], dr[1], (i + 1) / 2) - 0.01)]; pane(k, g, sk, p[0], p[1], 0.44, 2.12, { ...cream, c: '#c4bb9e' }, 0.16, { w: 0.055, o: -0.012, t: 0.03, bar: 0.42 }) }
   k.box(dr[1] - dr[0], 0.05, 0.25, (dr[0] + dr[1]) / 2, 0.4, -0.9, BLACK)
   // the lit box over the windscreen, the route in it, lamps, grille, plates, mirrors
-  k.soft(0.2, 0.27, 1.26, 2.55, 2.66, 0, coat, 0.04); k.card(1.16, 0.2, [2.655, 2.665, 0], 'f', { c: '#fff', e: 1.35, r: 0.3 }, R.light); k.card(1.16, 0.2, [2.445, 2.665, 0], 'b', { c: '#fff', e: 0.9, r: 0.3 }, R.light)
-  k.box(0.02, 0.25, 0.42, 3.0, 1.99, -0.42, BLACK); k.card(0.38, 0.215, [3.015, 1.99, -0.42], 'f', { c: '#fff', e: 2.8 }, R.route, true); k.card(0.3, 0.15, [3.18, 1.38, -0.5], 'f', { c: '#fff', e: 0.9 }, R.card)
+  if (!goods) { k.soft(0.2, 0.27, 1.26, 2.55, 2.66, 0, coat, 0.04); k.card(1.16, 0.2, [2.655, 2.665, 0], 'f', { c: '#fff', e: 1.35, r: 0.3 }, R.light); k.card(1.16, 0.2, [2.445, 2.665, 0], 'b', { c: '#fff', e: 0.9, r: 0.3 }, R.light)
+  k.box(0.02, 0.25, 0.42, 3.0, 1.99, -0.42, BLACK); k.card(0.38, 0.215, [3.015, 1.99, -0.42], 'f', { c: '#fff', e: 2.8 }, R.route, true); k.card(0.3, 0.15, [3.18, 1.38, -0.5], 'f', { c: '#fff', e: 0.9 }, R.card) }
   for (const s of [-1, 1]) {
-    panel(k, sk, s * 0.62, s * 1.12, 0.78, 0.99, { c: '#3b3d40', r: 0.12, m: 0.4 }, { o: 0.008 }); panel(k, sk, s * 0.67, s * 0.9, 0.81, 0.96, { c: '#fff2d6', e: 6 }, { o: 0.014 }); panel(k, sk, s * 0.96, s * 1.1, 0.81, 0.96, { c: '#d96a08', e: 0.25 }, { o: 0.014 })
-    k.box(0.03, 0.34, 0.13, -3.49, 1.02, s * 0.88, { c: '#e00503', e: 0.5, f: 2 }); k.box(0.03, 0.1, 0.13, -3.49, 0.77, s * 0.88, { c: '#d96a08', e: 0.25 })
+    panel(k, sk, s * 0.62, s * 1.12, 0.78, 0.99, { c: '#3b3d40', r: 0.12, m: 0.4 }, { o: 0.008 }); panel(k, sk, s * 0.67, s * 0.9, 0.81, 0.96, { c: '#fff2d6', e: 6 }, { o: 0.014 }); panel(k, sk, s * 0.96, s * 1.1, 0.81, 0.96, { c: '#d96a08', e: 0.25, f: 4 }, { o: 0.014 })
+    k.box(0.03, 0.34, 0.13, -3.49, 1.02, s * 0.88, { c: '#e00503', e: 0.5, f: 2 }); k.box(0.03, 0.1, 0.13, -3.49, 0.77, s * 0.88, { c: '#d96a08', e: 0.25, f: 4 })
     k.rod([2.9, 2.0, s * 0.95], [3.2, 1.96, s * 1.2], 0.014, BLACK); k.soft(0.06, 0.32, 0.17, 3.2, 1.76, s * 1.22, BLACK, 0.025)
     k.rod([3.28, 1.26, s * 0.08], [3.2, 1.33, s * 0.7], 0.009, BLACK, 4)
     k.box(0.05, 0.03, 0.012, 0.2, 0.9, s * 1.032, { c: '#ff7a08', e: 0.5 })
@@ -604,12 +605,13 @@ function minibus(): Built {
 
 export const TAXI_AXLES = [1.5, -1.285]
 /** A Crown Comfort: 4.695 m by 1.695 m, upright and square, as they have been for thirty years. */
-function taxi(): Built {
+/** `own`: the same car without the sign, the flag and the roundel, in a colour of its owner's. */
+function taxi(own = false): Built {
   const k = new Kit(), g = new Kit()
   const wide = (y: number) => 0.8475 - 0.045 * clamp((y - 0.62) / 0.36) ** 2 - 0.05 * clamp((0.5 - y) / 0.3) ** 2
   const sk = new Skin({ xf: (y) => 2.33 - 0.05 * clamp((y - 0.55) / 0.3) ** 2 - 0.05 * clamp((0.4 - y) / 0.2), xr: (y) => -2.33 + 0.05 * clamp((y - 0.7) / 0.3) ** 2, b: wide, rf: 0.17, rr: 0.15, bow: 0.1, bowr: 0.06, y0: 0.6 })
   const lit: Lit = { c: [0.72, 0.42, 0.17], y: 1.42 }
-  const red: Paint = { c: '#7c070b', r: 0.16 }, silver: Paint = { c: '#a9acad', r: 0.26, m: 0.15 }, seal: Paint = { c: '#0a0b0c', r: 0.4 }
+  const red: Paint = own ? { c: '#ffffff', r: 0.13, f: 1 } : { c: '#7c070b', r: 0.16 }, silver: Paint = own ? red : { c: '#a9acad', r: 0.26, m: 0.15 }, seal: Paint = { c: '#0a0b0c', r: 0.4 }
   const inside = (c: string): Paint => ({ c, r: 0.7, room: lit })
   const H = sk.half, X = (s: number, x: number) => sk.x(s, x), r = 0.355
   const belt = (x: number) => (x > 0.95 ? mix(0.93, 0.79, clamp((x - 0.95) / 1.38) ** 1.3) : x < -1.7 ? mix(0.955, 0.93, clamp((-1.7 - x) / 0.63)) : mix(0.955, 0.93, clamp((x + 1.7) / 2.65)))
@@ -661,15 +663,17 @@ function taxi(): Built {
   for (const s of [-1, 1]) k.rod([0.37, 1.442, s * 0.622], [-1.235, 1.445, s * 0.622], 0.011, seal)
   k.box(0.02, 0.02, 1.2, 0.365, 1.443, 0, silver); k.box(0.02, 0.02, 1.2, -1.23, 1.446, 0, silver)
   // the lit sign on it
+  if (!own) {
   k.soft(0.17, 0.035, 0.6, -0.12, 1.515, 0, BLACK, 0.012)
   k.add(new THREE.CylinderGeometry(0.062, 0.095, 0.15, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 4.0).translate(-0.12, 1.605, 0), { c: '#ffeec4', e: 1.5 })
   k.card(0.44, 0.115, [-0.12 + 0.0585, 1.605, 0], 'f', { c: '#fff', e: 1.5 }, R.taxi, false, 0.153); k.card(0.44, 0.115, [-0.12 - 0.0585, 1.605, 0], 'b', { c: '#fff', e: 1.5 }, R.taxi, false, 0.153)
+  }
   // face: grille between square lamps, amber at the corners
   panel(k, sk, -0.42, 0.42, 0.615, 0.765, CHROME, { o: 0.012, t: 0.02 }); panel(k, sk, -0.4, 0.4, 0.63, 0.75, { c: '#08090a', r: 0.5 }, { o: 0.016 }); for (let i = 0; i < 4; i++) panel(k, sk, -0.4, 0.4, 0.645 + i * 0.027, 0.655 + i * 0.027, CHROME, { o: 0.024 })
   k.box(0.02, 0.05, 0.075, 2.325, 0.69, 0, CHROME)
   for (const s of [-1, 1]) {
     panel(k, sk, s * 0.435, s * 0.7, 0.615, 0.765, CHROME, { o: 0.01 }); panel(k, sk, s * 0.45, s * 0.685, 0.628, 0.752, { c: '#fff1d2', e: 5.5 }, { o: 0.016 })
-    panel(k, sk, s * 0.71, s * 0.95, 0.615, 0.765, { c: '#c75a06', e: 0.22, r: 0.1 }, { o: 0.01 })
+    panel(k, sk, s * 0.71, s * 0.95, 0.615, 0.765, { c: '#c75a06', e: 0.22, r: 0.1, f: 4 }, { o: 0.01 })
     // tail: red outside, amber, then clear towards the plate
     panel(k, sk, s * (H - 0.8), s * (H - 0.52), 0.68, 0.86, { c: '#e00503', e: 0.5, f: 2, r: 0.1 }, { o: 0.012 }); panel(k, sk, s * (H - 1.0), s * (H - 0.8), 0.68, 0.86, { c: '#b80403', e: 0.4, f: 2, r: 0.1 }, { o: 0.012 }); panel(k, sk, s * (H - 0.52), s * (H - 0.4), 0.77, 0.86, { c: '#ff8a12', e: 0.3, r: 0.1 }, { o: 0.012 }); panel(k, sk, s * (H - 0.52), s * (H - 0.4), 0.68, 0.77, { c: '#d9d9d9', e: 0.12, r: 0.1 }, { o: 0.012 })
     // seams, handles, the black strip along the doors, mirrors, the roundel
@@ -678,7 +682,7 @@ function taxi(): Built {
     panel(k, sk, X(s, 1.12), X(s, -0.92), 0.53, 0.585, BLACK, { o: 0.012, t: 0.014 }); panel(k, sk, X(s, -1.65), X(s, -2.05), 0.53, 0.585, BLACK, { o: 0.012, t: 0.014 }); panel(k, sk, X(s, 1.87), X(s, 1.98), 0.53, 0.585, BLACK, { o: 0.012, t: 0.014 })
     for (const x of [-0.12, -0.86]) k.soft(0.19, 0.032, 0.035, x, 0.835, s * 0.838, CHROME, 0.01)
     k.soft(0.09, 0.13, 0.2, 0.72, 1.025, s * 0.93, red, 0.03); k.card(0.16, 0.1, [0.672, 1.028, s * 0.93], 'b', { c: '#54606c', r: 0.03, m: 1 }, R.reg); k.box(0.05, 0.05, 0.06, 0.74, 0.98, s * 0.81, BLACK)
-    k.add(new THREE.CircleGeometry(0.115, 20).rotateY(s > 0 ? 0 : Math.PI).translate(0.36, 0.735, s * 0.852), { c: '#ddd', r: 0.3 }, R.round)
+    if (!own) k.add(new THREE.CircleGeometry(0.115, 20).rotateY(s > 0 ? 0 : Math.PI).translate(0.36, 0.735, s * 0.852), { c: '#ddd', r: 0.3 }, R.round)
     panel(k, sk, X(s, 0.95), X(s, -0.9), 0.2, 0.25, { c: '#0f1012', r: 0.5 }, { o: -0.01 })
   }
   k.card(0.42, 0.105, [2.41, 0.475, 0], 'f', { c: '#fff', e: 0.35 }, R.white, true); k.card(0.42, 0.105, [-2.335, 0.765, 0], 'b', { c: '#fff', e: 0.4 }, R.yellow, true)
@@ -690,7 +694,7 @@ function taxi(): Built {
   k.soft(0.42, 0.24, 1.44, 0.9, 0.86, 0, inside('#1c1a19'), 0.06); k.add(new THREE.TorusGeometry(0.19, 0.015, 6, 18).rotateY(Math.PI / 2).rotateZ(-0.5).translate(0.6, 0.93, 0.36), inside('#0b0b0b'))
   for (const z of [-0.36, 0.36]) { k.soft(0.5, 0.16, 0.54, 0.15, 0.6, z, inside('#6a5a4a'), 0.05); k.soft(0.13, 0.6, 0.52, -0.16, 0.88, z, inside('#6a5a4a'), 0.05, 0.18); k.soft(0.09, 0.15, 0.26, -0.24, 1.23, z, inside('#6a5a4a'), 0.04, 0.12) }
   k.soft(0.5, 0.18, 1.36, -0.95, 0.6, 0, inside('#6a5a4a'), 0.05); k.soft(0.15, 0.6, 1.36, -1.28, 0.88, 0, inside('#6a5a4a'), 0.05, 0.22); k.box(0.42, 0.03, 1.3, -1.5, 0.95, 0, inside('#2a2420'))
-  k.box(0.02, 0.105, 0.14, 0.875, 1.075, -0.3, BLACK); k.card(0.125, 0.095, [0.887, 1.075, -0.3], 'f', { c: '#fff', e: 3 }, R.hire); k.box(0.03, 0.055, 0.1, 0.77, 1.03, 0.0, { c: '#ff3a1c', e: 0.9 })
+  if (!own) { k.box(0.02, 0.105, 0.14, 0.875, 1.075, -0.3, BLACK); k.card(0.125, 0.095, [0.887, 1.075, -0.3], 'f', { c: '#fff', e: 3 }, R.hire) } k.box(0.03, 0.055, 0.1, 0.77, 1.03, 0.0, { c: '#ff3a1c', e: 0.9 })
   k.box(0.16, 0.012, 0.1, -0.2, 1.424, 0, { c: '#ffb668', e: 4 }); k.box(0.03, 0.05, 0.2, 0.42, 1.36, 0, inside('#15130f'))
   k.box(3.9, 0.12, 1.3, 0, 0.28, 0, DEEP); k.box(0.7, 0.3, 1.2, 1.5, 0.55, 0, DEEP); k.box(0.7, 0.3, 1.2, -1.6, 0.55, 0, DEEP)
   return { body: k, glass: g, seats: [[0.12, 0.66, 0.36], [-0.98, 0.68, -0.34]] }
@@ -879,6 +883,14 @@ interface Car {
   object: THREE.Object3D
 }
 
+/** how much smaller a van is than the light bus it is cut from */
+const VAN = [0.72, 0.82, 0.86] as const
+export const VAN_AXLES = MINI_AXLES.map((x) => x * VAN[0])
+/** What else is on the road: somebody's own car, and a delivery van. */
+export async function others(rest: () => Promise<unknown>) {
+  const car = taxi(true); await rest(); const v = minibus(true), small = (k: Kit) => { const g = k.build(); g.scale(...VAN); return g }
+  return { car: { body: car.body.build(), glass: car.glass.build() }, van: { body: small(v.body), glass: small(v.glass) } }
+}
 /** one wheel for a kind of vehicle, for traffic elsewhere */
 export const wheelOf = (kind: Kind, r: number, w: number) => wheel(new Kit(), r, w, kind === 'taxi' ? 'car' : kind === 'tram' ? 'rail' : 'heavy').build()
 

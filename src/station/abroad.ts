@@ -388,7 +388,8 @@ export class Abroad {
     const own = this.man.brolly?.mats ?? this.man.shelter(); this.man.brolly!.root.visible = false
     const spot = await this.open('city', m.root, { ground: m.ground, start: m.start, room: room(m.start.x, 6.2, m.start.z), people })
     this.e.wear(own, spot.room)
-    if (m.others) { m.others.onMats = (mats) => this.e.wear(mats, spot.room); void m.others.crowdIn().catch(() => {}) } // more kinds of people, once the city stands
+    if (m.others) { m.others.onMats = (mats) => this.e.wear(mats, spot.room); void m.others.crowdIn().catch(() => {}) } // more kinds of people, once the city stands, and more cars
+    if (!matchMedia('(hover: none) and (pointer: coarse)').matches) void m.cars.more(() => this.e.rest()).catch((err) => console.warn('the other cars did not come', err))
     return spot
   }
   /** Straight to where one of the walls is seen best. */
