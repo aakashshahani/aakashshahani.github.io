@@ -3,7 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { breath } from './breath'
 import type { Engine } from './engine'
 import type { Ground } from './people'
-import { projects } from '../data/content'
+import type { ReelId } from './data'
+import { card } from './guide'
+import { reel } from './reels'
 import { sign } from './signs'
 import { BUSY, PIECES, Switches } from './switches.ts'
 import { buzz } from './shopsounds.ts'
@@ -473,35 +475,34 @@ export function words(c: C, s: string, x: number, y: number, size: number, color
 }
 
 const NEON = { w: 2048, h: 2048 }, SHEET = { w: 2048, h: 1536 }, ART = { w: 2048, h: 1024 }
-const inkOf = (id: string) => projects.find((p) => p.id === id)?.name ?? id
-/** The four shops. Each has a trade that does by hand what the project does in code. */
-const SHOPS = [
-  { id: 'tradepulse', x: -18, trade: '找換', color: GOLD, more: GREEN }, // rates that change by the minute: a money changer
-  { id: 'fraudguard', x: -6, trade: '鎖匠', color: CYAN, more: RED }, // keeping thieves out: a locksmith
-  { id: 'newsrec', x: 6, trade: '報紙', color: WHITE, more: PINK }, // news: a paper stand
-  { id: 'jobhunt', x: 18, trade: '職業介紹', color: PINK, more: BLUE }, // jobs: an agency with cards in the window
+/** The four shops with something in the window, and what is on the set that stands there. */
+const SHOPS: { id: string; x: number; color: string; more: string; reel: ReelId }[] = [
+  { id: 'changer', x: -18, color: GOLD, more: GREEN, reel: 'prices' },
+  { id: 'locksmith', x: -6, color: CYAN, more: RED, reel: 'oldfilm' },
+  { id: 'newsstand', x: 6, color: WHITE, more: PINK, reel: 'racing' },
+  { id: 'herbal', x: 18, color: GREEN, more: GOLD, reel: 'lesson' },
 ]
 const plate = (i: number, icon: (c: C) => void) => (c: C) => {
-  const s = SHOPS[i], name = inkOf(s.id)
+  const s = SHOPS[i], { name, zh } = card(s.id)
   tube(c, s.more, frame(18, 18, 988, 348, 40), 7)
   icon(c)
+  ;[...zh].forEach((ch, k, a) => words(c, ch, 658 + (k - (a.length - 1) / 2) * 158, 148, 152, s.color, false, SONG, 1, 0.5))
   c.font = `700 100px ${SANS}`
-  words(c, name, 660, 146, Math.min(172, (620 / c.measureText(name).width) * 100), s.color, false, SANS, 1, 0.62)
-  ;[...s.trade].forEach((ch, k, a) => words(c, ch, 654 + (k - (a.length - 1) / 2) * 128, 278, 104, s.more))
+  words(c, name, 658, 288, Math.min(84, (610 / c.measureText(name).width) * 100), s.more, false, SANS, 1, 0.62)
 }
 const TUBES: Record<string, { at: Cell; draw: (c: C) => void }> = {
-  tradepulse: { at: [0, 0, 1024, 384], draw: plate(0, (c) => { // an old coin, and a minute's candles across it
+  changer: { at: [0, 0, 1024, 384], draw: plate(0, (c) => { // an old coin, and prices going up and down across it
     tube(c, GOLD, ring(184, 192, 130), 9); tube(c, GOLD, ring(184, 192, 108), 4); tube(c, GOLD, frame(150, 158, 68, 68, 6), 7)
     for (const [x, y, h, up] of [[92, 210, 40, 1], [118, 186, 36, 0], [250, 176, 44, 1], [276, 150, 46, 1]] as const) { tube(c, up ? GREEN : RED, frame(x - 8, y, 16, h, 2), 5); tube(c, up ? GREEN : RED, poly([x, y - 14], [x, y]), 4); tube(c, up ? GREEN : RED, poly([x, y + h], [x, y + h + 14]), 4) } }) },
-  fraudguard: { at: [1024, 0, 1024, 384], draw: plate(1, (c) => { // a padlock with a key in front
+  locksmith: { at: [1024, 0, 1024, 384], draw: plate(1, (c) => { // a padlock with a key in front
     tube(c, CYAN, curve('M112,176 L112,128 Q112,54 178,54 Q244,54 244,128 L244,176'), 9); tube(c, CYAN, frame(82, 176, 192, 150, 18), 8)
     tube(c, GOLD, ring(138, 250, 30), 7); tube(c, GOLD, poly([168, 250], [312, 250], [312, 278]), 7); tube(c, GOLD, poly([282, 250], [282, 272]), 7) }) },
-  newsrec: { at: [0, 384, 1024, 384], draw: plate(2, (c) => { // a folded paper
+  newsstand: { at: [0, 384, 1024, 384], draw: plate(2, (c) => { // a folded paper
     tube(c, WHITE, frame(70, 74, 210, 240, 8), 8); tube(c, WHITE, curve('M280,120 L318,120 L318,286 Q318,314 292,314 L250,314'), 7)
     tube(c, PINK, poly([96, 112], [254, 112]), 9); tube(c, BLUE, frame(96, 142, 72, 66, 4), 6); for (const y of [146, 174, 202]) tube(c, WHITE, poly([190, y], [254, y]), 5); for (const y of [236, 262, 288]) tube(c, WHITE, poly([96, y], [254, y]), 5) }) },
-  jobhunt: { at: [1024, 384, 1024, 384], draw: plate(3, (c) => { // a briefcase, looked over
-    tube(c, PINK, frame(66, 134, 236, 172, 20), 8); tube(c, PINK, curve('M144,134 L144,104 Q144,86 162,86 L206,86 Q224,86 224,104 L224,134'), 7); tube(c, PINK, curve('M66,204 Q184,252 302,204'), 6)
-    tube(c, GOLD, ring(246, 236, 50), 8); tube(c, GOLD, poly([282, 272], [326, 318]), 11) }) },
+  herbal: { at: [1024, 384, 1024, 384], draw: plate(3, (c) => { // a bowl of tea, steaming
+    tube(c, GREEN, curve('M66,196 L302,196 Q296,290 226,314 L142,314 Q72,290 66,196'), 9); tube(c, GOLD, curve('M92,222 Q184,250 276,222'), 6); tube(c, GREEN, poly([146, 332], [222, 332]), 7)
+    for (const x of [140, 184, 228]) tube(c, GOLD, curve(`M${x},172 Q${x + 22},146 ${x},122 Q${x - 22},98 ${x + 4},70`), 6) }) },
   seafood: { at: [0, 768, 320, 1280], draw: (c) => {
     tube(c, BLUE, frame(16, 16, 288, 1248, 34), 7); tube(c, CYAN, frame(34, 34, 252, 1212, 22), 4)
     tube(c, GOLD, curve('M60,132 Q112,66 186,100 Q214,112 226,120 L262,84 L254,126 L262,168 L226,132 Q200,166 150,172 Q92,180 60,132')); tube(c, WHITE, ring(98, 122, 6), 5); for (const x of [134, 162]) tube(c, GOLD, ring(x, 130, 20, -1.2, 1.2), 4)
@@ -550,7 +551,7 @@ const BOARDS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => v
   cafe: { at: [1024, 0, 1024, 256], glow: '#ff4a2e', draw: wide('#d3161c', '#fff6d8', '茶餐廳', 'RESTAURANT', 150) },
   drugs: { at: [1024, 256, 1024, 256], glow: '#eafff0', draw: wide('#f6fbf4', '#0a8a45', '藥房', 'DISPENSARY', 158, '#0a8a45') },
   watch: { at: [1024, 512, 1024, 256], glow: '#ffcf56', draw: wide('#1a1410', '#ffcf56', '辦館', 'WINES  SPIRITS', 158, '#ffcf56') },
-  teeth: { at: [1024, 768, 1024, 256], glow: '#d8ecff', draw: wide('#eef6fb', '#1560b8', '書局', 'BOOKSHOP', 158) },
+  teeth: { at: [1024, 768, 1024, 256], glow: '#d8ecff', draw: wide('#eef6fb', '#1560b8', '牙醫', 'DENTIST', 158) },
   hair: { at: [0, 1024, 512, 256], glow: '#ff6fc0', draw: wide('#e0257f', '#fff', '涼茶', 'HERBAL TEA', 146) },
   wash: { at: [512, 1024, 512, 256], glow: '#7fd0ff', draw: wide('#1c74c9', '#fff', '雜貨', 'GENERAL STORE', 146) },
   bread: { at: [1024, 1024, 512, 256], glow: '#ffcf7a', draw: wide('#ffd88a', '#7a3a10', '燒臘', 'ROAST MEATS', 146) },
@@ -575,7 +576,7 @@ const PRINTS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => v
   price: { at: [512, 0, 384, 640], draw: (c, w, h) => {
     c.fillStyle = '#1c0507'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ffcf56'; c.lineWidth = 8; c.strokeRect(12, 12, w - 24, h - 24)
     put(c, '今日金價', w / 2, 72, 66, '#ffd766')
-    // one-minute candles, because that is what the shop's namesake makes
+    // how it has gone today
     const r = dice(5); let y = 400
     for (let i = 0; i < 17; i++) { const o = y; y += (r() - 0.57) * 104; y = Math.max(190, Math.min(470, y)); const x = 40 + i * 18.6; c.fillStyle = c.strokeStyle = y < o ? '#35f08a' : '#ff4a38'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + 6, Math.min(o, y) - 6 - r() * 22); c.lineTo(x + 6, Math.max(o, y) + 6 + r() * 22); c.stroke(); c.fillRect(x, Math.min(o, y), 12, Math.max(4, Math.abs(y - o))) }
     c.strokeStyle = '#4a2a1a'; c.lineWidth = 1.5; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(30, 170 + i * 66); c.lineTo(w - 30, 170 + i * 66); c.stroke() }
@@ -588,14 +589,11 @@ const PRINTS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => v
       c.beginPath(); if (y % 3 === 1) c.roundRect(-11, 2, 22, 21, 5); else c.arc(0, 12, 11, 0, 7); c.fill(); c.fillRect(-3.5, 20, 7, 34); for (let q = 0; q < 4; q++) c.fillRect(3, 30 + q * 6, 2 + ((q * 7 + x) % 3), 4)
       c.fillStyle = '#3a0d0b'; c.beginPath(); c.arc(0, 8, 3.4, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-3, 22, 1.6, 30); c.restore()
     } } },
-  cards: { at: [1536, 0, 512, 512], draw: (c, w, h) => { // jobs on coloured card
-    c.fillStyle = '#d9d2c0'; c.fillRect(0, 0, w, h); const r = dice(21), J = ['店員', '廚師', '司機', '文員', '會計', '護理員', '倉務員', '侍應', '保安', '技工', '收銀', '地盤']
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) {
-      c.save(); c.translate(88 + x * 168, 66 + y * 127); c.rotate((r() - 0.5) * 0.05); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-73, -53, 152, 112)
-      c.fillStyle = ['#ffe66a', '#ff9fb4', '#fdfdf6', '#9fe6b0', '#a8d8ff', '#ffc37a'][(x + y * 5) % 6]; c.fillRect(-77, -57, 152, 112)
-      put(c, '聘', -52, -34, 34, '#c4151c'); put(c, J[y * 3 + x], 20, -32, 36, '#1a1a1e', SONG, 104); put(c, `$${15 + Math.floor(r() * 14)},${r() > 0.5 ? '000' : '500'}`, 0, 8, 38, '#c4151c', SANS)
-      c.fillStyle = '#5a5a60'; for (const q of [30, 40]) c.fillRect(-62, q, 90 + r() * 36, 3.4); c.fillStyle = '#d33'; c.beginPath(); c.arc(0, -54, 5, 0, 7); c.fill(); c.restore()
-    } } },
+  teas: { at: [1536, 0, 512, 512], draw: (c, w, h) => { // what there is, on red paper
+    c.fillStyle = '#c9b48c'; c.fillRect(0, 0, w, h)
+    ;[['廿四味', '15'], ['五花茶', '14'], ['夏枯草', '14'], ['銀菊露', '16'], ['火麻仁', '18'], ['龜苓膏', '45']].forEach(([s, p], i) => { // from 24 herbs, five flowers, prunella, chrysanthemum, hemp seed, a jelly
+      const x = 6 + i * 84.5; c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x + 5, 13, 74, 492); c.fillStyle = i % 2 ? '#b3141a' : '#c81e20'; c.fillRect(x, 8, 74, 492); c.strokeStyle = '#f3cf62'; c.lineWidth = 3; c.strokeRect(x + 6, 14, 62, 480)
+      ;[...s].forEach((ch, k) => put(c, ch, x + 37, 68 + k * 96, 66, '#ffe39a')); c.fillStyle = '#f3cf62'; c.beginPath(); c.arc(x + 37, 420, 30, 0, 7); c.fill(); put(c, `$${p}`, x + 37, 423, 30, '#8f1015', SANS) }) } },
   papers: { at: [896, 512, 640, 256], draw: (c, w, h) => { // four front pages
     const r = dice(33); c.fillStyle = '#555'; c.fillRect(0, 0, w, h)
     ;['號外', '天氣', '體育', '財經'].forEach((s, i) => {
@@ -643,7 +641,7 @@ export class Night {
   }
   start = { x: -22.4, z: 8.6, heading: Math.PI / 2 } // he stops 2.2 further on, where the first sign can be read whole
   exit = { x: -22.7, z: 7.85 }
-  shops: { id: string; x: number; z: number; screen: THREE.Mesh }[] = []
+  shops: { id: string; x: number; z: number; screen: THREE.Mesh; reel: ReelId }[] = []
 
   /** the lamps at the crossing, as the traffic sees them: the lead copies it from Traffic */
   signal: 'green' | 'amber' | 'red' = 'green'
@@ -680,14 +678,13 @@ export class Night {
     this.box = { uGlow: { value: null }, uWay: { value: null }, t: this.t }
     // for people and traffic, who are made of three's own materials: the sky's colour and two lamps that go along with whoever looks
     this.root.add(new THREE.HemisphereLight('#5a4660', '#4a2f28', 1.15), this.lamp, this.wash)
-    // the shops' screens exist from the start, so something can be hung on them before the street is up
     for (const s of SHOPS) {
-      const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.07), new THREE.MeshBasicMaterial({ color: '#0b0e12' }))
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.07), new THREE.MeshBasicMaterial({ map: reel(s.reel) }))
       screen.position.set(s.x + 0.1, 1.72, FRONT + 0.62)
       screen.rotation.y = Math.PI
       screen.name = `screen-${s.id}`
       this.root.add(screen)
-      this.shops.push({ id: s.id, x: s.x, z: 9.3, screen })
+      this.shops.push({ id: s.id, x: s.x, z: 9.3, screen, reel: s.reel })
     }
   }
 
@@ -704,7 +701,7 @@ export class Night {
     const [g, w] = this.glow.textures()
     this.box.uGlow.value = g; this.box.uWay.value = w
     await breath()
-    await run([() => this.surfaces(), ...this.solid.map((b) => () => this.add(b, SOLID_V, SOLID_F)), () => this.add(this.panes, `${PLACE} void main() { w = position; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`, WINDOW_F), () => this.lights(neon, sheet, art), () => this.ground_(art), () => this.weather(), () => this.screens()])
+    await run([() => this.surfaces(), ...this.solid.map((b) => () => this.add(b, SOLID_V, SOLID_F)), () => this.add(this.panes, `${PLACE} void main() { w = position; n = normal; c = color; u = uv; k = look; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`, WINDOW_F), () => this.lights(neon, sheet, art), () => this.ground_(art), () => this.weather()])
     this.solid = []
   }
 
@@ -1020,7 +1017,7 @@ export class Night {
     this.halos.push({ x, y, z, r: Math.max(w, h) * 0.85 + 1, c })
     this.drips.push([x, y0, z + (this.r() - 0.5) * w])
   }
-  private static HUES: Record<string, string> = { tradepulse: '#ffb84a', fraudguard: '#58d8ff', newsrec: '#ffb8c0', jobhunt: '#ff62b8', seafood: '#ff6a78', mahjong: '#8affb0', hotel: '#ff7a3a', pawn: '#ff6a40', goose: '#ff7a38', noodle: '#ffa870', tea: '#3dffa0', suit: '#b070ff' }
+  private static HUES: Record<string, string> = { changer: '#ffb84a', locksmith: '#58d8ff', newsstand: '#ffb8c0', herbal: '#6affb0', seafood: '#ff6a78', mahjong: '#8affb0', hotel: '#ff7a3a', pawn: '#ff6a40', goose: '#ff7a38', noodle: '#ffa870', tea: '#3dffa0', suit: '#b070ff' }
   private tint(id: string, dye = 0): Three {
     const [r, g, b] = hue(Night.HUES[id] ?? BOARDS[id].glow)
     return dye === 1 ? [b, r, g] : dye === 2 ? [g, b, r] : dye === 3 ? [r, b, g] : dye === 4 ? [g, r, b] : [r, g, b]
@@ -1057,13 +1054,13 @@ export class Night {
   private shopsInside() {
     SHOPS.forEach(({ id, x: c }, i) => {
       const x0 = c - 3.5, x1 = c + 3.5, a = c - 2.3, b = c + 2.35, e = b + 0.12, f = x1 - 0.12, head = 2.9, deep = 3.4, K = 1.0, r = dice(100 + i * 7)
-      const skin = hue(['#5a1418', '#243a44', '#3c5a48', '#6a5a7a'][i]), wood = hue(['#7a1c1c', '#5a6468', '#7a5a3a', '#8a8f98'][i]), tint = hue(['#8a4a2a', '#9aa4a8', '#b8a88a', '#b8bab6'][i]), lampc = ['#ffd9a0', '#e6f2ff', '#fff0d2', '#f2f6ff'][i]
+      const skin = hue(['#5a1418', '#243a44', '#3c5a48', '#1d4a33'][i]), wood = hue(['#7a1c1c', '#5a6468', '#7a5a3a', '#6a3a1c'][i]), tint = hue(['#8a4a2a', '#9aa4a8', '#b8a88a', '#c8a878'][i]), lampc = ['#ffd9a0', '#e6f2ff', '#fff0d2', '#ffe2b0'][i]
       // piers of small tiles, the panel under the glass, the frame
       this.wall(1, x0, a, 0, 5, 0, skin, TILES, i); this.wall(1, f, x1, 0, 5, 0, skin, TILES, i); this.wall(1, a, f, head, 5, 0, skin, TILES, i); this.wall(1, a, b, 0, 0.5, 0, skin, TILES, i)
       const m = hue('#8f9396', 0.7), bar = (x: number, y: number, w: number, h: number) => this.b(1, x, y, 0, w, h, 0.09, m, METAL)
       bar(a, 1.7, 0.07, 2.45); bar(b, 1.55, 0.09, 2.85); bar(f, 1.5, 0.07, 2.8); bar((a + b) / 2, 0.5, b - a, 0.07); bar((a + f) / 2, head, f - a, 0.08); bar((e + f) / 2, 2.35, f - e, 0.05)
       // the room
-      this.wall(1, x0 + 0.1, x1 - 0.1, UP, 3.0, -deep, tint, i === 0 ? ROOM : GOODS, [0, 8, 13, 0.5][i], K * 0.8, [0.12, 0.05, 0.9, 0.3][i], [0, 0, 6.8, 2.88])
+      this.wall(1, x0 + 0.1, x1 - 0.1, UP, 3.0, -deep, tint, i % 3 === 0 ? ROOM : GOODS, [0, 8, 13, 0][i], K * 0.8, [0.12, 0.05, 0.9, 0.3][i], [0, 0, 6.8, 2.88])
       for (const [x, dir] of [[x0 + 0.1, 1], [x1 - 0.1, -1]]) this.flank(1, x, dir, UP, 3.0, -deep, 0, tint, i % 3 === 0 ? ROOM : GOODS, 9 + i, K * 0.62, [0.12, 0.05, 0.9, 0.2][i])
       this.slab(1, x0 + 0.1, x1 - 0.1, 3.0, -1, -deep, 0, hue('#c9c5b8'), ROOM, 0, K * 0.8); this.slab(1, x0 + 0.1, x1 - 0.1, UP + 0.004, 1, -deep, 0, hue('#7d7366'), ROOM, 0, K * 0.62)
       for (const x of [-2.1, 0, 2.1]) this.b(1, c + x, 2.94, -1.8, 0.14, 0.06, 1.9, hue(lampc, 5), LAMP)
@@ -1079,16 +1076,16 @@ export class Night {
       this.shine(1, c, 2.0, 0.9, lampc, 1.25, 8); this.shine(1, c + 1, 0.6, 0.9, lampc, 0.75, 5); this.shine(1, c - 1.4, 0.7, 0.9, lampc, 0.6, 5)
       const P = (n: string, x: number, y: number, d: number, w: number, h: number, k: number, part?: Cell) => this.print(1, n, c + x, y, -d, w, h, k, part)
       const M = (x: number, y: number, d: number, w: number, h: number, dd: number, col: Three, k = K * 1.15) => this.b(1, c + x, y, -d, w, h, dd, col, ROOM, 0, k)
-      this.print(1, 'menus', c - 2.92, 1.72, 0.03, 0.78, 0.78, 0.8, [[0.667, 0, 1, 1], [0.333, 0, 0.667, 1], [0.333, 0, 0.667, 1], [0.667, 0, 1, 1]][i] as Cell)
+      this.print(1, 'menus', c - 2.92, 1.72, 0.03, 0.78, 0.78, 0.8, [[0.667, 0, 1, 1], [0.333, 0, 0.667, 1], [0.333, 0, 0.667, 1], [0, 0, 0.333, 1]][i] as Cell)
       this.b(1, c - 2.92, 1.72, 0, 0.86, 0.86, 0.05, hue('#8a8d90'), METAL)
-      if (id === 'tradepulse') { // rates either side of the screen, gold on velvet under it
+      if (id === 'changer') { // rates either side of the screen, gold on velvet under it
         for (const [n, x, w, h] of [['price', 1.62, 0.92, 1.53], ['rates', -1.55, 1.12, 1.4]] as const) { P(n, x, 1.72, 0.55, w, h, 1.25); M(x, 1.72, 0.6, w + 0.06, h + 0.06, 0.06, hue('#1a1a1c')) }
         P('ticker', 0.03, 2.55, 0.35, 4.4, 0.3, 1.6); M(0.03, 2.55, 0.4, 4.5, 0.34, 0.06, hue('#111'))
         for (let k = 0; k < 7; k++) { const q = -1.9 + k * 0.62; M(q, 0.565, 0.5, 0.54, 0.07, 0.6, hue('#b81226'), 0.8); for (let j = 0; j < 7; j++) { const top = j > 3; this.b(1, c + q - 0.18 + (j % 4) * 0.115 + (top ? 0.06 : 0), top ? 0.685 : 0.63, -(0.45 + (k % 2) * 0.05), 0.088, 0.055, 0.24, hue('#ffae2a'), GOLDEN, 0, 1.25) } }
         for (let k = 0; k < 9; k++) this.at(c).rod([c - 2 + k * 0.5, 0.56, FRONT + 0.22], [c - 2 + k * 0.5, 0.56 + 0.05 + (k % 4) * 0.03, FRONT + 0.22], 0.045, hue('#ffb53a'), 12, GOLDEN, 0, 0.045, 1.2)
         M(0.4, 0.62, 2.2, 5.6, 1.0, 0.5, hue('#5a1a16')); M(0.4, 1.14, 2.2, 5.7, 0.05, 0.62, hue('#c0a070')); for (let k = 0; k < 30; k++) this.at(c).rod([c - 2.4 + k * 0.19, 1.16, FRONT + 2.1], [c - 2.4 + k * 0.19, 2.3, FRONT + 2.1], 0.009, hue('#c8a050'), 5, ROOM); M(0.4, 2.32, 2.1, 5.7, 0.05, 0.05, hue('#c8a050'))
         for (let k = 0; k < 7; k++) M(-2.7 + k * 1.05, 1.6, 3.36, 0.05, 2.9, 0.05, hue('#3a1a0e')); for (const y of [1.2, 2.55]) M(0, y, 3.36, 6.6, 0.06, 0.05, hue('#3a1a0e')); for (let k = 0; k < 3; k++) M(-1.9 + k * 1.6, 2.72, 2.1, 0.34, 0.12, 0.2, hue('#ffcf8a', 2.2), 1); P('rates', 2.6, 2.2, 3.3, 0.9, 1.1, 0.9)
-      } else if (id === 'fraudguard') { // walls of keys, safes with their dials, locks
+      } else if (id === 'locksmith') { // walls of keys, safes with their dials, locks
         P('keys', -1.58, 1.76, 0.5, 1.15, 1.5, 1.1, [0, 0, 0.62, 1]); P('keys', 1.72, 1.76, 0.5, 0.95, 1.5, 1.1, [0.45, 0, 1, 1])
         for (const [x, s] of [[-1.75, 0.62], [-0.95, 0.44], [1.6, 0.66], [0.95, 0.42]]) {
           const col = hue(['#3a4a52', '#6a2a22', '#2a3a34'][Math.floor(r() * 3)], 1.2), y = 0.53 + s / 2; M(x, y, 0.42, s, s, s * 0.8, col, 0.9); M(x, y, 0.42 - s * 0.41, s * 0.84, s * 0.84, 0.02, hue('#8a9296'), 0.8)
@@ -1096,16 +1093,23 @@ export class Night {
         }
         for (let k = 0; k < 8; k++) { const q = -0.5 + k * 0.17; M(q, 0.6, 0.3, 0.1, 0.12, 0.05, hue(k % 2 ? '#d8a83a' : '#b8bcc2', 1.2)); this.at(c).rod([c + q - 0.03, 0.66, FRONT + 0.3], [c + q - 0.03, 0.72, FRONT + 0.3], 0.008, hue('#d8dce0'), 5, ROOM); this.at(c).rod([c + q + 0.03, 0.66, FRONT + 0.3], [c + q + 0.03, 0.72, FRONT + 0.3], 0.008, hue('#d8dce0'), 5, ROOM); M(q, 0.725, 0.3, 0.075, 0.014, 0.016, hue('#d8dce0')) }
         this.b(1, c - 2.9, 2.55, 0.35, 0.6, 0.5, 0.12, hue('#1a1c1e'), METAL)
-      } else if (id === 'newsrec') { // covers in racks, papers in heaps
+      } else if (id === 'newsstand') { // covers in racks, papers in heaps
         for (const x of [-1.6, 1.72]) { P('covers', x, 2.0, 0.5, 1.12, 0.8, 1.15, x < 0 ? [0, 0, 0.72, 1] : [0.28, 0, 1, 1]); P('covers', x, 1.14, 0.42, 1.12, 0.8, 1.1, x < 0 ? [0.28, 0, 1, 1] : [0, 0, 0.72, 1]); M(x, 1.58, 0.47, 1.16, 0.03, 0.12, hue('#c0b49a')); M(x, 0.72, 0.4, 1.16, 0.03, 0.12, hue('#c0b49a')) }
         for (let k = 0; k < 6; k++) { const q = -1.95 + k * 0.78, h = 0.12 + r() * 0.16; this.b(1, c + q, 0.53 + h / 2, -0.33, 0.6, h, 0.42, hue('#cfc9ba'), STACK, 0, 0.8); this.lit.quad([c + q + 0.3, 0.535 + h, FRONT + 0.12], [c + q - 0.3, 0.535 + h, FRONT + 0.12], [c + q - 0.3, 0.55 + h, FRONT + 0.54], [c + q + 0.3, 0.55 + h, FRONT + 0.54], [0, 1, 0], [1, 1, 1], 1, 0.75, 0, 0, [(896 + (k % 2) * 320) / 2048, 1 - 768 / 1024, (1216 + (k % 2) * 320) / 2048, 1 - 512 / 1024]) }
         // and a stand out on the pavement
         const st = (x: number) => { this.feet.push([c + x, FRONT - 0.36, 0.95, 0.5]); this.b(1, c + x, 0.42, 0.36, 1.3, 0.06, 0.5, hue('#5a4a38')); for (const q of [-0.6, 0.6]) this.b(1, c + x + q, 0.26, 0.36, 0.05, 0.28, 0.44, hue('#4a3c2e')); this.b(1, c + x, 0.52, 0.36, 1.2, 0.14, 0.42, hue('#cfc9ba'), STACK, 0, 0.55); this.lit.quad([c + x + 0.62, 0.6, FRONT - 0.58], [c + x - 0.62, 0.6, FRONT - 0.58], [c + x - 0.62, 0.62, FRONT - 0.12], [c + x + 0.62, 0.62, FRONT - 0.12], [0, 1, 0], [1, 1, 1], 1, 0.62, 0, 0, [896 / 2048, 1 - 768 / 1024, 1536 / 2048, 1 - 512 / 1024]) }
         st(-1.2); st(0.75)
-      } else { // cards from top to bottom, a desk, two chairs
-        P('cards', -1.6, 1.68, 0.12, 1.1, 2.1, 1.0, [0, 0, 0.67, 1]); P('cards', 1.72, 1.68, 0.12, 0.9, 2.1, 1.0, [0.33, 0, 1, 1])
-        M(0.9, 0.86, 2.4, 1.9, 0.06, 0.8, hue('#a08a6a')); M(0.9, 0.5, 2.1, 1.8, 0.7, 0.05, hue('#8a7658')); M(0.5, 1.12, 2.4, 0.55, 0.38, 0.05, hue('#22262a')); for (const x of [-1.6, -0.9]) { M(x, 0.55, 2.2, 0.46, 0.06, 0.46, hue('#2a4a7a')); M(x, 0.85, 2.44, 0.46, 0.5, 0.05, hue('#2a4a7a')) }
-        P('cards', 0.08, 0.84, 0.2, 2.1, 0.525, 0.9, [0, 0.25, 1, 0.5]); M(0.08, 0.84, 0.24, 2.14, 0.56, 0.03, hue('#7a5a3a'))
+      } else { // two great brass urns, bowls with their covers, and a wall of drawers for the herbs
+        const brass = hue('#ffa63a'), rod = (x: number, y0: number, y1: number, d: number, r0: number, r1: number, col: Three, mat = GOLDEN, k = 1.2, seg = 28) => this.at(c).rod([c + x, y0, FRONT + d], [c + x, y1, FRONT + d], r0, col, seg, mat, 0, r1, k)
+        for (const [x, k] of [[-1.62, 1], [1.74, 0.92]]) {
+          let y = 0.535; for (const [r0, r1, h] of [[0.27, 0.29, 0.07], [0.25, 0.36, 0.16], [0.36, 0.39, 0.16], [0.39, 0.36, 0.18], [0.36, 0.21, 0.2], [0.21, 0.2, 0.07], [0.245, 0.23, 0.04], [0.23, 0.08, 0.13], [0.035, 0.05, 0.05], [0.05, 0.02, 0.05]]) { rod(x, y, y + h * k, 0.52, r0 * k, r1 * k, brass); y += h * k }
+          this.at(c).rod([c + x, 0.72, FRONT + 0.2], [c + x, 0.72, FRONT + 0.1], 0.022, brass, 10, GOLDEN, 0, 0.018, 1.2); rod(x, 0.66, 0.72, 0.1, 0.014, 0.018, brass); M(x, 0.755, 0.1, 0.1, 0.018, 0.018, hue('#1a1512')) // the tap
+          for (const e of [-1, 1]) this.at(c).rod([c + x + e * 0.36 * k, 1.0, FRONT + 0.52], [c + x + e * 0.46 * k, 1.12, FRONT + 0.52], 0.016, brass, 8, GOLDEN, 0, 0.016, 1.2)
+        }
+        M(0.05, 0.6, 0.34, 2.1, 0.13, 0.4, hue('#7a1a16'), 1); for (let k = 0; k < 8; k++) { const x = -0.88 + k * 0.265; rod(x, 0.668, 0.735, 0.3, 0.055, 0.098, hue('#e8ecea'), ROOM, 1.3); rod(x, 0.734, 0.737, 0.3, 0.09, 0.09, hue(k % 3 ? '#3a1406' : '#7a3a0c'), ROOM, 1.1); if (k % 2) rod(x, 0.742, 0.746, 0.3, 0.1, 0.1, hue('#b8d8c8'), ROOM, 1.2) }
+        P('teas', 2.62, 2.0, 3.3, 1.1, 1.1, 1.0); P('teas', -2.5, 2.0, 3.3, 1.1, 1.1, 1.0)
+        for (let y = 0; y < 6; y++) for (let x = 0; x < 10; x++) { const px = -1.72 + x * 0.36, py = 0.98 + y * 0.31; M(px, py, 3.34, 0.33, 0.28, 0.06, hue((x + y) % 2 ? '#7a4420' : '#8a5026'), 0.9); M(px, py + 0.04, 3.3, 0.16, 0.08, 0.01, hue('#efe4c4'), 0.9); M(px, py - 0.06, 3.29, 0.06, 0.03, 0.03, hue('#d8a83a'), 1) }
+        M(0.5, 0.62, 2.2, 4.6, 1.0, 0.5, hue('#5a2a14')); M(0.5, 1.14, 2.2, 4.7, 0.05, 0.62, hue('#c8b088')); for (let k = 0; k < 6; k++) { const x = -1.3 + k * 0.62, h = 0.26 + (k % 3) * 0.07; rod(x, 1.165, 1.165 + h, 2.2, 0.1, 0.1, hue(['#8a5a2a', '#c8a03a', '#5a7a3a', '#a8402a', '#d8c8a0', '#6a4a7a'][k]), ROOM, 1.2, 16); rod(x, 1.165 + h, 1.2 + h, 2.2, 0.085, 0.085, hue('#b3141a'), ROOM, 1.1, 16) } // jars on the counter
       }
       if (i % 2 === 0) this.awning(1, a - 0.2, b + 0.1, 3.02, 0.9, hue(['#7a1a1a', '#1f3f7a', '#1f5a3a'][i % 3]), 1)
     })
@@ -1334,22 +1338,6 @@ export class Night {
     spots(D.length * 2, (i) => ({ at: D[i >> 1], more: [r(), 1.2 + r() * 2.6, 0, 0], c: [1, 1, 1] }),
       `void main() { ${towards} float k = fract( t / more.y + more.x ) * more.y, fall = 4.9 * k * k; u = uv; m = vec4( step( fall, at.y - 0.1 ), 0.0, 0.0, 0.0 ); c = tint; w = vec3( at.x, at.y - fall, at.z ); vec3 p = w + rx_ * position.x * 0.011 + vec3( 0.0, position.y * ( 0.03 + k * 0.22 ), 0.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( p, m.x ); if ( m.x < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); }`,
       `${LIGHT} void main() { gl_FragColor = vec4( ( lit( w ) * 0.5 + 0.05 ) * ( 1.0 - abs( u.x - 0.5 ) * 2.0 ), 1.0 ); }`, THREE.AdditiveBlending, 9)
-  }
-
-  /** Something quiet on each shop's screen until the lead hangs a film there. */
-  private screens() {
-    const draw: Record<string, (c: C) => void> = {
-      tradepulse: (c) => { const r = dice(3); let y = 80; for (let i = 0; i < 30; i++) { const o = y; y = Math.max(20, Math.min(124, y + (r() - 0.52) * 26)); c.fillStyle = y < o ? '#2fe08a' : '#ff5a48'; c.fillRect(6 + i * 8.2, Math.min(o, y), 5, Math.max(2, Math.abs(y - o))); c.fillRect(8 + i * 8.2, Math.min(o, y) - 5, 1.2, Math.abs(y - o) + 10) } },
-      fraudguard: (c) => { const r = dice(8); for (let i = 0; i < 380; i++) { const bad = r() < 0.05; c.fillStyle = bad ? '#ff5a48' : '#2c7f98'; c.beginPath(); c.arc(bad ? 150 + r() * 80 : r() * 256, bad ? 24 + r() * 46 : 30 + r() * 110, bad ? 2.6 : 1.5, 0, 7); c.fill() } },
-      newsrec: (c) => { for (let i = 0; i < 6; i++) { const x = 10 + (i % 3) * 82, y = 12 + Math.floor(i / 3) * 66; c.fillStyle = '#1d2530'; c.fillRect(x, y, 74, 58); c.fillStyle = ['#c98f5a', '#5a86b8', '#4f9a68', '#b85a7a', '#8a6ab8', '#c2b05a'][i]; c.fillRect(x, y, 74, 32); c.fillStyle = '#aeb8c4'; c.fillRect(x + 5, y + 38, 60, 4); c.fillRect(x + 5, y + 46, 42, 3) } },
-      jobhunt: (c) => { for (let i = 0; i < 8; i++) { const ok = i % 3 !== 1; c.fillStyle = '#1b222c'; c.fillRect(10, 8 + i * 16.4, 236, 13); c.fillStyle = ok ? '#2fe08a' : '#ff5a48'; c.fillRect(14, 12 + i * 16.4, 5, 5); c.fillStyle = ok ? '#c2ccd8' : '#5a626c'; c.fillRect(26, 12 + i * 16.4, 90 + ((i * 37) % 60), 4); c.fillRect(200, 12 + i * 16.4, 38, 4) } },
-    }
-    for (const { id, screen } of this.shops) {
-      const m = screen.material as THREE.MeshBasicMaterial
-      if (m.map) continue // the lead was quicker
-      m.map = sign(256, 144, (c, w, h) => { c.fillStyle = '#0a0e14'; c.fillRect(0, 0, w, h); draw[id]?.(c) })
-      m.color.setScalar(1); m.needsUpdate = true
-    }
   }
 
   /** Lets somebody made of three's own materials stand in the street's coloured light. `at` is how much, 0 when they are elsewhere. */

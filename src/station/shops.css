@@ -1,0 +1,50 @@
+/* the shops on the neon street, and the lesson: small things to use inside a card */
+.st-keeper .row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.st-keeper .row button { padding: 9px 13px 10px; border: 0; border-radius: 4px; background: rgb(255 255 255 / .12); color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.st-keeper .row button:hover { background: rgb(255 255 255 / .22); }
+.st-keeper .row button[aria-pressed='true'] { background: var(--lamp, #ffc15a); color: #14161c; }
+.st-keeper .big { font-size: 20px; }
+.st-keeper .big b { font-size: 27px; font-variant-numeric: tabular-nums; }
+.st-keeper .safe { display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; margin-top: 10px; }
+.st-keeper .safe svg { width: 100%; touch-action: none; cursor: grab; border-radius: 50%; }
+.st-keeper .safe svg:active { cursor: grabbing; }
+.st-keeper .safe svg text { font-family: inherit; }
+.st-keeper .safe .needle { display: block; height: 12px; border-radius: 3px; background: rgb(255 255 255 / .15); overflow: hidden; }
+.st-keeper .safe .needle i { display: block; height: 100%; background: linear-gradient(90deg, #3aa0ff, #ffc15a 70%, #ff5a3a); background-size: 170px 100%; transition: width .12s; }
+.st-keeper .lamps { display: flex; gap: 9px; }
+.st-keeper .lamps i { width: 16px; height: 16px; border-radius: 50%; background: #3a1512; }
+.st-keeper .lamps i.on { background: #41e07a; box-shadow: 0 0 12px #41e07a; }
+.st-keeper .front-page { margin-top: 10px; padding: 12px 16px 14px; background: #efe9da; color: #1b1a17; }
+.st-keeper .front-page p { font-size: 16px; }
+.st-keeper .front-page .head { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding-bottom: 6px; border-bottom: 3px double #1b1a17; font-size: 14px; }
+.st-keeper .front-page .head b { font-size: 26px; color: #a5211c; }
+.st-keeper .front-page h3 { margin: 10px 0 0; font-size: 25px; line-height: 1.1; }
+.st-keeper .front-page ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0 0; padding: 8px 0 0; border-top: 1px solid #1b1a17; list-style: none; font-size: 14px; line-height: 1.3; }
+.st-keeper .front-page li b { display: block; }
+.st-keeper .teas { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
+.st-keeper .teas button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 9px 14px 10px; border: 0; border-radius: 4px; background: rgb(255 255 255 / .1); color: #fff; font: inherit; font-size: 18px; text-align: left; cursor: pointer; }
+.st-keeper .teas button:hover { background: rgb(255 255 255 / .2); }
+.st-keeper .teas button[aria-pressed='true'] { box-shadow: inset 4px 0 0 var(--lamp, #ffc15a); }
+.st-keeper .teas b { min-width: 3.2em; font-size: 24px; }
+.st-keeper .teas small { display: block; color: #cfd6e2; font-size: 15px; }
+
+.st-lesson { width: min(520px, calc(100vw - 32px)); }
+.st-lesson h2 { font-size: 36px; }
+.st-lesson .jyut { margin-top: 2px; color: #cfd6e2; font-size: 16px; }
+.st-lesson .ask { margin-top: 12px; }
+.st-lesson .pick { display: grid; gap: 8px; margin-top: 10px; }
+.st-lesson .pick button { padding: 10px 14px 11px; border: 0; border-radius: 4px; background: var(--lamp, #ffc15a) !important; color: #14161c !important; font: inherit; font-size: 18px; font-weight: 600; text-align: left; cursor: pointer; }
+.st-lesson .pick button:hover { filter: brightness(1.1); }
+
+@media (max-width: 819px) {
+  .st-shop.st-keeper.st-fold .act { margin: 0; padding: 9px 14px 10px; font-size: 16px; }
+  .st[data-stage='night'] .st-shop.st-keeper.busy { bottom: 92px; padding: 12px 16px 14px; }
+  .st:has(.st-keeper.busy) .st-acts { display: none; }
+  .st-keeper .safe { grid-template-columns: 150px 1fr; gap: 14px; }
+  .st-keeper .front-page { padding: 10px 12px; }
+  .st-keeper .front-page h3 { font-size: 21px; }
+  .st-lesson h2 { font-size: 27px; }
+}
+@media (max-height: 519px) {
+  .st-shop.st-keeper.busy { max-height: calc(100vh - 40px); overflow-y: auto; bottom: 16px; }
+}
