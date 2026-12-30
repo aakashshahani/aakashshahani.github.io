@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { ease, type Engine, type Pose } from './engine'
-import { among, aside, blocks, pass, WEAR, WIDE, type Body, type View } from './aside'
+import { among, aside, blocks, pass, WIDE, type Body, type View } from './aside'
 import { loadMoves, Mover, Stance, turnTo } from './moves'
 import { Umbrella } from './umbrella'
 import { bumps, recoil, shove } from './bump'
@@ -16,6 +16,8 @@ import { Follow } from './follow'
 import { Feet } from './feet'
 import { aim, morsel, ware } from './loose'
 import { bask, lit } from './city/light'
+import { CLOTH, DEEP, FACE } from './skin'
+import { BODIES, bodyOf, look, type Look } from './city/cast'
 import { answers, Regard, stir, type News } from './city/stir'
 import { arms, RISE, whole, type Sudden } from './city/acts'
 
@@ -60,17 +62,10 @@ export function shade(w: number, d: number) {
 export { footing }
 
 /** how many of each passenger are about already */
-const copies = new Map<number, number>([[6, 1]]) // the pink jumper of the seventh looks like bare skin under warm lamps: never her own clothes
+const copies = new Map<number, number>()
 
 /** where the eyes are on the sheet with the head */
-const IRIS: Record<string, THREE.Vector2> = { p: new THREE.Vector2(0.2625, 0.932), p5: new THREE.Vector2(0.1885, 0.717) }, NOWHERE = new THREE.Vector2(9, 9)
-
-/** Prints and makers' names that came with two of the bodies: where they are on the sheet, a second one, and the cloth that
- * goes over them (last figure 1: over the pale letters only) */
-const PRINT: Record<string, [THREE.Vector4, THREE.Vector4, THREE.Vector4]> = {
-  p5: [new THREE.Vector4(0.522, 0.498, 0.562, 0.519), new THREE.Vector4(9, 9, 9, 9), new THREE.Vector4(0.009, 0.009, 0.009, 1)],
-  p1: [new THREE.Vector4(0.436, 0.532, 0.588, 0.680), new THREE.Vector4(0.536, 0.780, 0.616, 0.834), new THREE.Vector4(0.0203, 0.0194, 0.0262, 0)],
-}, PLAIN = [new THREE.Vector4(9, 9, 9, 9), new THREE.Vector4(9, 9, 9, 9), new THREE.Vector4()]
+const IRIS = new THREE.Vector2(0.2625, 0.932), NOWHERE = new THREE.Vector2(9, 9)
 
 export class Person {
   size = 1
@@ -95,21 +90,29 @@ export class Person {
       if (m.map) m.map.anisotropy = 4
       this.mats.push(m)
     })
-    return this.dress(gltf.scene.children[0])
+    return this.be(0).dress(gltf.scene.children[0]).measure()
   }
-  /** Clothes of another colour, one of WEAR; ending in nought, their own. */
-  dye = { value: new THREE.Vector4(1, 1, 1, 0) }
-  /** which of the clothes in WEAR, less than nothing is their own */
-  worn = -1
+  /** what this one has on, and what is their own about them; nothing for him and his friends, who are as they are */
+  own: Look | null = null
+  /** the colour of the top, and how far black hair is dyed brown */
+  private dye = { value: new THREE.Vector4(1, 1, 1, 0) }
+  /** the colour of the trousers with the pattern above them, and what is this one's own about the face: see skin.ts */
+  private lower = { value: new THREE.Vector4() }
+  private self = { value: new THREE.Vector4() }
+  private cloth = { value: new THREE.Vector2() }
+  /** One of the many with this body: clothes, face, height. */
+  private be(n: number) {
+    const i = bodyOf(this.file); if (i < 0) return this
+    const b = BODIES[i], q = this.own = look(b, i * 1000 + 500 + n); this.size = n ? THREE.MathUtils.clamp(q.tall, 0.95, 1.045) : 1 // the first of each has seats made to measure
+    this.dye.value.set(...q.top, q.hair); this.lower.value.set(...q.legs, q.pattern + q.seed); this.self.value.set(q.seed, q.build, q.skin, b.woman ? -1 : 1); this.cloth.value.set(...b.cloth); return this
+  }
   /** Another of the same person, for another room, lit by that room. Every further one is a little taller
    * or shorter and has other clothes on, so that nobody meets the same passer-by twice. */
   twin(n = 0) {
     const who = new Person()
-    // the next colour along for every one of them, and no two bodies with the same one at the same turn
-    if (n) { who.worn = (n * 5 + (this.file.charCodeAt(1) || 0) * 7) % WEAR.length; who.dye.value.set(...WEAR[who.worn]) }
-    who.size = [1, 0.975, 1.03, 0.99][n % 4]
     who.woman = this.woman
     who.file = this.file
+    who.be(n)
     const body = clone(this.body.children[0])
     const own = new Map<THREE.Material, THREE.MeshStandardMaterial>()
     body.traverse((o) => {
@@ -120,20 +123,20 @@ export class Person {
       o.material = own.get(o.material)
     })
     who.dress(body)
-    return n ? who.measure() : who
+    return who.measure()
   }
   /** A broker's red vest over the shirt. */
   private vest = { value: 0 }
   waistcoat() {
     this.vest.value = 1
-    const d = this.dye.value; if (d.w) d.set(0.6 + d.x * 0.25, 0.6 + d.y * 0.25, 0.6 + d.z * 0.25, d.w) // a pale shirt under it
+    const d = this.dye.value; if (this.own) d.set(0.55 + d.x * 0.25, 0.55 + d.y * 0.25, 0.55 + d.z * 0.25, d.w) // a pale shirt under it
     this.measure(this.body)
   }
   private static sizes = new Map<string, [number, number, number, number]>()
   /** Which garment each point belongs to and how far it goes along with the head, once for every body, in the two channels
    * of its shading that nothing else reads. The texture is cut up like cloth: whatever piece reaches down to the legs is
    * trousers or a skirt right up to its waist, and the rest is worn above. */
-  private static cut(o: THREE.Mesh, low: number, tall: number) {
+  private static cut(o: THREE.Mesh, low: number, tall: number, waist = 0.45) {
     const g = o.geometry, c = g.getAttribute('color'), p = g.getAttribute('position'), x = g.index
     if (!c || c.itemSize < 3 || !x || g.userData.cut) return
     g.userData.cut = true
@@ -144,7 +147,7 @@ export class Person {
     const bones = o instanceof THREE.SkinnedMesh ? o.skeleton.bones : [], much = bones.map((b) => { for (let q: THREE.Object3D | null = b; q; q = q.parent) { if (q.name === 'Bip01_Head') return 1; if (/Clavicle/.test(q.name)) return 0; if (q.name === 'Bip01_Neck') return 0.4 } return 0 })
     const si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight')
     for (let i = 0; i < p.count; i++) {
-      c.setY(i, foot[top(i)] < 0.45 ? 0 : 1)
+      c.setY(i, foot[top(i)] < waist ? 0 : 1)
       let k = 0; if (si && sw) for (let j = 0; j < 4; j++) k += (much[si.getComponent(i, j)] ?? 0) * sw.getComponent(i, j)
       c.setZ(i, Math.min(1, k))
     }
@@ -162,7 +165,7 @@ export class Person {
         Person.sizes.set(this.file, size = [box.min.y, box.max.y - box.min.y, (box.min.x + box.max.x) / 2, 0])
       }
       o.material.userData.box.value.set(...size)
-      Person.cut(o, size[0], size[1])
+      Person.cut(o, size[0], size[1], BODIES[bodyOf(this.file)]?.waist)
     })
     return this
   }
@@ -185,57 +188,54 @@ export class Person {
   gone = false
   private melt() {
     for (const m of this.mats) {
-      if (this.file === 'p0' && m.name.endsWith('body')) m.side = THREE.FrontSide // the lining of her skirt and jacket came through the cloth at every step
       m.userData = { ...m.userData, box: { value: new THREE.Vector4(0, 1, 0, 0) } }
       m.onBeforeCompile = (s) => {
         s.uniforms.vest = this.vest; s.uniforms.frame = m.userData.box
         s.vertexShader = 'uniform vec4 frame; varying vec3 made;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n made = vec3( position.x - frame.z, position.y - frame.x, position.z ) / frame.y;')
         s.uniforms.clear = this.clear; s.uniforms.glow = this.glow; s.uniforms.basks = this.basks
-        s.uniforms.dye = this.dye
+        s.uniforms.dye = this.dye; s.uniforms.legs = this.lower; s.uniforms.face = this.self; s.uniforms.base = m.name.endsWith('body') ? this.cloth : { value: new THREE.Vector2() }
         s.uniforms.head = { value: m.name.endsWith('body') ? 0 : 1 }
         s.uniforms.strip = { value: m.name.endsWith('opacity') ? 1 : 0 } // locks of hair, thin as paper: modelled inside out here and there: lit by the side you see
-        s.uniforms.iris = { value: m.name.endsWith('head') && this.file !== 'man' ? IRIS[this.file] ?? IRIS.p : NOWHERE }
-        const [one, two, over] = m.name.endsWith('body') ? PRINT[this.file] ?? PLAIN : PLAIN
-        s.uniforms.print = { value: one }; s.uniforms.hem = { value: two }; s.uniforms.over = { value: over }
+        s.uniforms.iris = { value: m.name.endsWith('head') && this.file !== 'man' ? IRIS : NOWHERE }
         s.uniforms.gel = { value: this.file === 'man' ? 1 : 0 } // his hair is combed back wet
         s.uniforms.cloth = { value: m.metalnessMap ? 0 : 1 } // his leather has its own finish painted on
-        s.fragmentShader = 'uniform vec3 glow[ 6 ]; uniform float basks; uniform float clear, head, cloth, strip, gel, vest; uniform vec2 iris; uniform vec4 print, hem, over; uniform vec4 dye; varying vec3 made;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
+        s.fragmentShader = 'uniform vec3 glow[ 6 ]; uniform float basks; uniform float clear, head, cloth, strip, gel, vest; uniform vec2 iris; uniform vec4 dye; uniform vec4 legs, face; uniform vec2 base; varying vec3 made;\n' + s.fragmentShader.replace('#include <common>', `#include <common>\n${FACE}\n${CLOTH}`).replace('#include <color_fragment>', 'vec3 bare = diffuseColor.rgb;') // the shadow goes on below, by hand
           .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
           float seen = clamp( vColor.r, 0.05, 1.0 ); // between points it can run past either end
-          vec2 in_ = smoothstep( print.xy, print.xy + 0.004, vMapUv ) * smoothstep( print.zw, print.zw - 0.004, vMapUv ), low = smoothstep( hem.xy, hem.xy + 0.004, vMapUv ) * smoothstep( hem.zw, hem.zw - 0.004, vMapUv );
-          bare = mix( bare, over.rgb * ( 1.0 - 0.4 * low.x * low.y ), max( in_.x * in_.y, low.x * low.y ) * mix( 1.0, smoothstep( 0.012, 0.03, bare.r ), over.w ) );
           float flesh = 0.0; // bare arms, hands and legs, which are drawn on the same sheet as the clothes
           if ( head < 0.5 && cloth > 0.5 ) {
             float most = max( bare.r, 0.001 ), least = min( bare.g, bare.b ), hue = ( bare.g - bare.b ) / max( bare.r - bare.b, 0.001 );
             float deep = 0.55 - 0.13 * smoothstep( 0.2, 0.4, bare.r ); // brown cloth is as brown as skin, but not as strongly
             flesh = step( bare.g, bare.r ) * smoothstep( deep, deep + 0.08, ( most - least ) / most ) * smoothstep( 0.14, 0.21, hue ) * ( 1.0 - smoothstep( 0.5, 0.62, hue ) ) * smoothstep( 0.02, 0.05, bare.r );
             // another garment altogether: only its folds are left of the old one, and the trousers go lighter or darker
-            if ( dye.w != 0.0 ) {
-            float l = sqrt( dot( bare, vec3( 0.3, 0.59, 0.11 ) ) ); vec3 legs = mix( vec3( l * l ), bare, 0.6 ) * ( 0.55 + 1.7 * fract( dye.w ) );
-            vec3 other = mix( legs, 0.15 * bare + 0.85 * l * dye.rgb, step( 0.5, vColor.g ) );
-            bare = mix( other, bare, flesh ); // bare skin stays as it is
+            if ( base.x > 0.0 ) { // cloth whose own shade is known: only its folds and seams are left, and a pale shirt under a dark jacket
+              float up_ = step( 0.5, vColor.g ), g_ = dot( bare, vec3( 0.3, 0.59, 0.11 ) ), much = g_ / max( up_ > 0.5 ? base.x : base.y, 0.004 ), shirt = smoothstep( 2.4, 3.4, much ) * smoothstep( 0.10, 0.22, g_ ), shoe = smoothstep( 0.062, 0.050, made.y );
+              vec3 one = ( up_ > 0.5 ? dye.rgb : legs.rgb ) * pow( clamp( much, 0.12, 1.7 ), 0.72 ), thread = vec3( 1.0 );
+              float nigh = smoothstep( 4.5, 1.5, length( vViewPosition ) ); if ( nigh > 0.0 ) { vec2 t_ = vMapUv * 860.0, a_ = fwidth( t_ ); one *= 1.0 + nigh * smoothstep( 1.2, 0.5, max( a_.x, a_.y ) ) * 0.11 * ( sin( t_.x * 3.1416 + sin( t_.y * 3.1416 ) * 1.2 ) * sin( t_.y * 3.1416 ) ); }
+              one = dyed( one, made, legs, up_ ); bare = mix( mix( one, bare, max( shirt, shoe * ( 1.0 - up_ ) ) ), bare, flesh ); bare = mix( bare, bare * ( 1.0 + vec3( - 0.10, - 0.17, - 0.22 ) * face.z ), flesh );
             }
           }
           if ( vest > 0.5 && head < 0.5 ) { // red, open at the neck, with a pale number on a patch at the back
             float neck = made.z > 0.0 ? 0.07 * smoothstep( 0.74, 0.97, made.y ) : 0.0, on = smoothstep( 0.128, 0.122, abs( made.x ) ) * smoothstep( 0.595, 0.600, made.y ) * smoothstep( neck - 0.004, neck + 0.002, abs( made.x ) );
             bare = mix( bare, vec3( 0.50, 0.016, 0.014 ) * ( 0.8 + 0.6 * min( dot( bare, vec3( 0.33 ) ), 0.5 ) ), on );
           }
-          float tone = dot( bare, vec3( 0.3, 0.59, 0.11 ) );
+          float tone = dot( bare, vec3( 0.3, 0.59, 0.11 ) ), lips_ = 0.0;
           float eye = smoothstep( 0.072, 0.056, distance( vMapUv, iris ) ); // wet, and in the shade of the lid
           bare *= mix( 1.0, 0.70 * mix( 0.5, 1.0, smoothstep( - 0.034, 0.004, vMapUv.y - iris.y ) ), eye );
           float skin = head * ( 1.0 - eye ) * smoothstep( 0.1, 0.3, ( bare.r - bare.b ) / max( bare.r, 0.01 ) ) * smoothstep( 0.05, 0.16, tone );
           float hair = head * ( 1.0 - smoothstep( 0.03, 0.1, tone ) );
+          if ( head > 0.5 && strip < 0.5 && face.x > 0.0 ) { bare = mix( bare, painted( bare * ( 1.0 + vec3( - 0.10, - 0.17, - 0.22 ) * face.z ), vMapUv, face, smoothstep( 3.0, 1.0, length( vViewPosition ) ), lips_ ), skin ); }
           skin = max( skin, 0.8 * flesh ); hair *= 1.0 - eye;
-          if ( dye.w >= 12.0 ) bare = mix( bare, ( dye.w >= 13.0 ? vec3( 0.42, 0.41, 0.39 ) : vec3( 0.30, 0.28, 0.27 ) ) * ( 0.25 + 9.0 * tone ), hair ); // gone grey, or going
-          else if ( dye.w >= 11.0 ) bare *= mix( vec3( 1.0 ), vec3( 2.1, 1.4, 1.05 ), hair ); // hair dyed brown
+          if ( face.x > 0.0 ) bare *= mix( vec3( 1.0 ), 1.0 + vec3( 1.1, 0.4, 0.05 ) * dye.w, hair ); // hair dyed brown
           diffuseColor.rgb = bare * mix( vec3( seen ), pow( vec3( seen ), vec3( 0.55, 0.9, 1.0 ) ), skin ); // light goes a little way through skin and comes back red
-          roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52, skin );
+          roughnessFactor = mix( mix( roughnessFactor, 0.94, max( hair, cloth * ( 1.0 - head ) ) ), 0.52 - 0.16 * lips_, skin );
           roughnessFactor = mix( mix( roughnessFactor, 0.56, hair * gel ), 0.13, eye );`)
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           normal = normalize( mix( normal, nonPerturbedNormal, 0.72 * hair * gel ) ); // combed flat: every ridge on its own would glint`)
           .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           if ( strip > 0.5 && dot( normal, vViewPosition ) < 0.0 ) normal = - normal;`)
           .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+${DEEP}
           float edge = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
           reflectedLight.indirectSpecular *= mix( seen * seen, 0.8, eye ) * mix( 1.0, mix( 0.25, 0.42, gel ), hair );
           reflectedLight.directSpecular *= 1.0 - 0.75 * hair * ( 1.0 - gel ); // curls thinner than a dot would glitter
@@ -259,11 +259,6 @@ export class Person {
             reflectedLight.indirectDiffuse += basks * round_ * diffuseColor.rgb * mix( 1.0, 0.6, hair );
             reflectedLight.indirectSpecular += basks * shine_ * seen * ( 0.004 + 0.13 * edge ) * mix( cloth > 0.5 || head > 0.5 ? 0.4 : 1.0, 0.4, hair );
           }
-          if ( dye.w >= 12.0 ) { // a blue sky makes black hair blue, but not grey hair
-            const vec3 G = vec3( 0.3, 0.59, 0.11 );
-            reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, dot( reflectedLight.indirectDiffuse, G ) * vec3( 1.04, 0.99, 0.97 ), 0.85 * hair );
-            reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, dot( reflectedLight.indirectSpecular, G ) * vec3( 1.02, 1.0, 0.96 ), 0.85 * hair );
-          }
           reflectedLight.indirectDiffuse *= 1.0 + edge * ( 0.5 * cloth * ( 1.0 - head ) + 0.25 * skin );`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           if ( clear < 0.99 && fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) >= clear ) discard;`)
@@ -286,7 +281,7 @@ export class Person {
     this.body.add(rig)
     this.root.scale.setScalar(this.size)
     this.root.add(this.body)
-    this.move = new Mover(rig, this.woman)
+    this.move = new Mover(rig, this.woman, bodyOf(this.file) >= 0)
     this.move.size = this.size
     this.grounded()
     return this
@@ -1178,14 +1173,14 @@ export type Stop = [number, number, Do?, number?, number?]
 
 /** Who they are: two sit with a phone, one dozes, one will not keep still. */
 const CAST: { file: string; woman: boolean; at: [number, number, number]; rest: string; arms?: string; does: string[] }[] = [
-  { file: 'p0', woman: true, at: [1.95, -2.62, 0], rest: 'fsit', arms: 'ftext', does: [] },
-  { file: 'p1', woman: false, at: [-1.72, -2.62, 0], rest: 'sit', does: ['yawn', 'scratch', 'sit2'] },
-  { file: 'p2', woman: true, at: [2.42, -0.62, Math.PI], rest: 'fsit', does: ['fhair', 'flook', 'fthink'] },
-  { file: 'p3', woman: false, at: [-2.36, -0.62, Math.PI], rest: 'sit', arms: 'text', does: [] },
-  { file: 'p4', woman: true, at: [7.7, -2.62, 0], rest: 'fsit', does: ['flook', 'fhair'] },
-  { file: 'p5', woman: false, at: [-4.0, -2.62, 0], rest: 'fidget', does: ['think', 'scratch'] },
-  { file: 'p6', woman: true, at: [4.55, -1.32, -1.2], rest: 'ftext', does: [] },
-  { file: 'p7', woman: false, at: [-5.6, -1.5, 1.3], rest: 'idle', does: ['look'] },
+  { file: 'c12', woman: true, at: [1.95, -2.62, 0], rest: 'fsit', arms: 'ftext', does: [] },
+  { file: 'c1', woman: false, at: [-1.72, -2.62, 0], rest: 'sit', does: ['yawn', 'scratch', 'sit2'] },
+  { file: 'c3', woman: true, at: [2.42, -0.62, Math.PI], rest: 'fsit', does: ['fhair', 'flook', 'fthink'] },
+  { file: 'c0', woman: false, at: [-2.36, -0.62, Math.PI], rest: 'sit', arms: 'text', does: [] },
+  { file: 'c5', woman: true, at: [7.7, -2.62, 0], rest: 'fsit', does: ['flook', 'fhair'] },
+  { file: 'c2', woman: false, at: [-4.0, -2.62, 0], rest: 'fidget', does: ['think', 'scratch'] },
+  { file: 'c10', woman: true, at: [4.55, -1.32, -1.2], rest: 'ftext', does: [] },
+  { file: 'c13', woman: false, at: [-5.6, -1.5, 1.3], rest: 'idle', does: ['look'] },
   // two friends, who turn up wherever he goes
   { file: 'f0', woman: false, at: [-2.86, -2.62, 0], rest: 'sit', arms: 'text', does: [] },
   { file: 'f1', woman: false, at: [-2.3, -2.62, 0], rest: 'sit2', does: ['yawn', 'think', 'scratch'] },
@@ -1250,7 +1245,7 @@ export class Passers {
 
   constructor(crowd: Crowd, plans: { who: number; pace?: number; stops: Stop[]; rest?: string; does?: string[]; phone?: boolean; friend?: boolean; rain?: string; has?: 'waffle' | 'tea' | 'dimsum'; see?: [number, number, number] }[]) {
     plans.forEach((q, n) => {
-      const nth = copies.get(q.who) ?? 0
+      const nth = copies.get(q.who) ?? 1
       copies.set(q.who, nth + 1)
       const who = crowd.people[q.who].twin(q.friend || q.who > 7 ? 0 : nth) // friends keep their own clothes
       const under = footing(who); who.root.add(under); this.feet.push(under)

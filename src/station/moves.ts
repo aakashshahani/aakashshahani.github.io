@@ -216,6 +216,9 @@ export class Stance {
 /** How far down the head is `t` seconds into a nod: down quickly, up again slowly. */
 export const nodding = (t: number) => (t <= 0 || t >= 0.72 ? 0 : t < 0.24 ? 0.5 - 0.5 * Math.cos((t / 0.24) * Math.PI) : 0.5 + 0.5 * Math.cos(((t - 0.24) / 0.48) * Math.PI))
 
+/** the recordings with nothing in the hands, and how far the arms come in, in radians */
+const LOOSE = /^f?(slow|walk|run|idle|listen|look)$/, TUCK = 0.115
+
 /** One moving person: legs that match their speed, a resting pose, gestures, and a head that can look at things. */
 export class Mover {
   mixer: THREE.AnimationMixer
@@ -271,8 +274,17 @@ export class Mover {
   /** how far they still have to turn */
   private yet = 0
 
-  constructor(body: THREE.Object3D, woman = false) {
+  /** `close`: these bodies were recorded with their arms held off, as if they had been swimming. The recordings of walking and standing
+   * are turned in a little at the shoulder for them, once and for all. */
+  constructor(body: THREE.Object3D, woman = false, close = false) {
     this.body = body
+    if (close) {
+      let sk: THREE.Skeleton | undefined; body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) sk ??= o.skeleton })
+      if (sk) for (const [side, way] of [['L', -1], ['R', 1]] as const) {
+        const up = sk.bones.find((b) => b.name === `Bip01_${side}_Clavicle`), arm = `Bip01_${side}_UpperArm.quaternion`
+        if (up) this.tuck.set(arm, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1).transformDirection(sk.boneInverses[sk.bones.indexOf(up)]), way * TUCK))
+      }
+    }
     this.face = new Face(body)
     this.mixer = new THREE.AnimationMixer(body)
     this.neck = body.getObjectByName('Bip01_Neck')
@@ -292,6 +304,7 @@ export class Mover {
     this.mixer.update(0)
   }
 
+  private tuck = new Map<string, THREE.Quaternion>()
   /** `part` takes only the arms and head of a movement, or everything but them. */
   get(name: string, part?: 'arms' | 'rest') {
     const key = `${name}${part ?? ''}`
@@ -299,6 +312,8 @@ export class Mover {
     if (!c) {
       const src = clips!.get(name)!
       const tracks = src.tracks.filter((t) => !part || ARMS.test(t.name) === (part === 'arms')).map((t) => {
+        const in_ = LOOSE.test(name) ? this.tuck.get(t.name) : undefined
+        if (in_) { const c = t.clone(), v = c.values, q = new THREE.Quaternion(); for (let i = 0; i < v.length; i += 4) q.fromArray(v, i).premultiply(in_).toArray(v, i); return c }
         if (!t.name.startsWith('body.')) return t
         const q = t.clone()
         q.name = t.name.replace('body', this.body.name)

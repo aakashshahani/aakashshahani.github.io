@@ -43,29 +43,6 @@ export function blocks(x: number, z: number, q: View, gone = false) {
   return (Math.hypot(dx, dz) < 1.3 + m && a > -0.25 - m && off < Math.max(0, a) * 0.85 + 0.45 + m) || (a > 0 && a < l - 0.3 + m && off < 0.42 + m)
 }
 
-/** Clothes: a colour for the upper half (as light, not as sRGB). After the 10 comes 1 for hair dyed brown, and
- * the fraction says how pale the trousers are. */
-export const WEAR: [number, number, number, number][] = [
-  [0.34, 0.045, 0.055, 10.2], [0.92, 0.80, 0.58, 11.5], [0.045, 0.085, 0.27, 10.7], [0.68, 0.17, 0.05, 10.1], [0.27, 0.50, 0.80, 11.3], [0.055, 0.21, 0.10, 10.6],
-  [0.47, 0.33, 0.64, 10.3], [0.72, 0.40, 0.055, 11.2], [0.10, 0.10, 0.115, 10.8], [0.46, 0.045, 0.21, 10.4], [0.045, 0.32, 0.35, 11.6], [0.60, 0.63, 0.68, 10.1],
-]
-/** How alike two of them are: 1 is the same, 0 is plainly another. */
-const LIKE = WEAR.map((p) => WEAR.map((q) => (p === q ? 1 : 0.25 * Math.max(0, 1 - Math.hypot(...[0, 1, 2].map((i) => Math.sqrt(p[i]) - Math.sqrt(q[i]))) / 0.4))))
-
-export interface Dressed { kind: number; dye: number; x: number; z: number }
-/** The colour that is worn least by the same body near by. */
-export function outfit(w: Dressed, all: readonly Dressed[], from = 0) {
-  let best = 0, least = Infinity
-  for (let i = 0; i < WEAR.length; i++) {
-    const c = (i + from) % WEAR.length; let sum = 0
-    for (const o of all) if (o !== w && o.kind === w.kind) sum += LIKE[c][o.dye] / (4 + (o.x - w.x) ** 2 + (o.z - w.z) ** 2)
-    if (sum < least - 1e-9) { least = sum; best = c }
-  }
-  return best
-}
-/** Does anybody within this many metres look the same? */
-export const double = (w: Dressed, all: readonly Dressed[], near = 32) => all.some((o) => o !== w && o.kind === w.kind && o.dye === w.dye && Math.abs(o.x - w.x) < near && Math.abs(o.z - w.z) < near && Math.hypot(o.x - w.x, o.z - w.z) < near)
-
 /** Somebody on foot, and how they are going: metres and metres a second. */
 export interface Body { x: number; z: number; u: number; v: number }
 /** Who is about where he is: `people` with a round or a place of their own, and the `street` full of everybody else.
