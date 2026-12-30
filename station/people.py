@@ -34,7 +34,185 @@ CROWD = [
 
 
 def picture(name):
-    return Image.open(SRC / f"{name}.tga")
+    f = SRC / f"{name}.tga"
+    return Image.open(f if f.exists() else SRC / f"{name}.png")
+
+
+# Everybody else in the city. avatar, its texture prefix, the face put on it, how much of that face's shape, skin, hair, how grey.
+# The library's heads share one mesh and one layout, so a face painted for one fits every other.
+CAST = {
+    "c0": ("Business_Male_02", "m008", None, 0, (0.72, 0.53, 0.42), 0),
+    "c1": ("Male_Adult_01", "m002", "Male_Adult_10", 0.8, (0.70, 0.50, 0.38), 0),
+    "c2": ("Male_Adult_14", "m012", None, 0, (0.66, 0.46, 0.36), 0.55),
+    "c3": ("Female_Adult_08", "f008", "Sports_Female_02", 0.75, (0.79, 0.61, 0.50), 0),
+    "c4": ("Sports_Female_02", "f013", None, 0, (0.76, 0.57, 0.45), 0),
+    "c5": ("Business_Female_02", "f015", None, 0, (0.74, 0.55, 0.45), 0.35),
+    "c6": ("Female_Adult_09", "f009", "Female_Adult_11", 0.85, (0.77, 0.58, 0.47), 0),
+    "c7": ("Male_Child_01", "cm001", None, 0, (0.79, 0.60, 0.49), 0),
+    "c8": ("Female_Child_01", "cf001", None, 0, (0.81, 0.62, 0.52), 0),
+    "c9": ("Male_Adult_06", "m011", "Business_Male_02", 0.7, (0.68, 0.49, 0.38), 0),
+    "c10": ("Female_Adult_17", "f006", "Female_Adult_11", 0.6, (0.80, 0.62, 0.52), 0),
+    "c11": ("Male_Adult_03", "m004", None, 0, (0.68, 0.48, 0.38), 1),
+    "c12": ("Business_Female_04", "f020", "Sports_Female_02", 0.5, (0.78, 0.60, 0.50), 0),
+    "c13": ("Male_Adult_08", "m014", "Male_Adult_10", 0.6, (0.72, 0.52, 0.41), 0),
+}
+# whose shape a face goes a little towards when it keeps its own skin
+KIN = {"c2": ("Business_Male_02", 0.55), "c5": ("Female_Adult_11", 0.55), "c11": ("Male_Adult_10", 0.45)}
+PREFIX = {"Male_Adult_10": "m024", "Business_Male_02": "m008", "Sports_Female_02": "f013", "Female_Adult_11": "f011"}
+
+
+def ramp(v, a, b):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def oval(n, soft=0.05):
+    """The part of the head's sheet that is the face: brows to chin, short of the hair and the ears. 0 to 1."""
+    y, x = np.mgrid[0:n, 0:n] / n
+    d = np.hypot((x - 0.5) / 0.175, np.where(y < 0.33, (y - 0.33) / 0.135, (y - 0.33) / 0.17))
+    return ramp(-d, -1.0, -1.0 + soft * 6)
+
+
+def even(a, tone):
+    """Skin of another colour with its own marks and shadows, its lamp-made shades evened out a little."""
+    n = a.shape[0]; y, x = np.mgrid[0:n, 0:n] / n
+    mid = np.median(a[(np.abs(x - 0.5) > 0.05) & (np.abs(x - 0.5) < 0.10) & (y > 0.34) & (y < 0.37)], 0)
+    q = np.clip(a / mid, 0, 1.45)
+    return np.clip(q ** np.array([0.92, 1.0, 1.02]) * np.array(tone), 0, 1)
+
+
+# where the hair ends on the heads that are not dark, from the left edge of the sheet to the right, and the loose pieces lower down
+LINE = {
+    "cf001": [(0, .47), (.1, .445), (.19, .43), (.215, .31), (.30, .31), (.35, .28), (.42, .22), (.5, .125), (.56, .15), (.62, .23), (.68, .285), (.785, .31), (.81, .43), (.9, .445), (1, .47)],
+    "f015": [(0, .52), (.19, .51), (.215, .29), (.30, .275), (.36, .21), (.42, .15), (.47, .125), (.55, .155), (.65, .27), (.70, .295), (.79, .30), (.815, .51), (1, .52)],
+    "f006": [(0, .36), (.19, .36), (.215, .30), (.30, .28), (.36, .225), (.41, .18), (.5, .155), (.59, .18), (.64, .225), (.70, .28), (.785, .30), (.81, .36), (1, .36)],
+}
+LOOSE = {
+    "cf001": lambda x, y: ((x > 0.52) & (y > 0.72)) | ((x > 0.80) & (y > 0.62)),
+    "f015": lambda x, y: (y > 0.735) | ((np.abs(x - 0.5) > 0.2) & (y > 0.655)),
+    "f006": lambda x, y: ((x > 0.49) & (y > 0.80)) | ((x > 0.75) & (y > 0.62)),
+}
+
+
+def spare(x, y):
+    """Mouth and eyes, in their corner of the sheet."""
+    return ((y > 0.61) & (x < 0.20)) | (np.hypot(x - 0.263, y - 0.932) < 0.085)
+
+
+def locks_of(a, prefix):
+    """Where a head's sheet is hair. 0 to 1."""
+    n = a.shape[0]; y, x = np.mgrid[0:n, 0:n] / n; dx = np.abs(x - 0.5); lum = a.mean(2)
+    if prefix in LINE:
+        px, py = zip(*LINE[prefix]); edge = np.interp(x, px, py)
+        ragged = blur(np.random.default_rng(3).random((n, n)).astype(np.float32), n / 160); ragged = (ragged - 0.5) * 0.35
+        m = np.clip((edge - y + ragged) / 0.03 + 0.5, 0, 1)
+        m = np.maximum(m, LOOSE[prefix](x, y) * 1.0)
+    else:
+        cheek = (dx > 0.05) & (dx < 0.10) & (y > 0.34) & (y < 0.37)
+        s = blur(lum, n / 170); m = np.clip((np.median(lum[cheek]) * 0.60 - s) / 0.10, 0, 1)
+        face = np.hypot((x - 0.5) / 0.165, np.where(y < 0.32, (y - 0.32) / (0.26 if prefix == "m012" else 0.13 if prefix == "cm001" else 0.17), (y - 0.32) / 0.2)) < 1
+        ear = np.hypot((dx - 0.255) / 0.04, (y - 0.36) / 0.07) < 1
+        m = m * ~face * ~ear
+    m[spare(x, y)] = 0
+    return blur(m, n / 400)
+
+
+def local(prefix, part, key):
+    """One of the cast: another face where it has one, its own skin tone, dark hair or grey, brown eyes, no prints."""
+    _, _, face, _, tone, grey = CAST[key]
+    a = np.asarray(picture(f"{prefix}_{part}_color").convert("RGB")).astype(np.float32) / 255
+    n = a.shape[0]; y, x = np.mgrid[0:n, 0:n] / n; lum = a.mean(2, keepdims=True)
+    if part == "body":
+        q = a.max(2); low = a.min(2); hue = (a[..., 1] - a[..., 2]) / np.maximum(a[..., 0] - a[..., 2], 1e-3)
+        skin = (a[..., 0] > a[..., 1]) & (a[..., 1] > a[..., 2]) & ((q - low) / np.maximum(q, 1e-3) > 0.22) & (hue > 0.12) & (hue < 0.75) & (q > 0.38)
+        side = (np.abs(x - 0.5) > 0.24) | ((np.abs(x - 0.5) < 0.09) & (np.abs(y - 0.5) < 0.09))
+        if prefix == "m012": side &= (y > 0.78) # his trousers are the colour of skin
+        if prefix == "m002": side &= y > 0.24
+        k = blur((skin & side).astype(np.float32), 1.5)[..., None]
+        mid = np.median(a[skin & side], 0)
+        a = a * (1 - k) + np.clip(a / mid, 0, 1.4) * np.array(tone) * k
+        if prefix in KHAKI: # trousers the colour of skin are made grey: on the page cloth is told from skin by its colour
+            k = (y < KHAKI[prefix]) & ((x < 0.31) | (x > 0.69)); a = np.where(k[..., None], (a @ np.float32([0.3, 0.59, 0.11]))[..., None], a)
+        for (x0, y0, x1, y1), (u, v) in PRINTS.get(prefix, []): # cloth from beside it over the print
+            X0, Y0, X1, Y1, U, V = (int(q * n) for q in (x0, y0, x1, y1, u, v))
+            h, w = Y1 - Y0, X1 - X0; m = np.ones((h, w), np.float32); m[:3] = m[-3:] = 0; m[:, :3] = m[:, -3:] = 0
+            m = blur(m, n / 200)[..., None]; a[Y0:Y1, X0:X1] = a[Y0:Y1, X0:X1] * (1 - m) + a[V:V + h, U:U + w] * m
+        return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    hair = locks_of(a, prefix)[..., None]
+    out = even(a, tone)
+    if face:
+        b = np.asarray(picture(f"{PREFIX[face]}_head_color").convert("RGB").resize((n, n))).astype(np.float32) / 255
+        k = oval(n)[..., None]; out = out * (1 - k) + even(b, tone) * k
+        hair *= 1 - k
+    own = blur(lum[..., 0], n / 24)[..., None]
+    strand = np.clip(lum / np.maximum(own, 0.03), 0.35, 2.2) # light and dark from lock to lock, whatever the colour was
+    dark = np.array([0.105, 0.086, 0.078]) * strand ** 1.25
+    pale = np.array([0.46, 0.44, 0.42]) * strand ** 0.8
+    rng = np.random.default_rng(7); salt = blur(np.asarray(Image.fromarray((rng.random((n // 12, n)) * 255).astype(np.uint8)).resize((n, n))).astype(np.float32) / 255, 0.8)[..., None]
+    side = np.clip((np.abs(x - 0.5) - 0.12) / 0.2, 0, 1)[..., None] # grey comes at the temples first
+    much = np.clip(grey * 1.3 - 0.25 + 0.5 * side * (grey > 0) + (salt - 0.5) * 0.7, 0, 1) if grey else 0
+    out = out * (1 - hair) + (dark * (1 - much) + pale * much) * hair
+    corner = spare(x, y); out[corner] = a[corner]
+    if grey == 1: # white already
+        white = blur(((a.max(2) - a.min(2)) / np.maximum(a.max(2), 0.05) < 0.22).astype(np.float32), n / 200)[..., None] * (y < 0.5)[..., None]; out = even(a, tone) * (1 - white) + lum * np.array([0.98, 0.97, 0.95]) * white; out[corner] = a[corner]
+    iris = np.hypot(x - 0.263, y - 0.932) < 0.021
+    out[iris] = (lum * np.array([0.60, 0.40, 0.29]))[iris]
+    return Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
+
+
+# how far down the sheet trousers the colour of skin reach
+KHAKI = {"m002": 0.249, "m012": 0.42}
+# prints that came with the clothes: where they are, and a piece of plain cloth of the same size
+PRINTS = {"f008": [((0.44, 0.47, 0.60, 0.63), (0.44, 0.05))], "cm001": [((0.44, 0.52, 0.56, 0.74), (0.44, 0.09))], "cf001": [((0.55, 0.69, 0.63, 0.755), (0.40, 0.69))], "m011": [((0.60, 0.79, 0.63, 0.85), (0.56, 0.79))]}
+
+
+def likeness(arm, mesh, avatar, much):
+    """Bend a face towards another one's shape. The same spot on the sheet is the same spot of the face on both."""
+    from mathutils import Matrix, Vector
+    from mathutils.bvhtree import BVHTree
+
+    stuff, other = bring(SRC / f"{avatar}.fbx")
+    face = next(o for o in stuff if o.type == "MESH")
+    top = next(b.name for b in arm.data.bones if b.name.endswith("Head"))
+    at = lambda a, name: a.matrix_world @ a.data.bones[name].matrix_local
+    bone = lambda a, end: next(b.name for b in a.data.bones if b.name.replace(" ", "").endswith(end))
+    eyes = lambda a: (at(a, bone(a, "LEye")).translation + at(a, bone(a, "REye")).translation) / 2
+    shift = eyes(arm) - eyes(other)
+    fd, uv = face.data, face.data.uv_layers.active.data
+    hi = next(i for i, m in enumerate(fd.materials) if "head" in m.name)
+    fd.calc_loop_triangles()
+    flat, tris, real = [], [], []
+    for t in fd.loop_triangles:
+        if fd.polygons[t.polygon_index].material_index != hi: continue
+        k = len(flat)
+        for l in t.loops: flat.append(Vector((uv[l].uv.x, uv[l].uv.y, 0))); real.append(face.matrix_world @ fd.vertices[fd.loops[l].vertex_index].co + shift)
+        tris.append((k, k + 1, k + 2))
+    tree = BVHTree.FromPolygons(flat, tris)
+    from mathutils.geometry import barycentric_transform
+    data, mine = mesh.data, mesh.data.uv_layers.active.data
+    hm = next(i for i, m in enumerate(data.materials) if "head" in m.name)
+    back, done, most = mesh.matrix_world.inverted(), {}, 0
+    for p in data.polygons:
+        if p.material_index != hm: continue
+        for l in p.loop_indices:
+            i = data.loops[l].vertex_index; u = mine[l].uv
+            if i in done: continue
+            x, y = u.x, 1 - u.y
+            d = np.hypot((x - 0.5) / 0.20, (y - 0.33) / (0.17 if y < 0.33 else 0.20))
+            w = float(ramp(-d, -1.0, -0.55)) * much
+            if w < 0.01: continue
+            hit = tree.find_nearest(Vector((x, u.y, 0)))
+            if hit[0] is None or hit[3] > 0.02: continue
+            a, b, c = tris[hit[2]]
+            to = barycentric_transform(hit[0], flat[a], flat[b], flat[c], real[a], real[b], real[c])
+            was = mesh.matrix_world @ data.vertices[i].co; by = (to - was) * w
+            if by.length > 0.03: continue
+            done[i] = back @ (was + by); most = max(most, by.length)
+    for i, co in done.items(): data.vertices[i].co = co
+    data.update(); print("likeness", avatar, len(done), "points, most", round(most * 1000, 1), "mm")
+    for o in stuff:
+        try: bpy.data.objects.remove(o, do_unlink=True)
+        except ReferenceError: pass
 
 
 def leather(prefix):
@@ -383,7 +561,7 @@ def grow(mesh, arm, head, verts, faces, uvs):
     bpy.ops.object.join()
 
 
-def material(name, prefix, part, size, man, look=None):
+def material(name, prefix, part, size, man, look=None, cast=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -393,7 +571,8 @@ def material(name, prefix, part, size, man, look=None):
 
     def tex(im, tag, data=False):
         p = TMP / f"{name}_{tag}.png"
-        im.resize((size, size), Image.LANCZOS).save(p)
+        s = size // 2 if cast and data else size
+        im.resize((s, s), Image.LANCZOS).save(p)
         t = nt.nodes.new("ShaderNodeTexImage")
         t.image = bpy.data.images.load(str(p))
         if data:
@@ -401,7 +580,12 @@ def material(name, prefix, part, size, man, look=None):
         return t
 
     if part == "opacity":
-        t = tex(picture(f"{prefix}_opacity_color").convert("RGBA"), "c")
+        im = picture(f"{prefix}_opacity_color").convert("RGBA")
+        if cast: # hair as dark as on the head
+            q = np.asarray(im).astype(np.float32) / 255; there = q[..., 3] > 0.5; l = q[..., :3].mean(2); mid = l[there].mean(); g = CAST[cast][5]
+            v = np.clip(l / max(mid, 0.02), 0.4, 2)[..., None] * (np.array([0.105, 0.086, 0.078]) * (1 - g) + np.array([0.42, 0.40, 0.385]) * g)
+            im = Image.fromarray((np.clip(np.concatenate([v, q[..., 3:]], 2), 0, 1) * 255).astype(np.uint8), "RGBA")
+        t = tex(im, "c")
         nt.links.new(t.outputs["Alpha"], b.inputs["Alpha"])
         nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
         return m
@@ -413,7 +597,7 @@ def material(name, prefix, part, size, man, look=None):
         nt.links.new(s.outputs["Green"], b.inputs["Roughness"])
         nt.links.new(s.outputs["Blue"], b.inputs["Metallic"])
     else:
-        nt.links.new(tex(groom(prefix) if man else restyle(prefix, part, look) if look else picture(f"{prefix}_{part}_color").convert("RGB"), "c").outputs["Color"], b.inputs["Base Color"])
+        nt.links.new(tex(groom(prefix) if man else restyle(prefix, part, look) if look else local(prefix, part, cast) if cast else picture(f"{prefix}_{part}_color").convert("RGB"), "c").outputs["Color"], b.inputs["Base Color"])
     if part != "opacity":
         nm = nt.nodes.new("ShaderNodeNormalMap")
         nt.links.new(tex(picture(f"{prefix}_{part}_normal").convert("RGB"), "n", True).outputs["Color"], nm.inputs["Color"])
@@ -532,14 +716,21 @@ def shadow(arm, mesh, woman):
         b.matrix_basis.identity()
 
 
-def person(avatar, prefix, moves, size, man=False, look=None, head=None):
+def person(avatar, prefix, moves, size, man=False, look=None, head=None, cast=None):
     stuff, arm = bring(SRC / f"{avatar}.fbx")
     mesh = next(o for o in stuff if o.type == "MESH")
     if head:
         head_of(arm, mesh, head)
+    if cast:
+        import bmesh
+        b = bmesh.new(); b.from_mesh(mesh.data); gone = {i for i, m in enumerate(mesh.data.materials) if "glasses" in m.name} # spectacles are for whoever wears them, not for a face
+        bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index in gone], context="FACES"); b.to_mesh(mesh.data); b.free()
+        bpy.ops.object.select_all(action="DESELECT"); mesh.select_set(True); bpy.context.view_layer.objects.active = mesh; bpy.ops.object.material_slot_remove_unused()
+        kin = KIN.get(cast) or (CAST[cast][2], CAST[cast][3])
+        if kin[0]: likeness(arm, mesh, *kin)
     for i, slot in enumerate(mesh.data.materials):
         part = slot.name.split("_")[1].split(".")[0]
-        mesh.data.materials[i] = material(f"{avatar}_{part}", slot.name.split("_")[0], part, size // 2 if part == "opacity" else size, man, look)
+        mesh.data.materials[i] = material(f"{avatar}_{part}", slot.name.split("_")[0], part, size // 2 if part == "opacity" else size, man, look, cast)
     for o in stuff:
         if o.type == "EMPTY":
             bpy.data.objects.remove(o, do_unlink=True)
@@ -570,7 +761,8 @@ def save(name):
         export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=2,
         export_optimize_animation_size=True, export_yup=True, export_skins=True, export_morph=False, export_tangents=False, export_vertex_color="ACTIVE",
     )
-    print(name, (OUT / f"{name}.glb").stat().st_size // 1024, "KB")
+    f = OUT / f"{name}.glb"; f.write_bytes(f.read_bytes().replace(b"Bip02", b"Bip01")) # the children's bones have another number, and every movement asks for the first
+    print(name, f.stat().st_size // 1024, "KB")
 
 
 # One set of movements that every body shares. Loops that travel keep their bob and sway, but the
@@ -638,6 +830,10 @@ elif what == "man":
 elif what in FRIENDS:
     f = FRIENDS[what]
     person(f["avatar"], f["prefix"], [("stand", "m_idle_neutral_02", 1, 150)], 1024, look=f)
+    save(what)
+elif what in CAST:
+    av, pre = CAST[what][:2]
+    person(av, pre, [("stand", "f_idle_neutral_01" if "Female" in av else "m_idle_neutral_02", 1, 12)], 1024, cast=what)
     save(what)
 else:
     i = int(what)
