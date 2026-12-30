@@ -21,8 +21,8 @@ RAW.mkdir(parents=True, exist_ok=True)
 OUT.mkdir(parents=True, exist_ok=True)
 
 STOPS = {  # id: traditional, simplified, English
-    "tickforge": ("中環", "中环", "Central"), "pokersim": ("佐敦", "佐敦", "Jordan"), "urbanflow": ("旺角", "旺角", "Mong Kok"),
-    "splatforge": ("深水埗", "深水埗", "Sham Shui Po"), "scholarlens": ("香港大學", "香港大学", "H K U"), "highwater": ("杏花邨", "杏花邨", "Heng Fa Chuen"),
+    "exchange": ("中環", "中环", "Central"), "stalls": ("佐敦", "佐敦", "Jordan"), "neon": ("旺角", "旺角", "Mong Kok"),
+    "teahouse": ("深水埗", "深水埗", "Sham Shui Po"), "summit": ("香港大學", "香港大学", "H K U"), "seawall": ("杏花邨", "杏花邨", "Heng Fa Chuen"),
 }
 LINES = {
     "doors": ("請勿靠近車門。", "请不要靠近车门。", "Please stand back from the train doors."),
@@ -55,13 +55,13 @@ PALS = {
     "pal-tram": ("We should have taken a taxi.", "am_michael"), "pal-seats": ("Best seats in the city, man.", "am_michael"), "pal-view": ("Okay. This never gets old.", "am_michael"),
     "pal-number": ("I only picked it because of the colours.", "am_puck"), "pal-screen": ("Watch the big screen until they turn for home.", "am_michael"), "race-off": ("And they're off!", "bm_george"), "race-home": ("They turn for home!", "bm_george"),
     "win-ice": ("Less Ice Please wins it!", "bm_george"), "win-tarts": ("Two Egg Tarts wins it!", "bm_george"), "win-late": ("Late Again wins it!", "bm_george"), "win-typhoon": ("Typhoon Day wins it!", "bm_george"), "win-gap": ("Mind The Gap wins it!", "bm_george"), "win-milktea": ("Milk Tea Express wins it!", "bm_george"), "win-aircon": ("Cold Air Con wins it!", "bm_george"), "win-auntie": ("Auntie Knows wins it!", "bm_george"), "win-yumcha": ("Yum Cha Sunday wins it!", "bm_george"), "win-octopus": ("Lost Octopus wins it!", "bm_george"),
-    "pal-bun": ("There is no pineapple in it. I checked.", "am_michael"), "pal-set": ("I will have set B. Pie torch, please.", "am_puck"),
+    "pal-bun": ("There is no pineapple in it. I checked.", "am_michael"), "pal-set": ("I will have set B. Extra egg, please.", "am_puck"),
     "pal-steps": ("Two hundred and sixty-eight steps. Whose idea was this?", "am_puck"), "pal-dawn": ("Okay. That was worth getting up for.", "am_michael"), "pal-in": ("Nice one!", "am_michael"), "pal-three": ("From there? No way!", "am_michael"), "pal-run": ("Okay, now you are just showing off.", "am_michael"), "pal-out": ("Nobody saw that. Go again.", "am_puck"), "pal-food": ("I could eat everything on this street.", "am_puck"), "pal-luck": ("My fortune said to eat more.", "am_michael"), "pal-bump": ("Easy, man. I am on your side.", "am_michael"), "pal-bump-hair": ("Watch the hair, man.", "am_puck"),
     "pal-street": ("Every building is where it should be. I checked.", "am_michael"), "pal-drive": ("You are not driving. I have seen you drive.", "am_puck"),
     # taxi passengers, a woman and a man, each asking for any of the six
     **{f"fare-{k}-{w}": (t, v) for k, t in {
-        "tickforge": "Tick forge, please. I am late for the opening bell.", "pokersim": "Poker Sim, please. I feel lucky tonight.", "urbanflow": "Urban Flow, please. And turn the meter on.",
-        "splatforge": "Splat forge, please. It is by the blue truck.", "scholarlens": "Scholar Lens, please. I have a paper due.", "highwater": "High water, please. Before it floods.", "thanks": "Here is fine. Thank you!",
+        "prices": "The old stock exchange, please. I am late for the opening bell.", "chess": "The chess table by the water, please. I feel lucky tonight.", "racing": "The big screen with the horses, please. And turn the meter on.",
+        "oldfilm": "The square with the old lorry, please. My film is starting.", "lesson": "The language school, please. Class starts at seven.", "tides": "The sea wall, please. Before it floods.", "thanks": "Here is fine. Thank you!",
     }.items() for w, v in (("w", "af_heart"), ("m", "am_fenrir"))},
     "pal-noodles": ("One bowl of noodles, and then we go.", "am_puck"), "pal-hair": ("My hair did not need this wind.", "am_puck"), "pal-carry": ("Next time, you are carrying me up here.", "am_puck"),
 }
