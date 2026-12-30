@@ -1,11 +1,14 @@
 /** Who has a light on at night. A house is offices or homes. In an office whole floors burn, or stretches of a floor, all of one white. At home
  * it is flat by flat, warm lamps beside cold tubes, some of them dim, and the landings of the stairs make a line from the ground to the roof.
  * Which it is hangs on the number of the house, so that every wall of it agrees. Goes after NOISE; `dice` is that number. */
-export const WINDOWS = `
+/** What belongs to the whole house, so that it can be worked out once for each corner of a wall and not for every dot of it. */
+export const HOUSE = `
   // four numbers that belong to the house, 0 to 1: how many are in, how wide its flats are, its white, and offices or homes
   vec4 house( float dice ) { return fract( dice * vec4( 0.6180, 0.7549, 0.5698, 0.4142 ) + vec4( 0.37, 0.11, 0.71, 0.53 ) ); }
   // the business districts on both shores have more offices
   float offices( vec4 H, vec2 at ) { vec2 a = ( at - vec2( -1150.0, 1350.0 ) ) / vec2( 750.0, 520.0 ), b = ( at - vec2( 60.0, -20.0 ) ) / vec2( 700.0, 420.0 ); return step( 1.0 - ( 0.16 + 0.50 * exp( -dot( a, a ) ) + 0.24 * exp( -dot( b, b ) ) ), H.w ); }
+  `
+export const WINDOWS = `
   vec3 bulb( float k ) { return k < 0.44 ? vec3( 1.0, 0.55, 0.23 ) : k < 0.72 ? vec3( 1.0, 0.78, 0.50 ) : vec3( 0.70, 0.87, 1.0 ); }
   vec3 tubes( float k ) { return k < 0.55 ? vec3( 0.80, 0.92, 1.0 ) : vec3( 1.0, 0.82, 0.56 ); }
   // how far the line of the landings is, in bays

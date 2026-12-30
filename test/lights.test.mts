@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { ways } from '../src/station/city/big/plan.ts'
 import { APART, strung } from '../src/station/city/big/strings.ts'
-import { CHAMBER, WINDOWS } from '../src/station/city/windows.ts'
+import { CHAMBER, HOUSE, WINDOWS } from '../src/station/city/windows.ts'
 import { bytes, read } from './kit.mts'
 
 const roads = ways(new Uint8Array(gunzipSync(bytes('public/city/big/ways.gz')))).roads
@@ -24,7 +24,7 @@ test('the whole map has enough lamps to draw its roads and few enough to cost no
 test('every wall of the city asks the same who is at home', () => {
   for (const f of ['src/station/city/blocks.ts', 'src/station/city/big/front.ts']) { const s = read(f); assert.match(s, /\$\{WINDOWS\}/); assert.match(s, /inside\( id, dice, H, work \)/); assert.match(s, /throng\( \w, px, dice, H, work \)/) }
   // what they are made of is there, and NOISE comes first, which it is made from
-  for (const f of ['house', 'offices', 'landing', 'inside', 'throng']) assert.match(WINDOWS, new RegExp(`(float|vec4) ${f}\\(`)); assert.match(CHAMBER, /float chamber\(/)
+  for (const f of ['house', 'offices', 'landing', 'inside', 'throng']) assert.match(HOUSE + WINDOWS, new RegExp(`(float|vec4) ${f}\\(`)); assert.match(CHAMBER, /float chamber\(/)
   for (const f of ['src/station/city/blocks.ts', 'src/station/city/big/front.ts']) for (const l of read(f).split('\n')) if (l.includes('${WINDOWS}')) assert.ok(l.indexOf('${NOISE}') >= 0 && l.indexOf('${NOISE}') < l.indexOf('${WINDOWS}'))
 })
 test('by night the sky is blue-black overhead and the glow low down is warmer than it, not mauve', () => {

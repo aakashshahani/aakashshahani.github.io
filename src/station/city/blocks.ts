@@ -4,7 +4,7 @@ import { ease } from '../engine'
 import { load } from '../net'
 import { breath } from '../breath'
 import { hollow } from './hollow'
-import { WINDOWS } from './windows.ts'
+import { HOUSE, WINDOWS } from './windows.ts'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { DAYLIGHT, NOISE, sky, WETTING } from './light'
@@ -31,7 +31,7 @@ const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; faces = wall; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${WINDOWS} ${DAYLIGHT} ${WETTING} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
+const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${HOUSE} ${WINDOWS} ${DAYLIGHT} ${WETTING} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it

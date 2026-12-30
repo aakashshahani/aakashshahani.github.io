@@ -65,11 +65,12 @@ export const DAYLIGHT = `
   vec3 heaven( vec3 d ) {
     float up = max( d.y, 0.0 ), s = max( dot( normalize( vec3( d.x, 0.0, d.z ) + 1e-5 ), normalize( vec3( uSun.x, 0.0, uSun.z ) ) ), -1.0 ) * 0.5 + 0.5, near = s * s * s;
     if ( uDusk > 0.995 && uRain < 0.001 ) return night_( up ); // most of the time it is one hour, and the others need not be worked out
-    vec3 low = mix( vec3( 0.47, 0.42, 0.42 ), vec3( 1.35, 0.64, 0.26 ), near ), mid = mix( vec3( 0.26, 0.35, 0.52 ), vec3( 0.74, 0.52, 0.42 ), near ), top = vec3( 0.095, 0.205, 0.42 );
-    vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) ); if ( uDusk < 0.005 && uRain < 0.001 ) return day;
-    vec3 late = night_( up );
-    vec3 blue = mix( mix( mix( vec3( 0.150, 0.165, 0.235 ), vec3( 0.62, 0.27, 0.16 ), near ), vec3( 0.060, 0.105, 0.235 ), smoothstep( 0.0, 0.25, up ) ), vec3( 0.014, 0.036, 0.115 ), smoothstep( 0.15, 0.8, up ) );
-    vec3 now = uDusk < 0.5 ? mix( day, blue, smoothstep( 0.0, 0.5, uDusk ) ) : mix( blue, late, smoothstep( 0.5, 1.0, uDusk ) );
+    vec3 now = mix( mix( mix( vec3( 0.150, 0.165, 0.235 ), vec3( 0.62, 0.27, 0.16 ), near ), vec3( 0.060, 0.105, 0.235 ), smoothstep( 0.0, 0.25, up ) ), vec3( 0.014, 0.036, 0.115 ), smoothstep( 0.15, 0.8, up ) );
+    if ( uDusk < 0.5 ) {
+      vec3 low = mix( vec3( 0.47, 0.42, 0.42 ), vec3( 1.35, 0.64, 0.26 ), near ), mid = mix( vec3( 0.26, 0.35, 0.52 ), vec3( 0.74, 0.52, 0.42 ), near ), top = vec3( 0.095, 0.205, 0.42 );
+      vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) ); if ( uDusk < 0.005 && uRain < 0.001 ) return day;
+      now = mix( day, now, smoothstep( 0.0, 0.5, uDusk ) );
+    } else now = mix( now, night_( up ), smoothstep( 0.5, 1.0, uDusk ) );
     if ( uRain < 0.001 ) return now;
     // in the rain the clouds hang low and the city lights them from below
     vec3 grey = mix( mix( vec3( 0.108, 0.090, 0.078 ), vec3( 0.045, 0.047, 0.056 ), smoothstep( 0.0, 0.35, up ) ), vec3( 0.022, 0.026, 0.038 ), smoothstep( 0.2, 0.9, up ) );
@@ -106,4 +107,5 @@ export const DAYLIGHT = `
   // distance: the air takes on the colour of the sky low down. It lies thickest over the ground, so that hills and high roofs stand out of it,
   // and it takes the red out of what is near and the blue last, which sets one row of houses off from the next
   vec3 air( vec3 c, vec3 p ) { vec3 v = p - cameraPosition; float d = length( v ); v /= d; vec3 far = heaven( normalize( vec3( v.x, 0.03, v.z ) ) ); float a = max( cameraPosition.y, 0.0 ) / 420.0, b = max( p.y, 0.0 ) / 420.0, thick = abs( a - b ) < 0.02 ? exp( -a ) : ( exp( -b ) - exp( -a ) ) / ( a - b );
-    float edge = d / 6800.0; edge *= edge; float much = pow( d * thick / mix( 3600.0, 1050.0, uRain ), 1.25 ) + ( edge > 0.1 ? edge * edge * edge * exp( -b * 8.0 ) : 0.0 ); vec3 o = mix( far * mix( 0.92, 0.80, smoothstep( 0.4, 1.0, uDusk ) ), c, exp( -much * vec3( 0.82, 1.0, 1.26 ) ) ); return o.r + o.g + o.b < 1.0e4 ? o : vec3( 0.0 ); }`
+    float edge = d / 6800.0; edge *= edge; float much = pow( d * thick / mix( 3600.0, 1050.0, uRain ), 1.25 ) + ( edge > 0.1 ? edge * edge * edge * exp( -b * 8.0 ) : 0.0 ); much = min( much, 8.0 ); // red goes at 0.82 of the pace and blue at 1.26, near enough, for the price of one
+    vec3 o = mix( far * mix( 0.92, 0.80, smoothstep( 0.4, 1.0, uDusk ) ), c, exp( -much ) * vec3( 1.0 + much * ( 0.18 + 0.018 * much ), 1.0, 1.0 / ( 1.0 + much * ( 0.26 + 0.034 * much ) ) ) ); return o.r + o.g + o.b < 1.0e4 ? o : vec3( 0.0 ); }`
