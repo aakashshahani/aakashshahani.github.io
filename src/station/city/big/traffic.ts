@@ -25,7 +25,9 @@ function box() { // a body, a cabin with sloping glass, one metre each way
 }
 export class Streams {
   root = new THREE.Group()
-  private w: Ways
+  readonly w: Ways
+  /** nobody nearer than this: there others drive, who can be looked at from close by */
+  bare = 0
   private cars: Car[] = []
   private shapes: THREE.InstancedMesh
   private lamps: THREE.Points
@@ -84,7 +86,7 @@ export class Streams {
       if (c.s > r.long) { const on = onward(this.w, c.road, c.forth); if (!on.length) { c.on = false; c.s = r.long } else { const big = on.filter((q) => this.w.roads[q.road].half > r.half * 0.7), l = big.length && Math.random() < 0.8 ? big : on, q = l[Math.floor(Math.random() * l.length)]; c.s -= r.long; c.road = q.road; c.forth = q.forth } }
       this.lane(c); this.put(c); if (!c.on) continue
       const q = this.own; if (c.x > q[0] && c.x < q[2] && c.z > q[1] && c.z < q[3]) continue
-      const d = Math.hypot(c.x - x, c.y - y, c.z - z); if (d < 700) near.push(c)
+      const d = Math.hypot(c.x - x, c.y - y, c.z - z); if (d < this.bare) continue; if (d < 700) near.push(c)
       this.pos.setXYZ(n, c.x, c.y + 0.9, c.z); this.dir.setXYZ(n++, c.dx, 0, c.dz)
     }
     this.lamps.geometry.setDrawRange(0, n); this.pos.needsUpdate = this.dir.needsUpdate = true

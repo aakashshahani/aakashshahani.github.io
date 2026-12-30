@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { alloy, auto, SHAPES, type Auto } from '../autos'
+import { Flow, type Block, type Rider } from './flow'
+import type { Ways } from './big/plan'
 import { BUS_AXLES, GLYPHS, MINI_AXLES, R, TAXI_AXLES, Traffic, wheelOf, words, type Kind } from '../traffic'
 import { bend, blink, order } from './rules'
 import { DAYLIGHT, NOISE, sky } from './where'
@@ -12,6 +14,11 @@ import type { Sight } from '../placing'
 type Pt = [number, number]
 export type K = Kind | Auto
 const OWN: Auto[] = ['car', 'suv', 'mpv', 'van'], ALL: K[] = ['bus', 'minibus', 'taxi', ...OWN, 'tram']
+/** Those on the other roads of the map: how many of each can be seen at once, and how common they are. */
+const GUESTS: Record<Exclude<K, 'tram'>, [number, number]> = { taxi: [26, 0.3], car: [14, 0.15], suv: [12, 0.13], mpv: [14, 0.15], van: [12, 0.12], minibus: [8, 0.07], bus: [10, 0.08] }
+const ROAMING = Object.keys(GUESTS) as Exclude<K, 'tram'>[], room = (k: K) => SPEC[k].n + (k === 'tram' ? 0 : GUESTS[k][0]), EXTRA = Object.values(GUESTS).reduce((a, q) => a + q[0], 0)
+/** how far they are driven in detail, and from how high up */
+export const ROAM = { far: 220, high: 140 }
 const owned = (k: K): k is Auto => (OWN as K[]).includes(k)
 /** Each line is one lane, driven from its first point to its last; `stop` is where it waits at a red light. */
 const LANES: { p: Pt[]; stop: number[] }[] = [
@@ -176,7 +183,7 @@ export class Cars {
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); c.root.add(q); return q }
     const own = (g: THREE.BufferGeometry, n: number) => { const f = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('aCoat', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aCar', f); return f }
     const build = (kind: K, g: THREE.BufferGeometry, glass: THREE.BufferGeometry | null) => {
-      const { n, axles, r, w } = SPEC[kind]; c.flags[kind] = own(g, n); c.body[kind] = add(g, paint, n); if (glass) { c.glass[kind] = add(glass, pane, n); c.glass[kind].renderOrder = 6 }
+      const { axles, r, w } = SPEC[kind], n = room(kind); c.flags[kind] = own(g, n); c.body[kind] = add(g, paint, n); if (glass) { c.glass[kind] = add(glass, pane, n); c.glass[kind].renderOrder = 6 }
       const wg = owned(kind) ? alloy(r, w) : wheelOf(kind, r, w), m = n * axles.length * 2; own(wg, m); c.wheels[kind] = add(wg, paint, m)
     }
     for (const kind of ['bus', 'minibus', 'taxi'] as const) build(kind, three[kind].body.build(), three[kind].glass.build())
@@ -192,13 +199,13 @@ export class Cars {
         if (kind === 'tram') continue
         const g = c.body[kind].geometry, { index, at } = joined(g), low = new THREE.BufferGeometry(); await rest()
         for (const [name, a] of Object.entries(g.attributes)) if (!name.startsWith('aC')) low.setAttribute(name, a)
-        low.setIndex(new THREE.BufferAttribute((S.simplify(index, at, 3, Math.floor(index.length / 15) * 3, 0.02, ['Permissive', 'Prune']) as [Uint32Array, number])[0], 1)); const flags = own(low, SPEC[kind].n); c.thin[kind] = { body: add(low, paint, SPEC[kind].n), flags }; await rest()
+        low.setIndex(new THREE.BufferAttribute((S.simplify(index, at, 3, Math.floor(index.length / 15) * 3, 0.02, ['Permissive', 'Prune']) as [Uint32Array, number])[0], 1)); const flags = own(low, room(kind)); c.thin[kind] = { body: add(low, paint, room(kind)), flags }; await rest()
       }
     }
     // share them out along the lanes, some way apart: the longer a lane, the more of them on it
     const list = order({ bus: SPEC.bus.n, minibus: SPEC.minibus.n, taxi: SPEC.taxi.n - 1, car: SPEC.car.n, suv: SPEC.suv.n, mpv: SPEC.mpv.n, van: SPEC.van.n, tram: 0 }), count = Object.fromEntries(ALL.map((k) => [k, 0])) as Record<K, number>, all = c.paths.reduce((a, p) => a + p.long, 0)
     let k = 0; c.paths.forEach((p, lane) => { const n = lane === c.paths.length - 1 ? list.length - k : Math.round((p.long / all) * list.length); for (let i = 0; i < n; i++, k++) { const kind = list[k]; c.cars.push({ kind, i: count[kind]++, lane, s: ((i + 0.3 + 0.4 * ((k * 0.618) % 1)) / n) * p.long, v: 8, brake: 0, sign: 0, halt: 0, been: false }) } })
-    const later = c.cars.filter((q) => owned(q.kind)), every = c.cars.length + 1 + SPEC.tram.n; c.cars = c.cars.filter((q, i) => !later.includes(q) && !(small && i % 3 === 0)) // a third fewer on a phone
+    const later = c.cars.filter((q) => owned(q.kind)), every = c.cars.length + 1 + SPEC.tram.n + EXTRA; c.cars = c.cars.filter((q, i) => !later.includes(q) && !(small && i % 3 === 0)) // a third fewer on a phone
     c.cars.push({ kind: 'taxi', i: SPEC.taxi.n - 1, lane: -1, s: 0, v: 0, brake: 0, sign: 0, halt: 0, been: false }) // the one to drive
     const lit = (n: number, flat: boolean) => {
       const g = new THREE.PlaneGeometry(1, 1); if (flat) g.rotateX(-Math.PI / 2)
@@ -310,6 +317,7 @@ export class Cars {
       this.near.push({ x: mid.x, z: mid.z, v: c.v, kind: LIKE[c.kind], long: sp.long, ax: X.x, az: X.z, mine: false })
       this.jolt?.(c, M, this.near[this.near.length - 1]); this.show(c, M, 0)
     })
+    this.roam(dt, about)
     for (const k of ALL) {
       const n = this.put[k], f = this.few[k], w = this.wheel[k], far = this.thin[k]; if (!this.body[k]) continue
       const pane = this.glass[k]; this.body[k].count = n; if (pane) { pane.count = n; pane.visible = n > 0; if (n) pane.instanceMatrix.needsUpdate = true } this.wheels[k].count = w; if (far) { far.body.count = f; far.body.visible = f > 0 }
@@ -321,15 +329,46 @@ export class Cars {
     this.shade.count = this.lit; this.glow.count = this.lit * 6; this.pool.count = this.lit * 2
     this.shade.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = this.pool.instanceMatrix.needsUpdate = true
   }
+  /** Everybody on the roads that are not his own stretch, from here to the end of the map. */
+  net: Flow | null = null
+  /** where the others drive already: x0, z0, x1, z1; and how high the eye is above the streets */
+  own: readonly number[] = [0, 0, 0, 0]; above = 0
+  get roams() { return !!this.net && this.above < ROAM.high }
+  private guests = new Map<number, Car>()
+  private since = 0
+  join(w: Ways) { this.net = new Flow(w, ROAMING.map((k) => ({ long: SPEC[k].long, v: SPEC[k].v, acc: SPEC[k].acc, big: k === 'bus' }))) }
+  private roam(dt: number, about: Block[]) {
+    const { net, eye, own, P, X, Y, Z, M } = this; if (!net || !eye) return
+    if (this.above > ROAM.high) { net.riders.length = 0; this.guests.clear(); return }
+    if ((this.since -= dt) <= 0 && dt > 0) {
+      const mine = (x: number, z: number) => x > own[0] && x < own[2] && z > own[1] && z < own[3], new_ = net.riders.length < 8; this.since = new_ ? 0 : 0.5
+      const pick = () => { let q = Math.random(), i = 0; while (i < ROAMING.length - 1 && (q -= GUESTS[ROAMING[i]][1]) > 0) i++; return this.body[ROAMING[i]] ? i : 0 }
+      net.thin(eye.x, eye.z, ROAM.far + 40)
+      // far down the road, or where he is not looking; and the first ones anywhere, for there was nobody to be seen yet
+      net.fill(eye.x, eye.z, ROAM.far, 70, pick, (x, y, z) => !mine(x, z) && (new_ || Math.hypot(x - eye.x, z - eye.z) > ROAM.far - 45 || (Math.hypot(x - eye.x, z - eye.z) > 30 && !this.sight?.sees(x, y + 1, z, 8))), new_ ? 400 : 30)
+    }
+    if (dt > 0) net.step(dt, about); const live = new Set<number>()
+    for (const r of net.riders) {
+      if (r.x > own[0] && r.x < own[2] && r.z > own[1] && r.z < own[3]) continue
+      live.add(r.id); let c = this.guests.get(r.id); if (!c) this.guests.set(r.id, (c = this.guest(r)))
+      c.v = r.v; c.s += r.v * dt; c.brake = r.brake; c.sign = r.sign; const k = c.kind, sp = SPEC[k]
+      X.set(r.dx, r.dy, r.dz).normalize(); Z.crossVectors(X, Y.set(0, 1, 0)).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z).setPosition(P.set(r.x, r.y + 0.04, r.z))
+      const now = { x: r.x, z: r.z, v: r.v, kind: LIKE[k], long: sp.long, ax: r.dx, az: r.dz, mine: false }; if (Math.hypot(r.x - eye.x, r.z - eye.z) < 90) this.near.push(now)
+      this.jolt?.(c, M, now); this.show(c, M, 0)
+    }
+    if (this.guests.size > live.size + 30) for (const id of this.guests.keys()) if (!live.has(id)) this.guests.delete(id)
+  }
+  private guest(r: Rider): Car { const kind = ROAMING[r.make]; return { kind, i: SPEC[kind].n + (r.id % (128 - SPEC[kind].n)), lane: 0, s: 0, v: 0, brake: 0, sign: 0, halt: 0, been: false } }
   /** Everything that belongs to one car, put where the car is. */
   private show(c: Car, M: THREE.Matrix4, steer: number) {
     const sp = SPEC[c.kind], N = this.N, [x0, y0, z0] = [M.elements[12], M.elements[13] + 1.5, M.elements[14]]
     if (this.sight && !this.sight.sees(x0, y0, z0, sp.long / 2 + 12)) return // its headlights reach further than itself
+    if (this.put[c.kind] >= room(c.kind) || this.few[c.kind] >= room(c.kind) || !this.body[c.kind] || this.lit >= this.shade.instanceMatrix.count) return
     const j = this.lit++
     if (!this.sight || this.sight.sees(x0, y0, z0, sp.long / 2 + 3)) {
       const thin = this.thin[c.kind], far = thin && this.eye && Math.hypot(x0 - this.eye.x, z0 - this.eye.z) > 48 ? thin : null, i = far ? this.few[c.kind]++ : this.put[c.kind]++, coat = coatOf(c), body = far ? far.body : this.body[c.kind], on = blink(this.time, c.i, c.sign)
       body.geometry.attributes.aCoat.setXYZ(i, coat.r, coat.g, coat.b)
-      body.setMatrixAt(i, M); (far ? far.flags : this.flags[c.kind]).setXYZW(i, (c.kind === 'tram' ? (c.i % 2) * 3 : c.i % 6) + 8 * (ALL.indexOf(c.kind) * 32 + c.i), 0.35 + 1.2 * c.brake, on.left, on.right); if (!far) this.glass[c.kind]?.setMatrixAt(i, M)
+      body.setMatrixAt(i, M); (far ? far.flags : this.flags[c.kind]).setXYZW(i, (c.kind === 'tram' ? (c.i % 2) * 3 : c.i % 6) + 8 * (ALL.indexOf(c.kind) * 128 + c.i), 0.35 + 1.2 * c.brake, on.left, on.right); if (!far) this.glass[c.kind]?.setMatrixAt(i, M)
       // both wheels on one side turn alike, and all but the steered ones differ only by where they are
       const mesh = this.wheels[c.kind]; for (const side of [-1, 1]) for (let k = 0; k < sp.axles.length; k++) {
         if (k < 2) { N.makeRotationZ(-c.s / sp.r); if (side > 0) N.multiply(OVER); /* the rim looks outwards, and both sides roll forwards */ if (steer && !k) N.premultiply(TURN.makeRotationY(steer)); N.premultiply(M) }

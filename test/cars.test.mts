@@ -43,8 +43,8 @@ test('each private car has the size it says, stands on its wheels and is whole',
 })
 
 test('no two number plates are the same', () => {
-  const code = read('src/station/city/cars.ts'), many = [...code.matchAll(/\bn: (\d+),/g)].map((m) => +m[1]), all = new Set<string>(); assert.equal(many.length, 8); assert.ok(code.includes('* 2654435761u') && code.includes('ALL.indexOf(c.kind) * 32 + c.i'))
+  const code = read('src/station/city/cars.ts'), many = [...code.matchAll(/\bn: (\d+),/g)].map((m) => +m[1]), all = new Set<string>(); assert.equal(many.length, 8); assert.ok(code.includes('* 2654435761u') && code.includes('ALL.indexOf(c.kind) * 128 + c.i'))
   assert.equal(GLYPHS.length, 33); assert.ok(!/[IOQ]/.test(GLYPHS)); let cars = 0
-  many.forEach((n, kind) => { assert.ok(n <= 32); for (let i = 0; i < n; i++, cars++) { const q = Math.imul(kind * 32 + i + 1, 2654435761) >>> 0; all.add(`${GLYPHS[q % 23]}${GLYPHS[Math.floor(q / 23) % 23]} ${100 + (Math.floor(q / 529) % 9900)}`) } })
-  assert.equal(all.size, cars); assert.ok(cars > 60)
+  many.forEach((n, kind) => { assert.ok(n <= 32); for (let i = 0; i < 128; i++, cars++) { const q = Math.imul(kind * 128 + i + 1, 2654435761) >>> 0; all.add(`${GLYPHS[q % 23]}${GLYPHS[Math.floor(q / 23) % 23]} ${100 + (Math.floor(q / 529) % 9900)}`) } })
+  assert.equal(all.size, cars); assert.equal(cars, 1024) // those on the other roads take the numbers after the first
 })
