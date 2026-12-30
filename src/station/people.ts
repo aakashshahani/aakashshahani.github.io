@@ -926,7 +926,7 @@ export class Walker extends Person {
     this.toward = null
     this.move.pos.set(x, ground.height?.(x, z) ?? 0, z)
     this.move.heading = this.view = heading
-    this.trail.reset(); this.orbit = this.tilt = this.move.speed = this.move.spin = 0
+    this.trail.reset(); this.orbit = this.tilt = this.move.speed = this.move.spin = 0; this.held = '' // a key still down means ahead from here, not the way he was going
     this.eye.copy(this.pos)
     this.film(1)
     this.place()
