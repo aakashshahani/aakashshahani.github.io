@@ -4,13 +4,14 @@ import type { Sight } from '../placing'
 import { fronts, panes, plates, scaffold, walls, type Bay, type Door, type Glow, type Spot, type Town } from './fronts'
 import { kerbs, lids, type Line } from './kerb'
 import { DAYLIGHT, FIELD, NOISE, sky } from './light'
+import { orderAt } from '../placing'
 import { CORNER, Parts, STUFF, type Hue } from './parts'
 import { roads } from './road'
 
 /** The streets at eye height: shop boards, signs, awnings, coolers, railings, shelters. All of it stands still, so it is put together
  * once, in squares of 64 metres: two calls for each square that is in sight. */
 
-const CELL = 64, FAR = 260, FINE = 95
+const CELL = 64, FAR = 200, FINE = 80
 const VERT = `attribute vec4 way; attribute vec4 hue; varying vec3 w, n; varying vec2 u; varying vec4 h; flat varying float k;
   void main() { w = position; n = way.xyz; k = floor( way.w * 127.0 + 0.5 ); u = uv; h = hue; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }`
 const HEAD = `uniform sampler2D uSheet; uniform float uWalk; varying vec3 w, n; varying vec2 u; varying vec4 h; flat varying float k; ${NOISE} ${DAYLIGHT}`
@@ -77,6 +78,8 @@ export class Streets {
   private plan = load('/streets/fronts.json').then((r) => r.json() as Promise<Plan>)
   constructor() { this.root.name = 'streets'; this.root.visible = false; this.plan.catch(() => {}) }
 
+  /** What one sees through; it is left out of the street that lies upside down in the wet ground. */
+  get fine() { return this.squares.map((s) => s.thin) }
   /** Put everything together. Gives the spots where nobody can stand any more: x, z, how far round. */
   async build(town: Town, lamp: Uint8Array) {
     const plan = await this.plan, cells = new Map<string, Parts>(), at = (x: number, z: number) => { const id = `${Math.floor(x / CELL)} ${Math.floor(z / CELL)}`; let p = cells.get(id); if (!p) cells.set(id, (p = new Parts(new Parts()))); return p }
@@ -104,7 +107,7 @@ export class Streets {
   /** `walk`: may people cross? The green man starts to blink after nine seconds. */
   step(cam: THREE.Vector3, sight: Sight, walk: boolean, dt: number) {
     this.green = walk ? this.green + dt : 0; this.u.uWalk.value = !walk ? 0 : this.green < 9 ? 1 : 0.5
-    for (const s of this.squares) { const d = s.box.distanceToPoint(cam), in_ = d < FAR && sight.box(s.box); s.solid.visible = in_; s.thin.visible = in_ && d < FINE }
+    for (const s of this.squares) { const d = s.box.distanceToPoint(cam), in_ = d < FAR && sight.box(s.box); s.solid.visible = in_; s.solid.renderOrder = orderAt(d); s.thin.visible = in_ && d < FINE }
   }
 }
 

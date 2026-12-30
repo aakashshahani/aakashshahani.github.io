@@ -400,7 +400,7 @@ export class City {
     this.big.into(this.root, true); this.root.add(this.cars.root, this.boats.root)
     this.crash = new Crash(this); this.lots = null; this.root.add(this.crash.root); this.e.floor.push(this.crash.root); this.cars.jolt = this.crash.jolt
     for (const [x, z, r] of await this.kerbside.build({ tall: (x, z) => this.tall(x, z), level: (x, z) => this.level(x, z), paved: (x, z) => this.paved(x, z), free: (x, z) => this.inside(x, z) === 0 && !this.strewn(x, z) && !this.paved(x, z) }, (sky.uLamp.value!.image as { data: Uint8Array }).data).catch((err) => { console.warn('the streets stay bare', err); return [] })) for (let a = -r; a <= r; a += 0.25) for (let b = -r; b <= r; b += 0.25) if (a * a + b * b <= r * r) this.set(x + a, z + b, true)
-    this.lots = null; this.stands = stands(this.kerbside.doors, this.kerbside.queues, (x, z) => this.inside(x, z) === 0 && !this.strewn(x, z) && !this.paved(x, z)); this.root.add(this.kerbside.root)
+    this.lots = null; this.stands = stands(this.kerbside.doors, this.kerbside.queues, (x, z) => this.inside(x, z) === 0 && !this.strewn(x, z) && !this.paved(x, z)); this.root.add(this.kerbside.root); this.e.floor.push(...this.kerbside.fine)
     this.weather.shade(this); this.e.ahead('city', this.root) // the shaders of all this, while the pictures of the buildings come in
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     await near; void this.kerbside.dress((url, sharp) => this.blocks.picture(url, sharp), async () => {}).catch((err) => { console.warn('the streets stay bare', err) })
