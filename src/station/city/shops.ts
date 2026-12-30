@@ -80,6 +80,8 @@ export const SHOP_GLSL = `
     who = h2( id + 33.0 ); if ( who > 0.45 ) { z = 1.25; q = at + dir * ( z / dir.z ); c = body( c, 4.0 + ( who - 0.45 ) * 21.0, vec2( q.x - 1.5 - 1.6 * h2( id + 39.0 ), q.y ), open_, ( dist + z ) * each ); }
     z = 0.42; q = at + dir * ( z / dir.z ); m = inwindow( trade, vec2( q.x - 1.56, q.y ), ( dist + z ) * each ); return mix( c, m.rgb * mix( 0.5, 1.05, smoothstep( 0.0, 1.0, q.y ) ) * ( 1.0 + 1.5 * smoothstep( 0.75, 1.0, m.g ) ), m.a );
   }
+  // two bays in some places are one shop: the number of its left one
+  float shop_( vec2 id ) { float two = floor( id.x * 0.5 ); return bit( ivec2( int( two ) + 1300, int( id.y ) + 200 ) ) < 0.36 ? two * 2.0 : id.x; }
   const int DEAR[8] = int[8]( 3, 7, 9, 11, 8, 3, 2, 10 ); // the smarter streets: jewels, clothes, watches; never two alike side by side
   const float STYLE[16] = float[16]( ${KINDS.map((k) => k.toFixed(1)).join(', ')} );
   // a: the photographed colour. Gives the new colour and, in glow, the light that comes from inside. side is the way along the wall, to the right
@@ -90,16 +92,16 @@ export const SHOP_GLSL = `
     vec2 id = vec2( floor( s / wide ), dice );
     // each shop stands level, on the ground at its own middle
     float base = ground_( vec3( w.x, 0.0, w.z ) + vec3( side.x, 0.0, side.y ) * ( ( id.x + 0.5 ) * wide - s ), n ), h = w.y - base; if ( h < -0.6 || h > 4.4 ) return;
-    float k = smoothstep( 62.0, 44.0, dist ); float x = s - id.x * wide, kind = h2( id + 1.0 ), px = max( dist * 0.0011, 0.001 ); int trade = int( mod( id.x * 5.0 + floor( h2( vec2( id.y, 13.0 ) ) * 16.0 ), 16.0 ) ); 
+    float k = smoothstep( 62.0, 44.0, dist ); float x = s - id.x * wide, shop = shop_( id ), kind = bit( ivec2( int( shop ) + 640, int( dice ) + 900 ) ), px = max( dist * 0.0011, 0.001 ); int trade = int( mod( shop * 5.0 + floor( bit( ivec2( int( dice ), 13 ) ) * 16.0 ), 16.0 ) );
     // the grand hotel and the malls along the western road have jewellers, watches and clothes
-    if ( w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || h2( vec2( dice, 9.0 ) ) < 0.3 ) trade = DEAR[ int( mod( id.x * 3.0 + floor( h2( vec2( id.y, 43.0 ) ) * 8.0 ), 8.0 ) ) ]; float style = STYLE[ trade ];
+    if ( w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || bit( ivec2( int( dice ), 9 ) ) < 0.3 ) trade = DEAR[ int( mod( shop * 3.0 + floor( bit( ivec2( int( dice ), 43 ) ) * 8.0 ), 8.0 ) ) ]; float style = STYLE[ trade ];
     vec3 stone = mix( vec3( 0.34, 0.30, 0.26 ), vec3( 0.20, 0.20, 0.21 ), step( 0.5, h2( vec2( dice, 3.0 ) ) ) ); vec2 slab = fract( vec2( s, h ) / vec2( 0.9, 0.6 ) ); stone *= 1.0 - 0.35 * step( min( slab.x * 0.9, slab.y * 0.6 ), 0.006 + px * 0.4 ); stone *= 0.92 + 0.16 * grit( mod( vec2( s, h ), 16.0 ) * 60.0 );
     vec3 c = stone, g = vec3( 0.0 ); float gl = 0.04, in_ = min( x - 0.22, wide - 0.22 - x ), night = 0.22 + 0.78 * smoothstep( 0.05, 0.6, uDusk );
     if ( h > 3.12 && h < 3.96 && in_ > -0.12 ) { // the board over the shop
       vec2 q = vec2( ( x - 0.10 ) / ( wide - 0.20 ), ( h - 3.12 ) / 0.84 ); vec3 t_ = textureLod( uBoards, ( vec2( float( trade % 2 ), float( 7 - trade / 2 ) ) + clamp( q, 0.01, 0.99 ) ) / vec2( 2.0, 8.0 ), max( 0.0, log2( px * 150.0 ) ) ).rgb; c = t_ * 0.7; g = t_ * 0.55 * night * step( 0.17, kind ); gl = 0.10;
     } else if ( in_ > 0.0 && h > 0.0 && h <= 3.05 ) {
       // the shutter, as far as it is down; then the glass, the frames and the door that slides aside for him
-      float to_ = 0.0, turn_ = step( 0.5, h2( id + 23.0 ) ) * step( trade == 13 ? 1.0 : 0.0, 0.5 ), q = turn_ > 0.5 ? wide - x : x, first = ( turn_ > 0.5 ? wide - 0.87 : 0.87 ) - x;
+      float to_ = 0.0, turn_ = step( 0.5, bit( ivec2( int( id.x ) + 77, int( dice ) + 500 ) ) ) * step( trade == 13 ? 1.0 : 0.0, 0.5 ), q = turn_ > 0.5 ? wide - x : x, first = ( turn_ > 0.5 ? wide - 0.87 : 0.87 ) - x;
       for ( int i = 0; i < ${SHUTTERS}; i++ ) { vec2 v = uShut[ i ].xz - w.xz; if ( uShut[ i ].w > 0.0 && abs( dot( v, n.xz ) ) < 1.0 && abs( uShut[ i ].y - w.y ) < 4.0 && floor( dot( uShut[ i ].xz, side ) / wide ) == id.x ) to_ = uShut[ i ].w; }
       float rise = kind < 0.17 ? to_ * 2.78 : 9.0;
       if ( h > rise ) { float v = h - rise, r = fract( v / 0.095 ), soft = smoothstep( 0.06, 0.02, px ); c = vec3( 0.36, 0.37, 0.38 ) * ( 0.72 + 0.35 * mix( 0.5, r, soft ) ) * ( 0.82 + 0.36 * ns( vec2( s * 1.7, v * 0.6 ) + id ) ); if ( v < 0.09 ) c *= 0.45; n = normalize( n + vec3( 0.0, ( r - 0.5 ) * 0.8 * soft, 0.0 ) ); gl = 0.12; }
