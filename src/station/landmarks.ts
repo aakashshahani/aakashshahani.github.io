@@ -4,7 +4,7 @@ import { sign } from './signs'
 /**
  * The towers people know Hong Kong by, each modelled on its own: Two IFC and its little brother,
  * the Bank of China, Central Plaza, The Center, Cheung Kong Center, HSBC, Jardine House, Lippo
- * Centre, Hopewell Centre, the big wheel, the Peak Tower, and the Panasonic sign that stood on
+ * Centre, Hopewell Centre, the big wheel, the Peak Tower, and a large sign like the one that stood on
  * Elizabeth House until 2021. Real heights in metres; the shapes are drawn from photographs.
  */
 
@@ -240,10 +240,10 @@ export function landmarks(at: (lat: number, lon: number) => P2, time: { value: n
   put(block(cut(17, 2), 0, 26, cut(34, 3)), { kind: 'glow', wash: '#f0f2ff', all: 0.4 }, 108)
   put(block(cut(36, 3), 26, 108), { bay: 4, floor: 3.8, lit: 0.3, cool: 0.7, tint: '#8a8d94', wash: '#f4f6ff', all: 0.13 }, 108)
 
-  // Elizabeth House, with the sign that stood on it until 2021
-  tower('Elizabeth House, with the Panasonic sign it wore until 2021', 22.2815, 114.1815, 62, 108, 0.05)
+  // Elizabeth House, with a sign on it as there was until 2021, for a make that does not exist
+  tower('Elizabeth House, 108 m', 22.2815, 114.1815, 62, 108, 0.05)
   put(block(cut(58, 1, 26), 0, 92), { bay: 3, floor: 3.4, lit: 0.36, cool: 0.2, tint: '#5a544c' }, 108)
-  words('Panasonic', 70, 17, 102, 14, '#ffffff', '#0a3bd6')
+  words('明星電器', 70, 17, 102, 14, '#ffffff', '#0a3bd6', 1.7, '700 200px "StationSong", serif')
   halo(102, 230, 130, '#2358ff', 0.8)
 
   // the big wheel by the piers

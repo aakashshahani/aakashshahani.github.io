@@ -1,4 +1,5 @@
-import * as THREE from 'three'
+import * as THREE from 'three'
+
 import { compiled } from './compiled.ts'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -303,7 +304,7 @@ const KNOWN: [number, number, number, number, number, number, number, string][] 
 
 const LABELS: [string, number, number, number][] = [
   ['International Commerce Centre, 484 m', 3034, 1602, 450], ['Two IFC, 412 m', 2851, 1592, 380], ['The Center, 346 m', 2846, 1547, 300], ['Bank of China Tower, 367 m', 2793, 1614, 330], ['HSBC Building, 179 m', 2801, 1594, 165], ['Cheung Kong Center, 283 m', 2795, 1602, 260], ['Jardine House, 179 m', 2828, 1590, 165],
-  ['Central Plaza, 374 m', 2799, 1736, 330], ['Hopewell Centre, 216 m', 2747, 1716, 200], ['Convention and Exhibition Centre', 2849, 1730, 40], ['Star Ferry pier, Tsim Sha Tsui', 2937, 1686, 14], ['Victoria Dockside, 284 m', 2943, 1743, 260], ['Lion Rock, 495 m', 3525, 1870, 470],
+  ['Central Plaza, 374 m', 2799, 1736, 330], ['Hopewell Centre, 216 m', 2747, 1716, 200], ['Convention and Exhibition Centre', 2849, 1730, 40], ['Star Ferry pier', 2937, 1686, 14], ['Victoria Dockside, 284 m', 2943, 1743, 260], ['Lion Rock, 495 m', 3525, 1870, 470],
 ]
 
 /** what the two street maps cover: west edge, far edge, wide, deep */

@@ -30,6 +30,11 @@ test('nothing said or written is about a resume, a job or a portfolio, but for t
   for (const p of code) if (p !== OLD) assert.doesNotMatch(read(p).replace(`Made by ${profile.name}`, ''), new RegExp(last, 'i'), p)
 })
 
+test('landmarks are named, districts and the makers of things are not', () => {
+  const names = /tsim sha tsui|mong kok|wan chai|causeway bay|kowloon|sham shui po|hung hom|happy valley|north point|panasonic|coca.cola|尖沙咀|尖東|旺角|中環|灣仔|銅鑼灣|佐敦|北角|筲箕灣|堅尼地城|九龍|深水埗|跑馬地|紅磡/i
+  for (const p of code) if (/\.tsx?$/.test(p)) for (const { text, line } of texts(p)) assert.doesNotMatch(text, names, `${p}:${line}`)
+})
+
 test('nothing in the city is taken from the portfolio page', () => {
   for (const p of code) if (/\.tsx?$/.test(p)) assert.doesNotMatch(read(p), /from '\.\.\/(\.\.\/)?(data|live|views|home|world)\//, p)
 })

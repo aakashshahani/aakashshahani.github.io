@@ -545,15 +545,15 @@ export class Harbour {
     hole.renderOrder = -5
     ;(stone as THREE.ShaderMaterial).fragmentShader = stone.fragmentShader.replace('void main() {\n          vec2 q', `void main() {\n          if ( w.x < ${(ex - 0.6).toFixed(2)} && w.x > ${(ex - 7.5).toFixed(2)} && w.z > -0.6 && w.z < 3.4 ) discard;\n          vec2 q`)
     g.remove(hole)
-    // its sign, as on the real one: line colour, name, exit letter
+    // its sign, like a real one: line colour, name, exit letter
     const face = sign(1408, 224, (c, w, h) => {
       c.fillStyle = '#141c29'; c.fillRect(0, 0, w, h)
       c.fillStyle = '#ffcd1f'; c.fillRect(34, 32, 160, 160)
       c.fillStyle = '#141c29'; c.font = '700 150px "StationSans", sans-serif'; c.textAlign = 'center'; c.fillText('J', 114, 165)
-      c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = '700 92px "StationSong", serif'; c.fillText('尖東站', 236, 112)
-      c.font = '600 50px "StationSans", sans-serif'; c.fillText('East Tsim Sha Tsui Station', 238, 178)
-      c.font = '700 60px "StationSong", serif'; c.fillText('維港文化匯', 950, 104)
-      c.font = '500 40px "StationSans", sans-serif'; c.fillText('Victoria Dockside', 952, 172)
+      c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = '700 92px "StationSong", serif'; c.fillText('鐘樓站', 236, 112)
+      c.font = '600 50px "StationSans", sans-serif'; c.fillText('Clock Tower Station', 238, 178)
+      c.font = '700 60px "StationSong", serif'; c.fillText('海濱長廊', 950, 104)
+      c.font = '500 40px "StationSans", sans-serif'; c.fillText('Waterfront promenade', 952, 172)
     })
     const band = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.668), new THREE.MeshBasicMaterial({ map: face, color: new THREE.Color(0.85, 0.85, 0.85) }))
     band.position.set(ex + 0.24, 3.02, 1.4); band.rotation.y = Math.PI / 2
