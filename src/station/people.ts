@@ -86,6 +86,8 @@ export class Person {
       o.frustumCulled = false
       const m = o.material as THREE.MeshStandardMaterial
       if (m.name.endsWith('opacity')) { m.transparent = false; m.alphaTest = 0.45; m.side = THREE.DoubleSide }
+      // the lining of a jacket is there to be seen from inside: from outside it looked through the cloth
+      else if (/^c\d/.test(file) && m.name.endsWith('body')) { m.side = THREE.FrontSide; m.shadowSide = THREE.DoubleSide }
       m.envMapIntensity = light
       if (m.map) m.map.anisotropy = 4
       this.mats.push(m)
@@ -212,7 +214,7 @@ export class Person {
               float up_ = step( 0.5, vColor.g ), g_ = dot( bare, vec3( 0.3, 0.59, 0.11 ) ), much = g_ / max( up_ > 0.5 ? base.x : base.y, 0.004 ), shirt = smoothstep( 2.4, 3.4, much ) * smoothstep( 0.10, 0.22, g_ ), shoe = smoothstep( 0.062, 0.050, made.y );
               vec3 one = ( up_ > 0.5 ? dye.rgb : legs.rgb ) * pow( clamp( much, 0.12, 1.7 ), 0.72 ), thread = vec3( 1.0 );
               float nigh = smoothstep( 4.5, 1.5, length( vViewPosition ) ); if ( nigh > 0.0 ) { vec2 t_ = vMapUv * 860.0, a_ = fwidth( t_ ); one *= 1.0 + nigh * smoothstep( 1.2, 0.5, max( a_.x, a_.y ) ) * 0.11 * ( sin( t_.x * 3.1416 + sin( t_.y * 3.1416 ) * 1.2 ) * sin( t_.y * 3.1416 ) ); }
-              one = dyed( one, made, legs, up_ ); bare = mix( mix( one, bare, max( shirt, shoe * ( 1.0 - up_ ) ) ), bare, flesh ); bare = mix( bare, bare * ( 1.0 + vec3( - 0.10, - 0.17, - 0.22 ) * face.z ), flesh );
+              one = dyed( one, made, legs, up_, dye.rgb ); bare = mix( mix( one, bare, max( shirt, shoe * ( 1.0 - up_ ) ) ), bare, flesh ); bare = mix( bare, bare * ( 1.0 + vec3( - 0.10, - 0.17, - 0.22 ) * face.z ), flesh );
             }
           }
           if ( vest > 0.5 && head < 0.5 ) { // red, open at the neck, with a pale number on a patch at the back

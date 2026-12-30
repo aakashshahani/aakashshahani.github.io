@@ -29,24 +29,24 @@ export const FACE = `
 /** Cloth: what is woven into it and printed on it. `q`: where on the body, in heights; `up`: 1 above the waist. */
 export const CLOTH = `
   float line_( float x, float wide ) { float w = fwidth( x ) + 1e-5, f = abs( fract( x ) - 0.5 ); return mix( smoothstep( wide * 0.5 + w * 0.5, wide * 0.5 - w * 0.5, 0.5 - f ), wide, smoothstep( 0.35, 0.9, w ) ); }
-  vec3 dyed( vec3 c, vec3 q, vec4 legs_, float up ) {
+  vec3 dyed( vec3 c, vec3 q, vec4 legs_, float up, vec3 plain ) { // plain: its colour before folds and shade, which must not decide what goes with it
     float id = floor( legs_.w ), s = fract( legs_.w ); if ( up < 0.5 || id < 1.0 ) return c;
     float l = dot( c, vec3( 0.3, 0.59, 0.11 ) ), arm = smoothstep( 0.105, 0.125, abs( q.x ) ), y = q.y, x = q.x;
-    vec3 other = l > 0.16 ? c * vec3( 0.12, 0.13, 0.17 ) : mix( vec3( 0.55 ), vec3( 0.75, 0.70, 0.60 ), s ) * ( 0.5 + 2.0 * l );
+    vec3 other = dot( plain, vec3( 0.3, 0.59, 0.11 ) ) > 0.16 ? c * vec3( 0.12, 0.13, 0.17 ) : mix( vec3( 0.55 ), vec3( 0.75, 0.70, 0.60 ), s ) * ( 0.5 + 2.0 * l );
     // down the sleeve instead of down the body, however the arm was held when it was measured
-    float along = mix( y, 0.80 - length( vec2( abs( x ) - 0.10, y - 0.80 ) ), arm );
+    float along = mix( y, 0.92 - length( vec2( abs( x ) - 0.10, y - 0.92 ) ), arm );
     if ( id < 1.5 ) return mix( c, other, line_( along * mix( 38.0, 78.0, s ), mix( 0.28, 0.5, fract( s * 7.0 ) ) ) );
     if ( id < 2.5 ) return mix( c, mix( c, other, 0.45 ), line_( ( x + q.z * 0.3 ) * 130.0, 0.12 ) * ( 1.0 - arm ) );
     if ( id < 3.5 ) { float n = mix( 60.0, 120.0, s ), a = line_( along * n, 0.45 ), b = line_( ( arm > 0.5 ? q.z : x ) * n, 0.45 ); return c * mix( vec3( 1.0 ), 0.42 + 0.58 * other / max( max( other.r, max( other.g, other.b ) ), 0.05 ), 0.40 * ( a + b ) ); }
     if ( id < 4.5 ) { // a picture on the chest that means nothing: a block, a round, a few lines of print
-      if ( q.z < 0.0 || arm > 0.5 ) return c; vec2 p = vec2( x, y - mix( 0.735, 0.760, fract( s * 3.0 ) ) ); float k = floor( fract( s * 5.0 ) * 4.0 ), e = fwidth( x ) + 1e-4, on;
+      if ( q.z < 0.0 || arm > 0.5 ) return c; vec2 p = vec2( x, y - mix( 0.840, 0.865, fract( s * 3.0 ) ) ); float k = floor( fract( s * 5.0 ) * 4.0 ), e = fwidth( x ) + 1e-4, on;
       if ( k < 1.0 ) on = smoothstep( 0.036 + e, 0.036 - e, length( p ) ) * ( 1.0 - 0.85 * line_( p.y * 90.0, 0.35 ) * step( p.y, 0.004 ) );
       else if ( k < 2.0 ) on = smoothstep( 0.040 + e, 0.040 - e, abs( p.x ) ) * smoothstep( 0.026 + e, 0.026 - e, abs( p.y ) ) * ( 1.0 - smoothstep( 0.014 + e, 0.014 - e, length( p - vec2( 0.012, 0.004 ) ) ) );
       else if ( k < 3.0 ) { float r = floor( p.y * 95.0 + 2.0 ), w = 0.018 + 0.024 * fract( sin( r * 12.7 + s * 90.0 ) * 43.7 ); on = step( 0.0, r ) * step( r, 3.0 ) * smoothstep( w + e, w - e, abs( p.x ) ) * line_( p.y * 95.0 + 0.5, 0.55 ) * ( 0.6 + 0.4 * step( 0.35, fract( p.x * 160.0 + r * 0.37 ) ) ); }
-      else on = smoothstep( 0.005 + e, 0.005 - e, abs( length( p ) - 0.030 ) ) + smoothstep( 0.012 + e, 0.012 - e, length( p ) );
+      else on = smoothstep( 0.004 + e, 0.004 - e, abs( abs( p.x ) + abs( p.y ) - 0.034 ) ) + smoothstep( 0.002 + e, 0.002 - e, abs( p.y ) ) * step( abs( p.x ), 0.052 );
       vec3 ink = fract( s * 11.0 ) < 0.6 ? other : 0.5 + 0.5 * cos( 6.283 * ( fract( s * 17.0 ) + vec3( 0.0, 0.33, 0.67 ) ) ); return mix( c, ink * 0.8 * ( 0.4 + l ), clamp( on, 0.0, 1.0 ) * 0.88 );
     }
-    if ( id < 5.5 ) return mix( c, other, max( arm, smoothstep( 0.775, 0.779, y ) ) );
+    if ( id < 5.5 ) return mix( c, other, max( arm, smoothstep( 0.850, 0.854, y ) ) );
     if ( id < 6.5 ) { vec2 g = vec2( ( x + q.z ) * 58.0, along * 58.0 ); g.x += 0.5 * mod( floor( g.y ), 2.0 ); float e = max( fwidth( g.x ), fwidth( g.y ) ); return mix( c, other, 0.8 * smoothstep( 0.2 + e, 0.2 - e, length( fract( g ) - 0.5 ) ) * smoothstep( 0.9, 0.4, e ) ); }
     return c * ( 1.0 - 0.22 * line_( ( x + q.z ) * 150.0, 0.4 ) );
   }`
