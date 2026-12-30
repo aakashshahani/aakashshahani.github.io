@@ -24,7 +24,7 @@ const SCREENS: Screen[] = [
   { id: 'tides', at: [72, 14.6, 40], from: [0.95, 0.16, 0.06], w: 38, deep: 40, spot: [131, 50], face: -1.78, look: [72, 14.6, 26], name: 72 },
   { id: 'oldfilm', at: [93, 27, 94], from: [0.12, 0.08, -1], w: 24, deep: 30, spot: [97, 58], face: -0.55 },
   { id: 'racing', at: [-161, 28, 46], from: [0.05, 0.05, -1], w: 36, deep: 12, spot: [-130, -5], face: -0.5 },
-  { id: 'lesson', at: [-104, 18.3, 20], from: [0.05, 0.05, -1], w: 18.8, deep: 7, spot: [-88, -9.5], face: -0.5 },
+  { id: 'lesson', at: [-104, 17.8, 20], from: [0.05, 0.05, -1], w: 17.4, deep: 7, spot: [-88, -9.5], face: -0.5 },
 ]
 const RATIO = 1.45 // width to height: the film with its name underneath
 

@@ -57,7 +57,7 @@ function chess(c: C, t: number) {
 
 // ---------------------------------------------------------------- stock prices
 /** Made-up shares, as the old exchange's boards had them: a number, a name, what is paid now. */
-const SHARES: [string, string, number][] = [['0008', '獅山紡織', 6.4], ['0018', '海港船務', 14.2], ['0028', '金橋銀行', 88.5], ['0038', '大排膠花', 3.15], ['0068', '新月米業', 22.8], ['0088', '龍珠戲院', 9.7], ['0118', '長堤貨倉', 31.6], ['0168', '明月茶樓', 5.05]]
+const SHARES: [string, string, number][] = [['0008', '獅山紡織', 6.4], ['0018', '海港船務', 14.2], ['0028', '金橋銀行', 88.5], ['0038', '大利膠花', 3.15], ['0068', '新月米業', 22.8], ['0088', '龍珠戲院', 9.7], ['0118', '長堤貨倉', 31.6], ['0168', '明月茶樓', 5.05]]
 const walk = (n: number, t: number) => Math.sin(t * 0.013 + n * 1.9) * 0.035 + Math.sin(t * 0.047 + n * 4.1) * 0.014 + Math.sin(t * 0.171 + n * 7.7) * 0.005 + Math.sin(t * 0.53 + n * 2.3) * 0.0015
 function prices(c: C, t: number) {
   c.fillStyle = '#0d1a14'; c.fillRect(0, 0, W, H); c.fillStyle = '#5d1712'; c.fillRect(0, 0, W, 52)
