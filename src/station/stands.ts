@@ -1,4 +1,4 @@
-/** The one thing to stop at in the tea café: the counter, under a menu of what he works with. */
+/** The one thing to stop at in the tea café: the counter, under the board with the set meals. */
 export const COUNTER = { id: 'bun', zh: '今日餐牌', en: 'Today\u2019s menu', act: 'Order a pineapple bun' }
 /** What there is to stop at. */
 export const STOPS: { id: string; x: number; z: number; zh: string; en: string; note: string; act?: string }[] = [

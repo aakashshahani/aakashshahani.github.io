@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { skills } from '../data/content'
+import { SETS as MEALS } from './guide'
 import type { Engine } from './engine'
 import type { Ground } from './people'
 import { sign } from './signs'
@@ -105,21 +105,18 @@ const STREET_F = `varying vec3 w; uniform sampler2D view; ${INDOORS} ${NOISE}
 
 // ---------------------------------------------------------------- everything printed
 const ART = { w: 2048, h: 1536 }
-const GROUPS = ['語言', '機器學習', '系統', '數據', '基建']
 const SETS = ['A', 'B', 'C', 'D', 'E']
 const DISHES = ['絲襪奶茶', '凍檸茶', '菠蘿油', '西多士', '公仔麵', '乾炒牛河', '紅豆冰', '蛋撻', '鴛鴦', '叉燒飯']
 const CELLS: Record<string, { at: Cell; draw: (c: C, w: number, h: number) => void }> = {
   menu: { at: [0, 0, 2048, 512], draw: (c, w, h) => {
     c.fillStyle = '#fbf4de'; c.fillRect(0, 0, w, h)
-    skills.forEach((g, i) => {
-      const cw = w / skills.length, x = i * cw
-      c.fillStyle = i % 2 ? '#0f5a3c' : '#b3141a'; c.fillRect(x + 6, 6, cw - 12, 92)
-      put(c, `${SETS[i]}餐`, x + 66, 54, 58, '#ffe39a')
-      put(c, GROUPS[i], x + 128 + (cw - 140) / 2, 36, 40, '#fff8e4')
-      put(c, g.group, x + 128 + (cw - 140) / 2, 76, g.group.length > 16 ? 24 : 28, '#fff8e4', SANS)
-      const step = (h - 116) / Math.max(8, g.items.length), size = Math.min(38, step * 0.92)
-      g.items.forEach((s, j) => put(c, s, x + cw / 2, 112 + step * (j + 0.5), s.length > 21 ? size * 0.74 : size, '#241b14', SANS))
-      if (i) { c.fillStyle = '#d9c99a'; c.fillRect(x - 1, 108, 3, h - 120) }
+    MEALS.forEach((g, i) => {
+      const cw = w / MEALS.length, x = i * cw
+      c.fillStyle = i % 2 ? '#0f5a3c' : '#b3141a'; c.fillRect(x + 6, 6, cw - 12, 116)
+      put(c, `${SETS[i]}餐`, x + 72, 64, 62, '#ffe39a'); put(c, g.zh, x + 262, 42, 58, '#fff8e4'); put(c, g.en, x + 262, 94, 32, '#fff8e4', SANS)
+      g.items.forEach((s, j) => { c.font = `600 44px ${SANS}`; put(c, s, x + cw / 2, 176 + j * 78, Math.min(44, (44 * (cw - 36)) / c.measureText(s).width), '#241b14', SANS) })
+      put(c, `$${[42, 48, 52, 62, 36][i]}`, x + cw - 62, h - 34, 48, '#b3141a', SANS)
+      if (i) { c.fillStyle = '#d9c99a'; c.fillRect(x - 1, 128, 3, h - 140) }
     })
   } },
   name: { at: [0, 512, 1024, 192], draw: (c, w, h) => { c.fillStyle = '#0c4a34'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f3cf62'; c.lineWidth = 8; c.strokeRect(12, 12, w - 24, h - 24); put(c, '今日餐牌', w * 0.3, h / 2 + 4, 116, '#ffe39a'); put(c, 'TODAY’S MENU', w * 0.735, h / 2 + 4, 62, '#fff8e4', SANS) } },
