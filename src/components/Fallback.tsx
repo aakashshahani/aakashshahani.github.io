@@ -8,9 +8,9 @@ export default class Fallback extends Component<{ children: ReactNode }, { broke
   componentDidCatch(err: unknown) { console.error(err); document.getElementById('front')?.remove() }
   render() {
     if (!this.state.broken) return this.props.children
-    const link = { display: 'inline-block', marginRight: 18, padding: '8px 0', color: '#ffc15a' }
+    const link = { display: 'inline-block', marginRight: 18, padding: '8px 0', color: '#0b5f49' }
     return (
-      <main style={{ minHeight: '100vh', boxSizing: 'border-box', padding: '9vh 6vw', background: '#0a0d13', color: '#fff', font: '18px/1.5 system-ui, sans-serif' }}>
+      <main style={{ minHeight: '100vh', boxSizing: 'border-box', padding: '9vh 6vw', background: '#fff', color: '#11241e', font: '18px/1.5 system-ui, sans-serif' }}>
         <h1 style={{ margin: 0, fontSize: 40 }}>{profile.name}</h1>
         <p style={{ margin: '4px 0 18px' }}>{profile.tagline}</p>
         <p>

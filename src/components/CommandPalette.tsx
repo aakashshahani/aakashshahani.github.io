@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { profile, projects, resumes } from '../data/content'
 
 type Command = {
@@ -18,41 +18,21 @@ export default function CommandPalette() {
   const panelRef = useRef<HTMLDivElement>(null)
   const lastFocused = useRef<HTMLElement | null>(null)
   const navigate = useNavigate()
-  const location = useLocation()
 
   const commands = useMemo<Command[]>(() => {
-    // Jump to a section on the home page. Navigating to "/#section" lets the
-    // app's route effect do the scroll once Home is mounted (a fixed timeout
-    // raced it from a case page); only an unchanged URL needs a direct scroll.
-    const go = (hash: string) => () => {
-      if (location.pathname === '/' && location.hash === hash) {
-        document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
-      } else {
-        navigate({ pathname: '/', hash })
-      }
-    }
     // External links: never hand the new tab a handle back to this one.
     const openTab = (url: string) => () => window.open(url, '_blank', 'noopener,noreferrer')
     const nav: Command[] = [
-      { id: 'top', label: 'Home', glyph: '⌂', run: go('#top') },
-      { id: 'work', label: 'The eleven projects, running', glyph: '▤', run: go('#work') },
-      { id: 'experience', label: 'Experience and publication', glyph: '≡', run: go('#experience') },
-      { id: 'journey', label: 'Journey', glyph: '◐', run: go('#journey') },
-      { id: 'contact', label: 'Contact', glyph: '✉', run: go('#contact') },
+      { id: 'top', label: 'Home', glyph: '⌂', run: () => navigate('/') },
+      { id: 'work', label: 'Work: all eleven projects', glyph: '▤', run: () => navigate('/work') },
+      { id: 'about', label: 'About: experience, education, tools', glyph: '≡', run: () => navigate('/about') },
+      { id: 'contact', label: 'Contact', glyph: '✉', run: () => navigate('/contact') },
       { id: 'hk', label: 'Hong Kong, the 3D city', glyph: '港', run: () => navigate('/hk') },
     ]
     const links: Command[] = [
       { id: 'github', label: 'Open GitHub', glyph: '↗', run: openTab(profile.github) },
       { id: 'linkedin', label: 'Open LinkedIn', glyph: '↗', run: openTab(profile.linkedin) },
       { id: 'email', label: 'Copy email', hint: profile.email, glyph: '✉', run: () => navigator.clipboard?.writeText(profile.email) },
-    ]
-    const theme: Command[] = [
-      {
-        id: 'theme',
-        label: 'Switch light / dark',
-        glyph: '◑',
-        run: () => window.dispatchEvent(new Event('toggle-theme')),
-      },
     ]
     const res: Command[] = resumes.map((r) => ({
       id: `resume-${r.id}`,
@@ -76,8 +56,8 @@ export default function CommandPalette() {
         glyph: '●',
         run: openTab(p.demo!),
       }))
-    return [...nav, ...links, ...res, ...proj, ...live, ...theme]
-  }, [navigate, location.pathname, location.hash])
+    return [...nav, ...links, ...res, ...proj, ...live]
+  }, [navigate])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -188,7 +168,7 @@ export default function CommandPalette() {
                     runAt(active)
                   }
                 }}
-                placeholder="Jump to a section, project, or link…"
+                placeholder="Go to a page, project or link"
                 className="w-full bg-transparent py-4 text-fg outline-none placeholder:text-muted focus-visible:outline-none"
               />
             </div>

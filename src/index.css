@@ -1,22 +1,27 @@
 @import 'tailwindcss';
 
 /* -----------------------------------------------------------------------------
-   A dark stage where the projects run, on cool white paper where the writing is.
-   Teal and amber come from the order-book heatmap. Light by default, dark on request.
+   White paper, dark green ink, and a formal serif over a plain sans. The green is that of a printed map;
+   the red is only ever the mark on the globe. One look, light. The running projects are dark screens on it.
 ----------------------------------------------------------------------------- */
+@font-face { font-family: 'Source Serif 4'; src: url(/fonts/serif.woff2) format('woff2'); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: 'Source Sans 3'; src: url(/fonts/sans.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+
 :root {
-  --page: #f6f7f5;
-  --surface: #eceeea;
-  --text: #0f1216;
-  --dim: #545b64;
-  --faint: #666c76;
-  --line: #dcdfda;
-  --line-strong: #b9bdb5;
-  --accent: #0b6f66;
+  --page: #ffffff;
+  --surface: #eef5f2;
+  --text: #11241e;
+  --dim: #4a5c56;
+  --faint: #5f706a;
+  --line: #d9e4df;
+  --line-strong: #a9bdb5;
+  --accent: #0b5f49;
+  --accent-deep: #084635;
   --accent-ink: #ffffff;
+  --mark: #d0342c;
   --heat: #c98a00;
   --live: #0b9f6c;
-  --warn: #c2410c;
+  --warn: #b3261e;
   --screen: #07090c;
   --screen-2: #10141a;
   --screen-text: #e9ecf0;
@@ -27,53 +32,9 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --page: #0b0e12;
-    --surface: #12161c;
-    --text: #e9ecf0;
-    --dim: #a4abb6;
-    --faint: #8b929d;
-    --line: #20262e;
-    --line-strong: #323a45;
-    --accent: #3cc9b7;
-    --accent-ink: #06231f;
-    --heat: #f2b92a;
-    --live: #2fd39b;
-    --warn: #fb923c;
-    --screen: #05070a;
-    --screen-2: #0d1117;
-    --screen-text: #e9ecf0;
-    --screen-dim: #8d95a2;
-    --screen-line: #1a2028;
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme='dark'] {
-  --page: #0b0e12;
-  --surface: #12161c;
-  --text: #e9ecf0;
-  --dim: #a4abb6;
-  --faint: #8b929d;
-  --line: #20262e;
-  --line-strong: #323a45;
-  --accent: #3cc9b7;
-  --accent-ink: #06231f;
-  --heat: #f2b92a;
-  --live: #2fd39b;
-  --warn: #fb923c;
-  --screen: #05070a;
-  --screen-2: #0d1117;
-  --screen-text: #e9ecf0;
-  --screen-dim: #8d95a2;
-  --screen-line: #1a2028;
-  color-scheme: dark;
-}
-
 @theme {
-  --font-sans: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-sans: 'Source Sans 3', system-ui, sans-serif;
+  --font-display: 'Source Serif 4', Georgia, serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   --color-page: var(--page);
@@ -84,7 +45,9 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
   --color-accent-ink: var(--accent-ink);
+  --color-mark: var(--mark);
   --color-heat: var(--heat);
   --color-live: var(--live);
   --color-warn: var(--warn);
@@ -106,15 +69,6 @@
   --color-fg: var(--text);
 }
 
-html {
-  scroll-behavior: smooth;
-}
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-}
-
 body {
   margin: 0;
   background: var(--page);
@@ -125,7 +79,7 @@ body {
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
   font-optical-sizing: auto;
-  font-size: 17px;
+  font-size: 17.5px;
 }
 
 ::selection {
@@ -141,6 +95,8 @@ body {
 .tnum {
   font-variant-numeric: tabular-nums;
 }
+
+h1, h2, h3 { text-wrap: balance; }
 
 /* the green "this is live" dot */
 .live-dot {
@@ -192,39 +148,6 @@ body {
     animation: none;
   }
 }
-
-/* stage: channel progress and the caption swap */
-@keyframes stage-progress {
-  from {
-    width: 0%;
-  }
-  to {
-    width: 100%;
-  }
-}
-.scene-in {
-  animation: scene-in 0.5s ease-out;
-}
-@keyframes scene-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .scene-in {
-    animation: none;
-  }
-}
-
-/* Home: the page sits above the 3D world and lets the pointer through to it, except on
-   anything you can read closely or press. */
-.world-ui header,
-.world-ui a,
-.world-ui button,
-.world-ui h1,
-.world-ui p,
-.world-ui li { pointer-events: auto; }
 
 /* the opening's film: how long the place that is on has left */
 @keyframes film-bar {
