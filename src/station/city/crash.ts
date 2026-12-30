@@ -2,10 +2,11 @@ import * as THREE from 'three'
 import { ease } from '../engine'
 import { Bits, Dents, DENTS, FORMS, Jolt, Loose, WIDE as SIZES, type Kind } from './impact'
 
-const WIDE = { ...SIZES, car: SIZES.taxi, van: 0.89 }
+const WIDE = { ...SIZES, car: 0.925, suv: 0.93, mpv: 0.925, van: 0.85 }
 import { DAYLIGHT, NOISE, sky } from './light'
 import { Crunch } from './crunch'
 import type { Blow, Drive } from './drive'
+import type { Auto } from '../autos'
 import type { Cars } from './cars'
 import type { Heli } from './heli'
 import type { Posts } from './street'
@@ -20,7 +21,7 @@ export interface Town {
   level(x: number, z: number): number; paved(x: number, z: number): boolean; road(x: number, z: number): boolean; inside(x: number, z: number): number; strewn(x: number, z: number): boolean; tall(x: number, z: number): number
 }
 /** What the traffic hands over for each car: how fast it goes, how far along it is, and which lane, below nought for the taxi that is driven. */
-interface Car { kind: Kind | 'car' | 'van'; lane: number; s: number; v: number; brake: number }
+interface Car { kind: Kind | Auto; lane: number; s: number; v: number; brake: number }
 type Near = { x: number; z: number; v: number; long: number; ax: number; az: number; mine: boolean }
 
 const NOBODY: { x: number; z: number; y?: number }[] = []
@@ -170,8 +171,8 @@ export class Crash {
     }
     const mine = { uWho: { value: this.uWho }, uDent: { value: this.uDent }, uDir: { value: this.uDir }, uHurt: this.hurt, uDark: { value: this.uDark } }, before = (s: string): [string, string] => ['void main()', `${s} void main()`], lp = `${HURT} varying vec3 lp; varying float slot_;`
     const at: [string, string] = ['w = ( M * vec4( position, 1.0 ) ).xyz;', 'vec3 at_ = dented( position, instanceMatrix[ 3 ].xyz ); w = ( M * vec4( at_, 1.0 ) ).xyz;']
-    change(cars['body'].taxi.material as THREE.ShaderMaterial, mine, [before(BEND), at, ['s = surf;', 's = surf; s.z *= shines( position );']], [before(lp), ['vec3 a = c * texture2D( map, u ).rgb;', `vec3 a = c * texture2D( map, u ).rgb;${SCUFF}`], ['smoothstep( 0.12, 0.6, s.x )', 'smoothstep( 0.12, 0.6, s.x + scuff )']])
-    const pane = cars['glass'].taxi.material as THREE.ShaderMaterial; change(pane, mine, [before(BEND), at], [before(lp)]); pane.fragmentShader = pane.fragmentShader.replace(/}\s*$/, `${CRACK} }`)
+    change(cars['body'].taxi.material as THREE.ShaderMaterial, mine, [before(BEND), at, ['s = surf;', 's = surf; s.z *= shines( position );']], [before(lp), ['vec3 a = plate.x < 0 ? c * texture2D( map, u ).rgb : written();', `vec3 a = plate.x < 0 ? c * texture2D( map, u ).rgb : written();${SCUFF}`], ['smoothstep( 0.12, 0.6, s.x )', 'smoothstep( 0.12, 0.6, s.x + scuff )']])
+    const pane = cars['glass'].taxi!.material as THREE.ShaderMaterial; change(pane, mine, [before(BEND), at], [before(lp)]); pane.fragmentShader = pane.fragmentShader.replace(/}\s*$/, `${CRACK} }`)
     const out = { uOut: { value: this.uOut }, uHurt: this.hurt }, dim = `uniform vec4 uOut[ 6 ]; uniform float uHurt; float left_( vec3 p ) { float k = 1.0; if ( uHurt > 0.5 ) for ( int i = 0; i < 6; i++ ) if ( distance( uOut[ i ].xyz, p ) < 0.05 ) k = uOut[ i ].w; return k; }`
     for (const m of [cars['glow'], cars['pool']]) change(m.material as THREE.ShaderMaterial, out, [before(dim), ['k = tint;', 'k = tint; k.rgb *= left_( instanceMatrix[ 3 ].xyz );']], [])
   }
@@ -264,7 +265,7 @@ export class Crash {
     }
     let j = this.jolts.get(c)
     if (this.due && now && Math.hypot(now.x + (j?.x ?? 0) - this.due.x, now.z + (j?.z ?? 0) - this.due.z) < 1.4) {
-      const { b } = this.due; this.due = null; if (!j) this.jolts.set(c, (j = new Jolt())); j.hit(b.shove, now.ax, now.az, c.kind === 'taxi' || c.kind === 'car' ? 1.4 : c.kind === 'bus' ? 11 : c.kind === 'van' ? 2.4 : 3.6)
+      const { b } = this.due; this.due = null; if (!j) this.jolts.set(c, (j = new Jolt())); j.hit(b.shove, now.ax, now.az, c.kind === 'taxi' || c.kind === 'car' ? 1.4 : c.kind === 'suv' ? 1.8 : c.kind === 'mpv' ? 2.1 : c.kind === 'bus' ? 11 : c.kind === 'van' ? 2.4 : 3.6)
       // and its own dent, on whichever side it was
       let q = this.slots.find((s) => s.car === c); if (!q) { q = this.slots.slice(1).reduce((a, s) => (s.at < a.at ? s : a)); q.car = c; q.dents.mend() } q.at = ++this.n
       const u = b.x - now.x, w = b.z - now.z, f = u * now.ax + w * now.az, r = -u * now.az + w * now.ax, half = now.long / 2 - 0.05, wide = WIDE[c.kind] - 0.02, nx = -b.nx * now.ax - b.nz * now.az, nz = b.nx * now.az - b.nz * now.ax, front = Math.abs(nx) > Math.abs(nz) * 0.75

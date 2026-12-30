@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { TAXI_AXLES, BUS_AXLES, MINI_AXLES, others, Traffic, VAN_AXLES, wheelOf, words, type Kind } from '../traffic'
+import { alloy, auto, SHAPES, type Auto } from '../autos'
+import { BUS_AXLES, GLYPHS, MINI_AXLES, R, TAXI_AXLES, Traffic, wheelOf, words, type Kind } from '../traffic'
 import { bend, blink, order } from './rules'
 import { DAYLIGHT, NOISE, sky } from './light'
 import type { Drive } from './drive'
@@ -9,8 +10,9 @@ import type { Sight } from '../placing'
 /** Traffic on the real lanes of the harbour front, traced from the road's own arrows. It keeps left. */
 
 type Pt = [number, number]
-export type K = Exclude<Kind, 'tram'> | 'car' | 'van'
-const ALL: K[] = ['bus', 'minibus', 'taxi', 'car', 'van']
+export type K = Exclude<Kind, 'tram'> | Auto
+const OWN: Auto[] = ['car', 'suv', 'mpv', 'van'], ALL: K[] = ['bus', 'minibus', 'taxi', ...OWN]
+const owned = (k: K): k is Auto => (OWN as K[]).includes(k)
 /** Each line is one lane, driven from its first point to its last; `stop` is where it waits at a red light. */
 const LANES: { p: Pt[]; stop: number[] }[] = [
   // Salisbury Road, eastwards: down from the north, round the corner and away past the Peninsula
@@ -28,21 +30,38 @@ const CROSS: Record<number, [number, number, number]>[] = [
   { 2: [416, 430, 0], 4: [126, 140, 1] },
   { 1: [34, 46, 0], 2: [666, 678, 1], 4: [376, 388, 1] },
 ], SHARED = 400
+const of = (k: Auto) => { const { long, wide, axles, r } = SHAPES[k]; return { long, axles, r, track: wide / 2 - 0.13, w: 0.22 } }
 const SPEC: Record<K, { n: number; long: number; v: number; acc: number; axles: number[]; r: number; track: number; w: number; lamp: [number, number]; tail: [number, number] }> = {
   bus: { n: 12, long: 12.1, v: 8.5, acc: 0.9, axles: BUS_AXLES, r: 0.48, track: 1.08, w: 0.3, lamp: [0.93, 0.85], tail: [1.0, 1.43] },
   minibus: { n: 9, long: 7.1, v: 10, acc: 1.3, axles: MINI_AXLES, r: 0.38, track: 0.88, w: 0.22, lamp: [0.78, 0.885], tail: [0.88, 1.02] },
   taxi: { n: 26, long: 4.75, v: 10.5, acc: 1.7, axles: TAXI_AXLES, r: 0.31, track: 0.725, w: 0.19, lamp: [0.57, 0.69], tail: [0.62, 0.77] },
-  car: { n: 13, long: 4.75, v: 11, acc: 1.9, axles: TAXI_AXLES, r: 0.31, track: 0.725, w: 0.19, lamp: [0.57, 0.69], tail: [0.62, 0.77] },
-  van: { n: 10, long: 5.15, v: 10, acc: 1.4, axles: VAN_AXLES, r: 0.32, track: 0.76, w: 0.2, lamp: [0.67, 0.73], tail: [0.76, 0.84] },
+  car: { ...of('car'), n: 6, v: 11, acc: 1.9, lamp: [0.72, 0.62], tail: [0.62, 0.85] },
+  suv: { ...of('suv'), n: 5, v: 10.8, acc: 1.8, lamp: [0.74, 0.8], tail: [0.7, 0.97] },
+  mpv: { ...of('mpv'), n: 7, v: 10.5, acc: 1.6, lamp: [0.76, 0.79], tail: [0.78, 0.97] },
+  van: { ...of('van'), n: 8, v: 10, acc: 1.4, lamp: [0.7, 0.84], tail: [0.72, 0.84] },
 }
 /** Where a bus pulls up for a moment: which lane, and where along it, by its x. */
 const HALTS: [number, number][] = [[0, 14], [3, -44]]
 
-const VERT = `attribute vec3 color; attribute vec3 surf; attribute vec2 flag; attribute vec4 inn; attribute vec3 aCoat; attribute vec4 aCar; varying vec3 w, n, c; varying vec3 s; varying vec4 room; varying vec2 u; varying float lampy;
-  void main() { mat4 M = afloat( modelMatrix * instanceMatrix ); w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; c = flag.x == 1.0 ? color * aCoat : color; s = surf; room = inn; u = uv; u.y -= flag.y * aCar.x; lampy = flag.x == 2.0 ? aCar.y : flag.x == 4.0 ? ( position.z < 0.0 ? aCar.z : aCar.w ) : 0.0; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map; varying vec3 w, n, c; varying vec3 s; varying vec4 room; varying vec2 u; varying float lampy; ${NOISE} ${DAYLIGHT}
+/** A number plate, written letter by letter, so that no two cars have the same: two letters and three or four digits. White in front, yellow behind. */
+const PLATE = `vec3 written() {
+    vec2 p = vec2( u.x * 2048.0, ( 1.0 - u.y ) * 1024.0 ); bool back = p.x > ${R.yellow[0]}.0; vec2 q = ( p - vec2( back ? ${R.yellow[0]}.0 : ${R.white[0]}.0, ${R.white[1]}.0 ) ) / vec2( ${R.white[2]}.0, ${R.white[3]}.0 );
+    float n = float( plate.z ), x = ( q.x - 0.5 ) * 7.1 + ( n + 2.5 ) * 0.5, y = ( q.y - 0.5 ) * 1.12 + 0.5; vec3 ground = back ? vec3( 0.87, 0.48, 0.014 ) : vec3( 0.88, 0.87, 0.82 );
+    vec2 dx = dFdx( vec2( x, y ) ), dy = dFdy( vec2( x, y ) ), size = vec2( ${R.glyph[2]}.0 / 2048.0, ${R.glyph[3]}.0 / 1024.0 );
+    if ( x < 0.0 || x >= n + 2.5 || ( x >= 2.0 && x < 2.5 ) || y < 0.0 || y > 1.0 ) return ground;
+    int g; float at = x; if ( x < 2.0 ) g = x < 1.0 ? plate.x : plate.y;
+    else { at = x - 2.5; int k = plate.z - 1 - int( at ), d = plate.w; for ( int i = 0; i < k; i ++ ) d /= 10; g = ${GLYPHS.indexOf('0')} + d % 10; }
+    vec2 cell = vec2( float( g % 16 ) + fract( at ), float( g / 16 ) + y ) * size + vec2( ${R.glyph[0]}.0 / 2048.0, ${R.glyph[1]}.0 / 1024.0 );
+    return mix( ground, vec3( 0.006 ), smoothstep( 0.25, 0.75, textureGrad( map, vec2( cell.x, 1.0 - cell.y ), dx * size * vec2( 1.0, -1.0 ), dy * size * vec2( 1.0, -1.0 ) ).r ) );
+  }`
+const VERT = `attribute vec3 color; attribute vec3 surf; attribute vec2 flag; attribute vec4 inn; attribute vec3 aCoat; attribute vec4 aCar; varying vec3 w, n, c; varying vec3 s; varying vec4 room; varying vec2 u; varying float lampy; flat varying ivec4 plate;
+  void main() { mat4 M = afloat( modelMatrix * instanceMatrix ); w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; c = flag.x == 1.0 ? color * aCoat : color; s = surf; room = inn; u = uv; plate = ivec4( -1 );
+    if ( flag.x == -1.0 ) { uint q = uint( aCar.x / 8.0 + 1.0 ) * 2654435761u; int d = 100 + int( ( q / 529u ) % 9900u ); plate = ivec4( int( q % 23u ), int( ( q / 23u ) % 23u ), d > 999 ? 4 : 3, d ); }
+    else u.y -= flag.y * mod( aCar.x, 8.0 ); lampy = flag.x == 2.0 ? aCar.y : flag.x == 4.0 ? ( position.z < 0.0 ? aCar.z : aCar.w ) : 0.0; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+const FRAG = `uniform sampler2D map; varying vec3 w, n, c; varying vec3 s; varying vec4 room; varying vec2 u; varying float lampy; flat varying ivec4 plate; ${NOISE} ${DAYLIGHT}
+  ${PLATE}
   void main() {
-    vec3 N = normalize( n ), E = normalize( cameraPosition - w ); if ( dot( N, E ) < 0.0 ) N = -N; vec3 a = c * texture2D( map, u ).rgb; float night = smoothstep( 0.12, 0.6, uDusk );
+    vec3 N = normalize( n ), E = normalize( cameraPosition - w ); if ( dot( N, E ) < 0.0 ) N = -N; vec3 a = plate.x < 0 ? c * texture2D( map, u ).rgb : written(); float night = smoothstep( 0.12, 0.6, uDusk );
     vec3 r = reflect( -E, N ); float f = 0.045 + 0.955 * pow( 1.0 - max( dot( N, E ), 0.0 ), 5.0 ), gloss = 1.0 - smoothstep( 0.12, 0.6, s.x );
     vec3 L = room.w > 0.0 ? light( w, N ) * 0.35 + room.rgb * ( 0.10 + 0.55 * night ) : light( w, N ); vec3 o = a * L * ( 1.0 - 0.7 * s.y );
     // the street in the paint: sky above, buildings and lit windows below, blurred by how rough it is
@@ -59,11 +78,11 @@ const GLASS = `varying vec3 w, n; ${NOISE} ${DAYLIGHT}
     vec3 c = mix( heaven( vec3( r.x, abs( r.y ), r.z ) ), light( w, normalize( vec3( r.x, 0.0, r.z ) ) ) * 0.22, wall * 0.8 ); gl_FragColor = vec4( c * ( f + 0.05 ), 0.34 * ( 1.0 - smoothstep( 0.1, 0.6, uDusk ) ) + 0.12 ); }`
 const GLOW = `varying vec2 q; varying vec4 k; uniform float uDusk; void main() { float r = length( q ), a = k.w > 0.5 ? pow( max( 0.0, 1.0 - r ), 2.0 ) : exp( -r * r * 40.0 ) + 0.35 * exp( -r * 6.0 ) * max( 0.0, 1.0 - r ); gl_FragColor = vec4( k.rgb * a * smoothstep( 0.08, 0.45, uDusk ), 1.0 ); }`
 
-const COATS = ['#a30f14', '#0d5a35'].map((c) => new THREE.Color(c)), PAINTS = ['#e8e8e6', '#101114', '#8e9194', '#d9d6cc', '#1a2438', '#e8e8e6', '#3a3d41', '#101114', '#4a1216', '#b9bcbf', '#23364f', '#e8e8e6', '#6b6256'].map((c) => new THREE.Color(c)), VANS = ['#eceae4', '#eceae4', '#a7abae', '#eceae4', '#cfc6ae', '#2b3a4d'].map((c) => new THREE.Color(c)), coatOf = (c: { kind: K; i: number }) => c.kind === 'car' ? PAINTS[c.i % PAINTS.length] : c.kind === 'van' ? VANS[c.i % VANS.length] : COATS[c.i % 2], OVER = new THREE.Matrix4().makeRotationY(Math.PI), TURN = new THREE.Matrix4()
+const COATS = ['#a30f14', '#0d5a35'].map((c) => new THREE.Color(c)), PAINTS = ['#b6b7b6', '#0b0c0e', '#74777b', '#b6b7b6', '#1a2438', '#101114', '#b9b5a8', '#3a3d41', '#4a1216', '#b6b7b6', '#0b0c0e', '#9b9fa3', '#1d3550'].map((c) => new THREE.Color(c)), VANS = ['#b9b8b2', '#b9b8b2', '#8e9296', '#b9b8b2', '#b5ac94', '#2b3a4d'].map((c) => new THREE.Color(c)), BUSES = ['#7a0b10', '#8a1418', '#b8860f', '#7a0b10', '#0e4433', '#9c9684'].map((c) => new THREE.Color(c)), coatOf = (c: { kind: K; i: number }) => c.kind === 'bus' ? BUSES[c.i % BUSES.length] : c.kind !== 'van' && owned(c.kind) ? PAINTS[(c.i * 3 + OWN.indexOf(c.kind) * 4) % PAINTS.length] : c.kind === 'van' ? VANS[c.i % VANS.length] : COATS[c.i % 2], OVER = new THREE.Matrix4().makeRotationY(Math.PI), TURN = new THREE.Matrix4()
 
 interface Car { kind: K; i: number; lane: number; s: number; v: number; brake: number; /** which way it is about to turn: -1 left, 1 right */ sign: number; /** seconds left at its stop, and whether it has been there this time round */ halt: number; been: boolean }
 /** what others take it for, who know three kinds */
-const LIKE = { bus: 'bus', minibus: 'minibus', taxi: 'taxi', car: 'taxi', van: 'minibus' } as const
+const LIKE = { bus: 'bus', minibus: 'minibus', taxi: 'taxi', car: 'taxi', suv: 'taxi', mpv: 'taxi', van: 'minibus' } as const
 /** a lane as a smooth line, looked up by distance along it */
 class Path {
   long: number; private c: THREE.CatmullRomCurve3; stops: number[]
@@ -106,7 +125,7 @@ export class Cars {
   /** who is on each crossing now */
   private over = CROSS.map(() => new Map<Car, number>())
   private body = {} as Record<K, THREE.InstancedMesh>
-  private glass = {} as Record<K, THREE.InstancedMesh>
+  private glass = {} as Partial<Record<K, THREE.InstancedMesh>> // none on those with dark windows
   private wheels = {} as Record<K, THREE.InstancedMesh>
   private flags = {} as Record<K, THREE.InstancedBufferAttribute>
   /** the same again with a fifth of the shapes, for those far down the road */
@@ -147,13 +166,13 @@ export class Cars {
     const pane = new THREE.ShaderMaterial({ uniforms: { ...sky, ...afloat }, vertexShader: FLOAT + 'varying vec3 w, n; void main() { mat4 M = afloat( modelMatrix * instanceMatrix ); w = ( M * vec4( position, 1.0 ) ).xyz; n = mat3( M ) * normal; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: GLASS, transparent: true, depthWrite: false })
     const add = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); c.root.add(q); return q }
     const own = (g: THREE.BufferGeometry, n: number) => { const f = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('aCoat', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aCar', f); return f }
-    const build = (kind: K, g: THREE.BufferGeometry, glass: THREE.BufferGeometry) => {
-      const { n, axles, r, w } = SPEC[kind]; c.flags[kind] = own(g, n); c.body[kind] = add(g, paint, n); c.glass[kind] = add(glass, pane, n); c.glass[kind].renderOrder = 6
-      const wg = wheelOf(LIKE[kind], r, w), m = n * axles.length * 2; own(wg, m); c.wheels[kind] = add(wg, paint, m)
+    const build = (kind: K, g: THREE.BufferGeometry, glass: THREE.BufferGeometry | null) => {
+      const { n, axles, r, w } = SPEC[kind]; c.flags[kind] = own(g, n); c.body[kind] = add(g, paint, n); if (glass) { c.glass[kind] = add(glass, pane, n); c.glass[kind].renderOrder = 6 }
+      const wg = owned(kind) ? alloy(r, w) : wheelOf(kind, r, w), m = n * axles.length * 2; own(wg, m); c.wheels[kind] = add(wg, paint, m)
     }
     for (const kind of ['bus', 'minibus', 'taxi'] as const) build(kind, three[kind].body.build(), three[kind].glass.build())
     c.more = async (rest) => {
-      const { car, van } = await others(rest); await rest(); build('car', car.body, car.glass); await rest(); build('van', van.body, van.glass); await rest(); c.queue = later
+      for (const kind of OWN) { build(kind, auto(kind), null); await rest() } c.queue = later
       // @ts-expect-error it comes without types
       const { MeshoptSimplifier: S } = await import('three/examples/jsm/libs/meshopt_simplifier.module.js'); await S.ready
       for (const kind of ALL) {
@@ -163,9 +182,9 @@ export class Cars {
       }
     }
     // share them out along the lanes, some way apart: the longer a lane, the more of them on it
-    const list = order({ bus: SPEC.bus.n, minibus: SPEC.minibus.n, taxi: SPEC.taxi.n - 1, car: SPEC.car.n, van: SPEC.van.n }), count = Object.fromEntries(ALL.map((k) => [k, 0])) as Record<K, number>, all = c.paths.reduce((a, p) => a + p.long, 0)
+    const list = order({ bus: SPEC.bus.n, minibus: SPEC.minibus.n, taxi: SPEC.taxi.n - 1, car: SPEC.car.n, suv: SPEC.suv.n, mpv: SPEC.mpv.n, van: SPEC.van.n }), count = Object.fromEntries(ALL.map((k) => [k, 0])) as Record<K, number>, all = c.paths.reduce((a, p) => a + p.long, 0)
     let k = 0; c.paths.forEach((p, lane) => { const n = lane === c.paths.length - 1 ? list.length - k : Math.round((p.long / all) * list.length); for (let i = 0; i < n; i++, k++) { const kind = list[k]; c.cars.push({ kind, i: count[kind]++, lane, s: ((i + 0.3 + 0.4 * ((k * 0.618) % 1)) / n) * p.long, v: 8, brake: 0, sign: 0, halt: 0, been: false }) } })
-    const later = c.cars.filter((q) => q.kind === 'car' || q.kind === 'van'), every = c.cars.length + 1; c.cars = c.cars.filter((q, i) => !later.includes(q) && !(small && i % 3 === 0)) // a third fewer on a phone
+    const later = c.cars.filter((q) => owned(q.kind)), every = c.cars.length + 1; c.cars = c.cars.filter((q, i) => !later.includes(q) && !(small && i % 3 === 0)) // a third fewer on a phone
     c.cars.push({ kind: 'taxi', i: SPEC.taxi.n - 1, lane: -1, s: 0, v: 0, brake: 0, sign: 0, halt: 0, been: false }) // the one to drive
     const lit = (n: number, flat: boolean) => {
       const g = new THREE.PlaneGeometry(1, 1); if (flat) g.rotateX(-Math.PI / 2)
@@ -249,9 +268,9 @@ export class Cars {
     })
     for (const k of ALL) {
       const n = this.put[k], f = this.few[k], w = this.wheel[k], far = this.thin[k]; if (!this.body[k]) continue
-      this.body[k].count = n; this.glass[k].count = n; this.wheels[k].count = w; if (far) { far.body.count = f; far.body.visible = f > 0 }
-      this.body[k].visible = this.glass[k].visible = n > 0; this.wheels[k].visible = w > 0
-      if (n) this.body[k].geometry.attributes.aCoat.needsUpdate = this.body[k].instanceMatrix.needsUpdate = this.glass[k].instanceMatrix.needsUpdate = this.flags[k].needsUpdate = true
+      const pane = this.glass[k]; this.body[k].count = n; if (pane) { pane.count = n; pane.visible = n > 0; if (n) pane.instanceMatrix.needsUpdate = true } this.wheels[k].count = w; if (far) { far.body.count = f; far.body.visible = f > 0 }
+      this.body[k].visible = n > 0; this.wheels[k].visible = w > 0
+      if (n) this.body[k].geometry.attributes.aCoat.needsUpdate = this.body[k].instanceMatrix.needsUpdate = this.flags[k].needsUpdate = true
       if (f && far) far.body.geometry.attributes.aCoat.needsUpdate = far.body.instanceMatrix.needsUpdate = far.flags.needsUpdate = true
       if (w) this.wheels[k].instanceMatrix.needsUpdate = true
     }
@@ -266,10 +285,10 @@ export class Cars {
     if (!this.sight || this.sight.sees(x0, y0, z0, sp.long / 2 + 3)) {
       const thin = this.thin[c.kind], far = thin && this.eye && Math.hypot(x0 - this.eye.x, z0 - this.eye.z) > 48 ? thin : null, i = far ? this.few[c.kind]++ : this.put[c.kind]++, coat = coatOf(c), body = far ? far.body : this.body[c.kind], on = blink(this.time, c.i, c.sign)
       body.geometry.attributes.aCoat.setXYZ(i, coat.r, coat.g, coat.b)
-      body.setMatrixAt(i, M); (far ? far.flags : this.flags[c.kind]).setXYZW(i, c.i % 6, 0.35 + 1.2 * c.brake, on.left, on.right); if (!far) this.glass[c.kind].setMatrixAt(i, M)
+      body.setMatrixAt(i, M); (far ? far.flags : this.flags[c.kind]).setXYZW(i, c.i % 6 + 8 * (ALL.indexOf(c.kind) * 32 + c.i), 0.35 + 1.2 * c.brake, on.left, on.right); if (!far) this.glass[c.kind]?.setMatrixAt(i, M)
       // both wheels on one side turn alike, and all but the steered ones differ only by where they are
       const mesh = this.wheels[c.kind]; for (const side of [-1, 1]) for (let k = 0; k < sp.axles.length; k++) {
-        if (k < 2) { N.makeRotationZ(-c.s / sp.r); if (side < 0) N.premultiply(OVER); if (steer && !k) N.premultiply(TURN.makeRotationY(steer)); N.premultiply(M) }
+        if (k < 2) { N.makeRotationZ(-c.s / sp.r); if (side > 0) N.multiply(OVER); /* the rim looks outwards, and both sides roll forwards */ if (steer && !k) N.premultiply(TURN.makeRotationY(steer)); N.premultiply(M) }
         const e = N.elements, m = M.elements, x = sp.axles[k], y = sp.r, z = side * sp.track; e[12] = m[0] * x + m[4] * y + m[8] * z + m[12]; e[13] = m[1] * x + m[5] * y + m[9] * z + m[13]; e[14] = m[2] * x + m[6] * y + m[10] * z + m[14]; mesh.setMatrixAt(this.wheel[c.kind]++, N)
       }
     }

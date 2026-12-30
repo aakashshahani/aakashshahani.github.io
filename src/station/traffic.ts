@@ -28,13 +28,19 @@ const SANS = '"StationSans", sans-serif', SONG = '"StationSong", serif'
 const HAN = '"StationSong", "Microsoft JhengHei", "PingFang HK", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif'
 const AW = 2048, AH = 1024
 type Rect = [number, number, number, number] // x, y, width, height of the first of its rows
-const R = {
+/** Where each thing written on a vehicle lies in the one picture of them all. */
+export const R = {
   bus: [24, 8, 640, 120], blind: [688, 8, 512, 88], fleet: [1216, 8, 160, 72], white: [1392, 8, 256, 64], yellow: [1664, 8, 256, 64],
   route: [1216, 444, 160, 96], taxi: [1392, 420, 384, 120], hire: [1800, 420, 160, 130], light: [1392, 560, 620, 120],
   round: [1392, 700, 128, 128], card: [688, 560, 256, 128], wood: [1540, 780, 256, 128], reg: [1820, 700, 160, 40],
+  advert: [688, 700, 512, 54], glyph: [24, 760, 40, 64], // letters and digits for number plates, sixteen in a row
 } satisfies Record<string, Rect>
 const ROWS = 6
 const PLATES = ['HX 4182', 'LK 739', 'NB 2605', 'KU 8814', 'PS 517', 'RT 3096']
+/** what stands on a plate: no I, O or Q */
+export const GLYPHS = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789'
+/** Invented shops, on the sides of buses and vans. */
+const ADVERTS: [string, string, string, string][] = [['星河涼茶', 'Star River Herbal Tea', '#1d5b34', '#f6eccb'], ['明月餅店', 'Bright Moon Bakery', '#f0b52a', '#5a1410'], ['大象雨傘', 'Elephant Umbrellas', '#1f4f8f', '#ffffff'], ['叮叮雪糕', 'Ding Ding Ice Cream', '#f3d9e2', '#b01f4d'], ['快搬搬屋', 'Quick Hands Movers', '#f4f1e8', '#c4281c'], ['好夢床褥', 'Good Dream Mattresses', '#2b2350', '#f2d27a']]
 const ROUTES = ['104', '26', '72A', '15C', '8X', '113']
 
 export function words() {
@@ -77,6 +83,13 @@ export function words() {
       put(R.white, i, '#f1f0ea', '#101010', `700 55px ${SANS}`, PLATES[i])
       put(R.yellow, i, '#f0b81f', '#101010', `700 55px ${SANS}`, PLATES[i])
     }
+    ADVERTS.forEach(([zh, en, back, ink], i) => {
+      const [x, y, w, h] = R.advert, top = y + i * h, mid = top + h * 0.54
+      c.fillStyle = back; c.fillRect(x, top, w, h); c.fillStyle = ink; c.textAlign = 'left'
+      c.font = `700 42px ${HAN}`; c.fillText(zh, x + 18, mid, 176); c.font = `700 27px ${SANS}`; c.fillText(en, x + 212, mid, 286)
+    })
+    c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = `700 58px ${SANS}`
+    for (let i = 0; i < GLYPHS.length; i++) c.fillText(GLYPHS[i], R.glyph[0] + (i % 16 + 0.5) * R.glyph[2], R.glyph[1] + (Math.floor(i / 16) + 0.54) * R.glyph[3], R.glyph[2] - 5)
     // the taxi's roof sign and its flag
     put(R.taxi, 0, '#fff6d8', '#15120d', `700 112px ${SANS}`, 'TAXI', 2)
     put(R.hire, 0, '#ff2314', '#fff3ea', `700 62px ${HAN}`, '空車', -26)
@@ -103,20 +116,20 @@ export function words() {
 
 /** A lit saloon: the colour of its lamps and how high they hang. */
 interface Lit { c: V3; y: number }
-interface Paint {
+export interface Paint {
   c: string
   r?: number // roughness
   m?: number // metal
   e?: number // glows by this much
   room?: Lit
   /** 1 takes the vehicle's own colour, 2 is a brake lamp, 3 a door leaf that slides, 4 an amber lamp that can blink, 5 upright boards,
-   * 6 wood with upright grain, 7 wood with level grain, 8 boards running the length of a ceiling */
+   * -1 a number plate, 6 wood with upright grain, 7 wood with level grain, 8 boards running the length of a ceiling */
   f?: number
 }
 const WHITE_UV = [8 / AW, 1 - 8 / AH]
 const col = new THREE.Color()
 
-class Kit {
+export class Kit {
   parts: THREE.BufferGeometry[] = []
   add(g: THREE.BufferGeometry, p: Paint, uv?: Rect, rows = false) {
     const q = g.index ? g.toNonIndexed() : g
@@ -159,7 +172,7 @@ class Kit {
 }
 
 /** A sheet over a net of points; its normals point along v x u. */
-function grid(us: number[], vs: number[], at: P) {
+export function grid(us: number[], vs: number[], at: P) {
   const pos: number[] = [], uv: number[] = [], ix: number[] = [], n = vs.length
   us.forEach((u) => vs.forEach((v) => { pos.push(...at(u, v)); uv.push((u - us[0]) / (us[us.length - 1] - us[0]), (v - vs[0]) / (vs[n - 1] - vs[0])) }))
   for (let i = 0; i < us.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, c = a + n; ix.push(a, a + 1, c, c, a + 1, c + 1) }
@@ -170,15 +183,15 @@ function grid(us: number[], vs: number[], at: P) {
   g.computeVertexNormals()
   return g
 }
-const span = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
-const mix = (a: number, b: number, k: number) => a + (b - a) * k
-const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+export const span = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
+export const mix = (a: number, b: number, k: number) => a + (b - a) * k
+export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x) }
 
 /** A body's outline seen from above, which may change with height. A place on it is s metres round from
  * the middle of its front, positive to the right, and y metres up. */
 interface Plan { xf: (y: number) => number; xr: (y: number) => number; b: (y: number) => number; rf: number; rr: number; bow: number; bowr: number; y0: number }
-class Skin {
+export class Skin {
   p: Plan
   private F: number; private C: number; private D: number; private C2: number; private x0: number; private x1: number
   half: number
@@ -232,7 +245,7 @@ class Skin {
 type Level = number | ((x: number) => number)
 interface PanelOpts { o?: number; t?: number; inner?: Paint; ys?: number; cuts?: number[]; uv?: Rect; rows?: boolean }
 /** A piece of a body between two heights: its outside and, when it has a thickness, its inside and edges. */
-function panel(k: Kit, sk: Skin, s0: number, s1: number, y0: Level, y1: Level, paint: Paint, { o = 0, t = 0, inner, ys = 1, cuts, uv, rows }: PanelOpts = {}) {
+export function panel(k: Kit, sk: Skin, s0: number, s1: number, y0: Level, y1: Level, paint: Paint, { o = 0, t = 0, inner, ys = 1, cuts, uv, rows }: PanelOpts = {}) {
   if (s0 > s1) [s0, s1] = [s1, s0]
   const ss = sk.cuts(s0, s1, cuts), v = span(0, 1, ys)
   const lo = (s: number) => (typeof y0 === 'number' ? y0 : y0(sk.at(s, 0.6)[0])), hi = (s: number) => (typeof y1 === 'number' ? y1 : y1(sk.at(s, 0.6)[0]))
@@ -292,9 +305,9 @@ const wheel = (k: Kit, r: number, w: number, kind: 'car' | 'heavy' | 'rail') => 
   return k
 }
 
-const CHROME: Paint = { c: '#c3c7cb', r: 0.2, m: 0.95 }
-const BLACK: Paint = { c: '#0c0d0f', r: 0.45 }
-const DEEP: Paint = { c: '#030304', r: 0.9 }
+export const CHROME: Paint = { c: '#c3c7cb', r: 0.2, m: 0.95 }
+export const BLACK: Paint = { c: '#0c0d0f', r: 0.45 }
+export const DEEP: Paint = { c: '#030304', r: 0.9 }
 
 interface Built { body: Kit; glass: Kit; seats: V3[]; eye?: THREE.Vector3 }
 
@@ -442,8 +455,8 @@ function tram(): Built {
 
 const arch = (xs: number[], r: number, sill: number) => (x: number) => { let y = sill; for (const a of xs) { const d = Math.abs(x - a); if (d < r) y = Math.max(y, 0.48 + Math.sqrt(Math.max(0, r * r - d * d)) * 0.98) } return y }
 /** Places to cut a side so that its wheel arches come out round. */
-const round = (sk: Skin, side: number, xs: number[], r: number) => xs.flatMap((a) => [...span(0, Math.PI, 14).map((q) => sk.x(side, a + Math.cos(q) * (r - 0.0005))), sk.x(side, a - r - 0.0005), sk.x(side, a + r + 0.0005)])
-const flares = (k: Kit, xs: number[], r: number, z: number, y: number, p: Paint) => {
+export const round = (sk: Skin, side: number, xs: number[], r: number) => xs.flatMap((a) => [...span(0, Math.PI, 14).map((q) => sk.x(side, a + Math.cos(q) * (r - 0.0005))), sk.x(side, a - r - 0.0005), sk.x(side, a + r + 0.0005)])
+export const flares = (k: Kit, xs: number[], r: number, z: number, y: number, p: Paint) => {
   for (const a of xs) for (const s of [-1, 1]) {
     k.add(new THREE.TorusGeometry(r, 0.02, 5, 18, Math.PI).translate(a, y, s * z), p)
     k.add(new THREE.CylinderGeometry(r, r, 0.42, 16, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(-1, 1, 1).translate(a, y, s * (z - 0.21)), DEEP)
@@ -456,7 +469,7 @@ function bus(): Built {
   const k = new Kit(), g = new Kit()
   const sk = new Skin({ xf: (y) => 6 - 0.1 * ease((1.3 - y) / 1.2) - 0.42 * clamp((y - 2.7) / 1.6) ** 1.5, xr: () => -6, b: (y) => 1.25 - 0.05 * clamp((y - 2.2) / 2) ** 2, rf: 0.42, rr: 0.16, bow: 0.2, bowr: 0.05, y0: 1.2 })
   const low: Lit = { c: [0.86, 0.95, 1.0], y: 2.2 }, up: Lit = { c: [0.86, 0.95, 1.0], y: 4.12 }
-  const red: Paint = { c: '#7a0b10', r: 0.2 }, cream: Paint = { c: '#b9b093', r: 0.24 }, gloss: Paint = { c: '#07080a', r: 0.08 }
+  const red: Paint = { c: '#ffffff', r: 0.2, f: 1 }, cream: Paint = { c: '#b9b093', r: 0.24 }, gloss: Paint = { c: '#07080a', r: 0.08 }
   const inside = (l: Lit, c = '#b9bfc2'): Paint => ({ c, r: 0.5, room: l }), yellow = (l: Lit): Paint => ({ c: '#e8b51c', r: 0.35, room: l })
   const H = sk.half, X = (s: number, x: number) => sk.x(s, x), r = 0.6
   const doors: [number, number][] = [[4.3, 5.42], [-0.95, 0.4]]
@@ -479,6 +492,7 @@ function bus(): Built {
   for (const s of [-1, 1]) {
     panel(k, sk, s * 1.6, X(s, -5.7), 2.2, 2.86, red, { ys: 2, t: 0.05, inner: inside(low) }); panel(k, sk, s * 1.6, X(s, -5.7), 2.2, 2.24, { c: '#c9a34a', r: 0.3 }, { o: 0.004 }); panel(k, sk, s * 1.6, X(s, -5.7), 2.82, 2.86, { c: '#c9a34a', r: 0.3 }, { o: 0.004 })
     panel(k, sk, s * 1.2, X(s, -5.7), 3.8, 4.22, cream, { ys: 3, t: 0.05, inner: inside(up) })
+    panel(k, sk, X(s, 2.9), X(s, -2.4), 2.26, 2.81, { c: '#fff', r: 0.25 }, { o: 0.008, uv: R.advert, rows: true })
   }
   panel(k, sk, -1.2, 1.2, 3.94, 4.22, cream, { ys: 2, t: 0.05, inner: inside(up) })
   roof(k, sk, 4.22, 4.4, cream, { n: 4, flat: 0.5 }); deck(k, sk, 4.16, inside({ ...up, y: 4.0 }, '#dfe3e4'), false); deck(k, sk, 2.42, inside(up, '#4a5058'), true); deck(k, sk, 2.3, inside({ ...low, y: 2.12 }, '#dfe3e4'), false); deck(k, sk, 0.42, inside(low, '#4a5058'), true, -0.05, -3.9, 5.7)
@@ -517,8 +531,8 @@ function bus(): Built {
     for (let i = 0; i < 6; i++) k.add(new THREE.BoxGeometry(0.06, 0.035, 0.012).translate(-4.6 + i * 1.75, 1.16, s * 1.252), { c: '#ff7a08', e: 0.5 })
   }
   for (let i = 0; i < 4; i++) k.box(0.02, 0.03, 0.95, 6.005, 0.95 - i * 0.055, 0, BLACK)
-  k.card(0.52, 0.12, [6.0, 0.45, 0], 'f', { c: '#fff', e: 0.35 }, R.white, true); k.card(0.52, 0.12, [-6.02, 0.6, 0], 'b', { c: '#fff', e: 0.35 }, R.yellow, true)
-  k.box(0.03, 0.75, 1.9, -5.99, 0.95, 0, { c: '#5e0a0e', r: 0.4 }); for (let i = 0; i < 9; i++) k.box(0.02, 0.03, 1.7, -6.015, 0.7 + i * 0.065, 0, BLACK)
+  k.card(0.52, 0.12, [6.0, 0.45, 0], 'f', { c: '#fff', e: 0.35, f: -1 }, R.white, true); k.card(0.52, 0.12, [-6.02, 0.6, 0], 'b', { c: '#fff', e: 0.35, f: -1 }, R.yellow, true)
+  k.box(0.03, 0.75, 1.9, -5.99, 0.95, 0, { c: '#c4c4c4', r: 0.4, f: 1 }); for (let i = 0; i < 9; i++) k.box(0.02, 0.03, 1.7, -6.015, 0.7 + i * 0.065, 0, BLACK)
   pane(k, g, sk, H - 0.86, H - 0.001, 2.92, 3.72, gloss, 0.3, { w: 0.04, o: 0.006, t: 0.02 }); pane(k, g, sk, -H + 0.001, -H + 0.86, 2.92, 3.72, gloss, 0.3, { w: 0.04, o: 0.006, t: 0.02 })
   for (const s of [-1, 1]) { panel(k, sk, X(s, -5.7), s * (H - 0.86), 2.86, 3.8, cream); panel(k, sk, s * (H - 0.86), s * H, 2.86, 2.92, cream); panel(k, sk, s * (H - 0.86), s * H, 3.72, 3.8, cream) }
   for (const [a, b, c, d] of [[1.36, 1.372, -0.86, 0.86], [2.16, 2.172, -0.86, 0.86]]) k.box(0.006, b - a, d - c, -6.0, (a + b) / 2, 0, BLACK)
@@ -544,12 +558,11 @@ function bus(): Built {
 // ---------------------------------------------------------------- the light bus
 
 export const MINI_AXLES = [2.32, -1.6]
-/** `goods`: the same body as a delivery van, of one colour, shut behind the doors and without the signs. Smaller: see `van`. */
-function minibus(goods = false): Built {
+function minibus(): Built {
   const k = new Kit(), g = new Kit()
   const sk = new Skin({ xf: (y) => 3.5 - 0.06 * ease((0.7 - y) / 0.4) - 0.62 * clamp((y - 1.1) / 1.3) ** 1.25, xr: (y) => -3.5 + 0.1 * clamp((y - 1.2) / 1.2), b: (y) => 1.03 - 0.09 * clamp((y - 1.2) / 1.2) ** 1.5 - 0.02 * clamp((0.7 - y) / 0.4), rf: 0.34, rr: 0.18, bow: 0.16, bowr: 0.05, y0: 1.0 })
   const lit: Lit = { c: [1.0, 0.97, 0.86], y: 2.3 }
-  const cream: Paint = goods ? { c: '#ffffff', r: 0.24, f: 1 } : { c: '#c0b698', r: 0.26 }, coat: Paint = { c: '#ffffff', r: 0.24, f: 1 }, seal: Paint = { c: '#0a0b0c', r: 0.35 }
+  const cream: Paint = { c: '#c0b698', r: 0.26 }, coat: Paint = { c: '#ffffff', r: 0.24, f: 1 }, seal: Paint = { c: '#0a0b0c', r: 0.35 }
   const inside = (c = '#a9a89c'): Paint => ({ c, r: 0.55, room: lit })
   const H = sk.half, X = (s: number, x: number) => sk.x(s, x), r = 0.47, dr: [number, number] = [0.78, 1.55]
   const sill = arch(MINI_AXLES, r, 0.34), low = (x: number) => sill(x) - (sill(x) > 0.4 ? 0.1 : 0)
@@ -567,15 +580,15 @@ function minibus(goods = false): Built {
   panel(k, sk, -H, H, 2.14, 2.42, coat, { ys: 3, t: 0.05, inner: inside() }); roof(k, sk, 2.42, 2.58, coat, { n: 5, flat: 0.55 })
   panel(k, sk, -H, H, 2.12, 2.15, seal, { o: 0.012 })
   const win = (s: number, a: number, b: number, bar = 0) => { const p = [X(s, a), X(s, b)].sort((m, n) => m - n); pane(k, g, sk, p[0] + 0.03, p[1] - 0.03, 1.32, 2.14, seal, 0.2, { w: 0.035, o: -0.004, t: 0.025, bar: 0 }); for (const q of p) panel(k, sk, q - 0.03, q + 0.03, 1.32, 2.14, cream, { t: 0.04, inner: inside() }); if (bar) panel(k, sk, (p[0] + p[1]) / 2 - 0.02, (p[0] + p[1]) / 2 + 0.02, 1.35, 2.11, { c: '#8f9296', r: 0.3, m: 0.7 }, { o: 0.0, t: 0.02 }) }
-  for (const s of [-1, 1]) { for (const [a, b] of [[-3.15, -2.2], [-2.2, -1.22], [-1.22, -0.24], [-0.24, 0.74]]) if (goods) { panel(k, sk, Math.min(X(s, a), X(s, b)), Math.max(X(s, a), X(s, b)), 1.32, 2.14, cream, { ys: 2 }); panel(k, sk, Math.min(X(s, a), X(s, b)) + 0.05, Math.max(X(s, a), X(s, b)) - 0.05, 1.4, 2.06, cream, { o: -0.012 }) } else win(s, a, b, 1); if (s > 0) win(s, 0.74, 1.6, 1); win(s, 1.6, 2.68) }
+  for (const s of [-1, 1]) { for (const [a, b] of [[-3.15, -2.2], [-2.2, -1.22], [-1.22, -0.24], [-0.24, 0.74]]) win(s, a, b, 1); if (s > 0) win(s, 0.74, 1.6, 1); win(s, 1.6, 2.68) }
   pane(k, g, sk, -1.24, 1.24, 1.24, 2.14, seal, 0.1, { w: 0.04, o: 0.0, t: 0.02 })
   for (const s of [-1, 1]) { panel(k, sk, s * 1.24, X(s, 2.68), 1.2, 2.14, cream, { t: 0.05, inner: inside() }) }
   // the folding door behind the front wheel
   for (let i = 0; i < 2; i++) { const p = [X(-1, mix(dr[0], dr[1], i / 2) + 0.01), X(-1, mix(dr[0], dr[1], (i + 1) / 2) - 0.01)]; pane(k, g, sk, p[0], p[1], 0.44, 2.12, { ...cream, c: '#c4bb9e' }, 0.16, { w: 0.055, o: -0.012, t: 0.03, bar: 0.42 }) }
   k.box(dr[1] - dr[0], 0.05, 0.25, (dr[0] + dr[1]) / 2, 0.4, -0.9, BLACK)
   // the lit box over the windscreen, the route in it, lamps, grille, plates, mirrors
-  if (!goods) { k.soft(0.2, 0.27, 1.26, 2.55, 2.66, 0, coat, 0.04); k.card(1.16, 0.2, [2.655, 2.665, 0], 'f', { c: '#fff', e: 1.35, r: 0.3 }, R.light); k.card(1.16, 0.2, [2.445, 2.665, 0], 'b', { c: '#fff', e: 0.9, r: 0.3 }, R.light)
-  k.box(0.02, 0.25, 0.42, 3.0, 1.99, -0.42, BLACK); k.card(0.38, 0.215, [3.015, 1.99, -0.42], 'f', { c: '#fff', e: 2.8 }, R.route, true); k.card(0.3, 0.15, [3.18, 1.38, -0.5], 'f', { c: '#fff', e: 0.9 }, R.card) }
+  k.soft(0.2, 0.27, 1.26, 2.55, 2.66, 0, coat, 0.04); k.card(1.16, 0.2, [2.655, 2.665, 0], 'f', { c: '#fff', e: 1.35, r: 0.3 }, R.light); k.card(1.16, 0.2, [2.445, 2.665, 0], 'b', { c: '#fff', e: 0.9, r: 0.3 }, R.light)
+  k.box(0.02, 0.25, 0.42, 3.0, 1.99, -0.42, BLACK); k.card(0.38, 0.215, [3.015, 1.99, -0.42], 'f', { c: '#fff', e: 2.8 }, R.route, true); k.card(0.3, 0.15, [3.18, 1.38, -0.5], 'f', { c: '#fff', e: 0.9 }, R.card)
   for (const s of [-1, 1]) {
     panel(k, sk, s * 0.62, s * 1.12, 0.78, 0.99, { c: '#3b3d40', r: 0.12, m: 0.4 }, { o: 0.008 }); panel(k, sk, s * 0.67, s * 0.9, 0.81, 0.96, { c: '#fff2d6', e: 6 }, { o: 0.014 }); panel(k, sk, s * 0.96, s * 1.1, 0.81, 0.96, { c: '#d96a08', e: 0.25, f: 4 }, { o: 0.014 })
     k.box(0.03, 0.34, 0.13, -3.49, 1.02, s * 0.88, { c: '#e00503', e: 0.5, f: 2 }); k.box(0.03, 0.1, 0.13, -3.49, 0.77, s * 0.88, { c: '#d96a08', e: 0.25, f: 4 })
@@ -584,7 +597,7 @@ function minibus(goods = false): Built {
     k.box(0.05, 0.03, 0.012, 0.2, 0.9, s * 1.032, { c: '#ff7a08', e: 0.5 })
   }
   panel(k, sk, -0.5, 0.5, 0.8, 0.97, { c: '#17181a', r: 0.3 }, { o: 0.006 }); for (let i = 0; i < 3; i++) panel(k, sk, -0.5, 0.5, 0.825 + i * 0.05, 0.84 + i * 0.05, CHROME, { o: 0.014 })
-  k.card(0.46, 0.115, [3.51, 0.48, 0], 'f', { c: '#fff', e: 0.35 }, R.white, true); k.card(0.46, 0.115, [-3.53, 0.78, 0], 'b', { c: '#fff', e: 0.35 }, R.yellow, true)
+  k.card(0.46, 0.115, [3.51, 0.48, 0], 'f', { c: '#fff', e: 0.35, f: -1 }, R.white, true); k.card(0.46, 0.115, [-3.53, 0.78, 0], 'b', { c: '#fff', e: 0.35, f: -1 }, R.yellow, true)
   pane(k, g, sk, H - 0.72, H - 0.001, 1.36, 2.08, seal, 0.25, { w: 0.03, o: 0.008, t: 0.02 }); pane(k, g, sk, -H + 0.001, -H + 0.72, 1.36, 2.08, seal, 0.25, { w: 0.03, o: 0.008, t: 0.02 })
   k.box(0.012, 1.6, 0.012, -3.5, 1.3, 0, seal)
   // inside: high-backed seats, one lamp down the middle
@@ -605,13 +618,12 @@ function minibus(goods = false): Built {
 
 export const TAXI_AXLES = [1.5, -1.285]
 /** A Crown Comfort: 4.695 m by 1.695 m, upright and square, as they have been for thirty years. */
-/** `own`: the same car without the sign, the flag and the roundel, in a colour of its owner's. */
-function taxi(own = false): Built {
+function taxi(): Built {
   const k = new Kit(), g = new Kit()
   const wide = (y: number) => 0.8475 - 0.045 * clamp((y - 0.62) / 0.36) ** 2 - 0.05 * clamp((0.5 - y) / 0.3) ** 2
   const sk = new Skin({ xf: (y) => 2.33 - 0.05 * clamp((y - 0.55) / 0.3) ** 2 - 0.05 * clamp((0.4 - y) / 0.2), xr: (y) => -2.33 + 0.05 * clamp((y - 0.7) / 0.3) ** 2, b: wide, rf: 0.17, rr: 0.15, bow: 0.1, bowr: 0.06, y0: 0.6 })
   const lit: Lit = { c: [0.72, 0.42, 0.17], y: 1.42 }
-  const red: Paint = own ? { c: '#ffffff', r: 0.13, f: 1 } : { c: '#7c070b', r: 0.16 }, silver: Paint = own ? red : { c: '#a9acad', r: 0.26, m: 0.15 }, seal: Paint = { c: '#0a0b0c', r: 0.4 }
+  const red: Paint = { c: '#7c070b', r: 0.16 }, silver: Paint = { c: '#a9acad', r: 0.26, m: 0.15 }, seal: Paint = { c: '#0a0b0c', r: 0.4 }
   const inside = (c: string): Paint => ({ c, r: 0.7, room: lit })
   const H = sk.half, X = (s: number, x: number) => sk.x(s, x), r = 0.355
   const belt = (x: number) => (x > 0.95 ? mix(0.93, 0.79, clamp((x - 0.95) / 1.38) ** 1.3) : x < -1.7 ? mix(0.955, 0.93, clamp((-1.7 - x) / 0.63)) : mix(0.955, 0.93, clamp((x + 1.7) / 2.65)))
@@ -663,11 +675,9 @@ function taxi(own = false): Built {
   for (const s of [-1, 1]) k.rod([0.37, 1.442, s * 0.622], [-1.235, 1.445, s * 0.622], 0.011, seal)
   k.box(0.02, 0.02, 1.2, 0.365, 1.443, 0, silver); k.box(0.02, 0.02, 1.2, -1.23, 1.446, 0, silver)
   // the lit sign on it
-  if (!own) {
   k.soft(0.17, 0.035, 0.6, -0.12, 1.515, 0, BLACK, 0.012)
   k.add(new THREE.CylinderGeometry(0.062, 0.095, 0.15, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 4.0).translate(-0.12, 1.605, 0), { c: '#ffeec4', e: 1.5 })
   k.card(0.44, 0.115, [-0.12 + 0.0585, 1.605, 0], 'f', { c: '#fff', e: 1.5 }, R.taxi, false, 0.153); k.card(0.44, 0.115, [-0.12 - 0.0585, 1.605, 0], 'b', { c: '#fff', e: 1.5 }, R.taxi, false, 0.153)
-  }
   // face: grille between square lamps, amber at the corners
   panel(k, sk, -0.42, 0.42, 0.615, 0.765, CHROME, { o: 0.012, t: 0.02 }); panel(k, sk, -0.4, 0.4, 0.63, 0.75, { c: '#08090a', r: 0.5 }, { o: 0.016 }); for (let i = 0; i < 4; i++) panel(k, sk, -0.4, 0.4, 0.645 + i * 0.027, 0.655 + i * 0.027, CHROME, { o: 0.024 })
   k.box(0.02, 0.05, 0.075, 2.325, 0.69, 0, CHROME)
@@ -682,10 +692,10 @@ function taxi(own = false): Built {
     panel(k, sk, X(s, 1.12), X(s, -0.92), 0.53, 0.585, BLACK, { o: 0.012, t: 0.014 }); panel(k, sk, X(s, -1.65), X(s, -2.05), 0.53, 0.585, BLACK, { o: 0.012, t: 0.014 }); panel(k, sk, X(s, 1.87), X(s, 1.98), 0.53, 0.585, BLACK, { o: 0.012, t: 0.014 })
     for (const x of [-0.12, -0.86]) k.soft(0.19, 0.032, 0.035, x, 0.835, s * 0.838, CHROME, 0.01)
     k.soft(0.09, 0.13, 0.2, 0.72, 1.025, s * 0.93, red, 0.03); k.card(0.16, 0.1, [0.672, 1.028, s * 0.93], 'b', { c: '#54606c', r: 0.03, m: 1 }, R.reg); k.box(0.05, 0.05, 0.06, 0.74, 0.98, s * 0.81, BLACK)
-    if (!own) k.add(new THREE.CircleGeometry(0.115, 20).rotateY(s > 0 ? 0 : Math.PI).translate(0.36, 0.735, s * 0.852), { c: '#ddd', r: 0.3 }, R.round)
+    k.add(new THREE.CircleGeometry(0.115, 20).rotateY(s > 0 ? 0 : Math.PI).translate(0.36, 0.735, s * 0.852), { c: '#ddd', r: 0.3 }, R.round)
     panel(k, sk, X(s, 0.95), X(s, -0.9), 0.2, 0.25, { c: '#0f1012', r: 0.5 }, { o: -0.01 })
   }
-  k.card(0.42, 0.105, [2.41, 0.475, 0], 'f', { c: '#fff', e: 0.35 }, R.white, true); k.card(0.42, 0.105, [-2.335, 0.765, 0], 'b', { c: '#fff', e: 0.4 }, R.yellow, true)
+  k.card(0.42, 0.105, [2.41, 0.475, 0], 'f', { c: '#fff', e: 0.35, f: -1 }, R.white, true); k.card(0.42, 0.105, [-2.335, 0.765, 0], 'b', { c: '#fff', e: 0.4, f: -1 }, R.yellow, true)
   k.box(0.02, 0.03, 0.5, -2.33, 0.845, 0, CHROME); for (const s of [-1, 1]) k.rod([1.13, 0.968, s * 0.05 + 0.12], [0.93, 1.03, s * 0.05 + 0.12 - 0.5], 0.007, BLACK, 4)
   k.rod([-1.95, 0.32, 0.45], [-2.4, 0.27, 0.45], 0.025, CHROME, 7); k.rod([1.25, 0.93, 0.72], [0.95, 1.55, 0.7], 0.004, CHROME, 4)
   // inside: bench seats, dashboard, wheel on the right, the flag lit red, a small warm lamp
@@ -694,7 +704,7 @@ function taxi(own = false): Built {
   k.soft(0.42, 0.24, 1.44, 0.9, 0.86, 0, inside('#1c1a19'), 0.06); k.add(new THREE.TorusGeometry(0.19, 0.015, 6, 18).rotateY(Math.PI / 2).rotateZ(-0.5).translate(0.6, 0.93, 0.36), inside('#0b0b0b'))
   for (const z of [-0.36, 0.36]) { k.soft(0.5, 0.16, 0.54, 0.15, 0.6, z, inside('#6a5a4a'), 0.05); k.soft(0.13, 0.6, 0.52, -0.16, 0.88, z, inside('#6a5a4a'), 0.05, 0.18); k.soft(0.09, 0.15, 0.26, -0.24, 1.23, z, inside('#6a5a4a'), 0.04, 0.12) }
   k.soft(0.5, 0.18, 1.36, -0.95, 0.6, 0, inside('#6a5a4a'), 0.05); k.soft(0.15, 0.6, 1.36, -1.28, 0.88, 0, inside('#6a5a4a'), 0.05, 0.22); k.box(0.42, 0.03, 1.3, -1.5, 0.95, 0, inside('#2a2420'))
-  if (!own) { k.box(0.02, 0.105, 0.14, 0.875, 1.075, -0.3, BLACK); k.card(0.125, 0.095, [0.887, 1.075, -0.3], 'f', { c: '#fff', e: 3 }, R.hire) } k.box(0.03, 0.055, 0.1, 0.77, 1.03, 0.0, { c: '#ff3a1c', e: 0.9 })
+  k.box(0.02, 0.105, 0.14, 0.875, 1.075, -0.3, BLACK); k.card(0.125, 0.095, [0.887, 1.075, -0.3], 'f', { c: '#fff', e: 3 }, R.hire); k.box(0.03, 0.055, 0.1, 0.77, 1.03, 0.0, { c: '#ff3a1c', e: 0.9 })
   k.box(0.16, 0.012, 0.1, -0.2, 1.424, 0, { c: '#ffb668', e: 4 }); k.box(0.03, 0.05, 0.2, 0.42, 1.36, 0, inside('#15130f'))
   k.box(3.9, 0.12, 1.3, 0, 0.28, 0, DEEP); k.box(0.7, 0.3, 1.2, 1.5, 0.55, 0, DEEP); k.box(0.7, 0.3, 1.2, -1.6, 0.55, 0, DEEP)
   return { body: k, glass: g, seats: [[0.12, 0.66, 0.36], [-0.98, 0.68, -0.34]] }
@@ -883,14 +893,6 @@ interface Car {
   object: THREE.Object3D
 }
 
-/** how much smaller a van is than the light bus it is cut from */
-const VAN = [0.72, 0.82, 0.86] as const
-export const VAN_AXLES = MINI_AXLES.map((x) => x * VAN[0])
-/** What else is on the road: somebody's own car, and a delivery van. */
-export async function others(rest: () => Promise<unknown>) {
-  const car = taxi(true); await rest(); const v = minibus(true), small = (k: Kit) => { const g = k.build(); g.scale(...VAN); return g }
-  return { car: { body: car.body.build(), glass: car.glass.build() }, van: { body: small(v.body), glass: small(v.glass) } }
-}
 /** one wheel for a kind of vehicle, for traffic elsewhere */
 export const wheelOf = (kind: Kind, r: number, w: number) => wheel(new Kit(), r, w, kind === 'taxi' ? 'car' : kind === 'tram' ? 'rail' : 'heavy').build()
 
@@ -962,7 +964,7 @@ export class Traffic {
       const { n, axles, r } = SPEC[kind], b = make[kind], geo = b.body.build()
       const state = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), coat = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)
       state.setUsage(THREE.DynamicDrawUsage)
-      for (let i = 0; i < n; i++) { col.set(coats[i % 2]); coat.setXYZ(i, col.r, col.g, col.b) }
+      for (let i = 0; i < n; i++) { col.set(kind === 'bus' ? '#7a0b10' : coats[i % 2]); coat.setXYZ(i, col.r, col.g, col.b) }
       geo.setAttribute('aState', state); geo.setAttribute('aCoat', coat)
       this.states[kind] = state
       this.bodies[kind] = instanced(geo, paint, n)
