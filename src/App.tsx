@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { inCity } from './lib/addresses'
 import Lenis from 'lenis'
 const WorldHome = lazy(() => import('./views/WorldHome'))
 const StationHome = lazy(() => import('./station/StationHome'))
@@ -49,8 +50,9 @@ export default function App() {
       <Fallback>
       <Suspense fallback={null}>
       <Routes>
-        <Route path="/" element={<StationHome />} />
-        <Route path="/globe" element={<WorldHome />} />
+        <Route path="/" element={inCity(location.hash) ? <Navigate to={{ pathname: '/hk', hash: location.hash }} replace /> : <WorldHome />} />
+        <Route path="/hk" element={<StationHome />} />
+        <Route path="/globe" element={<Navigate to="/" replace />} />
         <Route path="/classic" element={<Navigate to="/" replace />} />
         <Route path="/work/:id" element={<CaseStudy />} />
         {/* Old multi-view routes — keep deep links alive */}

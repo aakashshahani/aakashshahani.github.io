@@ -226,8 +226,8 @@ body {
 .world-ui p,
 .world-ui li { pointer-events: auto; }
 
-/* GlassCursor draws the pointer on desktop; text fields keep the normal caret */
-html.glass-cursor,
-html.glass-cursor * { cursor: none !important; }
-html.glass-cursor input,
-html.glass-cursor textarea { cursor: text !important; }
+/* the opening's film: how long the place that is on has left */
+@keyframes film-bar {
+  from { width: 0; }
+  to { width: 100%; }
+}

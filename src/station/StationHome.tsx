@@ -2309,6 +2309,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           <button className="sign" aria-expanded={info} onClick={() => setInfo(!info)}><b lang="zh-Hant">出</b><span>Resume<i> and contact</i></span></button>
           {info && (
             <ul>
+              <li><a href="/">Portfolio</a></li>
               <li><a href={resumes[0].file} target="_blank" rel="noreferrer">Resume</a></li>
               <li><a href={`mailto:${profile.email}`}>Email</a></li>
               <li><a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn</a></li>

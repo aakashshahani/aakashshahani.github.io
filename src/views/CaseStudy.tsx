@@ -85,7 +85,7 @@ export default function CaseStudy() {
                 </a>
               )}
               {byId(p.id) && (
-                <Link to={`/#${p.id}`} className="rounded-full border border-line px-5 py-2.5 text-[14px] font-semibold hover:border-line-strong">
+                <Link to={`/hk#${p.id}`} className="rounded-full border border-line px-5 py-2.5 text-[14px] font-semibold hover:border-line-strong">
                   See it in the station
                 </Link>
               )}

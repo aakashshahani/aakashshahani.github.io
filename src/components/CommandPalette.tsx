@@ -27,7 +27,6 @@ export default function CommandPalette() {
     const go = (hash: string) => () => {
       if (location.pathname === '/' && location.hash === hash) {
         document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
-        if (hash !== '#top') window.dispatchEvent(new Event('open-list')) // it may have been closed since
       } else {
         navigate({ pathname: '/', hash })
       }
@@ -40,6 +39,7 @@ export default function CommandPalette() {
       { id: 'experience', label: 'Experience and publication', glyph: '≡', run: go('#experience') },
       { id: 'journey', label: 'Journey', glyph: '◐', run: go('#journey') },
       { id: 'contact', label: 'Contact', glyph: '✉', run: go('#contact') },
+      { id: 'hk', label: 'Hong Kong, the 3D city', glyph: '港', run: () => navigate('/hk') },
     ]
     const links: Command[] = [
       { id: 'github', label: 'Open GitHub', glyph: '↗', run: openTab(profile.github) },
