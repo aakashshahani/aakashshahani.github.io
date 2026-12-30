@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false },
   "redirects": [
     { "source": "/", "destination": "https://aakashshahani.github.io/", "permanent": true },
     { "source": "/:path*", "destination": "https://aakashshahani.github.io/:path*", "permanent": true }
