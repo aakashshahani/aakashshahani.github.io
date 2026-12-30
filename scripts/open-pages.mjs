@@ -1,5 +1,5 @@
 // Opens the built site in Chrome and fails if a page does not come up, writes an error in the console, asks for a file
-// that is not there or has a shader that does not build. In the city it also runs "Check the water".
+// that is not there or has a shader that does not build. In the city it also goes from one address to another and runs "Check the water".
 // It needs no graphics card (Chrome draws in software) and no browser of its own: it uses the Chrome that is installed,
 // which GitHub's Ubuntu machines have. In software one picture of the city takes many seconds, so the harbour and the
 // two places in the city are opened without their pictures: all their code runs, their files are fetched and their shaders are
@@ -22,6 +22,11 @@ async function water(tab) {
     if (!(off.length === 4 && off[0] < 0.012 && off[3] < 0.0016 && off.every((v, i) => !i || v < off[i - 1] * 0.65))) throw new Error(`the water is too far from the exact answer: ${off}`)
   }
 }
+/** from one thing in the city to the next by address, before he has been anywhere else */
+async function about(tab) {
+  await water(tab)
+  for (const to of ['chess', 'city']) { await tab.evaluate((h) => { location.hash = h }, to); await tab.waitForTimeout(1500) }
+}
 const stage = (name) => `main.st[data-stage='${name}']`
 // every page: its address, what shows that it has come up, and the most seconds it may take in software
 const PAGES = [
@@ -31,7 +36,7 @@ const PAGES = [
   { name: 'contact', at: '/contact', up: 'main h1:text("Contact")', most: 30 },
   { name: 'old link to work', at: '/#work', up: 'main h1:text("Work")', most: 30 },
   { name: 'harbour', undrawn: true, at: '/hk', up: stage('harbour'), most: 120 },
-  { name: 'city', undrawn: true, at: '/hk#city', up: stage('city'), most: 180, then: water },
+  { name: 'city', undrawn: true, at: '/hk#city', up: stage('city'), most: 180, then: about },
   { name: 'ferry, old link', undrawn: true, at: '/#ferry', up: stage('ferry'), most: 180 },
   { name: 'project page', at: '/work/tickforge', up: 'main h1:text("Nasdaq")', most: 30 },
   { name: 'wrong address', at: '/no-such-page', up: 'main h1:text("Nothing here.")', status: 404, most: 20 },
