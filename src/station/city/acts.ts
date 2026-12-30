@@ -153,12 +153,12 @@ export interface Post { kind: number; x: number; z: number; face: number; act: A
 /** Scenes that stay where they are, near where he comes by. */
 export const POSTS: Post[] = [
   // friends at the railing: one takes the picture, two put up two fingers
-  { kind: 5, x: -155.6, z: 178.6, face: 0, act: 'photo' }, { kind: 2, x: -155.95, z: 182.0, face: Math.PI + 0.1, act: 'pose' }, { kind: 1, x: -155.3, z: 182.1, face: Math.PI - 0.1, act: 'pose', late: 0.4 },
+  { kind: 13, x: -155.6, z: 178.6, face: 0, act: 'photo' }, { kind: 3, x: -155.95, z: 182.0, face: Math.PI + 0.1, act: 'pose' }, { kind: 1, x: -155.3, z: 182.1, face: Math.PI - 0.1, act: 'pose', late: 0.4 },
   // three who have run into each other
-  { kind: 7, x: -160.4, z: 151.0, face: 1.35, act: 'talk', set: 1 }, { kind: 6, x: -159.1, z: 151.5, face: -2.3, act: 'stand', set: 1 }, { kind: 3, x: -159.3, z: 150.1, face: -0.75, act: 'stand', set: 1 },
+  { kind: 9, x: -160.4, z: 151.0, face: 1.35, act: 'talk', set: 1 }, { kind: 6, x: -159.1, z: 151.5, face: -2.3, act: 'stand', set: 1 }, { kind: 12, x: -159.3, z: 150.1, face: -0.75, act: 'stand', set: 1 },
   // the evening class on the square, a teacher in front
-  { kind: 4, x: -106.0, z: 154.2, face: 0, act: 'taichi' }, { kind: 1, x: -108.6, z: 156.9, face: Math.PI, act: 'taichi', late: 0.012 }, { kind: 3, x: -106.1, z: 157.1, face: Math.PI, act: 'taichi', late: 0.02 },
-  { kind: 5, x: -103.7, z: 156.8, face: Math.PI, act: 'taichi', late: 0.031 }, { kind: 4, x: -107.4, z: 159.1, face: Math.PI, act: 'taichi', late: 0.026 }, { kind: 1, x: -104.9, z: 159.2, face: Math.PI, act: 'taichi', late: 0.043 },
+  { kind: 2, x: -106.0, z: 154.2, face: 0, act: 'taichi' }, { kind: 5, x: -108.6, z: 156.9, face: Math.PI, act: 'taichi', late: 0.012 }, { kind: 11, x: -106.1, z: 157.1, face: Math.PI, act: 'taichi', late: 0.02 },
+  { kind: 10, x: -103.7, z: 156.8, face: Math.PI, act: 'taichi', late: 0.031 }, { kind: 2, x: -107.4, z: 159.1, face: Math.PI, act: 'taichi', late: 0.026 }, { kind: 12, x: -104.9, z: 159.2, face: Math.PI, act: 'taichi', late: 0.043 },
   // and one who wants the skyline without anybody in it
-  { kind: 0, x: -170.5, z: 182.2, face: 0.12, act: 'photo', late: 0.3 },
+  { kind: 1, x: -170.5, z: 182.2, face: 0.12, act: 'photo', late: 0.3 },
 ]

@@ -1,14 +1,16 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Crowd, Person } from '../people'
+import { Person, type Crowd } from '../people'
 import { Umbrella, plainUmbrella } from '../umbrella'
 import { DAYLIGHT, NOISE, sky } from './light'
+import { alike, bodyOf, BODIES, look, shares, type Look } from './cast'
+import { distant, fewer, many, measured, painted, shadows } from './folk'
 import { ease } from '../engine'
 import { between, MOMENTS, parts, perform, PHONE, POSTS, RISE, sudden, whole, type Act, type Post, type Sudden } from './acts'
 import { answers, stir, type News } from './stir'
 import { bumps, recoil, shove } from '../bump'
 import { turnTo } from '../moves'
-import { among, aside, APART, blocks, double, pass, outfit, WEAR, WIDE, type Body, type Dressed, type View } from '../aside'
+import { among, aside, APART, blocks, pass, WIDE, type Body, type View } from '../aside'
 
 /** Everybody else in the streets. The passengers from the train again, but walking: each body's steps are written
  * down once, bone by bone, as a picture, and the graphics card then moves as many of them as there are, each with a
@@ -23,11 +25,12 @@ const AT = { a: 0, b: 0, k: 0 }
 const CLOTH = ['#15171c', '#1c2436', '#15171c', '#8a1f24', '#1f4d46', '#20242c', '#c79a2e', '#5b6b80', '#3d2350', '#b9bfc6'].map((c) => new THREE.Color(c))
 
 export interface Town { free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
-interface Row { meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; clear: THREE.InstancedBufferAttribute }
-interface Kind extends Row { held: THREE.Matrix4[]; bones: THREE.DataTexture; stride: number; slow: number; run: number; size: number; slim?: Row }
-interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; dye: number; to: number; from: number; side: number; shy: number; clear: number; tall: number; trip?: Trip; scare: number; flee: number; file: string; woman: boolean; turn: number; gone: boolean
+interface Row { meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; legs: THREE.InstancedBufferAttribute; face: THREE.InstancedBufferAttribute; live: THREE.InstancedBufferAttribute; n: number }
+/** the full body, the one across the street, and the one further off */
+interface Kind { held: THREE.Matrix4[]; stride: number; slow: number; run: number; rows: [Row, Row, Row] }
+interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; own: Look; blink: number; eye: number; aim: number; to: number; from: number; side: number; shy: number; clear: number; tall: number; trip?: Trip; scare: number; flee: number; file: string; woman: boolean; turn: number; gone: boolean
   /** how they move, metres a second */ u: number; v: number
-  /** who they are out with; one of the two leads and the other keeps beside them, unless they have lost each other */ pal?: Stroller; led: boolean; lost: boolean
+  /** who they are out with; one of the two leads and the other keeps beside them, unless they have lost each other */ pal?: Stroller; more?: Stroller; led: boolean; lost: boolean
   /** the head: how far it is turned, where to, and for how long */ look: number; eyes: number; hold: number
   /** round whoever is in the way: how fast to the left, how much of their speed is left, and how far from somebody too close */ veer: number; keep: number; px: number; pz: number
   /** what they are doing instead of walking, how far through it they are, and how fast they go about it */ act?: Act; t: number; rate: number
@@ -78,16 +81,6 @@ function held() {
   return mergeGeometries([plainUmbrella(), flag(new THREE.BoxGeometry(0.074, 0.152, 0.009), -2), flag(new THREE.PlaneGeometry(0.068, 0.144).rotateY(Math.PI).translate(0, 0, -0.0052), -3)])!
 }
 
-const SKIN = `
-  attribute vec4 skinIndex, skinWeight, aDye, aStep; attribute float aClear; uniform highp sampler2D uBones; uniform mat4 uBind; uniform float uNape; flat varying vec4 dye; flat varying float clear;
-  mat4 bone_( float i, int f ) { int x = int( i + 0.5 ) * 3; vec4 a = texelFetch( uBones, ivec2( x, f ), 0 ), b = texelFetch( uBones, ivec2( x + 1, f ), 0 ), c = texelFetch( uBones, ivec2( x + 2, f ), 0 ); return transpose( mat4( a, b, c, vec4( 0.0, 0.0, 0.0, 1.0 ) ) ); }
-  mat4 at_( int f ) { return ( bone_( skinIndex.x, f ) * skinWeight.x + bone_( skinIndex.y, f ) * skinWeight.y + bone_( skinIndex.z, f ) * skinWeight.z + bone_( skinIndex.w, f ) * skinWeight.w ) * uBind; }
-  // from one moment to the next, where the two are not the same
-  mat4 skin_() { mat4 m = at_( int( aStep.x + 0.5 ) ); if ( aStep.z > 0.0 ) m = m * ( 1.0 - aStep.z ) + at_( int( aStep.y + 0.5 ) ) * aStep.z; return m; }
-  // the head turns on its own, and how much of that a point follows is in its blue
-  mat2 turn_() { float a = aStep.w * color.b, c = cos( a ), s = sin( a ); return mat2( c, - s, s, c ); }
-`
-
 /** the two crossings by the end of Nathan Road, by way of the islands in the middle */
 const ZEBRA: [number, number][][] = [[[74, -27.5], [74, -6.4], [83.2, -6.4], [83.2, 8.2]], [[134.4, -31.6], [134.4, -12], [124.6, -12], [124.6, 8]]]
 /** `stay`: not over the road but a few steps on the pavement, and `end` is nowhere: they go on where they were going */
@@ -112,13 +105,14 @@ export class Strollers {
     }
   }
   root = new THREE.Group()
+  /** told of materials that came later than the rest */
+  onMats: ((m: THREE.MeshStandardMaterial[]) => void) | null = null
   mats: THREE.MeshStandardMaterial[] = []
   private kinds: Kind[] = []
   private all: Stroller[] = []
   private nodes: [number, number][] = []
   private ways: number[][] = []
   private pool: number[] = []
-  private women: boolean[] = []
   /** somebody has just jumped out of the way of his taxi; whoever says what they think of that takes it */
   yell: Stroller | null = null
   private was = new THREE.Vector3()
@@ -127,23 +121,34 @@ export class Strollers {
   height(w: { x: number; z: number }) { return this.all.includes(w as Stroller) ? (w as Stroller).y : null }
   private town: Town
   private shadow: THREE.InstancedMesh
+  private cast: ReturnType<typeof shadows>
   private seed = 5
   private brollies: THREE.InstancedMesh
+  /** Those who only stand at the railing are pictures from further off, and one of these bodies from close by. `real`: how near that is, for the pictures */
+  private rail: { x: number; y: number; z: number; kind: number; own: Look; n: number }[] = []
+  real = { value: 0 }
+  stand(at: { x: number; y: number; z: number }[]) {
+    this.rail = at.map((q, n) => { const kind = this.grown[(n * 5 + (n >> 3)) % this.grown.length]; return { ...q, kind, own: look(BODIES[kind], kind * 1000 + 700 + n), n } })
+  }
+  private get grown() { return [...BODIES.keys()].filter((i) => this.kinds[i] && BODIES[i].age !== 'child') }
   /** nobody walks through a flood */
   away = false
 
-  /** a little at a time, so that the picture goes on moving meanwhile */
-  static async make(crowd: Crowd, town: Town, count: number, box: [number, number, number, number], rest: () => Promise<unknown>) {
-    const s = new Strollers(town, count)
-    for (let i = 0; i < 8; i++) { s.women.push(crowd.people[i].woman); s.kinds.push(await s.kind(crowd.people[i].twin(0).measure(), Math.ceil(count / 8) + 4, rest)); await rest() }
-    await s.net(box, rest); s.fill(count)
+  /** a little at a time, so that the picture goes on moving meanwhile. The bodies that came with the train are here already; the rest is fetched once the city stands, and not at all on a phone */
+  static async make(crowd: Crowd, town: Town, count: number, box: [number, number, number, number], rest: () => Promise<unknown>, small: boolean) {
+    const s = new Strollers(town, count), here = crowd.people.map((p) => bodyOf(p.file)).filter((i) => i >= 0), order = small ? here : [...here, ...BODIES.keys()].filter((i, k, l) => l.indexOf(i) === k), share = shares(order.map((i) => BODIES[i]), count), body = async (k: number) => { const i = order[k]; s.kinds[i] = await s.kind(crowd.people.find((p) => p.file === BODIES[i].file)?.twin(0) ?? await new Person().load(BODIES[i].file, 1.6, BODIES[i].woman), Math.ceil(share[k] * 1.4) + 6, rest); await rest() }
+    const first = here.length; for (let k = 0; k < first; k++) await body(k)
+    await s.net(box, rest); s.fill(order.slice(0, first), share, 0)
+    s.crowdIn = async () => { for (let k = first; k < order.length; k++) { const from = s.mats.length; await body(k); s.fill([order[k]], share.slice(k), 1); s.onMats?.(s.mats.slice(from)) } s.stand(s.rail) }
     return s
   }
+  /** Everybody else, once the city is on show. */
+  crowdIn: () => Promise<void> = async () => {}
   private constructor(town: Town, count: number) {
     this.town = town
     this.shadow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
       vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 p; void main() { gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.62 * exp( -dot( p, p ) / 0.055 ) * smoothstep( 0.55, 0.35, length( p ) ) ); }' }), Math.max(1, count))
-    this.shadow.frustumCulled = false; this.shadow.renderOrder = 2; this.root.add(this.shadow)
+    this.shadow.frustumCulled = false; this.shadow.renderOrder = 2; this.root.add(this.shadow); this.cast = shadows(Math.max(1, count) + 24); this.root.add(this.cast.mesh)
     this.brollies = new THREE.InstancedMesh(held(), new THREE.ShaderMaterial({ uniforms: { ...sky }, side: THREE.DoubleSide,
       vertexShader: 'varying vec3 w, n, c; varying vec2 q; void main() { c = instanceColor; q = uv; bool phone = uv.y < -1.5; vec4 p = modelMatrix * instanceMatrix * vec4( phone == ( c.r < 0.0 ) ? position : vec3( 0.0 ), 1.0 ); w = p.xyz; n = mat3( modelMatrix ) * mat3( instanceMatrix ) * normal; gl_Position = projectionMatrix * viewMatrix * p; }',
       fragmentShader: `varying vec3 w, n, c; varying vec2 q; ${NOISE} ${DAYLIGHT} void main() { vec3 N = normalize( n ), E = normalize( cameraPosition - w );
@@ -152,28 +157,40 @@ export class Strollers {
         if ( q.y < -0.5 ) { gl_FragColor = vec4( air( vec3( 0.16 ) * light( w, N ), w ), 1.0 ); return; }
         bool under = !gl_FrontFacing; vec3 up_ = N.y < 0.0 ? -N : N, a = c * ( 0.86 + 0.14 * smoothstep( 0.02, 0.06, abs( fract( q.x + 0.5 ) - 0.5 ) * q.y ) ); vec3 l = light( w, up_ ), r = reflect( -E, up_ );
         vec3 o = under ? a * ( l * 0.42 + lamps( w, vec3( 0.0, -1.0, 0.0 ) ) * 0.5 ) : a * l + ( heaven( vec3( r.x, abs( r.y ), r.z ) ) + lamps( w + r * 3.0, vec3( 0.0, 1.0, 0.0 ) ) * 0.5 ) * ( 0.05 + 0.5 * pow( 1.0 - max( dot( up_, E ), 0.0 ), 4.0 ) );
-        gl_FragColor = vec4( air( o, w ), 1.0 ); }` }), count)
+        gl_FragColor = vec4( air( o, w ), 1.0 ); }` }), count + 24)
     this.brollies.setColorAt(0, new THREE.Color()); this.brollies.frustumCulled = false; this.brollies.count = 0; this.root.add(this.brollies)
   }
-  private fill(count: number) {
-    const room = this.ways.map((w, i) => (w.length ? i : -1)).filter((i) => i >= 0)
-    // first those who have a place in a scene, somebody late for the ferry and a grey-haired couple; then everybody else, all bodies alike often
-    const cast: { kind: number; post?: Post; role?: 'late' | 'old' }[] = room.length ? [...POSTS.slice(0, count < 60 ? 3 : 99).map((p) => ({ kind: p.kind, post: p })), ...(count < 60 ? [] : [{ kind: 7, role: 'late' as const }, { kind: 3, role: 'old' as const }, { kind: 0, role: 'old' as const }])] : [], used = this.kinds.map(() => 0)
-    for (let i = 0; i < count && room.length; i++) {
-      const kind = cast[i]?.kind ?? used.indexOf(Math.min(...used)); used[kind]++
-      // of a few places, the one furthest from the next one like them
-      let from = room[0], far = -1
-      for (let q = 0; q < 6; q++) { const n = room[Math.floor(this.r() * room.length)], [x, z] = this.nodes[n]; let d = 1e9; for (const o of this.all) if (o.kind === kind) d = Math.min(d, Math.hypot(o.x - x, o.z - z)); if (d > far) { far = d; from = n } }
-      const to = this.ways[from][Math.floor(this.r() * this.ways[from].length)], k = this.r(), a = this.nodes[from], b = this.nodes[to]
-      this.all.push({ kind, x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, y: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), pace: 1.12 + this.r() * 0.36, phase: this.r(), dye: 0, to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: 0.95 + this.r() * 0.09, scare: 0, flee: 0, file: 'p', woman: this.women[kind], turn: 0, gone: false, u: 0, v: 0, led: false, lost: false, look: 0, eyes: 0, hold: this.r() * 4, veer: 0, keep: 1, px: 0, pz: 0, t: this.r(), rate: 0.8 + this.r() * 0.4, was: 0, mix: 1, row: 0, off: false, rest: 0, face: 0, i: 0, grey: false, bold: this.r(), hit: 99, hitSide: 1, hx: 0, hz: 0, on: 0, held: 0, s: 0, len: 0, foot: 0, late: 0 })
-      const w = this.all[this.all.length - 1]; w.dye = outfit(w, this.all.slice(0, -1), i)
-      const c = cast[i]; if (c?.post) { w.post = c.post; w.off = true; w.rate = 0.85 + this.r() * 0.3 }
-      if (c?.role === 'old') { w.grey = true; w.gait = 'slow'; w.pace = 0.9 }
-      if (c?.role === 'late') { const way = this.route([-62, 160], [-210, 110]); if (way.length > 6) { w.way = way; w.gait = 'run'; w.pace = 2.5; w.rest = 6; w.clear = 0; w.gone = true } }
+  /** So many of each of these bodies, set down in the streets. */
+  private fill(kinds: number[], share: number[], later: number) {
+    const room = this.ways.map((w, i) => (w.length ? i : -1)).filter((i) => i >= 0); if (!room.length) return
+    const count = share.reduce((a, b) => a + b, 0), small = this.shadow.instanceMatrix.count < 60, start = this.all.length
+    kinds.forEach((kind, k) => {
+      const b = BODIES[kind], posts = POSTS.filter((p, i) => p.kind === kind && (!small || i < 3)); let runs = kind === 9 && !small
+      for (let i = 0; i < share[k]; i++) {
+        // of a few places, the one furthest from the next one like them
+        let from = room[0], far = -1
+        for (let q = 0; q < 6; q++) { const n = room[Math.floor(this.r() * room.length)], [x, z] = this.nodes[n]; let d = 1e9; for (const o of this.all) if (o.kind === kind) d = Math.min(d, Math.hypot(o.x - x, o.z - z)); if (d > far) { far = d; from = n } }
+        const to = this.ways[from][Math.floor(this.r() * this.ways[from].length)], t = this.r(), a = this.nodes[from], c = this.nodes[to], own = look(b, kind * 1000 + i), old = b.age === 'old'
+        const w: Stroller = { kind, x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, y: 0, heading: Math.atan2(c[0] - a[0], c[1] - a[1]), pace: old ? 0.8 + this.r() * 0.25 : b.age === 'young' ? 1.15 + this.r() * 0.42 : 1.08 + this.r() * 0.36, phase: this.r(), own, blink: this.r() * 4, eye: 0, aim: 0, to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: own.tall, scare: 0, flee: 0, file: 'p', woman: b.woman, turn: 0, gone: false, u: 0, v: 0, led: false, lost: false, look: 0, eyes: 0, hold: this.r() * 4, veer: 0, keep: 1, px: 0, pz: 0, t: this.r(), rate: 0.8 + this.r() * 0.4, was: 0, mix: 1, row: 0, off: false, rest: 0, face: 0, i: 0, grey: b.hair !== 'dark', bold: this.r(), hit: 99, hitSide: 1, hx: 0, hz: 0, on: 0, held: 0, s: 0, len: 0, foot: 0, late: 0 }
+        if (later) { w.clear = 0; w.gone = true } // they come in where nobody looks
+        this.all.push(w); const post = posts.shift(); if (post) { w.post = post; w.off = true; w.rate = 0.85 + this.r() * 0.3 }
+        if (old) w.gait = 'slow'
+        if (runs && !post) { runs = false; const way = this.route([-62, 160], [-210, 110]); if (way.length > 6) { w.way = way; w.gait = 'run'; w.pace = 2.5; w.rest = 6; w.clear = 0; w.gone = true } }
+        w.y = this.town.level(w.x, w.z)
+      }
+    })
+    void count; this.pairs(start)
+  }
+  /** About half of them are out with somebody, some in threes, and no child alone. */
+  private pairs(start: number) {
+    const free = (w: Stroller) => !w.post && !w.way && !w.pal, child = (w: Stroller) => BODIES[w.kind].age === 'child', two = (a: Stroller, b: Stroller, side: number) => { a.pal ??= b; b.pal = a; b.led = true; b.pace = a.pace; b.side = Math.abs(b.side) * side; this.join(b) }
+    const all = this.all.filter(free); let n = 0
+    for (const b of this.all.slice(start)) {
+      if (!free(b) || (!child(b) && (n++ % 5 < 2))) continue
+      const a = all.find((q) => q !== b && free(q) && !child(q) && q.kind !== b.kind && (child(b) || (BODIES[q.kind].age === 'old') === (BODIES[b.kind].age === 'old'))); if (!a) continue
+      two(a, b, 1); if (child(b)) { a.pace = b.pace = 1.05; continue }
+      if (n % 4 === 0) { const c = all.find((q) => free(q) && !child(q) && q.kind !== a.kind && q.kind !== b.kind && BODIES[q.kind].age === BODIES[a.kind].age); if (c) { two(a, c, -1); a.more = c } }
     }
-    // more than a third of them are out with somebody: never with their own double
-    for (let i = cast.length ? cast.length - 2 : 0; i + 1 < this.all.length; i += 5) { const a = this.all[i], b = this.all[i + 1]; if (a.post || a.way) continue; a.pal = b; b.pal = a; b.led = true; b.pace = a.pace; this.join(b) }
-    for (const s of this.all) s.y = this.town.level(s.x, s.z)
   }
   private corner([x, z]: readonly [number, number]) { let best = -1, d = 1e9; this.nodes.forEach(([a, b], i) => { const l = Math.hypot(a - x, b - z); if (l < d && this.ways[i].length) { d = l; best = i } }); return best }
   /** From one place to another, corner by corner, as directly as the net allows. */
@@ -215,7 +232,7 @@ export class Strollers {
       if (n.role === 'look') return
       if (n.role === 'near') { const t = this.closer(w, n); if (t) { w.trip = t; w.rest = 0; this.begin(w) } else n.role = 'stop' }
       if (!w.trip) { w.rest = Math.max(0.6, n.end - n.now); if (n.role === 'flinch') this.at_once(w, 'flinch', 0.25); else if (!w.act || w.act === 'photo') this.begin(w, 'stand') }
-      const p = w.pal; if (p && w.led && !w.lost && !p.lost && !p.trip) { p.rest = Math.max(p.rest, w.rest); p.face = Math.atan2(n.x - p.x, n.z - p.z); if (!p.act) this.begin(p, 'stand') }
+      const p = w.pal; if (p && !w.lost && !p.lost && !p.trip) { p.rest = Math.max(p.rest, w.rest); p.face = Math.atan2(n.x - p.x, n.z - p.z); if (!p.act) this.begin(p, 'stand') }
     }
     if (n.role === 'look' || w.trip) return
     w.face = Math.atan2(n.x - w.x, n.z - w.z)
@@ -318,46 +335,23 @@ export class Strollers {
   private r() { return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647 }
 
   private async kind(p: Person, most: number, rest: () => Promise<unknown>): Promise<Kind> {
-    const pace = 1.3, work = steps(p, pace); let part = work.next(); while (!part.done) { await rest(); part = work.next() }
-    const { t, held, nape, stride, slow, run } = part.value, k: Kind = { held, bones: t, meshes: [], stride, slow, run, size: 1, step: new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), dye: new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), clear: new THREE.InstancedBufferAttribute(new Float32Array(most), 1) }
-    p.root.traverse((o) => {
-      if (!(o instanceof THREE.SkinnedMesh)) return
-      const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(o.geometry.attributes)) g.setAttribute(n, a as THREE.BufferAttribute)
-      g.setIndex(o.geometry.index); g.setAttribute('aStep', k.step); g.setAttribute('aDye', k.dye); g.setAttribute('aClear', k.clear)
-      const src = o.material as THREE.MeshStandardMaterial, m = src.clone() as THREE.MeshStandardMaterial, before = src.onBeforeCompile, bind = o.bindMatrix.clone()
-      m.userData = src.userData
-      m.onBeforeCompile = (s, r) => {
-        before.call(src, s, r)
-        delete s.uniforms.dye; delete s.uniforms.clear
-        s.uniforms.uBones = { value: t }; s.uniforms.uBind = { value: bind }; s.uniforms.uNape = { value: nape }
-        s.vertexShader = SKIN + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n mat4 sk_ = skin_(); dye = aDye; clear = aClear; objectNormal = mat3( sk_ ) * objectNormal; mat2 look_ = turn_(); objectNormal.xz = look_ * objectNormal.xz;').replace('#include <project_vertex>', 'transformed = ( sk_ * vec4( transformed, 1.0 ) ).xyz; transformed.xz = look_ * ( transformed.xz - vec2( 0.0, uNape ) ) + vec2( 0.0, uNape );\n#include <project_vertex>')
-        s.fragmentShader = s.fragmentShader.replace('uniform float clear, head', 'flat varying float clear; uniform float head').replace('uniform vec4 dye;', 'flat varying vec4 dye;')
-      }
-      m.customProgramCacheKey = () => 'stroll'
-      const im = new THREE.InstancedMesh(g, m, most); im.frustumCulled = false; im.count = 0
-      k.meshes.push(im); this.mats.push(m); this.root.add(im)
-    })
-    return k
-  }
-
-  /** For a slow graphics card: the same people again with about a fifth of the shapes, for those further off. Somebody of
-   * eight thousand triangles thirty dots high costs it more than the whole street. Made the first time it is needed. */
-  private asked = false
-  private async thin() {
-    // @ts-expect-error it comes without types
-    const { MeshoptSimplifier: M } = await import('three/examples/jsm/libs/meshopt_simplifier.module.js'); await M.ready
-    for (const k of this.kinds) {
-      await new Promise(requestAnimationFrame)
-      const most = k.step.count, own = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(most * n), n), row: Row = { meshes: [], step: own(4), dye: own(4), clear: own(1) }
-      for (const m of k.meshes) {
-        const p = m.geometry.attributes.position, at = new Float32Array(p.count * 3), all = Uint32Array.from(m.geometry.index!.array); for (let i = 0; i < p.count; i++) at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3)
-        const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(m.geometry.attributes)) g.setAttribute(n, a)
-        g.setIndex(new THREE.BufferAttribute((M.simplify(all, at, 3, Math.floor(all.length / 15) * 3, 0.015, ['Permissive', 'Prune']) as [Uint32Array, number])[0], 1))
-        g.setAttribute('aStep', row.step); g.setAttribute('aDye', row.dye); g.setAttribute('aClear', row.clear)
-        const im = new THREE.InstancedMesh(g, m.material, most); im.frustumCulled = false; im.count = 0; im.visible = false; row.meshes.push(im); this.root.add(im)
-      }
-      k.slim = row
+    p.measure(); const pace = 1.3, work = steps(p, pace); let part = work.next(); while (!part.done) { await rest(); part = work.next() }
+    const { t, held, nape, stride, slow, run } = part.value, it = measured(p, t, nape, BODIES[bodyOf(p.file)].cloth); await rest()
+    const paint = painted(it); await rest(); const { mid, far } = await fewer(it, paint); await rest()
+    const own = () => new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), row = (): Row => ({ meshes: [], step: own(), dye: own(), legs: own(), face: own(), live: own(), n: 0 }), rows: Kind['rows'] = [row(), row(), row()]
+    const add = (r: Row, g: THREE.BufferGeometry, m: THREE.Material) => {
+      g.setAttribute('aStep', r.step); g.setAttribute('aFace', r.face); g.setAttribute('aLive', r.live); g.setAttribute('aDye', r.dye); g.setAttribute('aLegs', r.legs)
+      const im = new THREE.InstancedMesh(g, m, most); im.frustumCulled = false; im.count = 0; im.visible = false; r.meshes.push(im); this.root.add(im)
     }
+    for (const o of it.all) {
+      const src = o.material as THREE.MeshStandardMaterial, m = src.clone() as THREE.MeshStandardMaterial, before = src.onBeforeCompile
+      m.userData = src.userData; m.userData.base = { value: it.rig.base }
+      m.onBeforeCompile = (s, r) => { before.call(src, s, r); many(s, it.rig) }
+      m.customProgramCacheKey = () => 'stroll'; this.mats.push(m)
+      for (const [r, index] of [[rows[0], o.geometry.index!], [rows[1], new THREE.BufferAttribute(mid.get(o)!, 1)]] as const) { const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(o.geometry.attributes)) g.setAttribute(n, a as THREE.BufferAttribute); g.setIndex(index); add(r, g, m) }
+    }
+    const f = distant(it.rig); this.mats.push(f); add(rows[2], far, f)
+    return { held, stride, slow, run, rows }
   }
 
   /** Corners a few metres apart on open pavement, joined wherever the way between two is clear. */
@@ -393,8 +387,8 @@ export class Strollers {
       const y = this.town.level(x, z); if (Math.abs(y - eye.y) > 60) continue
       ball.center.set(x, y + 0.9, z); const seen = fr.intersectsSphere(ball); if (seen && d < 38 && !this.fresh) continue
       w.from = n; w.to = this.ways[n][Math.floor(this.r() * this.ways[n].length)]; const [bx, bz] = this.nodes[w.to]
-      w.x = x; w.z = z; w.y = y; w.heading = Math.atan2(bx - x, bz - z); w.clear = this.fresh ? 1 : 0; w.shy = w.turn = 0; w.gone = false; w.trip = undefined; w.dye = outfit(w, this.others_, n)
-      const b = w.pal; if (b?.led && (!b.lost || b.clear < 0.03 || !fr.intersectsSphere(ball.set(this.p.set(b.x, b.y + 0.9, b.z), ball.radius)))) { this.join(b); b.dye = outfit(b, this.others_, n + 5) }
+      w.x = x; w.z = z; w.y = y; w.heading = Math.atan2(bx - x, bz - z); w.clear = this.fresh ? 1 : 0; w.shy = w.turn = 0; w.gone = false; w.trip = undefined; this.dress(w, n)
+      for (const b of [w.pal, w.more]) if (b?.led && (!b.lost || b.clear < 0.03 || !fr.intersectsSphere(ball.set(this.p.set(b.x, b.y + 0.9, b.z), ball.radius)))) { this.join(b); this.dress(b, n + 5) }
       return
     }
   }
@@ -412,20 +406,29 @@ export class Strollers {
   private way = { x: 0, z: 0, side: 0 }
   private turns = 0
   private odd = 0
-  /** these, and whoever else is about in clothes from the same shop */
-  private others_: Dressed[] = this.all
   /** People who are not of this crowd, but should not be met twice either. */
-  beside(list: Dressed[]) { this.others_ = [...this.all, ...list] }
+  guests: { kind: number; own: Look; x: number; z: number }[] = []
+  /** Other clothes: of three, whichever is least like what the same body has on near by. */
+  private dress(w: Stroller, n: number) {
+    let best = w.own, least = 9
+    for (let k = 0; k < 3 && least > 0.35; k++) { const own = look(BODIES[w.kind], (n * 31 + k * 977 + this.turns) % 100003); let much = 0; for (const o of this.all) if (o !== w && o.kind === w.kind && Math.abs(o.x - w.x) < 40 && Math.abs(o.z - w.z) < 40) much = Math.max(much, alike(o.own, own)); for (const o of this.guests) if (o.kind === w.kind && Math.abs(o.x - w.x) < 40 && Math.abs(o.z - w.z) < 40) much = Math.max(much, alike(o.own, own)); if (much < least) { least = much; best = own } }
+    w.own = best; w.tall = best.tall
+  }
   /** Two in the same clothes are coming towards each other: while nobody looks, one of them changes. One is looked at each time. */
   private change(eye: THREE.Vector3, fr: THREE.Frustum, ball: THREE.Sphere) {
     const w = this.all[this.turns = (this.turns + 1) % Math.max(1, this.all.length)]
     if (!w || Math.hypot(w.x - eye.x, w.z - eye.z) < 12) return
-    ball.center.set(w.x, w.y + 0.9, w.z); if (!fr.intersectsSphere(ball) && double(w, this.others_, 40)) w.dye = outfit(w, this.others_, this.turns)
+    ball.center.set(w.x, w.y + 0.9, w.z); if (!fr.intersectsSphere(ball) && this.all.some((o) => o !== w && o.kind === w.kind && Math.abs(o.x - w.x) < 40 && Math.abs(o.z - w.z) < 40 && alike(o.own, w.own) > 0.8)) this.dress(w, this.turns)
   }
   /** those near enough to be seen getting in each other's way, and the people with a round of their own */
   private about: Body[] = []
   private street: Body[] = []
   private drift = { left: 0, keep: 1 }
+  /** Whoever comes up to them is looked in the eye now and then: how far the eyes have to go for it, beyond the head. */
+  private eyeing(w: Stroller, eye: THREE.Vector3, d: number) {
+    if (d > 6 || (this.clock * 0.13 + w.bold * 5) % 1 > 0.42) return null
+    const t = turnTo(w.heading + w.look, Math.atan2(eye.x - w.x, eye.z - w.z)); return Math.abs(t) < 0.75 ? THREE.MathUtils.clamp(t, -0.5, 0.5) : null
+  }
   /** What somebody has their eyes on, as a turn of the head: whoever they are talking to, him as he comes by, or this and that. */
   private glance(w: Stroller, dt: number, him: THREE.Vector3 | null, n: News | undefined) {
     if (w.hit < 2.3 && him) { const t = Math.atan2(him.x - w.x, him.z - w.z) - w.heading - w.hitSide * 0.45 * shove(w.hit); w.look += (THREE.MathUtils.clamp(Math.atan2(Math.sin(t), Math.cos(t)), -1.1, 1.1) - w.look) * (1 - Math.exp(-dt * 9)); return }
@@ -447,15 +450,15 @@ export class Strollers {
     const at = w.eyes === 9 ? pal : w.eyes === 8 ? him : null
     let to = w.eyes > 7 ? 0 : w.eyes
     if (at) { const t = Math.atan2(at.x - w.x, at.z - w.z) - w.heading, u = Math.atan2(Math.sin(t), Math.cos(t)); to = Math.abs(u) < 2.1 ? THREE.MathUtils.clamp(u * 0.8, -1.05, 1.05) : 0 }
-    w.look += (to - w.look) * (1 - Math.exp(-dt * 5))
+    w.aim = to - w.look; w.look += (to - w.look) * (1 - Math.exp(-dt * 5))
   }
   step(tick: number, cam: THREE.PerspectiveCamera, him: THREE.Vector3 | null, wide = 0.6) {
     const { M, q, p, s, fr, ball } = this, up = THREE.Object3D.DEFAULT_UP
     fr.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     this.fresh = this.last.distanceTo(cam.position) > 30; this.last.copy(cam.position)
     const most = this.all.length * [1, 0.75, 0.5, 0.3][ease.level] // fewer of them where the graphics card is slow
-    if (ease.level && !this.asked) { this.asked = true; void this.thin().catch(() => {}) }
-    const full = [26, 26, 20, 16][ease.level], n = this.kinds.map(() => 0), slim = [...n], wet = sky.uRain.value; let shadows = 0, dry = 0, who = 0; this.busy = false
+    const full = [7, 5, 4, 3][ease.level], half = [24, 18, 13, 10][ease.level], wet = sky.uRain.value; for (const k of this.kinds) if (k) for (const q of k.rows) q.n = 0
+    let shadows = 0, casts = 0, dry = 0, who = 0; this.busy = false
     // which way his taxi is going, and how fast
     let sp = 0, vx = 0, vz = 0
     if (him && wide > 1 && tick > 0) { vx = him.x - this.was.x; vz = him.z - this.was.z; const l = Math.hypot(vx, vz); sp = l < 4 ? l / tick : 0; if (l > 0) { vx /= l; vz /= l } }
@@ -583,7 +586,7 @@ export class Strollers {
       else if (seen && !w.gone && (d < 1.1 || (walk && d < 7 && blocks(w.x, w.z, view)))) w.gone = true
       const to = this.away || w.gone || d > FAR || who > most ? 0 : 1; w.clear += THREE.MathUtils.clamp(to - w.clear, -dt * 10, dt * (d < 30 ? 10 : 4))
       if (w.clear < 0.03 || !seen) continue
-      const row = (d > full && k.slim) || k, i = row === k ? n[w.kind]++ : slim[w.kind]++
+      const row = k.rows[d < full ? 0 : d < half ? 1 : 2], i = row.n++, own = w.own
       M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, w.hit < 1 ? w.heading + w.hitSide * 0.45 * shove(w.hit) : w.heading), s.setScalar(w.tall)); for (const m of row.meshes) m.setMatrixAt(i, M)
       if (dt > 0 && d < 60) this.glance(w, dt, walk ? him : null, news)
       const f = Math.floor(w.phase * FRAMES) % FRAMES, pose = AT; pose.a = pose.b = f + (up_ > 0.02 ? FRAMES : 0); pose.k = 0
@@ -594,11 +597,29 @@ export class Strollers {
       if (w.mix < 1) { w.mix = Math.min(1, w.mix + dt / 0.4); pose.b = pose.a; pose.a = w.was; pose.k = w.mix * w.mix * (3 - 2 * w.mix) }
       if (w.mix > 0.6) w.row = w.foot > 0.02 ? pose.a : pose.b
       if (w.act === 'photo' && w.mix > 0.4 && w.clear > 0.5 && d < 60) { this.brollies.setMatrixAt(dry, M.multiply(PHONE)); this.brollies.setColorAt(dry++, SCREEN) }
-      if (up_ > 0.02 && w.clear > 0.5 && !w.act) { this.brollies.setMatrixAt(dry, M.multiply(k.held[f]).scale(s.set(0.12 + 0.88 * up_, 1, 0.12 + 0.88 * up_))); this.brollies.setColorAt(dry++, CLOTH[Math.floor(mine * 97) % CLOTH.length]) }
-      const c = WEAR[w.dye]; row.step.setXYZW(i, pose.a, pose.b, pose.k, w.look); row.dye.setXYZW(i, c[0], c[1], c[2], w.grey ? (w.woman ? 12 : 13) + (c[3] % 1) : c[3]); row.clear.setX(i, w.clear)
+      if (up_ > 0.02 && w.clear > 0.5 && !w.act && !BODIES[w.kind].age.startsWith('c')) { this.brollies.setMatrixAt(dry, M.multiply(k.held[f]).scale(s.set(0.12 + 0.88 * up_, 1, 0.12 + 0.88 * up_))); this.brollies.setColorAt(dry++, CLOTH[Math.floor(mine * 97) % CLOTH.length]) }
+      // the lids come down every few seconds, the eyes are quicker than the head, and the mouth goes while they speak
+      if (d < 14) { if ((w.blink -= dt) < -0.16) w.blink = 1.6 + this.r() * 4; const n = this.eyeing(w, eye, d) ?? THREE.MathUtils.clamp(w.aim * 0.6, -0.42, 0.42); w.eye += (n - w.eye) * Math.min(1, dt * 18) }
+      const word = w.act === 'talk' || w.eyes === 9 && w.pal && !w.lost && (this.clock * 0.21 + w.bold) % 1 < 0.5 ? Math.max(0, Math.sin(this.clock * 17 + w.bold * 40) * 0.5 + Math.sin(this.clock * 11.3 + w.bold * 9) * 0.45 + 0.25) : 0
+      const sex = w.woman ? -1 : 1
+      row.step.setXYZW(i, pose.a, pose.b, pose.k, w.look); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, sex); row.live.setXYZW(i, w.clear, w.eye, w.blink < 0 ? Math.sin((-w.blink / 0.16) * Math.PI) : 0, word)
+      if (w.clear > 0.5 && d < 70) this.cast.put(casts++, w.x, w.y, w.z, w.tall, w.phase, w.act ? 0 : 1, w.clear, w.heading)
       if (w.clear > 0.9 && d < 90) { p.y += 0.02; this.shadow.setMatrixAt(shadows++, M.compose(p, q.identity(), s.setScalar(1))) }
     }
-    this.kinds.forEach((k, i) => { for (const [q, c] of [[k, n[i]], [k.slim, slim[i]]] as [Row | undefined, number][]) { if (!q) continue; for (const m of q.meshes) { m.count = c; m.visible = c > 0; m.instanceMatrix.needsUpdate = true } q.step.needsUpdate = q.dye.needsUpdate = q.clear.needsUpdate = true } })
+    const near = this.real.value = this.rail.length && !this.away ? [26, 20, 15, 12][ease.level] : 0
+    if (near) for (const w of this.rail) {
+      const d = Math.hypot(w.x - eye.x, w.y + 1.4 - eye.y, w.z - eye.z); if (d >= near || d < 0.8) continue
+      ball.center.set(w.x, w.y + 0.9, w.z); if (!fr.intersectsSphere(ball)) continue
+      const row = this.kinds[w.kind]!.rows[d < full ? 0 : d < half ? 1 : 2], i = row.n, own = w.own, clear = Math.min(1, (near - d) * 0.25), t = this.clock * 0.09 + w.n * 0.618, blink = (this.clock + w.n * 1.7) % (3.1 + (w.n % 4))
+      if (i >= row.step.count || casts >= this.cast.most) continue
+      row.n++; const shot = w.n % 7 === 3, face = Math.sin(w.n * 7.1) * 0.35, turn = Math.sin(t * 2.3) * 0.7 * Math.sin(t * 0.77 + w.n); between(PART[shot ? 'photo' : 'stand'], t % 1, AT)
+      M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, face), s.setScalar(own.tall)); for (const m of row.meshes) m.setMatrixAt(i, M)
+      if (shot && clear > 0.5) { this.brollies.setMatrixAt(dry, M.multiply(PHONE)); this.brollies.setColorAt(dry++, SCREEN) }
+      row.step.setXYZW(i, AT.a, AT.b, AT.k, shot ? 0 : turn); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, BODIES[w.kind].woman ? -1 : 1)
+      row.live.setXYZW(i, clear, 0, blink < 0.16 ? Math.sin((blink / 0.16) * Math.PI) : 0, 0); this.cast.put(casts++, w.x, w.y, w.z, own.tall, 0, 0, clear, face)
+    }
+    for (const k of this.kinds) if (k) for (const q of k.rows) { for (const m of q.meshes) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = q.n > 0 } if (q.n) q.step.needsUpdate = q.dye.needsUpdate = q.legs.needsUpdate = q.face.needsUpdate = q.live.needsUpdate = true }
+    this.cast.end(casts)
     this.brollies.count = dry; this.brollies.visible = dry > 0; this.brollies.instanceMatrix.needsUpdate = true; if (this.brollies.instanceColor) this.brollies.instanceColor.needsUpdate = true
     this.shadow.count = shadows; this.shadow.visible = shadows > 0; this.shadow.instanceMatrix.needsUpdate = true
   }
