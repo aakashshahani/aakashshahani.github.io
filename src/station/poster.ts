@@ -1,13 +1,13 @@
 import * as THREE from 'three'
-import { projects } from '../data/content'
+import { card } from './guide'
 
-/** A printed board for one of the projects, in a place that otherwise says nothing about him: its picture, its name very
- * large and a few words. Each place hangs its own; pressing it (StationHome.tsx) opens the card. */
+/** An information board, as they stand at sights here: a picture, the name of the place and one thing to know about it.
+ * Pressing it (StationHome.tsx) opens the card. */
 export const POSTERS = {
-  market: { id: 'fraudguard', say: 'Card fraud model', at: [-10.4, 2.36, -1.75], turn: -1.32, wide: 1.3, legs: false, stand: [-11.8, -0.9] },
-  court: { id: 'newsrec', say: 'News recommender', at: [5.4, 2.5, -10.85], turn: 0, wide: 3.2, legs: true, stand: [4.6, -7.4] },
-  races: { id: 'pokersim', say: 'AI agents that play poker', at: [4.4, 1.95, -3.6], turn: -0.25, wide: 2.1, legs: true, stand: [3.6, -2.2] },
-  peak: { id: 'highwater', say: 'Hurricane flood simulator', at: [-2.25, 1.85, -4.1], turn: 0.25, wide: 1.7, legs: true, stand: [-1.9, -2.5] },
+  market: { id: 'about-market', pic: 'market', at: [-10.4, 2.36, -1.75], turn: -1.32, wide: 1.3, legs: false, stand: [-11.8, -0.9] },
+  court: { id: 'about-court', pic: 'court', at: [5.4, 2.5, -10.85], turn: 0, wide: 3.2, legs: true, stand: [4.6, -7.4] },
+  races: { id: 'about-races', pic: 'races', at: [4.4, 1.95, -3.6], turn: -0.25, wide: 2.1, legs: true, stand: [3.6, -2.2] },
+  peak: { id: 'about-peak', pic: 'peak', at: [-2.25, 1.85, -4.1], turn: 0.25, wide: 1.7, legs: true, stand: [-1.9, -2.5] },
 } as const
 
 const W = 768, H = 672, TALL = H / W, FOV = 45
@@ -25,22 +25,23 @@ export function arrival(where: keyof typeof POSTERS, aspect: number): { p: [numb
 
 export function poster(where: keyof typeof POSTERS) {
   if (typeof document === 'undefined') return new THREE.Group() // the tests build these places with no page
-  const { id, say, at, turn, wide, legs } = POSTERS[where], p = projects.find((q) => q.id === id)!, tall = wide * TALL
+  const { id, pic: of, at, turn, wide, legs } = POSTERS[where], p = card(id), tall = wide * TALL
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d')!, tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8
   const draw = (pic?: HTMLImageElement) => {
     g.fillStyle = '#12161b'; g.fillRect(0, 0, W, H)
     g.fillStyle = '#c9a24a'; g.fillRect(0, 0, W, 10); g.fillRect(0, H - 10, W, 10)
-    if (pic) g.drawImage(pic, 0, 0, pic.width, pic.width * (330 / 720), 24, 30, 720, 330)
+    if (pic) g.drawImage(pic, 0, pic.height * 0.5 - pic.width * (165 / 720), pic.width, pic.width * (330 / 720), 24, 30, 720, 330)
     g.textAlign = 'center'; g.textBaseline = 'alphabetic'
-    g.fillStyle = '#fff'; g.font = '700 170px "StationSans", sans-serif'; g.fillText(p.name, W / 2, 530, W - 40)
-    g.fillStyle = '#ffd98a'; g.font = '600 62px "StationSans", sans-serif'; g.fillText(say, W / 2, 626, W - 48)
+    g.fillStyle = '#fff'; g.font = '700 104px "StationSong", serif'; const a = g.measureText(p.zh).width; g.font = '700 84px "StationSans", sans-serif'; const b = Math.min(g.measureText(p.name).width, W - 70 - a), x = (W - a - b - 26) / 2
+    g.textAlign = 'left'; g.fillText(p.name, x + a + 26, 474, b); g.font = '700 104px "StationSong", serif'; g.fillText(p.zh, x, 480); g.textAlign = 'center'
+    g.fillStyle = '#ffd98a'; g.font = '700 84px "StationSans", sans-serif'; g.fillText(p.fig![0], W / 2, 572); g.font = '600 32px "StationSans", sans-serif'; g.fillText(p.fig![1], W / 2, 626, W - 48)
     tex.needsUpdate = true
   }
   draw()
-  const pic = new Image(); pic.onload = () => draw(pic); pic.src = `/station/live/${id}.webp`
-  document.fonts.load('700 170px StationSans').then(() => draw(pic.complete && pic.width ? pic : undefined), () => {})
+  const pic = new Image(); pic.onload = () => draw(pic); pic.src = `/station/wait/${of}.webp`
+  document.fonts.load('700 104px StationSong').then(() => draw(pic.complete && pic.width ? pic : undefined), () => {})
   const out = new THREE.Group(), dark = new THREE.MeshBasicMaterial({ color: '#191c20' })
   const face = new THREE.Mesh(new THREE.PlaneGeometry(wide, tall), new THREE.MeshBasicMaterial({ map: tex, color: '#d4d4d4' }))
   face.position.z = 0.031

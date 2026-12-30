@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import { projects } from '../data/content'
+import { card } from './guide'
 
-/** Wishing lanterns by the foot of the steps to the Big Buddha, as temples here hang them with a name on each: one for a
- * project, the name and nothing else. They hang from bamboo at the balustrade, above any head, well short of the statue,
+/** Wishing lanterns by the foot of the steps to the Big Buddha, as temples here hang them, each with one wish on it.
+ * They hang from bamboo at the balustrade, above any head, well short of the statue,
  * and pressing one opens its card. `y` is the middle of the lantern; how high the steps are there is in the test. */
-export const LANTERNS = (['tickforge', 'highwater', 'splatforge', 'scholarlens', 'pokersim', 'urbanflow'] as const).map((id, i) => {
+export const LANTERNS = ['wish-peace', 'wish-health', 'wish-luck', 'wish-years', 'wish-marks', 'wish-dreams'].map((id, i) => {
   const z = [17, 14.5, 12][i >> 1], step = (21 - z) * (4.5 / 15.3) // the lower flight climbs 4.5 m in 15.3
-  return { id, name: projects.find((p) => p.id === id)!.name, x: (i % 2 ? 1 : -1) * [1.9, 2.3, 2.6][i >> 1], y: step + [2.45, 3.55, 4.75][i >> 1], z, step, r: 0.5 }
+  return { id, name: card(id).zh, x: (i % 2 ? 1 : -1) * [1.9, 2.3, 2.6][i >> 1], y: step + [2.45, 3.55, 4.75][i >> 1], z, step, r: 0.5 }
 })
 
 function paper(name: string) {
@@ -18,10 +18,10 @@ function paper(name: string) {
     g.fillStyle = warm; g.fillRect(0, 0, 1024, 200)
     g.fillStyle = 'rgb(150 70 30 / .35)'; for (let x = 0; x < 1024; x += 64) g.fillRect(x, 0, 3, 200) // the ribs
     g.fillStyle = '#9d1f1a'; g.fillRect(0, 0, 1024, 14); g.fillRect(0, 186, 1024, 14)
-    g.fillStyle = '#5a130c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 96px "StationSans", sans-serif'; g.fillText(name, 512, 104, 245) // no wider, or its ends go round the curve
+    g.fillStyle = '#5a130c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.min(150, 250 / name.length)}px "StationSong", serif`; g.fillText(name, 512, 106) // no wider, or its ends go round the curve
     tex.needsUpdate = true
   }
-  draw(); document.fonts.load('700 96px StationSans').then(draw, () => {})
+  draw(); document.fonts.load('700 96px StationSong').then(draw, () => {})
   return tex
 }
 
