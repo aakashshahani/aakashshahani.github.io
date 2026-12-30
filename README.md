@@ -1,4 +1,4 @@
-# Hong Kong, and my portfolio
+# Aakash Shahani: portfolio
 
 [![ci](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml)
 

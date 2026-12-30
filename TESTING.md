@@ -9,7 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 30 December 2026 there were 220 tests and all of them passed, in about half a minute.
+On 30 December 2026 there were 229 tests and all of them passed, in about half a minute.
 
 ## Covered by the tests
 
