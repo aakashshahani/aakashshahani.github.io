@@ -64,7 +64,8 @@ export class Earth {
   private sets: THREE.InstancedMesh[] = []
   private all: Patch[] = []
   private sheets = new Map<string, Sheet>()
-  private air = { value: null as THREE.Texture | null }
+  /** the whole map from the air */
+  air = { value: null as THREE.Texture | null }
   private pics: (url: string, sharp: number) => Promise<THREE.Texture>
   private from: string
   /** 1 while the harbour front draws its own ground */

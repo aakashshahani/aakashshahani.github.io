@@ -24,7 +24,7 @@ export class Chart {
     const house = new Uint8Array(c.width * c.height)
     for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { const x = X0 + (i + 0.5) / K, z = Z0 + (j + 0.5) / K; house[j * c.width + i] = solid(x, z) && tall(x, z) > 9 ? 1 : 0 }
     for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) {
-      const x = X0 + (i + 0.5) / K, z = Z0 + (j + 0.5) / K, q = j * c.width + i
+      const x = X0 + (i + 0.5) / K, z = Z0 + (j + 0.5) / K, q = j * c.width + i; if (z < -99) continue // there the picture of the whole map shows
       if (house[q]) { const edge = !house[q - 2] || !house[q + 2] || !house[q - 2 * c.width] || !house[q + 2 * c.width]; d[q] = edge ? WALL : HOUSE } else d[q] = level(x, z) < 1.7 ? SEA : road(x, z) ? ROAD : LAND
     }
     g.putImageData(im, 0, 0)

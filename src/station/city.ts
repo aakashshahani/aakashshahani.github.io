@@ -7,9 +7,10 @@ import type { Inside } from './city/inside'
 import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
 import { FRONT, move as light } from './city/where'
 import { bore, inTube, ISLE, LANDING, MARGIN, MOUTH, off, TUBE, within } from './city/isle-map'
-import { every } from './city/streets-map'
+import { every } from './city/quarter-map'
 import type { Tunnel } from './city/tunnel'
 import type { Isle } from './city/isle'
+import { Terrain } from './city/terrain'
 import { LEFT_OUT } from './city/big/earth'
 import { Cars, ROAM } from './city/cars'
 import { Crash } from './city/crash'
@@ -169,6 +170,10 @@ export function sent(e: Engine) { first ??= new City(e); void first.send(); retu
 /** the one that was sent for, once, or a new one */
 export function taken(e: Engine) { const c = first ?? new City(e); first = null; return c }
 
+/** north of this the harbour front has no ground of its own */
+const NORTH = LEFT_OUT[1]
+/** the ends of the map: where he may go is a matter of the ground */
+const EDGES = [BIG.x, BIG.x + BIG.w, BIG.z, FIELD.z + FIELD.d] as [number, number, number, number]
 /** where people look while the wave stands over the harbour */
 const WAVE_AT = { x: -300, z: 480 }
 export class City {
@@ -220,21 +225,34 @@ export class City {
     this.big = Big.of(e)
     this.floor = new Pavement(this.blocks, '/city')
     shine.uMirror = e.mirrorTex
-    this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z),
-      tread: (x, z) => (inStairs(x, z) ? this.level(STAIRS.x, STAIRS.z + 0.6) - stairStep(z) : this.level(x, z)), out: (x, z) => this.inside(x, z), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z), under: (cx, cz, x, z) => (inStairs(x, z) ? this.level(cx, cz) + 1.35 : 0.35) }
+    this.ground = { edges: [...EDGES], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z, this.who?.y),
+      tread: (x, z) => (inStairs(x, z) ? this.level(STAIRS.x, STAIRS.z + 0.6) - stairStep(z) : this.level(x, z, this.who?.y)), out: (x, z) => this.inside(x, z, this.who?.y), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z), under: (cx, cz, x, z) => (inStairs(x, z) ? this.level(cx, cz) + 1.35 : 0.35) }
     homes(!matchMedia('(hover: none) and (pointer: coarse)').matches); this.weather = new Rain(matchMedia('(hover: none) and (pointer: coarse)').matches ? 2200 : 6500); this.weather.on = (p) => this.tall(p.x, p.z) < p.y + 2.4
     this.root.add(this.round, this.sun, this.lamp, this.shells.points, this.weather.root); e.floor.push(this.weather.root)
     this.root.add(this.tyres.root); e.floor.push(this.tyres.root)
   }
-  private at(x: number, z: number) {
-    const i = Math.floor((x - FIELD.x) * 2), j = Math.floor((z - FIELD.z) * 2)
-    return i < 0 || j < 0 || i >= N || j >= M ? (this.isle?.ready ? this.isle.ground.at(x, z) : 0x8000) : this.walk[j * N + i]
+  /** Does the harbour front know this spot itself? Its own maps end at the last street, but the walk along the water puts more on them. */
+  private mine(x: number, z: number) {
+    if (x < FIELD.x || z < FIELD.z || x >= FIELD.x + FIELD.w || z >= FIELD.z + FIELD.d) return false
+    return z >= NORTH || !this.low.length || (x > 340 && this.low[Math.floor(z - FIELD.z) * FIELD.w + Math.floor(x - FIELD.x)] > 620)
   }
-  /** The ground's height, smooth between dots. */
-  level(x: number, z: number): number {
+  /** what is walked on north of it, and one day everywhere: squares of ground that come and go with him */
+  terrain: Terrain | null = null
+  /** the squares, where one of them is there */
+  private known(x: number, z: number, u: number, v: number) { if (this.away) return 60; for (let d = 0; d < 60; d += 10) { const a = x + u * d, b = z + v * d; if (!this.mine(a, b) && !(this.terrain?.ready && this.terrain.land.has(a, b))) return d } return 60 }
+  private land(x: number, z: number) { const t = this.terrain; return t?.ready && !this.away && !this.mine(x, z) && t.land.has(x, z) ? t.land : null }
+  private at(x: number, z: number, y?: number) {
+    const i = Math.floor((x - FIELD.x) * 2), j = Math.floor((z - FIELD.z) * 2), land = this.land(x, z); if (land) return land.closed(x, z, y) ? 0x8000 : 0
+    // on the pavement nobody goes right up to where the ground ends, while there is no more of it
+    if (z > -101 && z < -93 && x > -330 && x < 370 && !(this.terrain?.ready && this.terrain.land.has(x, -110)) && !this.paved(x, z)) return 0x8000
+    return !this.mine(x, z) ? (this.isle?.ready ? this.isle.ground.at(x, z) : 0x8000) : this.walk[j * N + i]
+  }
+  /** The ground's height, smooth between dots; for somebody whose feet are so high, the bridge he is on. */
+  level(x: number, z: number, feet?: number): number {
     if (this.below && inTube(x, z)) return TUBE.y
+    const land = this.land(x, z); if (land) return land.level(x, z, feet)
     if (inStairs(x, z)) return this.level(STAIRS.x, STAIRS.z + 0.6) - sunk(z)
-    if (x < FIELD.x || z < FIELD.z || x >= FIELD.x + FIELD.w || z >= FIELD.z + FIELD.d) return this.isle?.ready && within(x, z) ? this.isle.ground.level(x, z) : this.big.plan?.level(x, z) ?? -5
+    if (!this.mine(x, z)) return this.isle?.ready && within(x, z) ? this.isle.ground.level(x, z) : this.big.plan?.level(x, z) ?? -5
     const u = (x - FIELD.x) * 2 - 0.5, v = (z - FIELD.z) * 2 - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j
     const h = (a: number, b: number) => (this.at(FIELD.x + (a + 0.5) / 2, FIELD.z + (b + 0.5) / 2) & 0x7fff) / 200 - 5
     const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1), here = h(Math.floor(u + 0.5), Math.floor(v + 0.5))
@@ -262,17 +280,18 @@ export class City {
     for (let b = 115.25; b < 129.5; b += 0.25) { const j = up.findIndex((q) => q[0] > b), [a0, h0] = up[j - 1], [a1, h1] = up[j]; for (let a = -0.6; a <= 0.6; a += 0.25) this.set(-201.2 + (b - 117) * 0.236 + a, b, false, h0 + ((h1 - h0) * (b - a0)) / (a1 - a0)) }
   }
   /** where a car fits: the road and a strip of the pavement, as far north as the streets are built */
-  road(x: number, z: number) {
+  road(x: number, z: number, y?: number) {
     if (this.below && inTube(x, z)) return Math.abs(x - TUBE.x) < 3.85
-    if ((z < -96 && !this.east?.quay?.ready) || this.at(x, z) & 0x8000) return false
-    if (this.paved(x, z)) return true
-    for (let a = 0; a < 6.28; a += 0.785) if (this.paved(x + Math.cos(a) * 2.4, z + Math.sin(a) * 2.4)) return true
+    if (this.at(x, z, y) & 0x8000) return false
+    if (this.paved(x, z, y)) return true
+    for (let a = 0; a < 6.28; a += 0.785) if (this.paved(x + Math.cos(a) * 2.4, z + Math.sin(a) * 2.4, y)) return true
     return false
   }
-  paved(x: number, z: number) {
+  paved(x: number, z: number, y?: number) {
     if (this.below && inTube(x, z)) return Math.abs(x - TUBE.x) < 3.85
+    const land = this.land(x, z); if (land) return land.kerb(x, z, y) > 0
     if (z > FIELD.z + FIELD.d) return !!this.isle?.ready && within(x, z) && this.isle.ground.kerb(x, z) > 0
-    if (z < -97.5) return !!this.east?.quay?.paved(x, z)
+    if (z < NORTH) return !!this.east?.quay?.paved(x, z)
     const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4)
     return i >= 0 && i < MASK.w * 4 && j >= 0 && j < MASK.d * 4 && this.lanes[j * MASK.w * 4 + i] > 110
   }
@@ -297,13 +316,13 @@ export class City {
     return c }
   tall(x: number, z: number) {
     if (this.below && inTube(x, z)) return Math.abs(x - TUBE.x) < 4 ? TUBE.y : TUBE.y + 5
-    const i = Math.floor(x - FIELD.x), j = Math.floor(z - FIELD.z)
-    return i < 0 || j < 0 || i >= FIELD.w || j >= FIELD.d ? (this.isle?.ready && within(x, z) ? this.isle.ground.tall(x, z) : this.big.plan?.top(x, z) ?? 0) : this.high[j * FIELD.w + i] / 50
+    const i = Math.floor(x - FIELD.x), j = Math.floor(z - FIELD.z), land = this.land(x, z); if (land) return land.tall(x, z)
+    return !this.mine(x, z) ? (this.isle?.ready && within(x, z) ? this.isle.ground.tall(x, z) : this.big.plan?.top(x, z) ?? 0) : this.high[j * FIELD.w + i] / 50
   }
   /** How far inside something a spot is: more than nothing means he cannot stand there. */
-  inside(x: number, z: number) {
-    if (!(this.at(x, z) & 0x8000)) return 0
-    for (let r = 1; r < 8; r++) for (let a = 0; a < 8; a++) if (!(this.at(x + Math.cos(a * 0.785) * r * 0.5, z + Math.sin(a * 0.785) * r * 0.5) & 0x8000)) return r * 0.5
+  inside(x: number, z: number, y?: number) {
+    if (!(this.at(x, z, y) & 0x8000)) return 0
+    for (let r = 1; r < 8; r++) for (let a = 0; a < 8; a++) if (!(this.at(x + Math.cos(a * 0.785) * r * 0.5, z + Math.sin(a * 0.785) * r * 0.5, y) & 0x8000)) return r * 0.5
     return 4
   }
   /** lamp posts, the lorry, the chess table and the station's stairs: whoever is out walking goes round them */
@@ -365,8 +384,6 @@ export class City {
     const mw = MASK.w * 4, md = MASK.d * 4, n = mw * md, px = new Uint8Array(n * 4)
     for (let c = 0; c < 3; c++) for (let j = 0; j < md; j++) for (let i = 0, v = 0; i < mw; i++) { const q = j * mw + i; v = (v + k[c * n + q]) & 255; px[q * 4 + c] = v }
     this.lanes = new Uint8Array(n); for (let i = 0; i < n; i++) this.lanes[i] = px[i * 4]
-    // on the pavement nobody goes right up to where the detail ends; the taxi keeps the whole road
-    for (let z = -101; z < -93; z += 0.5) for (let x = -330; x < 370; x += 0.5) if (!this.paved(x + 0.25, z + 0.25)) this.walk[Math.floor((z - FIELD.z) * 2) * N + Math.floor((x - FIELD.x) * 2)] |= 0x8000
     const mask = new THREE.DataTexture(px, mw, md)
     for (const x of [tall, lamp, mask]) { x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true }
     sky.uTall.value = tall; sky.uLamp.value = lamp; if (!this.away) light(this.front)
@@ -396,7 +413,7 @@ export class City {
     sea.position.y = SEA; sea.renderOrder = BEYOND; this.e.floor.push(sea); this.sea = sea
     this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root, this.spill.root)
     this.shows.build((x, z) => this.near(x, z))
-    this.taxi = new Drive({ tall: (x, z) => this.tall(x, z), fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v) + (this.isle?.hit(x, z, a, u, v) ?? 0) + (this.east?.quay?.hit(x, z, a, u, v) ?? 0), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
+    this.taxi = new Drive({ tall: (x, z) => this.tall(x, z), fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v) + (this.isle?.hit(x, z, a, u, v) ?? 0) + (this.terrain?.hit(x, z, a, u, v) ?? 0) + (this.east?.quay?.hit(x, z, a, u, v) ?? 0), road: (x, z) => this.road(x, z, this.taxi?.y), level: (x, z) => this.level(x, z, this.taxi?.y), known: (x, z, u, v) => this.known(x, z, u, v), lens: (a, b, x, z) => this.lens(a, b, x, z) })
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi, matchMedia('(hover: none) and (pointer: coarse)').matches)
     this.heli = new Heli({ top: (x, z) => this.tall(x, z), level: (x, z) => this.level(x, z) }); this.root.add(this.heli.root, this.heli.under); this.e.floor.push(this.heli.under); const land = pads(); this.root.add(land); this.e.floor.push(land)
     this.root.add(hang(this.hooks()))
@@ -519,7 +536,7 @@ export class City {
       const { Isle } = await import('./city/isle'), isle = new Isle(this.e); await this.send(); this.root.add(isle.root)
       await isle.build(); const { ground, beat } = this.isle = isle, rest = () => this.e.rest()
       for (const [x, , z] of isle.posts) ground.shut(x, z)
-      const box = [ISLE.x, ISLE.z, ISLE.x + ISLE.w, ISLE.z + ISLE.d] as const; this.big.earth.gap.value.set(box[0] + 1.5, box[1] + 1.5, box[2] - 1.5, box[3] - 1.5); this.big.groves.gap = box; this.big.groves.again()
+      isle.root.visible = this.away
       const cars = await this.cars.learn(beat, (x, z) => this.level(x, z), rest); await this.peopled
       this.streets = { cars, people: this.others ? await this.others.learn([-1700, -1180, 1010, 1600], beat.zebra, rest) : null }
     })().catch((err) => { this.bringing = null; this.later = performance.now() + 15000; throw err })
@@ -561,8 +578,9 @@ export class City {
   }
   /** Everybody and everything that goes with him, put on the side he is on. */
   private settle() {
-    const there = this.away, s = this.streets, [a, b, c, d] = there ? [ISLE.x + MARGIN, ISLE.x + ISLE.w - MARGIN, ISLE.z + MARGIN, ISLE.z + ISLE.d - MARGIN] : [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d]
-    Object.assign(this.ground.edges, [a, b, c, d]); light(there ? this.isle!.part : this.front)
+    const there = this.away, s = this.streets, [a, b, c, d] = there ? [ISLE.x + MARGIN, ISLE.x + ISLE.w - MARGIN, ISLE.z + MARGIN, ISLE.z + ISLE.d - MARGIN] : EDGES
+    Object.assign(this.ground.edges, [a, b, c, d]); light(there ? this.isle!.part : this.front); this.north = false; if (this.isle) this.isle.root.visible = there
+    const g = there ? [ISLE.x + 1.5, ISLE.z + 1.5, ISLE.x + ISLE.w - 1.5, ISLE.z + ISLE.d - 1.5] as const : this.terrain?.rect ?? [0, 0, 0, 0] as const; this.big.earth.gap.value.set(...g); this.big.groves.gap = g; this.big.groves.again()
     this.big.streams.own = there ? [ISLE.x, ISLE.z, ISLE.x + ISLE.w, ISLE.z + ISLE.d] : LEFT_OUT
     if (!there && this.heli && !this.heli.driven) this.heli.park()
     this.cars.move(there ? s!.cars : null); this.others?.move(there ? s!.people : null)
@@ -578,6 +596,27 @@ export class City {
     for (let r = 0; r < 500; r += 4) for (let k = 0, n = Math.max(1, Math.round(r * 1.2)); k < n; k++) { const a = (k / n) * 6.2832, u = s[0] + Math.cos(a) * r, v = s[1] + Math.sin(a) * r; if (wide(u, v)) return [u, v] }
     return LANDING
   }
+  /** The ground north of the harbour front: sent for when he goes that way, and from then on wherever he is. Nobody who stays by the water pays for it. */
+  private ahead_ = { x: 0, z: 0, vx: 0, vz: 0 }
+  private around(dt: number) {
+    const p = this.who, q = this.ahead_; if (!p || !this.big.earth || this.below) return
+    const k = Math.min(1, dt * 2), far = Math.hypot(p.x - q.x, p.z - q.z) > 60; q.vx += ((far ? 0 : (p.x - q.x) / Math.max(dt, 0.004)) - q.vx) * k; q.vz += ((far ? 0 : (p.z - q.z) / Math.max(dt, 0.004)) - q.vz) * k; q.x = p.x; q.z = p.z
+    const home = p.x > LEFT_OUT[0] && p.x < LEFT_OUT[2] && p.z > LEFT_OUT[1] && p.z < LEFT_OUT[3], near = p.z < 5
+    if (!this.terrain) {
+      if (this.away || (home && !near) || performance.now() < this.later) return
+      const t = this.terrain = new Terrain(this.e, this.big.earth.air); this.root.add(t.root); this.big.earth.gap.value.set(0, 0, 0, 0)
+      t.onChange = () => { this.lots = null; if (this.away) return; this.big.earth.gap.value.set(...t.rect); this.big.groves.gap = t.rect; this.big.groves.again(); this.posts = this.own.concat(t.lamps) }
+      void t.build().catch((err) => { console.warn('the ground did not load', err); t.root.removeFromParent(); this.terrain = null; this.later = performance.now() + 15000 }); this.own = this.posts
+    }
+    const t = this.terrain; t.root.visible = !this.away; if (!t.ready || this.away) return
+    t.step(dt, q, home ? (near ? 260 : -1) : 1e9)
+    // whoever goes about is lit by the ground he is on: both know the last street, so nobody sees the change
+    const on = t.land.whole(p.x, p.z, 200) && (!home || p.z < (this.north ? 15 : 0)); if (on !== this.north) { this.north = on; light(on ? t.part : this.front) }
+  }
+  /** the light comes from the squares */
+  private north = false
+  /** the harbour front's lamps alone */
+  private own: typeof this.posts = []
   /** the lamps of the side he is not on */
   private kept: typeof this.posts = []
   /** Whoever comes near finds the streets there, and takes everybody along. */
@@ -637,5 +676,5 @@ export class City {
   xray: Inside | null = null
   /** every piece of it that stands, besides the harbour front */
   get pieces(): Piece[] { const e = this.east; return [this.big.tiles, ...(e ? [e.blocks] : []), ...(e?.quay?.ready ? [e.quay.blocks] : [])] }
-  step(dt: number) { this.sides(); this.isle?.step(dt, this.away ? this.who : null); if (this.xray && !this.xray.step(Math.min(dt, 0.05))) this.xray = null; hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.below) h.value = Math.max(0.62, h.value); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; Blocks.fast = (this.taxi.driven && Math.abs(this.taxi.speed) > FAST) || (this.heli.driven && Math.abs(this.heli.speed) > FAST); this.blocks.step(this.e.camera); this.big.into(this.root, true); this.big.step(dt, this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.eye = this.e.camera.position; if (this.big.streams) { if (!this.cars.net) this.cars.join(this.big.streams.w); this.cars.own = this.big.streams.own; this.cars.above = this.below ? 1e3 : this.big.tiles.high; this.big.streams.bare = this.cars.roams ? ROAM.far - 20 : 0 } this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); this.kerbside.step(this.e.camera.position, this.sees, this.cars.walk, dt); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.green = this.cars.walk; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  step(dt: number) { this.around(dt); this.sides(); this.isle?.step(dt, this.away ? this.who : null); if (this.xray && !this.xray.step(Math.min(dt, 0.05))) this.xray = null; hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.below) h.value = Math.max(0.62, h.value); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; Blocks.fast = (this.taxi.driven && Math.abs(this.taxi.speed) > FAST) || (this.heli.driven && Math.abs(this.heli.speed) > FAST); this.blocks.step(this.e.camera); this.big.into(this.root, true); this.big.step(dt, this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.eye = this.e.camera.position; if (this.big.streams) { if (!this.cars.net) this.cars.join(this.big.streams.w); this.cars.own = this.big.streams.own; this.cars.above = this.below ? 1e3 : this.big.tiles.high; this.big.streams.bare = this.cars.roams ? ROAM.far - 20 : 0 } this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); this.kerbside.step(this.e.camera.position, this.sees, this.cars.walk, dt); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.green = this.cars.walk; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }

@@ -10,10 +10,10 @@ import { now } from './placing'
  * In the city it lies on the drawn ground itself, over kerbs and slopes. */
 
 /** the ground as it is drawn where the visitor is, set by the city: its picture, and which part of the map that shows */
-export const laid = { uGround: here.uGround, uArea: here.uArea }
+export const laid = { uGround: here.uGround, uArea: here.uArea, uRoll: here.uRoll }
 /** Its height at a spot: the same triangles as the sheet the ground is made of, a metre each way. */
-export const LAID = `uniform sampler2D uGround; uniform vec4 uArea;
-  float dot_( vec2 p ) { return textureLod( uGround, ( p - uArea.xy ) / uArea.zw, 0.0 ).r; }
+export const LAID = `uniform sampler2D uGround; uniform vec4 uArea; uniform vec2 uRoll;
+  float dot_( vec2 p ) { return textureLod( uGround, ( p - uArea.xy ) / uArea.zw + uRoll, 0.0 ).r; }
   float laid( vec2 p ) { vec2 i = floor( p ), f = p - i; float b = dot_( i + vec2( 0.0, 1.0 ) ), d = dot_( i + vec2( 1.0, 0.0 ) );
     if ( f.x + f.y < 1.0 ) { float a = dot_( i ); return a + f.x * ( d - a ) + f.y * ( b - a ); } float c = dot_( i + 1.0 ); return c + ( 1.0 - f.x ) * ( b - c ) + ( 1.0 - f.y ) * ( d - c ); }
   // drawn where it is, but a hair nearer to the eye than what it lies on

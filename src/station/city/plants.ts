@@ -167,11 +167,12 @@ export class Plants {
   private sets: { mesh: THREE.Mesh; who: Plant[]; kind: number; far: number }[] = []
   private all: Plant[]
   private at = new THREE.Vector3(1e6, 0, 0)
-  constructor(every: Plant[], look: typeof still = still) {
+  /** `room`: for how many at most, where they change with `plant` */
+  constructor(every: Plant[], look: typeof still = still, room = 0) {
     const all = this.all = every.filter((p) => !(p.palm && BEFORE_WALL(p.x, p.z)))
     const twig = leaves(), feather = frond()
     const make = (g: THREE.InstancedBufferGeometry, isPalm: boolean, kind: number, far: number) => {
-      const n = Math.max(1, all.length)
+      const n = Math.max(1, all.length, room)
       for (const k of ['where', 'made']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage))
       g.instanceCount = 0
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...look, uGale: gale.uGale, uBlow: gale.uBlow, map: { value: isPalm ? feather : twig }, uPalm: { value: isPalm ? 1 : 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true }))
@@ -180,14 +181,20 @@ export class Plants {
     ;[3, 8, 21].forEach((s, i) => { make(tree(s, 620, 0.075), false, i, 0); make(tree(s, 170, 0.125), false, i, 1) })
     make(palm(4), true, 9, -1)
   }
+  private far = 1e9
+  /** Others from now on, and only those within `far` metres of the eye. */
+  plant(all: Plant[], far: number) {
+    this.all = all; this.far = far; this.at.set(1e6, 0, 0)
+    for (const s of this.sets) { const g = s.mesh.geometry as THREE.InstancedBufferGeometry; if (g.attributes.where.count < all.length) for (const k of ['where', 'made']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(all.length * 6), 4).setUsage(THREE.DynamicDrawUsage)) }
+  }
   step(cam: THREE.Vector3) {
     if (cam.distanceTo(this.at) < 8) return
     this.at.copy(cam)
     for (const s of this.sets) {
       const g = s.mesh.geometry as THREE.InstancedBufferGeometry, a = g.attributes.where as THREE.InstancedBufferAttribute, b = g.attributes.made as THREE.InstancedBufferAttribute; let n = 0
       this.all.forEach((p, i) => {
-        const far = Math.hypot(p.x - cam.x, p.z - cam.z, p.y - cam.y) > NEAR ? 1 : 0
-        if (p.palm ? s.kind !== 9 : s.kind !== i % 3 || s.far !== far) return
+        const d = Math.hypot(p.x - cam.x, p.z - cam.z, p.y - cam.y), far = d > NEAR ? 1 : 0
+        if (d > this.far || (p.palm ? s.kind !== 9 : s.kind !== i % 3 || s.far !== far)) return
         a.setXYZW(n, p.x, p.y, p.z, 0); b.setXYZW(n, p.h, p.r, i * 2.4, (i * 0.618) % 1); n++
       })
       g.instanceCount = n; a.needsUpdate = b.needsUpdate = true; s.mesh.visible = n > 0

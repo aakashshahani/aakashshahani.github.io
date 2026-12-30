@@ -26,6 +26,9 @@ function build(parts: [THREE.BufferGeometry, number][]) {
 }
 const tube = (r0: number, r1: number, h: number, y: number, sides = 8) => new THREE.CylinderGeometry(r1, r0, h, sides).translate(0, y + h / 2, 0)
 /** a road lamp, nine metres up on an arm over the road, and a shorter one for squares and the waterside */
+/** the shape is made once, whoever asks */
+const shared = (g: THREE.InstancedBufferGeometry) => { const o = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'part']) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); return o }
+const paints = new Map<Part, THREE.ShaderMaterial>(), shapes_: THREE.InstancedBufferGeometry[] = []
 const tallPost = () => build([[tube(0.16, 0.14, 1.1, 0), 0], [tube(0.095, 0.06, 8.6, 0.6), 0], [new THREE.BoxGeometry(0.07, 0.07, 1.9).rotateX(-0.12).translate(0, 9.22, 0.85), 0], [new THREE.BoxGeometry(0.30, 0.10, 0.78).translate(0, 9.36, 1.95), 0], [new THREE.BoxGeometry(0.24, 0.02, 0.66).translate(0, 9.295, 1.95), 1]])
 const lowPost = () => build([[tube(0.13, 0.12, 0.5, 0), 0], [tube(0.06, 0.045, 3.5, 0.4), 0], [new THREE.CylinderGeometry(0.30, 0.34, 0.05, 20).translate(0, 4.26, 0), 0], [tube(0.05, 0.05, 0.24, 3.98), 0], [new THREE.CylinderGeometry(0.17, 0.12, 0.26, 16).translate(0, 4.08, 0), 1]])
 
@@ -59,7 +62,7 @@ export class Posts {
   private build(rows: Row[], mask: (x: number, z: number) => number, part?: Part) {
   const root = this.root
   for (const kind of [0, 1]) {
-    const mine = rows.filter((r) => r[3] === kind && (part || (r[0] > MASK.x && r[2] > MASK.z && r[0] < FIELD.x + FIELD.w))), g = kind ? lowPost() : tallPost(), a = new Float32Array(mine.length * 4)
+    const mine = rows.filter((r) => r[3] === kind && (part || (r[0] > MASK.x && r[2] > MASK.z && r[0] < FIELD.x + FIELD.w))), g = shared(shapes_[kind] ??= kind ? lowPost() : tallPost()), a = new Float32Array(mine.length * 4)
     mine.forEach(([x, y, z], i) => {
       // the arm reaches out over the road
       let best = -1e9, turn = 0
@@ -69,7 +72,8 @@ export class Posts {
     g.setAttribute('where', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = mine.length
     const f = new THREE.InstancedBufferAttribute(new Float32Array(mine.length * 3), 3); f.setUsage(THREE.DynamicDrawUsage); g.setAttribute('fall', f)
     mine.forEach(([x, , z], i) => this.all.push({ x, z, a: 0, v: 0, dx: 0, dz: 0, since: 0, tall: kind ? 4 : 9, put: (p, q, r) => { f.setXYZ(i, p, q, r); f.needsUpdate = true } }))
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: part ? at(part) : { ...still }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide })); m.frustumCulled = false; root.add(m)
+    let paint = part && paints.get(part); if (!paint) { paint = new THREE.ShaderMaterial({ uniforms: part ? at(part) : { ...still }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }); if (part) paints.set(part, paint) }
+    const m = new THREE.Mesh(g, paint); m.frustumCulled = false; root.add(m)
   }
   }
 }

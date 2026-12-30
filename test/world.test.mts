@@ -59,13 +59,18 @@ const MADE: Record<string, () => string[]> = {
   '*/*.ktx2': () => squares.map((q) => `/city/big/${q}.ktx2`),
   '*/*.json': () => ['/city/big/far.json', '/city/big/near.json'],
   '*/sheets.json': () => ['/city/big/sheets.json'],
+  '*/*.gz': () => (JSON.parse(read('public/city/land/index.json')) as string[]).map((q) => `/city/land/${q}.gz`),
+  '*/walk.gz': () => ['/city/isle/walk.gz'],
+  '*/tall.gz': () => ['/city/isle/tall.gz'],
+  '*/kerb.gz': () => ['/city/isle/kerb.gz'],
+  '*/lamp.gz': () => ['/city/isle/lamp.gz'],
   '*/ground.ktx2': () => ['/city/big/ground.ktx2', '/city/isle/ground.ktx2'],
   '*/g*_*.ktx2': () => (big('sheets') as string[]).map((q) => `/city/big/g${q}.ktx2`),
   '*/g*_*_0s.ktx2': () => tiles.map(([x, z]) => `/city/g${x}_${z}_0s.ktx2`),
   '*/g*_*_0.ktx2': () => tiles.map(([x, z]) => `/city/g${x}_${z}_0.ktx2`),
 }
 /** Files whose folder is added by a helper in the same source file. */
-const FOLDER: Record<string, string> = { [`${S}city.ts`]: '/city/', [`${S}city/splat.ts`]: '/city/', [`${S}city/big/big.ts`]: '/city/big/', [`${S}city/isle.ts`]: '/city/isle/', 'src/live/nyc.tsx': '/demos/urbanflow/' }
+const FOLDER: Record<string, string> = { [`${S}city.ts`]: '/city/', [`${S}city/splat.ts`]: '/city/', [`${S}city/big/big.ts`]: '/city/big/', [`${S}city/quarter.ts`]: '/city/isle/', 'src/live/nyc.tsx': '/demos/urbanflow/' }
 const FILE = /^[^\s:]+\.(webp|png|jpe?g|gif|mp3|mp4|glb|ktx2|woff2|pdf|svg|json|gz|bin|hk|wasm|ico)$/
 
 /** Every file the site asks for, and where it says so. */

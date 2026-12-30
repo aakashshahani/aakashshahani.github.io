@@ -16,6 +16,8 @@ export interface Town {
   lens(cx: number, cz: number, x: number, z: number): [number, number, number]
   /** how high whatever stands there is; without it every edge counts as a kerb */
   tall?(x: number, z: number): number
+  /** metres it can go that way before the ground is still on its way here, as far as anybody needs to know */
+  known?(x: number, z: number, dx: number, dz: number): number
 }
 /** Something else on the road, as the traffic lists it. */
 export interface Other { x: number; z: number; long: number; v?: number; ax?: number; az?: number; kind?: Kind }
@@ -146,6 +148,8 @@ export class Drive {
     let near = false; const go = this.speed; if (go > 2) { const far = 3.2 + (go * go) / 22; near = this.ahead(thin, far) || this.ahead(this.crowd, far) }
     // straight at the edge of a square, where cars may not go: he stands on the brakes rather than stop against nothing
     if (!near && go > 1.2 && Math.abs(this.steer) < 0.12) { const c = Math.cos(this.a), s = Math.sin(this.a); for (let d = 3; d < 3 + (go * go) / 24; d += 0.8) if (!this.town.road(this.x + c * d, this.z - s * d)) { this.t.x = this.x + c * d; this.t.z = this.z - s * d; near = this.side(c, -s) === 'kerb' && -(c * this.t.nx - s * this.t.nz) > 0.72; break } }
+    // ground that has not come yet: he goes only as fast as he can still stop before it
+    const way = Math.hypot(this.vx, this.vz), cap = way > 3 && this.town.known ? Math.sqrt(14 * Math.max(0, this.town.known(this.x, this.z, this.vx / way, this.vz / way) - 6)) : TOP * 2
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.016) {
       const h = Math.min(left, 0.016), c = Math.cos(this.a), s = Math.sin(this.a)
       let f = this.vx * c - this.vz * s, r = this.vx * s + this.vz * c
@@ -153,6 +157,7 @@ export class Drive {
       if (hand) f -= Math.sign(f) * Math.min(Math.abs(f), 5.5 * h)
       else if (slow) f = near ? Math.max(0, f - 12.5 * h) : f + gas * 11 * h
       else if (gas) f += gas * (gas > 0 ? 5.6 * (1 - Math.max(0, f) / TOP) : 3.2 * (1 - Math.min(0, f) / BACK)) * h
+      if (Math.abs(f) > cap) f = Math.sign(f) * Math.max(cap, Math.abs(f) - 9 * h)
       f -= f * (gas ? 0.02 : 0.55) * h; if (!gas && Math.abs(f) < 0.12) f = 0
       r *= Math.exp(-(hand ? 1.7 - 0.7 * this.wet : 9.5 - 5.2 * this.wet) * h)
       const slides = Math.min(1, Math.max(Math.abs(r) / 3.2 - 0.22, hand ? Math.abs(f) / 7 - 0.15 : 0, slow && Math.abs(f) > 7 ? 0.5 : 0)); this.slip += (Math.max(0, slides) - this.slip) * Math.min(1, h * 14)
