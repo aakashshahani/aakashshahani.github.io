@@ -33,6 +33,7 @@ import { PRINTS_VIEW } from './flatprints'
 import { COUNTER, SEATS, STOPS as STANDS } from './stands'
 import { bumps } from './bump'
 import { stir } from './city/stir'
+import { approach, LONG } from './city/big/approach'
 import type { Sign } from './poses'
 import './hands.css'
 import { TOUR, along, type Shot } from './tour'
@@ -648,12 +649,13 @@ export default function StationHome() {
     }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [2.3, -0.12]], 1.3) }
     if (over && !waiting) {
-      // in over the water first, the whole front of the city ahead, and down to where he stands
+      // from above the Peak, between the towers and over the water, down to where he stands
       const { e, man } = w
-      to('moving'); e.pose({ p: [-470, 74, 420], t: [-120, 34, 60], fov: 52 }); sound.harbour(true); sound.horn()
+      const begun = performance.now(); let end = LONG
+      to('moving'); e.pose(() => approach((performance.now() - begun) / 1000)); sound.harbour(true); sound.horn()
       // everything stands by now: whoever has seen it, or is in a hurry, is down at once
       let down = false; const landed = new Promise<void>((ok) => { land.current = () => { down = true; land.current = null; setInbound(false); ok(); e.pose(() => man.shot()) } }); setInbound(true)
-      await e.go({ p: [-292, 26, 268], t: [-150, 17, 90], fov: 54 }, 3.8)
+      while (!down && (end = LONG - (performance.now() - begun) / 1000) > 0) await Promise.race([wait(Math.min(end, 0.25)), landed])
       if (!down) await Promise.race([Promise.all([w.far.city.across, w.far.city.painted]), wait(2.5), landed])
       if (!down) await e.go(() => man.shot(), 2.5)
       land.current = null; setInbound(false)
