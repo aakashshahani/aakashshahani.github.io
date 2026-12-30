@@ -241,7 +241,7 @@
 @media (hover: none) and (pointer: coarse) {
   .st-dial span { display: none; }
   .st:has(.st-pad) .st-walls { display: none; }
-  .st:has(.st-pad) .st-acts button:not(.main) { display: none; }
+  .st:has(.st-pad) .st-acts button:not(.main, .way) { display: none; }
   .st:has(.st-pad) .st-acts { inset: 18px auto auto clamp(16px, 4vw, 56px); }
   .st:has(.st-pad) .st-fare { top: 78px; bottom: auto; width: 200px; padding: 8px 12px 10px; } .st:has(.st-pad) .st-fare b { font-size: 36px; } .st:has(.st-pad) .st-fare p { font-size: 14px; } 
   .st-pad { position: absolute; inset: auto 16px 34px 16px; z-index: 21; display: flex; gap: 10px; pointer-events: none; }

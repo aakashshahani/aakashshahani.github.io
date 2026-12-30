@@ -97,7 +97,7 @@ export class Isle {
   private near = new THREE.Group()
   private plants!: Plants
   private sees = new Sight()
-  constructor(e: Engine) { this.e = e }
+  constructor(e: Engine) { this.e = e; this.root.visible = false } // a shader first met while drawing stops the picture for half a second
 
   async build() {
     const json = (f: string) => load(`${FROM}/${f}`).then((r) => r.json()), pics = new Blocks(this.e.renderer, FROM, true)
@@ -116,7 +116,7 @@ export class Isle {
     this.plants = new Plants((trees as number[][]).map(([x, z, , h, r]) => ({ x, z, y: this.level(x, z), h, r, palm: r < 2.1 && h > 5 && h / r > 3.4 })), at(this.part)); await breath()
     const paint = this.paint(), signs = hang(this.hooks(), at(this.part)); this.flat = [...this.sheets, paint, this.stand.root, this.plants.root]
     this.near.add(paint, this.stand.root, signs); this.root.add(this.near, this.plants.root)
-    this.root.visible = false; await compiled(this.e.renderer, this.root, this.e.camera, this.e.scene); this.root.visible = true
+    await compiled(this.e.renderer, this.root, this.e.camera, this.e.scene); this.root.visible = true
     this.e.floor.push(...this.flat); this.ready = true
   }
   level(x: number, z: number) { return this.ground.level(x, z) }
