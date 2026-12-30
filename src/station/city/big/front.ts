@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { FAMOUS } from '../famous'
 import { NOISE } from '../light'
 import { SHOP_GLSL } from '../shops'
-import { WINDOWS } from '../windows.ts'
+import { CHAMBER, WINDOWS } from '../windows.ts'
 import { touched } from '../touch'
 import { corners, dots, lights, swap, WIDE } from './wide'
 
@@ -16,11 +16,12 @@ const NEAR_V = corners('attribute float what; attribute vec4 way, grid; varying 
 const SHOPS = swap(SHOP_GLSL.replace(/float ground_\( vec3 p, vec3 n \)[^\n]*/, 'float ground_( vec3 p, vec3 n ) { return land( p.xz + n.xz * 2.5 ); }'),
   ['if ( w.x > -186.0 && w.x < -106.0 && w.z > -96.0 && w.z < -28.0 ) {', 'if ( false ) {'], ['w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || ', ''])
 
-const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice; ${NOISE} ${WIDE} ${SHOPS} ${WINDOWS} ${FAMOUS}
+const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice; ${NOISE} ${WIDE} ${SHOPS} ${WINDOWS} ${CHAMBER} ${FAMOUS}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 n0 = normalize( N ), n = dot( n0, E ) < 0.0 && kind != 0.0 ? -n0 : n0;
     vec3 a = texture2D( map, u ).rgb, soft = textureLod( map, u, 3.0 ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), ar = dot( soft, vec3( 0.3, 0.59, 0.11 ) );
-    a = mix( vec3( lum ), a, 1.12 ); vec3 glow = vec3( 0.0 ), shine = vec3( 0.0 ); float mirrors = 0.0, glassy = -1.0, night = smoothstep( 0.12, 0.6, uDusk );
+    // the photographs hold what the glass threw back that day, in patches of brown and green: on walls some of that colour goes. A roof is drawn sharper than it was seen
+    a = abs( n0.y ) < 0.35 ? mix( vec3( lum ), a, 0.84 ) : n0.y > 0.8 && kind < 0.5 ? max( a + ( a - textureLod( map, u, 2.0 ).rgb ) * 0.9, a * 0.4 ) : mix( vec3( lum ), a, 1.12 ); vec3 glow = vec3( 0.0 ), shine = vec3( 0.0 ); float mirrors = 0.0, glassy = -1.0, night = smoothstep( 0.12, 0.6, uDusk );
     float near = smoothstep( 40.0, 8.0, dist ); vec2 side = normalize( vec2( n0.z, -n0.x ) + 1e-6 );
     if ( near > 0.0 ) { vec2 m = mod( abs( n.y ) > 0.6 ? w.xz : vec2( dot( here, side ), w.y ), 16.0 ); a = mix( a, mix( a, soft, 0.4 ) * ( 1.0 + ( grit( m * 48.0 ) - 0.5 ) * 0.18 + ( grit( m * 150.0 ) - 0.5 ) * 0.2 ), near ); }
     bool wall = kind < 0.5 && abs( n0.y ) < 0.35;
@@ -47,7 +48,8 @@ const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; fla
         vec3 r = reflect( -E, n ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ), away = tall( w.xz + r.xz * 40.0, 4.0 ), clear = smoothstep( away - 16.0, away + 6.0, w.y + r.y * 40.0 );
         mirrors = ( glass * ( 0.14 + f + 0.10 * curtain ) + 0.02 ) * clear; shine += sunlight() * glass * pow( max( dot( r, uSun ), 0.0 ), 180.0 ) * 5.0 * clear * sunny( w, n );
         if ( night > 0.0 ) {
-          vec4 H = house( dice ); float work = offices( H, w.xz ); vec4 one = inside( id, dice, H, work ), sum = throng( c, px, dice, H, work ); float on = one.a * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ), h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ), room = mix( mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + h5 * 40.0, q.y * 4.0 + id.y ) ) ), 0.70 + 0.12 * sin( q.x * 80.0 ) * ( 1.0 - blur ), drawn * 0.8 );
+          vec4 H = house( dice ); float work = offices( H, w.xz ); vec4 one = inside( id, dice, H, work ), sum = throng( c, px, dice, H, work ); float on = one.a * smoothstep( 0.1 + 0.5 * h2( id + 3.0 ), 0.25 + 0.55 * h2( id + 3.0 ), uDusk ), h5 = h2( id + 41.0 ), drawn = step( 0.45, h5 ) * ( 1.0 - 0.75 * work ), room = mix( mix( 0.30, 1.25, smoothstep( 0.25, 0.92, q.y ) ) * ( 0.75 + 0.5 * ns( vec2( q.x * 5.0 + h5 * 40.0, q.y * 4.0 + id.y ) ) ), 0.70 + 0.12 * sin( q.x * 80.0 ) * ( 1.0 - blur ), drawn * 0.8 ), peek = smoothstep( 120.0, 60.0, dist ) * ( 1.0 - drawn * 0.85 );
+          if ( peek > 0.0 && on > 0.0 ) room = mix( room, chamber( q, G.yx, vec3( dot( -E.xz, side ), -E.y, max( dot( E, n ), 0.03 ) ), id, work ), peek );
           glow = mix( one.rgb * on * room * pane * glass * 1.5, sum.rgb * sum.a * smoothstep( 0.42, 0.10, ar ) * 0.75 * smoothstep( 0.2, 0.7, uDusk ), blur );
         }
       }
@@ -64,7 +66,7 @@ const FAR_V = corners('attribute float what; attribute vec4 way; varying vec2 u;
 const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying vec3 N; flat varying float kind, dice; ${NOISE} ${WIDE} ${WINDOWS} ${FAMOUS}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 n0 = normalize( N ), n = dot( n0, E ) < 0.0 ? -n0 : n0;
-    vec3 a = texture2D( map, u ).rgb, glow = vec3( 0.0 ); float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), mirrors = 0.0; a = mix( vec3( lum ), a, 1.12 );
+    vec3 a = texture2D( map, u ).rgb, glow = vec3( 0.0 ); float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), mirrors = 0.0; a = abs( n0.y ) < 0.35 ? mix( vec3( lum ), a, 0.84 ) : n0.y > 0.8 && kind < 0.5 ? max( a + ( a - textureLod( map, u, 2.0 ).rgb ) * 0.9, a * 0.4 ) : mix( vec3( lum ), a, 1.12 );
     if ( kind < 0.5 && abs( n0.y ) < 0.35 ) {
       vec2 side = normalize( vec2( n0.z, -n0.x ) + 1e-6 ), g = vec2( dot( w.xz, side ) / 3.0, w.y / 3.15 ), id = floor( g ), q = fract( g ), px = fwidth( g ); float size = max( px.x, px.y ), blur = smoothstep( 0.35, 1.0, size ), glass = smoothstep( 0.24, 0.07, lum ), pane = smoothstep( 0.10, 0.18, q.x ) * smoothstep( 0.90, 0.82, q.x ) * smoothstep( 0.22, 0.30, q.y ) * smoothstep( 0.86, 0.78, q.y );
       a = mix( a, a * mix( 1.18, 0.55, pane ), 1.0 - blur );

@@ -41,7 +41,8 @@ const FRAG = `${NOISE} ${WIDE} ${TINTS}
     }
     vec3 c = a * light( w, n );
     // by night the streets are what one sees of the ground from the air
-    float up = smoothstep( 150.0, 900.0, dist ); c += ( mix( a, vec3( 0.085 ), 0.7 * road ) * 0.6 + 0.04 ) * lamps( w, vec3( 0.0, 1.0, 0.0 ) ) * ( 0.5 * road + 0.25 ) * ( 1.0 - wood ) * ( 0.6 + 2.2 * up );
+    float up = smoothstep( 150.0, 900.0, dist ); c += ( mix( a, vec3( 0.085 ), 0.7 * road ) * 0.6 + 0.04 ) * lamps( w, vec3( 0.0, 1.0, 0.0 ) ) * ( 0.42 * road + 0.25 ) * ( 1.0 - wood ) * ( 0.6 + 1.7 * up );
+    c += a * vec3( 0.040, 0.032, 0.025 ) * up * smoothstep( 0.2, 0.7, uDusk ) * ( 1.0 - 0.7 * wood ); // and open ground lies in the light of the whole city
     if ( uRain > 0.01 ) { vec3 r = reflect( -E, vec3( 0.0, 1.0, 0.0 ) ); c = c * ( 1.0 - 0.4 * uRain * ( 1.0 - wood ) ) + heaven( r ) * uRain * ( 0.06 + 0.5 * pow( 1.0 - max( E.y, 0.0 ), 5.0 ) ) * ( 1.0 - wood ); }
     gl_FragColor = vec4( air( c, w ), 1.0 );
   }`

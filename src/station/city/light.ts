@@ -65,7 +65,7 @@ export const DAYLIGHT = `
     vec3 low = mix( vec3( 0.47, 0.42, 0.42 ), vec3( 1.35, 0.64, 0.26 ), near ), mid = mix( vec3( 0.26, 0.35, 0.52 ), vec3( 0.74, 0.52, 0.42 ), near ), top = vec3( 0.095, 0.205, 0.42 );
     vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) );
     // by night blue-black, and low down the glow of the city on the damp air
-    vec3 late = mix( vec3( 0.0125, 0.0175, 0.036 ), vec3( 0.0040, 0.0064, 0.0180 ), smoothstep( 0.05, 0.75, up ) ) + vec3( 0.048, 0.032, 0.021 ) * exp( -up * 11.0 );
+    vec3 late = mix( vec3( 0.0105, 0.0155, 0.031 ), vec3( 0.0036, 0.0060, 0.0170 ), smoothstep( 0.05, 0.75, up ) ) + vec3( 0.047, 0.035, 0.019 ) * exp( -up * 11.0 );
     vec3 blue = mix( mix( mix( vec3( 0.150, 0.165, 0.235 ), vec3( 0.62, 0.27, 0.16 ), near ), vec3( 0.060, 0.105, 0.235 ), smoothstep( 0.0, 0.25, up ) ), vec3( 0.014, 0.036, 0.115 ), smoothstep( 0.15, 0.8, up ) );
     vec3 now = uDusk < 0.5 ? mix( day, blue, smoothstep( 0.0, 0.5, uDusk ) ) : mix( blue, late, smoothstep( 0.5, 1.0, uDusk ) );
     if ( uRain < 0.001 ) return now;
@@ -93,7 +93,7 @@ export const DAYLIGHT = `
     float h = p.y - l.a * 64.0; return l.rgb * l.rgb * vec3( 0.92, 1.02, 1.30 ) * exp( -max( h - 3.0, 0.0 ) * 0.17 ) * smoothstep( -8.0, -1.0, h ) * smoothstep( 0.12, 0.6, uDusk ) * 3.2 * ( 1.0 - 0.78 * max( -n.y, 0.0 ) );
   }
   vec3 light( vec3 p, vec3 n ) {
-    float o = open( p, n ); vec3 s = sunlight() * max( dot( n, uSun ), 0.0 ) * sunny( p, n );
+    float o = open( p, n ); float to = dot( n, uSun ); vec3 s = to > 0.0 ? sunlight() * to * sunny( p, n ) : vec3( 0.0 );
     vec3 h = heaven( normalize( n + vec3( 0.0, 0.55, 0.0 ) ) ); h = mix( vec3( dot( h, vec3( 0.3, 0.55, 0.15 ) ) ), h, 0.55 ); // light bounced about the streets has lost much of the sky's colour
     vec3 a = h * ( 0.62 + 0.38 * n.y ) * o * 1.15 + sunlight() * 0.045 * ( 1.0 - 0.6 * n.y ) * ( 0.35 + 0.65 * o );
     return s + a + lamps( p, n ) + vec3( 0.030, 0.024, 0.026 ) * smoothstep( 0.2, 0.8, uDusk ) * ( 0.75 + 0.25 * n.y ) + 0.003; // and the glow of the whole city

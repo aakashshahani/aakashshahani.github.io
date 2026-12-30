@@ -68,7 +68,7 @@ const SKY_F = `varying vec3 d; uniform float uGale, uScud, uEye; uniform vec2 uB
       if ( uRain > 0.001 ) { float r_ = fbm( p * 1.3 + vec2( t * 0.03, t * 0.012 ) + uBlow * -uScud ); c = mix( c, heaven( v ) * ( 0.45 + 1.15 * r_ ) * ( 1.0 - uGale * ( 0.75 - 1.1 * r_ ) ) * ( 1.0 + 2.0 * uFlash * r_ ), uRain ); }
       if ( uEye > 0.001 ) { // clear overhead, and all round a wall of cloud that turns slowly
 float a_ = atan( v.x, v.z ), r_ = fbm( vec2( a_ * 4.0 + v.y * 3.0 + t * 0.05, v.y * 9.0 ) ), top = v.y + 0.22 * ( r_ - 0.5 ), rim = smoothstep( 0.46, 0.34, top ); c = mix( c, mix( vec3( 0.200, 0.140, 0.140 ), vec3( 0.150, 0.158, 0.205 ), smoothstep( 0.02, 0.32, v.y ) ) * ( 0.25 + 1.25 * r_ ) * ( 1.0 + 0.7 * smoothstep( 0.22, 0.40, top ) ), rim * uEye * ( 1.0 - uRain ) ); k = max( k * ( 1.0 - uEye ), rim * uEye ); }
-      vec2 q = v.xz / ( v.y + 0.6 ) * 150.0, i = floor( q ); float star = step( 0.996, h2( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ) * h2( i + 4.0 ); c += star * ( 1.0 - uRain ) * smoothstep( 0.7, 1.0, uDusk ) * ( 1.0 - k ) * 0.55 * smoothstep( 0.1, 0.5, v.y );
+      vec2 q = v.xz / ( v.y + 0.6 ) * 150.0, i = floor( q ); float star = step( 0.9982, h2( i ) ) * smoothstep( 0.32, 0.0, length( fract( q ) - 0.5 ) ) * h2( i + 4.0 ); c += star * ( 1.0 - uRain ) * smoothstep( 0.7, 1.0, uDusk ) * ( 1.0 - k ) * 0.32 * smoothstep( 0.1, 0.5, v.y );
     }
     gl_FragColor = vec4( c, 1.0 );
   }`
@@ -96,9 +96,11 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
     vec3 r = reflect( -E, n ); r.y = abs( r.y ); vec4 s = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = s.xy / s.w * 0.5 + 0.5; v.x = 1.0 - v.x;
     // the city upside down, pulled into long broken streaks
     vec3 m = vec3( 0.0 ); float sum = 0.0; for ( int i = -3; i <= 3; i++ ) { float k = 1.0 - abs( float( i ) ) * 0.2; vec2 o = v + vec2( -n.x * 0.10, n.z * 0.16 + float( i ) * 0.010 * ( 0.4 + min( dist / 300.0, 1.0 ) ) ); m += min( textureLod( uMirror, clamp( o, 0.003, 0.997 ), 1.0 + min( dist / 350.0, 1.6 ) ).rgb, vec3( 6.0 ) ) * k; sum += k; }
-    vec3 deep = mix( vec3( 0.020, 0.062, 0.070 ), vec3( 0.0025, 0.0055, 0.0105 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
+    vec3 deep = mix( vec3( 0.020, 0.062, 0.070 ), vec3( 0.0028, 0.0046, 0.0098 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
     // over the streets it is shallow and brown, with froth along every wall it stands against
     float froth = 0.0; vec2 u = ( w.xz - AREA.xy ) / AREA.zw;
+    // from high up one sees no waves, but where the wind lies on the water and where it is smooth, and the tracks the boats leave
+    if ( dist > 120.0 ) { float slick = ns( w.xz * vec2( 0.0042, 0.0105 ) + ns( w.xz * 0.0031 + 4.0 ) * 2.2 ) * 0.6 + ns( w.xz * vec2( 0.021, 0.034 ) + 7.0 ) * 0.4, far_ = smoothstep( 120.0, 600.0, dist ); deep *= 1.0 + far_ * 0.85 * ( slick - 0.5 ); f = min( f * ( 1.0 + far_ * 1.5 * ( slick - 0.35 ) ), 0.72 ); }
     vec3 zenith = heaven( vec3( 0.0, 1.0, 0.0 ) ), glim = lamps( w, vec3( 0.0, 1.0, 0.0 ) );
     {
       #ifdef WAVE
@@ -118,7 +120,13 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
       froth = max( froth * 0.6, smoothstep( 0.30, 0.85, run.a * ( 0.35 + 1.25 * churn ) ) * ( 0.35 + 0.6 * smoothstep( 0.6, 3.0, run.b ) ) );
       #endif
     }
-    vec3 c = mix( deep, mix( m / sum, heaven( r ), 0.12 ), f ); float sun = pow( max( dot( r, uSun ), 0.0 ), 220.0 ); c += sunlight() * sun * 6.0 * sunny( w + vec3( 0.0, 1.0, 0.0 ), vec3( 0.0, 1.0, 0.0 ) );
+    vec3 c = mix( deep, mix( m / sum, heaven( r ), 0.12 ), f ); float sun = pow( max( dot( r, uSun ), 0.0 ), 220.0 ) * 6.0;
+    // the sun on a million small waves: a wide path of light, that glitters
+    if ( uDusk < 0.44 ) {
+      vec3 h_ = normalize( E + uSun ); float px = max( length( fwidth( w.xz ) ), 0.05 ), cell = exp2( ceil( log2( px * 1.3 ) ) ), spark = h2( mod( floor( w.xz / cell ), 1024.0 ) + floor( t * 5.0 + 9.0 * h2( mod( floor( w.xz / cell ), 512.0 ) ) ) * 0.37 ); spark *= spark; spark *= spark;
+      sun = mix( sun, exp( ( h_.y * h_.y - 1.0 ) / ( h_.y * h_.y * 0.035 ) ) * ( 0.10 + 1.5 * spark ) * ( 0.35 + 0.65 * pow( 1.0 - max( E.y, 0.0 ), 3.0 ) ), smoothstep( 40.0, 400.0, dist ) );
+      if ( sun > 0.002 ) c += sunlight() * sun * sunny( w + vec3( 0.0, 1.0, 0.0 ), vec3( 0.0, 1.0, 0.0 ) );
+    }
     c = mix( c, vec3( 0.62, 0.64, 0.62 ) * ( zenith * 1.1 + sunlight() * 0.12 + glim * 0.5 + 0.01 ), clamp( froth, 0.0, 0.8 ) );
     gl_FragColor = vec4( air( c, w ), 1.0 );
   }`

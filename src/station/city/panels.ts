@@ -60,7 +60,7 @@ export async function beams(aloft?: Record<string, THREE.IUniform>) {
         u = vec2( position.x, position.y ); far = distance( p, cameraPosition ) / k; tint = mix( hue_( 0.50 + 0.13 * sin( floor( T ) * 1.7 + along * 2.2 ) ), vec3( 1.0 ), 0.35 ) * ( 0.55 + 0.45 * smoothstep( -0.2, 0.6, sin( t * 1.1 - along * 12.0 ) ) );
         gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 ); }`,
     fragmentShader: `uniform float uDusk; varying vec2 u; varying vec3 tint; varying float far;
-      void main() { float across = clamp( 1.0 - abs( u.x ), 0.0, 1.0 ), up = clamp( 1.0 - u.y, 0.0, 1.0 ); gl_FragColor = vec4( tint * 0.42 * pow( across, 1.6 ) * up * up / ( 0.35 + 2.4 * ( 1.0 - up ) ) * exp( -far / 7000.0 ) * smoothstep( 0.7, 1.0, uDusk ), 1.0 ); }` }), n)
+      void main() { float across = clamp( 1.0 - abs( u.x ), 0.0, 1.0 ), up = clamp( 1.0 - u.y, 0.0, 1.0 ); gl_FragColor = vec4( tint * 0.34 * pow( across, 1.6 ) * up * up / ( 0.35 + 2.4 * ( 1.0 - up ) ) * exp( -far / 7000.0 ) * smoothstep( 0.7, 1.0, uDusk ), 1.0 ); }` }), n)
   const M = new THREE.Matrix4(), how = new Float32Array(n * 2), x0 = roofs[0][0], x1 = roofs[roofs.length - 1][0]
   for (let i = 0; i < n; i++) { const [x, y, z] = roofs[i >> 1]; m.setMatrixAt(i, M.makeTranslation(x, y, z)); how.set([(x - x0) / (x1 - x0), i % 2], i * 2) }
   m.geometry.setAttribute('how', new THREE.InstancedBufferAttribute(how, 2)); m.frustumCulled = false; m.renderOrder = 4
