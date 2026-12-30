@@ -87,3 +87,10 @@ test('shaders are asked for the way they will be used, and the crowd waits until
   assert.ok(raised > 0 && quarter.indexOf('void streets(spot, ok)') > raised)
   assert.match(read('src/station/StationHome.tsx'), /far\.city\.painted, far\.city\.peopled/) // without a flight the people are waited for
 })
+
+test('wherever he walks freely it says how, until his first step', () => {
+  const home = read('src/station/StationHome.tsx'), free = home.match(/const FREE = \[(.+)\]/)![1]
+  for (const place of ['city', 'night', 'market', 'court', 'peak']) assert.ok(free.includes(`'${place}'`), place)
+  assert.match(home, /!walked && \(roam \|\| \(lined && !shop && !onWay && FREE\.includes\(stage\)\)\)/)
+  assert.match(read('src/station/places.css'), /\.st-keys:not\(\.how\)/) // it stands at the top: the line at the bottom must not push it onto the buttons
+})
