@@ -2,11 +2,11 @@
 export interface Place { id: string; name: string; what: string; pic: string }
 export const PLACES: Place[] = [
   { id: 'harbour', name: 'Waterfront', what: 'Where it all starts', pic: 'harbour' },
-  { id: 'map', name: 'Subway', what: 'Every stop is a project', pic: 'map' },
-  { id: 'city', name: 'The city', what: 'Drive, fly, or send a wave through it', pic: 'city' },
-  { id: 'street', name: 'Neon street', what: 'Four more projects', pic: 'night' },
+  { id: 'map', name: 'Subway', what: 'Six stops, six landmarks', pic: 'map' },
+  { id: 'city', name: 'The city', what: 'Walk, drive, fly, or sit out a typhoon', pic: 'city' },
+  { id: 'street', name: 'Neon street', what: 'Shops, trams and rain', pic: 'night' },
   { id: 'market', name: 'Night market', what: 'Things to eat, and a temple', pic: 'market' },
-  { id: 'cafe', name: 'Tea café', what: 'Skills on the menu', pic: 'cafe' },
+  { id: 'cafe', name: 'Tea café', what: 'Milk tea and set meals', pic: 'cafe' },
   { id: 'flat', name: 'The flat', what: 'Two bedrooms and a harbour view', pic: 'rooms' },
   { id: 'court', name: 'Basketball', what: 'Shoot some hoops', pic: 'court' },
   { id: 'ferry', name: 'Star Ferry', what: 'Across the harbour', pic: 'ferry' },
