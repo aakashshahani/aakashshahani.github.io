@@ -427,7 +427,7 @@
   .st:not([data-stage='city'], [data-stage='harbour'], [data-stage='loading']) .st-shop p { font-size: 16px; line-height: 1.3; }
   .st:not([data-stage='city']):has(.st-shop) .st-acts { max-width: calc(100vw - 396px); }
   .st-desk .deal button { padding: 9px 10px 10px; font-size: 17px; }
-  .st-walls { top: 18px; left: 16px; max-width: calc(100vw - 270px); }
+  .st-walls { top: 18px; left: 142px; max-width: calc(100vw - 396px); }
   .st[data-stage='city']:not(:has(.st-pad)) .st-shop:not(.st-done, .st-lesson) { left: 16px; width: 310px; bottom: 34px; }
   .st[data-stage='city'] .st-shop:not(.st-card) > p:not(.fig, .go) { display: none; }
   .st[data-stage='city']:has(.st-shop) .st-acts button:not(.keep) { display: none; }
