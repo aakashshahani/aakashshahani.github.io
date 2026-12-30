@@ -564,7 +564,8 @@ export default function StationHome() {
       return x === undefined ? null : { x: x - 2.2, z: 8.2, heading: 0.5 }
     }
     if (from !== where) setBound(placeOf(where))
-    const errand = ERRANDS.includes(what), black = what === 'taxi' || what === 'fly' // those two begin with a cut of their own
+    const errand = ERRANDS.includes(what), over = where === 'city' && !calm.current && from !== 'tour' && what !== 'stairs' && what !== 'walk' && !wall && !errand // in by air
+    const black = what === 'taxi' || what === 'fly' // those two begin with a cut of their own
     if (from === where && errand) { mark(what, what); doing.current[what]?.(); return }
     if (from === where) { const hash = SHOPS.includes(what) ? what : FAR[where].hash; if (returning.current) mark(hash, hash); const to = door(); if (to) void w.man.walk([[to.x, 8.2], [to.x + 2.1, 8.9]], 2.4); return }
     to('moving')
@@ -580,7 +581,7 @@ export default function StationHome() {
       try {
         if (!far.spots[where]) { setLate(FAR[where].loading); setAhead(where) }
         const spot = await far.raise(where)
-        if (where === 'city' && (calm.current || what || keen.current || from === 'tour')) await far.city.painted // he starts close to a wall, without a flight in
+        if (where === 'city' && (!over || keen.current)) await far.city.painted // he starts close to a wall, without a flight in
         if (up) await far.cable().catch((err) => { console.error(err); up = false }) // no cable car: he is at the top
         ease()
         setLate('')
@@ -646,14 +647,14 @@ export default function StationHome() {
       void w.far.raise('city').then(() => w.far.city.approach(w.crowd)).catch(() => {}) // it comes in while the lift does
     }
     if (where === 'cafe') { sound.bazaar(true); void w.man.walk([[-2, 0], [2.3, -0.12]], 1.3) }
-    if (where === 'city' && !calm.current && from !== 'tour' && what !== 'stairs' && what !== 'walk' && !wall && !errand && !waiting) {
+    if (over && !waiting) {
       // in over the water first, the whole front of the city ahead, and down to where he stands
       const { e, man } = w
       to('moving'); e.pose({ p: [-470, 74, 420], t: [-120, 34, 60], fov: 52 }); sound.harbour(true); sound.horn()
       // everything stands by now: whoever has seen it, or is in a hurry, is down at once
       let down = false; const landed = new Promise<void>((ok) => { land.current = () => { down = true; land.current = null; setInbound(false); ok(); e.pose(() => man.shot()) } }); setInbound(true)
       await e.go({ p: [-292, 26, 268], t: [-150, 17, 90], fov: 54 }, 3.8)
-      if (!down) await Promise.race([w.far.city.across, wait(2.5), landed])
+      if (!down) await Promise.race([Promise.all([w.far.city.across, w.far.city.painted]), wait(2.5), landed])
       if (!down) await e.go(() => man.shot(), 2.5)
       land.current = null; setInbound(false)
       if (stageNow.current !== 'moving') return
@@ -1442,7 +1443,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           w.far = new Abroad(e, w.crowd, man, harbour)
           w.far.calm = calm.current
           given()
-          if (direct) { const ease = e.hurry(); await w.far.raise(direct).catch(() => {}); ease(); if (direct === 'city' && calm.current) await w.far.city.painted; await wait(0.4); for (let i = 0; i < 90 && alive && !e.haste; i++) await wait(0.1) } // the station once he has landed, or as soon as he asks for it. Whoever is on the way there is in a hurry too, until the curtain opens
+          if (direct) { const ease = e.hurry(); await w.far.raise(direct).catch(() => {}); ease(); if (direct === 'city') await w.far.city?.painted; await wait(0.4); for (let i = 0; i < 90 && alive && !e.haste; i++) await wait(0.1) } // the station once he has landed, or as soon as he asks for it. Whoever is on the way there is in a hurry too, until the curtain opens
           if (!alive) return
           w.out = new Passers(w.crowd, [
             { who: 6, stops: [[5.6, -2.05, 'stand', 0, Math.PI - 0.1]], rest: 'flisten', does: ['flaugh', 'ftalk'] },
@@ -2204,7 +2205,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {stage === 'city' && close === 'book' && <Skyline ready={() => !!world.current?.far.city.ledger.market} quote={() => { const w = world.current; return w?.far?.city?.ledger.quote(w.e.camera) ?? null }} onTrade={(sell) => { sound.tap(); world.current?.far.city.ledger.trade(sell) }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={() => world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
       {stage === 'city' && !onWay && <nav className="st-walls" aria-label="On the big walls"><b>On the walls</b>{WALLS.map((id) => <button key={id} aria-pressed={shop === id} className={walls.includes(id) ? 'seen' : undefined} onClick={() => void beside(id)}>{REELS[id].short}</button>)}</nav>}
-      {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
+      {(REAL.includes(stage) || inbound || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {stage === 'city' && xray && !close && world.current && <Suspense fallback={null}><InsideCard engine={world.current.e} inside={xrayNow} onClose={foldUp} /></Suspense>}
       {stage === 'city' && proof && world.current?.far.city.lively && <Suspense fallback={null}><WaterCard renderer={world.current.e.renderer} onClose={() => setProof(false)} /></Suspense>}
       {stage === 'city' && done && !close && !xray && !proof && <Finish onWatch={() => void watch()} onClose={() => setDone(false)} />}
