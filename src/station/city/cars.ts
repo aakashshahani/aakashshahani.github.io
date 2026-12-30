@@ -21,22 +21,23 @@ const ROAMING = Object.keys(GUESTS) as Exclude<K, 'tram'>[], room = (k: K) => SP
 export const ROAM = { far: 220, high: 140 }
 const owned = (k: K): k is Auto => (OWN as K[]).includes(k)
 /** Each line is one lane, driven from its first point to its last; `stop` is where it waits at a red light. */
-const LANES: { p: Pt[]; stop: number[] }[] = [
-  // Salisbury Road, eastwards: down from the north, round the corner and away past the Peninsula
-  { p: [[-101, -128], [-96, -104], [-87, -62], [-79, -33], [-66, -18.5], [-40, -15], [0, -14.6], [40, -15.8], [80, -19], [120, -23.6], [160, -27], [200, -31], [226, -34.6], [260, -41.5], [300, -52], [340, -65], [380, -80], [405, -94], [420, -120]], stop: [62, 122] },
-  { p: [[-205, 34], [-192, 15], [-160, 5.4], [-120, 1], [-80, -5.4], [-40, -10.2], [0, -10.6], [40, -12], [80, -15.4], [120, -20], [160, -23.4], [200, -27.4], [226, -31.2], [260, -38], [300, -48.4], [340, -61.4], [380, -76], [409, -91], [424, -120]], stop: [62, 122] },
-  // and westwards along the museums to the ferry pier, then up Canton Road
-  { p: [[462, -120], [430, -88], [405, -64], [370, -47], [340, -35.6], [300, -22.4], [260, -13], [220, -9.6], [180, -8], [140, -6], [100, -3.4], [60, -0.6], [20, 2], [-20, 4.2], [-60, 7], [-100, 9.4], [-140, 12.4], [-168, 12], [-186, 2], [-195, -20], [-201, -50], [-207, -104], [-210, -128]], stop: [146, 94] },
+const UP: Pt[] = [[-42, 5.4], [-58, 3.6], [-70, -4], [-77, -16], [-81, -28], [-84.8, -43], [-91, -69], [-97.5, -100], [-104, -128]]
+export const LANES: { p: Pt[]; stop: number[] }[] = [
+  // Salisbury Road, eastwards: down Kowloon Park Drive on its east side, round the corner and away past the Peninsula
+  { p: [[-94, -128], [-87, -100], [-83, -85], [-78.2, -67], [-74.3, -50], [-71, -35], [-67.6, -22], [-60, -14.4], [-49, -12.6], [-30, -13.2], [0, -14.4], [40, -15.8], [80, -19], [120, -23.6], [160, -27], [200, -31], [226, -34.6], [260, -40.7], [300, -52], [340, -65], [380, -80], [405, -94], [420, -120]], stop: [62, 122] },
+  { p: [[-205, 34], [-192, 15], [-160, 5.4], [-120, 1], [-80, -5.4], [-40, -9.7], [0, -10.6], [40, -12], [80, -15.4], [120, -20], [160, -23.4], [200, -27.4], [226, -31.2], [260, -37.5], [300, -48.4], [340, -61.4], [380, -76], [409, -91], [424, -120]], stop: [62, 122] },
+  // and westwards along the museums, across the other side into Kowloon Park Drive, or on to the ferry pier. Canton Road comes down only
+  { p: [[462, -120], [430, -88], [405, -64], [370, -47], [340, -35.6], [300, -22.4], [260, -13], [220, -9.6], [180, -8], [140, -6], [100, -3.4], [60, -0.6], [20, 2], [-20, 4.2], ...UP], stop: [146, 94] },
   { p: [[466, -120], [434, -84], [407, -60], [371, -43.4], [341, -32], [301, -18.8], [260, -9.6], [220, -6.4], [180, -4.6], [140, -2.6], [100, 0], [60, 2.8], [20, 5.4], [-20, 7.6], [-60, 10.4], [-100, 13], [-140, 15.6], [-176, 20], [-196, 30], [-214, 44]], stop: [146, 94] },
-  // Nathan Road, down to the harbour
-  { p: [[93, -128], [92, -90], [90, -50], [88, -26], [80, -8], [66, -2], [40, 0.8], [20, 2], [-20, 4.2], [-60, 7], [-100, 9.4], [-140, 12.4], [-168, 12], [-186, 2], [-195, -20], [-201, -50], [-207, -104], [-210, -128]], stop: [-34] },
+  // Nathan Road, down to the harbour on its east side: the lane next to the middle turns right
+  { p: [[98.5, -128], [100, -105], [101.5, -85], [104.2, -52], [105, -40], [105, -28], [102, -17], [95, -9.6], [85, -5], [72, -1.8], [60, -0.6], [40, 0.8], [20, 2], [-20, 4.2], ...UP], stop: [-42] },
 ]
 /** Where lanes lie across each other: from where to where along each lane, and which way it belongs to. Measured along LANES: move a lane and these move too. */
-const CROSS: Record<number, [number, number, number]>[] = [
-  { 0: [266, 274, 0], 1: [300, 308, 0], 4: [106, 118, 1] },
-  { 2: [416, 430, 0], 4: [126, 140, 1] },
-  { 1: [34, 46, 0], 2: [666, 678, 1], 4: [376, 388, 1] },
-], SHARED = 400
+export const CROSS: Record<number, [number, number, number]>[] = [
+  { 0: [280, 289, 0], 1: [316, 326, 0], 4: [103, 116, 1] },
+  { 2: [409, 423, 0], 4: [133, 147, 1] },
+  { 1: [142, 151, 0], 2: [566, 576, 1], 4: [290, 300, 1] },
+], SHARED = 285
 const of = (k: Auto) => { const { long, wide, axles, r } = SHAPES[k]; return { long, axles, r, track: wide / 2 - 0.13, w: 0.22 } }
 const SPEC: Record<K, { n: number; long: number; v: number; acc: number; axles: number[]; r: number; track: number; w: number; lamp: [number, number]; tail: [number, number] }> = {
   bus: { n: 12, long: 12.1, v: 8.5, acc: 0.9, axles: BUS_AXLES, r: 0.48, track: 1.08, w: 0.3, lamp: [0.93, 0.85], tail: [1.0, 1.43] },
