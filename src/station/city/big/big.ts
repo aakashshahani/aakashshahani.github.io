@@ -49,7 +49,7 @@ export class Big {
     const [h, r, k, s, t, v, sheets] = await Promise.all([...['high.gz', 'roof.gz', 'road.gz', 'shore.gz', 'tree.gz', 'ways.gz'].map(unzip), load(`${FROM}/sheets.json`).then((q) => q.json() as Promise<string[]>)] as [...Promise<Uint8Array>[], Promise<string[]>]) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array, string[]]
     const high = deep(h, HIGH.w, HIGH.d); await breath(); const roof = deep(r, HIGH.w, HIGH.d); await breath(); thin(k, FINE.w, FINE.d); await breath(); thin(s, FINE.w, FINE.d); await breath()
     this.plan = new Plan(high, roof, k, s); await breath(); pictures(this.plan); await breath()
-    this.earth = new Earth(this.plan, FROM, this.pics, sheets); await breath(); this.groves = new Groves(trees(t), this.plan); await breath(); this.streams = new Streams(ways(v))
+    this.earth = new Earth(this.plan, FROM, this.pics, sheets); await breath(); this.groves = new Groves(trees(t), this.plan); await breath(); this.streams = new Streams(ways(v), this.earth.hole)
     this.root.add(this.earth.root, this.groves.mesh, this.streams.root, this.tiles.root)
     await Promise.all([this.earth.open(), this.tiles.open()])
     const { front, all } = this.tiles.outline((x, z) => Math.min(Math.hypot(x + 60, z + 200), beside(x, z) * 1.15), 900); this.front = front; this.all = all

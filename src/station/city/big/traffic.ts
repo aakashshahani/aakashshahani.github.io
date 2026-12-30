@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { NOISE } from '../light'
 import { lanes, onward, type Ways } from './plan'
 import { LEFT_OUT } from './earth'
+import { strung } from './strings.ts'
 import { corners, dots, lights, WIDE } from './wide'
 
 /** Traffic on every road of the map, keeping left. Cars are put out around the camera and taken in behind it; from far off one sees their lamps. */
@@ -38,7 +39,17 @@ export class Streams {
   private mids: Float32Array
   /** where better cars drive just now: x0, z0, x1, z1 */
   own: readonly [number, number, number, number] = LEFT_OUT
-  constructor(w: Ways) {
+  /** The street lamps of the whole map as points of light: from the air they are what draws the roads. From close by the light on the ground has to do. */
+  private posts(w: Ways, hole: { value: number }) {
+    const at = strung(w.roads), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(at.length / 4 * 3), 3)); g.setAttribute('lamp', new THREE.BufferAttribute(at, 4))
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { ...lights(), uHole: hole }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute vec4 lamp; uniform mat4 uHome; uniform float uDusk, uHole; varying vec3 c; void main() { vec4 at = modelMatrix * vec4( lamp.xyz, 1.0 ); float d = length( ( uHome * vec4( cameraPosition, 1.0 ) ).xyz - lamp.xyz ), on = smoothstep( 0.10, 0.45, uDusk ) * smoothstep( 70.0, 260.0, d );
+        if ( uHole > 0.5 && lamp.x > ${LEFT_OUT[0]}.0 && lamp.x < ${LEFT_OUT[2]}.0 && lamp.z > ${LEFT_OUT[1]}.0 && lamp.z < ${LEFT_OUT[3]}.0 ) on = 0.0;
+        float size = 3000.0 / d; c = mix( vec3( 1.0, 0.50, 0.17 ), vec3( 1.0, 0.84, 0.62 ), lamp.w ) * on * 2.6 * exp( -d / 3600.0 ) * min( 1.0, 0.35 + size * 0.3 ); gl_Position = projectionMatrix * viewMatrix * at; gl_Position.z -= 0.0003 * gl_Position.w; if ( on <= 0.0 ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( size, 2.6, 16.0 ); }`,
+      fragmentShader: 'varying vec3 c; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( c * ( exp( -r * r * 9.0 ) + 0.10 * exp( -r * r * 2.5 ) ) * step( r, 1.0 ), 1.0 ); }' }))
+    m.frustumCulled = false; m.renderOrder = 5; return m
+  }
+  constructor(w: Ways, hole = { value: 0 }) {
     this.w = w; this.mids = new Float32Array(w.roads.length * 2); w.roads.forEach((r, i) => { const m = Math.floor(r.s.length / 2) * 3; this.mids[i * 2] = r.p[m]; this.mids[i * 2 + 1] = r.p[m + 2] })
     const { p, id, part } = box(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); g.setIndex(id)
     this.tint = new THREE.InstancedBufferAttribute(new Float32Array(SHAPES * 3), 3); g.setAttribute('tint', this.tint)
@@ -50,7 +61,7 @@ export class Streams {
     this.lamps = new THREE.Points(l, new THREE.ShaderMaterial({ uniforms: { ...lights() }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `attribute vec3 dir; uniform mat4 uHome; uniform float uDusk; varying vec3 c; void main() { vec4 at = modelMatrix * vec4( position, 1.0 ); vec3 e = ( uHome * vec4( cameraPosition, 1.0 ) ).xyz - ( uHome * at ).xyz; float d = length( e ), to = dot( normalize( e.xz ), dir.xz ); c = mix( vec3( 1.0, 0.05, 0.02 ) * 2.0, vec3( 1.0, 0.88, 0.68 ) * 2.8, smoothstep( -0.05, 0.12, to ) ) * smoothstep( 0.05, 0.5, uDusk ) * exp( -d / 1300.0 ) * smoothstep( 40.0, 120.0, d ); gl_Position = projectionMatrix * viewMatrix * at; gl_Position.z -= 0.0004 * gl_Position.w; gl_PointSize = clamp( 3400.0 / d, 2.0, 26.0 ); }`,
       fragmentShader: 'varying vec3 c; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( c * ( exp( -r * r * 16.0 ) + 0.14 * exp( -r * r * 2.5 ) ) * step( r, 1.0 ), 1.0 ); }' }))
-    this.lamps.frustumCulled = false; this.lamps.renderOrder = 5; this.root.add(this.shapes, this.lamps)
+    this.lamps.frustumCulled = false; this.lamps.renderOrder = 5; this.root.add(this.shapes, this.lamps, this.posts(w, hole))
   }
   private put(c: Car) {
     const r = this.w.roads[c.road], a = c.forth ? c.s : r.long - c.s; let i = 1; while (i < r.s.length - 1 && r.s[i] < a) i++

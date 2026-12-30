@@ -32,6 +32,8 @@ const FRAG = `${NOISE} ${WIDE} ${TINTS}
     }
     // the road: asphalt with the photograph's own markings, a kerb, and two yellow lines beside it
     float road = smoothstep( -0.05 - px * 0.5, 0.05 + px * 0.5, k.x );
+    // the photograph has bright red and turquoise where work was going on by the water: earth and tarpaulins, not lawns
+    float loud = max( smoothstep( 1.25, 1.7, a.r / max( a.g, 0.01 ) ), smoothstep( 1.12, 1.4, min( a.g, a.b * 1.15 ) / max( a.r, 0.01 ) ) ) * ( 1.0 - wood ); a = mix( a, vec3( grey ) * vec3( 1.06, 1.0, 0.91 ), loud * 0.85 );
     if ( px < 1.5 ) {
       float kerb = smoothstep( 0.22 + px, 0.10, abs( k.x + 0.10 ) ), line = smoothstep( 0.07 + px * 0.6, 0.03, min( abs( k.x - 0.45 ), abs( k.x - 0.72 ) ) ) * min( 1.0, 0.1 / px ) * step( 0.32, ns( w.xz * 0.02 ) ); vec3 tar = mix( a, vec3( 0.078, 0.076, 0.075 ), 0.45 ) * ( 0.86 + 0.28 * grit( mod( w.xz, 16.0 ) * 48.0 ) * fine );
       vec2 q = w.xz / vec2( 0.6, 0.3 ); q.x += 0.5 * mod( floor( q.y ), 2.0 ); vec2 j = min( fract( q ), 1.0 - fract( q ) ), p2 = fwidth( q ); float joint = 1.0 - smoothstep( 0.0, 0.03 + p2.x, j.x ) * smoothstep( 0.0, 0.05 + p2.y, j.y ), slab = smoothstep( -9.0, -6.0, k.x ) * ( 1.0 - wood ) * smoothstep( 0.30, 0.08, px ); vec3 pave = mix( a, vec3( grey ) * vec3( 1.05, 1.0, 0.93 ), 0.4 ) * ( 1.0 - 0.35 * joint ) * ( 0.92 + 0.16 * h2( mod( floor( q ), 512.0 ) ) );
@@ -39,7 +41,7 @@ const FRAG = `${NOISE} ${WIDE} ${TINTS}
     }
     vec3 c = a * light( w, n );
     // by night the streets are what one sees of the ground from the air
-    float up = smoothstep( 150.0, 900.0, dist ); c += ( a * 0.6 + 0.05 ) * lamps( w, vec3( 0.0, 1.0, 0.0 ) ) * ( 0.5 * road + 0.25 ) * ( 1.0 - wood ) * ( 0.6 + 2.2 * up );
+    float up = smoothstep( 150.0, 900.0, dist ); c += ( mix( a, vec3( 0.085 ), 0.7 * road ) * 0.6 + 0.04 ) * lamps( w, vec3( 0.0, 1.0, 0.0 ) ) * ( 0.5 * road + 0.25 ) * ( 1.0 - wood ) * ( 0.6 + 2.2 * up );
     if ( uRain > 0.01 ) { vec3 r = reflect( -E, vec3( 0.0, 1.0, 0.0 ) ); c = c * ( 1.0 - 0.4 * uRain * ( 1.0 - wood ) ) + heaven( r ) * uRain * ( 0.06 + 0.5 * pow( 1.0 - max( E.y, 0.0 ), 5.0 ) ) * ( 1.0 - wood ); }
     gl_FragColor = vec4( air( c, w ), 1.0 );
   }`
