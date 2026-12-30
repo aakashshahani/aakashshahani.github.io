@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Engine } from './engine'
-import { projects } from '../data/content'
+import { byId } from './data'
 import type { Ground } from './people'
 import { sign } from './signs'
 import * as sound from './sound'
@@ -261,7 +261,7 @@ const SLOW = 0.2 // the share of the time spent getting under way, and as much o
 const gone = (k: number) => { k = Math.min(1, Math.max(0, k)); const a = (q: number) => q * q * q * (1 - 0.5 * q) * SLOW, full = 1 - SLOW; return (k < SLOW ? a(k / SLOW) : k > 1 - SLOW ? full - a((1 - k) / SLOW) : a(1) + k - SLOW) / full }
 const pace = (k: number) => { const q = Math.min(1, Math.max(0, Math.min(k, 1 - k) / SLOW)); return q * q * (3 - 2 * q) }
 
-/** The one project named across the water at a time: where its sign is in the world, and how wide, in metres. */
+/** The one landmark named across the water at a time: where its sign is in the world, and how wide, in metres. */
 export interface Named { id: string; name: string; at: THREE.Vector3; wide: number }
 /** how much larger than the panel it is written on */
 const LARGE = 6.9
@@ -732,7 +732,7 @@ export class Ferry {
     }
     if (this.on < 0) { this.ahead = null; return }
     const g = this.signs[this.on]
-    if (this.ahead?.id !== g.id) this.ahead = { id: g.id, name: projects.find((p) => p.id === g.id)!.name, at: new THREE.Vector3(), wide: 0 }
+    if (this.ahead?.id !== g.id) this.ahead = { id: g.id, name: byId(g.id)!.name, at: new THREE.Vector3(), wide: 0 }
     this.ahead.at.copy(g.at).setY(g.at.y + g.s.y * 1.8).applyMatrix4(m.matrixWorld)
     this.ahead.wide = g.s.x * LARGE * Math.min(1, this.aspect() * 1.5)
   }

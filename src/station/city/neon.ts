@@ -4,15 +4,17 @@ import { sign } from '../signs'
 import { gale } from './gale'
 import { DAYLIGHT, NOISE, sky } from './light'
 
-/** Neon that hangs out over the road on iron arms, as it did over every street here. Some of it is this site's own. */
+/** Neon that hangs out over the road on iron arms, as it did over every street here. */
 
-const OWN: [string, string, string][] = [['tickforge', '#3aa0ff', '#ffb52e'], ['PokerSim', '#2dff9a', '#ff3b30'], ['UrbanFlow', '#ffb52e', '#ff4fa3'], ['splatforge', '#ff4fa3', '#3aa0ff'], ['ScholarLens', '#b48cff', '#2dff9a'], ['highwater', '#3ad7ff', '#ffe9cf']]
+/** tall ones, a trade in four characters: restaurant, hotel, Chinese medicine, tailor, mahjong parlour, goldsmith */
+const OWN: [string, string, string][] = [['海鮮酒家', '#ff3b30', '#ffb52e'], ['海景酒店', '#3aa0ff', '#ff4fa3'], ['參茸藥材', '#2dff9a', '#ff3b30'], ['洋服專家', '#ffb52e', '#3aa0ff'], ['麻雀娛樂', '#ff4fa3', '#2dff9a'], ['足金首飾', '#ffd23a', '#ff3b30']]
 const names = () => sign(1024, 1024, (c) => {
   c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 1024)
   OWN.forEach(([s, ink, edge], i) => {
     c.save(); c.translate(i * 170, 0); tube(c, edge, frame(14, 14, 142, 996, 26), 6)
-    c.translate(85, 512); c.rotate(Math.PI / 2); c.font = '700 118px "StationSans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
-    c.shadowColor = ink; c.shadowBlur = 22; c.strokeStyle = ink; c.lineWidth = 7; c.strokeText(s, 0, 4, 900); c.shadowBlur = 0; c.globalAlpha = 0.3; c.fillStyle = ink; c.fillText(s, 0, 4, 900); c.globalAlpha = 0.8; c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeText(s, 0, 4, 900); c.restore()
+    c.translate(85, 512); c.font = '700 124px "StationSong", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
+    const all = (how: (ch: string, y: number) => void) => [...s].forEach((ch, k) => how(ch, (k - 1.5) * 232))
+    c.shadowColor = ink; c.shadowBlur = 22; c.strokeStyle = ink; c.lineWidth = 7; all((ch, y) => c.strokeText(ch, 0, y)); c.shadowBlur = 0; c.globalAlpha = 0.3; c.fillStyle = ink; all((ch, y) => c.fillText(ch, 0, y)); c.globalAlpha = 0.8; c.strokeStyle = '#fff'; c.lineWidth = 2; all((ch, y) => c.strokeText(ch, 0, y)); c.restore()
   })
 })
 /** x, z: where the wall is; nx, nz: the way out from it over the road */

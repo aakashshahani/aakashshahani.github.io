@@ -1,4 +1,4 @@
-/** The horses. The projects have the rest of the city; these run for fun. */
+/** The horses, and what is painted on the board. */
 export const RUNNERS: { id: string; name: string }[] = [
   { id: 'ice', name: 'Less Ice Please' },
   { id: 'tarts', name: 'Two Egg Tarts' },

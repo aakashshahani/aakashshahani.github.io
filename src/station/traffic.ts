@@ -63,7 +63,7 @@ export function words() {
       }
     }
     for (let i = 0; i < ROWS; i++) {
-      const to = STATIONS[i].project
+      const to = STATIONS[i].name
       dots(R.bus, i, (q, dw, dh) => {
         q.textAlign = 'left'; q.font = `700 27px ${SANS}`; q.fillText(ROUTES[i], 3, dh * 0.56)
         const x = 8 + q.measureText(ROUTES[i]).width

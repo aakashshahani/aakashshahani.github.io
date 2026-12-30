@@ -19,10 +19,10 @@ const HERE = { lat: 22.293, lon: 114.175 }
 /** The far shore stands closer than it is, as a longer lens would show it: true heights and true
  * directions, two thirds of the distance. */
 const NEAR = 0.68
-/** The six projects on the skyline: where, how high, how far off, and the colour of the light. */
+/** The landmarks at the six stops, as signs on the skyline: where, how high, how far off, and the colour of the light. */
 const SIGNS: [number, number, number, string, string][] = [
-  [178, 84, -812, '#ff3b30', 'tickforge'], [318, 56, -806, '#22c55e', 'pokersim'], [440, 82, -802, '#ffb020', 'urbanflow'],
-  [566, 58, -796, '#22b8ff', 'splatforge'], [880, 62, -600, '#b26bff', 'scholarlens'], [1172, 50, -520, '#2f6bff', 'highwater'],
+  [178, 84, -812, '#ff3b30', 'exchange'], [318, 56, -806, '#22c55e', 'teahouse'], [440, 82, -802, '#ffb020', 'neon'],
+  [566, 58, -796, '#22b8ff', 'stalls'], [880, 62, -600, '#b26bff', 'summit'], [1172, 50, -520, '#2f6bff', 'seawall'],
 ]
 const at = (lat: number, lon: number): [number, number] => [(HERE.lon - lon) * 102900 * NEAR, (lat - HERE.lat) * 111000 * NEAR]
 
@@ -149,7 +149,7 @@ export class Harbour {
   private eye = new THREE.Vector3()
   drones = new Drones()
   private icons: Hero[] = []
-  /** the projects, on rooftops across the water: each can be tapped */
+  /** the signs on rooftops across the water: each can be tapped */
   private names: { x: number; y: number; z: number; w: number; h: number; id: string; c: THREE.Color; face: THREE.MeshBasicMaterial }[] = []
   /** what else is on the water. Whoever sails across moves them out of the way: see ferry.ts */
   ferry = new THREE.Group()
@@ -186,13 +186,13 @@ export class Harbour {
     this.lineColor.push(c.r, c.g, c.b, c.r, c.g, c.b)
   }
   private glow: { x: number; y: number; z: number; w: number; h: number; c: THREE.Color }[] = []
-  /** A lit sign on a roof, and the haze it lights. With an `id` it is a project's. */
+  /** A lit sign on a roof, and the haze it lights. With an `id` it stands for one of the stops. */
   private roofSign(x: number, y: number, z: number, w: number, h: number, color: string, words = '', id = '') {
     const c = new THREE.Color(color)
     const t = sign(512, 128, (g, W, H) => {
       g.fillStyle = `#${c.clone().multiplyScalar(words ? 0.25 : 1).getHexString()}`
       g.fillRect(0, 0, W, H)
-      if (words) { g.fillStyle = '#fff'; g.font = id ? '700 80px "StationSans", sans-serif' : '700 84px "StationSong", serif'; g.textAlign = 'center'; g.fillText(words, W / 2, id ? 91 : 96, W - 36) }
+      if (words) { g.fillStyle = '#fff'; g.font = `700 ${Math.min(98, (W - 40) / words.length)}px "StationSong", serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(words, W / 2, H / 2 + 5) }
     })
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(2.2, 2.2, 2.2) }))
     m.position.set(x, y, z)
@@ -258,7 +258,7 @@ export class Harbour {
     }
     for (const [x, y, z, c, id] of SIGNS) {
       this.box(x, z - 18, 88, 30, 0, y - 12, { lit: 0.4, cool: 0.6, turn: Math.atan2(-x, -z) * 0.85 }) // each on a block of its own by the water, with nothing in front
-      this.roofSign(x, y, z, 104, 26, c, STATIONS.find((s) => s.id === id)!.project, id)
+      this.roofSign(x, y, z, 104, 26, c, STATIONS.find((s) => s.id === id)!.zh, id)
     }
     // street lamps and piers along the far shore
     for (let i = 0; i < 260; i++) { const x = -2600 + i * 19 + r() * 9, z = shoreZ(Math.max(-1500, Math.min(2300, x))) + 26; this.line([x * NEAR, 5 + r() * 3, z * NEAR], [x * NEAR + 5, 5 + r() * 3, z * NEAR], r() < 0.8 ? '#ffb766' : '#e8f0ff', 1.6) }
@@ -594,7 +594,7 @@ export class Harbour {
     const p = new THREE.Vector3(), q = new THREE.Vector3()
     for (const s of this.names) { // the signs first: they are small, so a little more than the sign itself counts
       p.set(s.x - s.w * 0.55, s.y - s.h * 0.75, s.z).applyMatrix4(this.root.matrixWorld).project(c); q.set(s.x + s.w * 0.55, s.y + s.h * 0.75, s.z).applyMatrix4(this.root.matrixWorld).project(c)
-      if (p.z < 1 && x > p.x && x < q.x && y > p.y && y < q.y) return { name: STATIONS.find((k) => k.id === s.id)!.what, x: (p.x + q.x) / 2, y: q.y, id: s.id }
+      if (p.z < 1 && x > p.x && x < q.x && y > p.y && y < q.y) return { name: STATIONS.find((k) => k.id === s.id)!.name, x: (p.x + q.x) / 2, y: q.y, id: s.id }
     }
     const top = new THREE.Vector3(), foot = new THREE.Vector3()
     let best: { name: string; x: number; y: number } | null = null, near = 1e9

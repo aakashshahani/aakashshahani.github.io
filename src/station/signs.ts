@@ -1,7 +1,6 @@
 import { load } from './net'
 import * as THREE from 'three'
-import { bound, LINES, STATIONS, type Station } from './data'
-import { projects } from '../data/content'
+import { after, bound, LINES, STATIONS, type Station } from './data'
 import { MAP_H, MAP_W, mapSvg } from './map'
 
 /** Every sign in the station is drawn here onto a canvas, so all text stays sharp and editable. */
@@ -66,7 +65,7 @@ function exitBox(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
   text(c, 'EXIT', x + s / 2, y + s * 0.9, s * 0.24, SANS, '#fff', 700, 'center')
 }
 
-export const platformNo = (s: Station) => (s.toward.en === 'Central' || s.toward.en === 'Chai Wan' ? 2 : 1)
+export const platformNo = (s: Station) => (s.south ? 2 : 1)
 
 /** The glowing band above the platform doors: 6 m by 0.63 m. */
 export function band(s: Station) {
@@ -77,7 +76,7 @@ export function band(s: Station) {
     c.fillStyle = l.color
     c.fillRect(0, h - 40, w, 26)
     const at = STATIONS.indexOf(s)
-    const stops = [at > 0 ? STATIONS[at - 1].project : '', s.project || s.en, bound(s)].filter(Boolean)
+    const stops = [at > 0 ? STATIONS[at - 1].name : '', s.name, bound(s)].filter(Boolean)
     const a = text(c, '下一站', 90, 142, 82, SONG, INK, 700)
     const b = text(c, 'Next stop', 90 + a + 34, 138, 70, SANS, INK, 500)
     const x = 90 + Math.max(a + 34 + b, text(c, bound(s), 90, 296, 146, SANS, INK, 700)) + 130
@@ -96,7 +95,7 @@ export function band(s: Station) {
     c.stroke()
     stops.forEach((q, i) => {
       const px = x0 + ((x1 - x0) * i) / (stops.length - 1)
-      const me = q === (s.project || s.en)
+      const me = q === s.name
       if (me) {
         c.font = `700 74px ${SANS}`
         const bw = c.measureText(q).width + 60
@@ -115,7 +114,7 @@ export function band(s: Station) {
   })
 }
 
-/** The route strip over the screen in the train: every stop that has a project. 2.56 m by 0.11 m. */
+/** The route strip over the screen in the train: all six stops. 2.56 m by 0.11 m. */
 export function strip(s: Station) {
   return sign(2560, 110, (c, w, h) => {
     c.fillStyle = '#fdfdfb'
@@ -131,7 +130,7 @@ export function strip(s: Station) {
       c.arc(X(i), 31, me ? 16 : 11, 0, 7)
       c.fill()
       c.stroke()
-      text(c, q.project, X(i), 88, 38, SANS, INK, me ? 700 : 600, 'center')
+      text(c, q.name, X(i), 88, 38, SANS, INK, me ? 700 : 600, 'center')
     })
   })
 }
@@ -142,25 +141,17 @@ function fit(c: CanvasRenderingContext2D, s: string, width: number, most: number
   return Math.min(most, (width / c.measureText(s).width) * 100)
 }
 
-/** The stop's name for a column, running down it. Tsim Sha Tsui, where you start, has its characters stacked. */
+/** The stop's name for a column: its characters stacked, the English running down beside them. */
 export function column(s: Station) {
   return sign(512, 1536, (c, w, h) => {
     c.clearRect(0, 0, w, h)
-    if (s.project) {
-      const k = fit(c, s.project, h - 120, 330)
-      c.translate(w / 2, h / 2)
-      c.rotate(Math.PI / 2)
-      text(c, s.project, 0, k * 0.34, k, SANS, s.ink, 700, 'center')
-      return
-    }
-    const n = s.zh.length
-    const size = Math.min(330, (h - 60) / n / 1.08)
-    const y0 = (h - n * size * 1.08) / 2
+    const n = s.zh.length, size = Math.min(330, (h - 60) / n / 1.08), y0 = (h - n * size * 1.08) / 2
     ;[...s.zh].forEach((ch, i) => text(c, ch, 205, y0 + size * (0.88 + i * 1.08), size, SONG, s.ink, 700, 'center'))
     c.save()
     c.translate(455, h / 2)
     c.rotate(Math.PI / 2)
-    text(c, s.en, 0, 24, 84, SANS, s.ink, 600, 'center')
+    const k = fit(c, s.name, h - 120, 110)
+    text(c, s.name, 0, k * 0.28, k, SANS, s.ink, 600, 'center')
     c.restore()
   })
 }
@@ -169,15 +160,11 @@ export function column(s: Station) {
 export function wall(s: Station) {
   return sign(2560, 563, (c, w, h) => {
     c.clearRect(0, 0, w, h)
-    if (s.project) {
-      const k = fit(c, s.project, w - 160, 400)
-      return void text(c, s.project, w / 2, h / 2 + k * 0.34, k, SANS, s.ink, 700, 'center')
-    }
-    const a = text(c, s.zh, 0, -999, 420, SONG, s.ink, 700)
-    const b = text(c, s.en, 0, -999, 210, SANS, s.ink, 600)
-    const x = (w - a - b - 90) / 2
-    text(c, s.zh, x, 430, 420, SONG, s.ink, 700)
-    text(c, s.en, x + a + 90, 420, 210, SANS, s.ink, 600)
+    const n = s.zh.length, zh = n > 3 ? 250 : 340, a = zh * n, k = fit(c, s.name, w - 200 - a, 210)
+    c.font = `600 ${k}px ${SANS}`
+    const x = (w - a - c.measureText(s.name).width - 80) / 2
+    text(c, s.zh, x, h / 2 + zh * 0.37, zh, SONG, s.ink, 700)
+    text(c, s.name, x + a + 80, h / 2 + k * 0.36, k, SANS, s.ink, 600)
   })
 }
 
@@ -195,12 +182,8 @@ export function hanging(s: Station, flip = false) {
     c.fill()
     text(c, String(platformNo(s)), x + 95, h / 2 + 53, 150, SANS, '#fff', 600, 'center')
     const tx = flip ? x + 235 : 560
-    if (s.project) {
-      const k = fit(c, s.project, 660, 150)
-      return void text(c, s.project, tx, h / 2 + k * 0.34, k, SANS, '#fff', 600)
-    }
     text(c, s.zh, tx, 168, 118, SONG, '#fff', 700)
-    text(c, s.en, tx, 252, 72, SANS, '#fff', 500)
+    text(c, s.name, tx, 256, fit(c, s.name, 640, 76), SANS, '#fff', 500)
   })
 }
 
@@ -253,8 +236,9 @@ export function wayOut() {
 export function drawGate(c: CanvasRenderingContext2D, w: number, h: number, clock: string) {
   c.fillStyle = NAVY
   c.fillRect(0, 0, w, h)
-  text(c, 'Aakash Shahani', 90, 178, 172, SANS, '#fff', 600)
-  text(c, 'Software and ML engineer', 94, 268, 74, SANS, '#b9c5d6', 400)
+  const a = text(c, '鐘樓', 90, 218, 190, SONG, '#fff', 700)
+  text(c, 'Clock Tower', 90 + a + 60, 186, 150, SANS, '#fff', 600)
+  text(c, 'Trains to all six stops', 90 + a + 64, 268, 70, SANS, '#b9c5d6', 400)
   text(c, clock, 3560, 208, 150, SANS, '#ffc35a', 600, 'right')
   exitBox(c, w - 290, 38, 238)
   arrow(c, w - 390, h / 2, 62, 0, '#fff')
@@ -302,44 +286,50 @@ export function noDogs() {
   })
 }
 
-const ART: Record<string, string> = {
-  highwater: '/demos/posters/highwater.webp', pokersim: '/demos/posters/pokersim.webp', scholarlens: '/demos/posters/scholarlens.webp', splatforge: '/demos/posters/splatforge.webp',
-  tickforge: '/projects/tickforge.webp', urbanflow: '/projects/urbanflow_dark.webp',
-}
-/** A project's picture, for the train's screen when nobody is using it. */
-export async function poster(id: string) {
-  const pic = await img(ART[id] ?? `/station/live/${id}.webp`)
-  return sign(1240, 700, (c, w, h) => { const k = Math.max(w / pic.width, h / pic.height); c.drawImage(pic, (w - pic.width * k) / 2, (h - pic.height * k) / 2, pic.width * k, pic.height * k) })
-}
 /** A soft dark patch, for under a car. Drawn as the shadow of something out of the picture, since Safari has no canvas filters. */
 export const patch = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => { const far = c.canvas.width * 2; c.shadowColor = '#000'; c.shadowBlur = 12; c.shadowOffsetX = far; c.fillStyle = '#000'; c.fillRect(x - far, y, w, h) }
 const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
 
-/** A lit advert for one project, 1.76 m by 1.7 m. */
+/** A lit poster for the place above one stop, 1.76 m by 1.7 m. */
 export function advert(s: Station) {
-  const p = projects.find((x) => x.id === s.id)!
   const W = 1024, H = 990
   const paint = (pic?: HTMLImageElement): Draw => (c) => {
-    const top = 800
+    const top = 780
     c.fillStyle = s.tile
     c.fillRect(0, 0, W, H)
     if (pic) {
       const k = Math.max(W / pic.width, top / pic.height)
       c.save()
       c.beginPath(); c.rect(0, 0, W, top); c.clip()
-      c.drawImage(pic, (W - pic.width * k) / 2, Math.min(0, (top - pic.height * k) * 0.35), pic.width * k, pic.height * k)
+      c.drawImage(pic, (W - pic.width * k) / 2, (top - pic.height * k) / 2, pic.width * k, pic.height * k)
       c.restore()
-    } else text(c, p.name, W / 2, 440, fit(c, p.name, 900, 200), SANS, s.ink, 700, 'center')
+    } else text(c, s.zh, W / 2, 470, Math.min(300, 900 / s.zh.length), SONG, s.ink, 700, 'center')
     c.fillStyle = '#fdfdfb'
     c.fillRect(0, top, W, H - top)
     c.fillStyle = LINES[s.line].color
     c.fillRect(0, top, W, 14)
-    text(c, p.name, 48, top + 104, 96, SANS, INK, 700)
-    text(c, s.what, 50, top + 162, 46, SANS, '#545b64', 600)
+    const a = text(c, s.zh, 44, top + 118, 92, SONG, INK, 700), x = 44 + a + 28
+    text(c, s.name, x, top + 112, fit(c, s.name, W - x - 36, 82), SANS, INK, 700)
+    text(c, s.what, 48, top + 180, 46, SANS, '#545b64', 600)
   }
   const t = sign(W, H, paint())
-  if (ART[s.id]) img(ART[s.id]).then((pic) => (t.userData.redraw as (d: Draw) => void)(paint(pic))).catch(() => {})
+  img(`/station/wait/${s.pic}.webp`).then((pic) => (t.userData.redraw as (d: Draw) => void)(paint(pic))).catch(() => {})
   return t
+}
+
+/** Beside the big screen on the platform: what is above this stop, and what the next one is. */
+export function above(s: Station) {
+  return sign(900, 1014, (c, w, h) => {
+    c.fillStyle = s.tile; c.fillRect(0, 0, w, h)
+    const zh = Math.min(230, (w - 100) / s.zh.length), k = fit(c, s.name, w - 100, 104)
+    text(c, s.zh, w / 2, 110 + zh, zh, SONG, s.ink, 700, 'center')
+    text(c, s.name, w / 2, 160 + zh + k, k, SANS, s.ink, 700, 'center')
+    text(c, s.what, w / 2, 230 + zh + k, fit(c, s.what, w - 110, 54), SANS, s.ink, 500, 'center')
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, h - 250, w, 250)
+    text(c, '下一站', 50, h - 150, 64, SONG, '#fff', 700)
+    const n = after(s), a = text(c, n.zh, 50, h - 50, 84, SONG, '#fff', 700)
+    text(c, n.name, 50 + a + 24, h - 56, fit(c, n.name, w - a - 120, 60), SANS, '#fff', 600)
+  })
 }
 
 /** The hall's lit map: the same drawing as the live one, with its fonts carried inside it. */

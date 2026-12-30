@@ -5,7 +5,7 @@ import type { Ferry } from './ferry'
 import { bars, clearOf } from './labels'
 import './ferryname.css'
 
-/** The one project named across the water can be pressed: a button laid over its sign, wherever that now is. */
+/** The one landmark named across the water can be pressed: a button laid over its sign, wherever that now is. */
 export default function FerryName({ ferry, e, onPick }: { ferry: Ferry; e: Engine; onPick: (id: string) => void }) {
   const [id, setId] = useState(''), box = useRef<HTMLButtonElement>(null)
   useEffect(() => {
