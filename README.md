@@ -27,8 +27,6 @@ waterfront, where my projects play on the walls and each one has something to do
   and repaired.
 - **Ride the cable car** with a glass floor up to the Big Buddha.
 - **Eat, sit down and say hello.** Buy something at the market and finish it, take a seat, press somebody to greet them.
-- **Race** through downtown at night in the rain, with drifts and nitro, against four rivals and your own best run. A link sends
-  your run to a friend, who races its ghost. Nothing is stored: the whole run is in the address.
 - **See how it is drawn**: every triangle of the map in its own colour, with the frame rate, the draw calls and the height of
   any roof you press (`#inside`).
 - **Write in the sky**: 8,000 drones fly your message over the harbour, and a link sends it to a friend.
@@ -38,7 +36,7 @@ waterfront, where my projects play on the walls and each one has something to do
 The line along the bottom goes to every place, and lists what there is to do where you are.
 
 The mouse is enough. Click where he should go, twice to run, or hold the button to keep walking; drag to look around.
-In the taxi, the helicopter and the race, the pointer steers. The arrow keys do the same everywhere. Also: E for the main button, H for the
+In the taxi and the helicopter, the pointer steers. The arrow keys do the same everywhere. Also: E for the main button, H for the
 taxi's horn, 1 to 3 to wave, clap and point, Esc for the map. In the city, "Wait for night" and then "Let it rain". At night the fronts by the water carry
 pictures in lights.
 

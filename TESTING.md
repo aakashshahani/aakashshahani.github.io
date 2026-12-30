@@ -9,7 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 26 December 2026 there were 237 tests and all of them passed, in about half a minute.
+On 30 December 2026 there were 208 tests and all of them passed, in about half a minute.
 
 The poker test starts the real Python engine and needs Python 3.11 or later. Without it the test is skipped on
 your own machine and fails in CI.
@@ -30,7 +30,6 @@ your own machine and fails in CI.
 | Cable car | length, tower heights, smooth ride, clears the ground, download size | `cable.test.mts` |
 | Weather and water | storm begins and ends cleanly, no more than three flashes a second, wave runs over real streets | `storm`, `wave` |
 | The water's equations | the shader's own text, worked out without a graphics card (`glsl.mts`): still water stays still over uneven ground, none is lost, two dam breaks come within millimetres of the exact answers and closer with a finer grid | `water.test.mts` |
-| The night race | the car, drifts, nitro, ramps and rivals, driven by scripted drivers of different skill; the same keys give the same race; a run survives the trip through an address, and a broken one is refused | `race.test.mts`, `race2.test.mts` |
 | Poker | recorded hands add up; many hands against the real engine with legal moves and no leaked cards | `seat.test.mts` |
 | Trading round | the same link gives the same result; broken or hostile links are refused | `duel.test.mts` |
 | Video clips | size, format choice, frame pacing, credit line | `clip.test.mts` |
@@ -40,8 +39,8 @@ lists fails the test with a message saying so.
 
 ## Pages opened in a browser
 
-`scripts/open-pages.mjs` opens the built site in Chrome with software graphics: the front page, the city, the ferry, the
-night race, the globe, a wrong address, and the front page without WebGL. It fails if one does not come up, writes an
+`scripts/open-pages.mjs` opens the built site in Chrome with software graphics: the front page, the city, the ferry,
+the globe, a wrong address, and the front page without WebGL. It fails if one does not come up, writes an
 error in the console, asks for a file that is not there or has a shader that does not build. In the city it runs "Check
 the water" and reads its numbers. The 3D places are opened without drawing them, so it says nothing about how they look.
 It is the job `pages` in `ci.yml`.

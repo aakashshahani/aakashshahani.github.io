@@ -2,7 +2,7 @@
 // that is not there or has a shader that does not build. In the city it also runs "Check the water".
 // It needs no graphics card (Chrome draws in software) and no browser of its own: it uses the Chrome that is installed,
 // which GitHub's Ubuntu machines have. In software one picture of the city takes many seconds, so the front page and the
-// three 3D places are opened without their pictures: all their code runs, their files are fetched and their shaders are
+// two 3D places are opened without their pictures: all their code runs, their files are fetched and their shaders are
 // built, but only the small grids of the water are drawn.
 //   npm run build && node scripts/spa-routes.mjs && node scripts/open-pages.mjs [part of a name]
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
@@ -28,7 +28,6 @@ const PAGES = [
   { name: 'front page', undrawn: true, at: '/', up: stage('harbour'), most: 120 },
   { name: 'city', undrawn: true, at: '/#city', up: stage('city'), most: 180, then: water },
   { name: 'ferry', undrawn: true, at: '/#ferry', up: stage('ferry'), most: 180 },
-  { name: 'race', undrawn: true, at: '/#drive', up: stage('drive'), most: 180 },
   { name: 'globe', at: '/globe', up: 'main #top h1', canvas: true, most: 60 },
   { name: 'wrong address', at: '/no-such-page', up: 'main h1:text("Nothing here.")', status: 404, most: 20 },
   { name: 'no WebGL', at: '/', up: 'main.st-flat h1', blind: true, most: 30 },

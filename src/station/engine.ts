@@ -12,7 +12,7 @@ const BAY = 6
 const BAYS = 11 // platform bays, the middle one is where you stand
 const CARS = 9 // train bays
 
-export type Place = 'harbour' | 'hall' | 'platform' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city' | 'rooms' | 'landing' | 'drive'
+export type Place = 'harbour' | 'hall' | 'platform' | 'night' | 'ferry' | 'peak' | 'market' | 'court' | 'dawn' | 'races' | 'cafe' | 'floor' | 'city' | 'rooms' | 'landing'
 /** under the sky: things are far away, and there is no ceiling */
 export const open = (p: Place) => p !== 'hall' && p !== 'platform'
 export interface Pose {
@@ -659,8 +659,6 @@ export class Engine {
   level = 0
   /** told of each camera just before it takes its picture: the mirror's, then ours */
   eyes: ((cam: THREE.Camera) => void) | null = null
-  /** a place that finishes its own pictures, in the lens's stead: from what was drawn to the canvas */
-  finish: ((film: THREE.Texture) => void) | null = null
   /** told when a picture is finished, while it can still be copied from the canvas */
   after: (() => void) | null = null
   private cut = new THREE.Plane()
@@ -725,7 +723,7 @@ export class Engine {
     this.renderer.render(this.scene, c)
     this.scene.matrixWorldAutoUpdate = true
     this.renderer.setRenderTarget(null)
-    if (this.finish && !pace.haste) this.finish(this.film.texture); else this.lens.draw(this.renderer, this.film.texture, this.time, this.room_, c, !!this.exact || pace.haste)
+    this.lens.draw(this.renderer, this.film.texture, this.time, this.room_, c, !!this.exact || pace.haste)
     for (const o of unseen) o.visible = true
     moment = 0
     this.finer?.end()
