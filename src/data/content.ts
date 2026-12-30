@@ -34,8 +34,9 @@ export const profile = {
   pronouns: 'he/him',
   role: 'Software & ML Engineer',
   tagline: 'Software and ML engineer.',
+  headline: 'I build trading systems, machine learning models and data pipelines.',
   intro:
-    'Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish the results.',
+    'I’m Aakash Shahani, a software and ML engineer in Tampa. I test what I build on real data and publish what I measured. B.S. in Computer Science from USF, December 2025.',
   location: 'Tampa, FL',
   email: 'aakashshahani76@gmail.com',
   github: 'https://github.com/aakashshahani',
@@ -399,7 +400,7 @@ export const projects: Project[] = [
 // The person behind the projects: journey and languages.
 export const story = {
   narrative:
-    'Grew up in Hong Kong, moved to Hyderabad in grade 9, came to Tampa for college. Three cities, three school systems, six languages.',
+    'I grew up in Hong Kong, moved to Hyderabad in grade 9 and came to Tampa for college. I am now an AI/ML engineer at the University of South Florida, and I speak six languages.',
   stops: [
     {
       place: 'Hong Kong',
@@ -434,6 +435,8 @@ export const currentWork = {
   status: 'Paper under review',
   blurb:
     'AI-assisted negotiation-coaching research: detecting strategic-adaptation cues turn-by-turn against the Heunis et al. (2024) framework. Benchmarked GPT-4.1, Gemini 2.5 Flash, and Claude Sonnet 4.6 against trained baselines (0.79 macro-F1 on negotiation strategies), validated against human annotation across 1,030 dialogue turns. Co-authored paper under review at Computers in Human Behavior (Elsevier).',
+  plain:
+    'I compare language models with models trained for the task at spotting the strategies people use in a negotiation. On strategies, the best language model setup did significantly better than every trained model.',
   tags: ['Research', 'LLM evaluation', 'Human eval', 'Paper under review'],
 }
 
