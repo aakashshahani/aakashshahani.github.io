@@ -56,6 +56,7 @@ the code is, and stays if the browser has no WebGL.
 | `letter.ts`, `SkyNote.tsx` | A message the drones write over the harbour. It travels in the link (`#say=`) and is stored nowhere |
 | `dress.ts`, `between.ts`, `extras.ts`, `omens.ts`, `data.ts` | Entrance hall, platforms, train, and what there is at which stop |
 | `night.ts`, `traffic.ts`, `above.ts` | Neon street |
+| `autos.ts` | Private cars and the delivery van, each shaped from a few measures |
 | `market.ts`, `lion.ts`, `goddess.ts`, `stands.ts`, `cafe.ts` | Night market and tea café |
 | `court.ts`, `races.ts`, `horse.ts`, `runners.ts` | Basketball and racing |
 | `ferry.ts`, `FerryName.tsx`, `crossing.ts`, `peak.ts`, `below.ts` | Ferry and the Peak |
