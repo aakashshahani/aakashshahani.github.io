@@ -797,7 +797,7 @@ export default function StationHome() {
     tides: ['Send a wave through the city', () => { sound.tap(); raise(world.current?.far.city.lively ? 4 : 0) }], oldfilm: ['See the old lorry', () => void lean('truck')], lesson: ['Learn a few words', () => void lean('lesson')],
   }
 
-  useEffect(() => { doing.current = { taxi: () => void drive(), fly: () => void fly(), chess: () => void lean('table'), lorry: () => void lean('truck'), cantonese: learn, typhoon: () => { if (!world.current?.far.city.lively) { raise(0); return } raise(4); blow(); did('typhoon') } } })
+  useEffect(() => { doing.current = { taxi: () => void drive(), fly: () => void fly(), chess: () => void lean('table'), lorry: () => void lean('truck'), cantonese: learn, typhoon: () => { setClose((c) => (c === 'lesson' ? '' : c)); if (!world.current?.far.city.lively) { raise(0); return } raise(4); blow(); did('typhoon') } } })
   useEffect(() => { if (stage === 'city' && (WALLS as string[]).includes(shop) && tide < 0 && !close) setWalls((l) => (l.includes(shop) ? l : [...l, shop])) }, [stage, shop, tide, close])
   useEffect(() => {
     if (walls.length < WALLS.length) return
