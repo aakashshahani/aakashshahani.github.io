@@ -2,15 +2,18 @@
 
 [![ci](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/aakashshahani/aakashshahani.github.io/actions/workflows/ci.yml)
 
-My portfolio is a night in Hong Kong that runs in the browser. You walk from the harbour into the real
-waterfront, where my projects play on the walls and each one has something to do.
-
-**[Open it](https://aakashshahani.github.io)** · [35 second tour](https://aakashshahani.github.io/#tour) ·
+**[The portfolio](https://aakashshahani.github.io)** · **[Hong Kong in 3D](https://aakashshahani.github.io/hk)** ·
 [Resume](https://aakashshahani.github.io/resumes/Aakash_Shahani_Resume.pdf)
 
-![The harbour at night, with the skyline of Hong Kong Island](public/og.jpg)
+![The front page: the globe, with a project beside the place it is about](public/og.jpg)
 
-## What you can do
+Two things are in this repo. The front page is a globe with today's real day and night on it, which turns to the places my
+projects are about; below it are the projects with their measured numbers, my experience and how to reach me. The other
+is a 3D Hong Kong at `/hk`: you walk from the harbour into the real waterfront, and drive, sail and fly from there.
+
+![The harbour at night, with the skyline of Hong Kong Island](public/og-hk.jpg)
+
+## What you can do in Hong Kong
 
 - **See the projects.** Their names are on the skyline across the water. "Resume and contact", on every
   screen, also opens them as one plain page.
@@ -18,7 +21,7 @@ waterfront, where my projects play on the walls and each one has something to do
   over the measured streets.
 - **Check the water.** The same shader works out two dam breaks whose answers are known exactly, on your graphics
   card, and shows how far off it is and how that falls with a finer grid. Under "Here" in the city, or
-  [/#water](https://aakashshahani.github.io/#water).
+  [/hk#water](https://aakashshahani.github.io/hk#water).
 - **Sit out a typhoon.** The storm signals go up from No. 1 to No. 10, the eye passes over, and the same equations bring
   the sea over the promenade.
 - **Play poker** against PokerSim's own Python engine and bots, loaded into the page (about 6 MB), for play chips.
@@ -75,8 +78,7 @@ flowchart LR
   zip --> worker
 ```
 
-More in [ARCHITECTURE.md](ARCHITECTURE.md). The tests are described in [TESTING.md](TESTING.md). The earlier
-version of the site, a globe, is at [`/globe`](https://aakashshahani.github.io/globe).
+More in [ARCHITECTURE.md](ARCHITECTURE.md). The tests are described in [TESTING.md](TESTING.md).
 
 ## What is real and what is not
 

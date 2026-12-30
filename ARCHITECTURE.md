@@ -1,8 +1,21 @@
 # Architecture
 
-A static React app. Routes are in `src/App.tsx`: `/` is the city (`src/station/`), `/globe` the earlier globe
-(`src/views/WorldHome.tsx`, `src/world/`), `/work/:id` a project page (`src/views/CaseStudy.tsx`, with the live
-tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.ts`.
+A static React app. Routes are in `src/App.tsx`: `/` is the front page with the globe (`src/views/WorldHome.tsx`,
+its sections in `src/home/`, the 3D in `src/world/`), `/hk` is the 3D city (`src/station/`), `/work/:id` a project page
+(`src/views/CaseStudy.tsx`, with the live tiles in `src/live/`). Text about projects and jobs is all in
+`src/data/content.ts`. The city was at `/` until 30 December 2026: a link such as `/#ferry` is passed on to `/hk#ferry`
+(`src/lib/addresses.ts`).
+
+GitHub Pages cannot rewrite addresses, so `scripts/spa-routes.mjs` writes one file per address from the built
+`index.html`, each with its own title, description and preview picture. What is on the screen before any code has loaded
+is in `index.html` for the front page and in `scripts/front-hk.html` for the city.
+
+## The front page
+
+`world/film.ts` holds the four places of the opening. `Hero.tsx` runs the film and says which place is on, `rig.ts` turns the
+camera to it around the planet, and `Pin.tsx` finds the place on the screen every frame so that the line can follow it.
+Further down the camera follows the scroll: each section with `data-station` is a stop. The written part has `data-cover`:
+while it hides the planet, nothing is drawn. Without WebGL the page is whole, only without the planet.
 
 ## Which file does what (`src/station/`)
 
@@ -64,7 +77,7 @@ tiles in `src/live/`). Text about projects and jobs is all in `src/data/content.
 plain list). `to()` changes it and resets what belongs to the old one. `cut()` fades to black, makes the change,
 waits for the first frames and fades back.
 
-Start: `index.html` shows a still picture, then `StationHome` creates the `Engine`, builds the harbour, and
+Start: `front-hk.html` shows a still picture, then `StationHome` creates the `Engine`, builds the harbour, and
 builds the station (hall, platform, people) in the background.
 
 A far place:
