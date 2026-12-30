@@ -1,8 +1,8 @@
 // Opens the built site in Chrome and fails if a page does not come up, writes an error in the console, asks for a file
 // that is not there or has a shader that does not build. In the city it also runs "Check the water".
 // It needs no graphics card (Chrome draws in software) and no browser of its own: it uses the Chrome that is installed,
-// which GitHub's Ubuntu machines have. In software one picture of the city takes many seconds, so the front page and the
-// two 3D places are opened without their pictures: all their code runs, their files are fetched and their shaders are
+// which GitHub's Ubuntu machines have. In software one picture of the city takes many seconds, so the harbour and the
+// two places in the city are opened without their pictures: all their code runs, their files are fetched and their shaders are
 // built, but only the small grids of the water are drawn.
 //   npm run build && node scripts/spa-routes.mjs && node scripts/open-pages.mjs [part of a name]
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
@@ -25,16 +25,18 @@ async function water(tab) {
 const stage = (name) => `main.st[data-stage='${name}']`
 // every page: its address, what shows that it has come up, and the most seconds it may take in software
 const PAGES = [
-  { name: 'front page', undrawn: true, at: '/', up: stage('harbour'), most: 120 },
-  { name: 'city', undrawn: true, at: '/#city', up: stage('city'), most: 180, then: water },
-  { name: 'ferry', undrawn: true, at: '/#ferry', up: stage('ferry'), most: 180 },
-  { name: 'globe', at: '/globe', up: 'main #top h1', canvas: true, most: 60 },
+  { name: 'front page', at: '/', up: 'main #top h1', canvas: true, most: 60 },
+  { name: 'harbour', undrawn: true, at: '/hk', up: stage('harbour'), most: 120 },
+  { name: 'city', undrawn: true, at: '/hk#city', up: stage('city'), most: 180, then: water },
+  { name: 'ferry, old link', undrawn: true, at: '/#ferry', up: stage('ferry'), most: 180 },
+  { name: 'project page', at: '/work/tickforge', up: 'main h1:text("tickforge")', most: 30 },
   { name: 'wrong address', at: '/no-such-page', up: 'main h1:text("Nothing here.")', status: 404, most: 20 },
-  { name: 'no WebGL', at: '/', up: 'main.st-flat h1', blind: true, most: 30 },
+  { name: 'no WebGL', at: '/', up: 'main #top h1', blind: true, most: 30 },
+  { name: 'city, no WebGL', at: '/hk', up: 'main.st-flat h1', blind: true, most: 30 },
 ]
 const KIND = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.webm': 'video/webm', '.pdf': 'application/pdf' }
 
-// as GitHub Pages answers: /globe is globe.html, and anything unknown is 404.html with the status 404
+// as GitHub Pages answers: /hk is hk.html, and anything unknown is 404.html with the status 404
 const isFile = (p) => existsSync(p) && statSync(p).isFile()
 const server = http.createServer((ask, answer) => {
   const path = decodeURIComponent(new URL(ask.url, 'http://x').pathname)

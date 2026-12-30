@@ -1,16 +1,33 @@
-// GitHub Pages has no rewrites. Give every project page a real file (a copy of the built
-// index.html) so /work/<id> answers 200 directly (Pages serves work/<id>.html for that
-// path), and keep 404.html as the app for anything else.
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// GitHub Pages has no rewrites, so every address gets a file of its own, made from the built index.html: Pages answers
+// /hk with hk.html. Each says in its head what is on that page, for search engines and for links people share.
+// 404.html is the app for anything else.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { projects } from '../src/data/content.ts'
 
-const content = readFileSync('src/data/content.ts', 'utf8')
-const start = content.indexOf('export const projects')
-const end = content.indexOf('\n]\n', start)
-const ids = [...new Set([...content.slice(start, end).matchAll(/^\s{4}id: '([^']+)'/gm)].map((m) => m[1]))]
+const index = readFileSync('dist/index.html', 'utf8'), HOST = 'https://aakashshahani.github.io'
+const once = (text, find, put) => { if (text.split(find).length !== 2) throw new Error(`index.html should have this once: ${find}`); return text.replace(find, () => put) }
+const FRONT = index.slice(index.indexOf("    <!-- the opening's words"), index.indexOf('    <script>\n      if (location.pathname'))
+if (FRONT.length < 500 || FRONT.length > 5000) throw new Error('the opening in index.html was not found')
+const safe = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
+
+/** The same page for another address: its own title, description, picture and first screen. */
+function page({ at, title, what, picture = '/og.jpg', front = '', head = '' }) {
+  let html = once(index, FRONT, front)
+  html = html.replace(/(<title>)[^<]*/, (_, a) => a + safe(title)).replace(/(name="description"\s+content=")[^"]*/, (_, a) => a + safe(what))
+    .replace(/(property="og:description"\s+content=")[^"]*/, (_, a) => a + safe(what)).replace(/((?:og|twitter):title" content=")[^"]*/g, (_, a) => a + safe(title))
+    .replace(/((?:og|twitter):image" content=")[^"]*/g, (_, a) => a + HOST + picture).replace(/(og:url" content=")[^"]*/, (_, a) => a + HOST + at)
+  if (front) html = once(html, "location.pathname !== '/'", `location.pathname !== '${at}' || location.hash`)
+  return head ? once(html, '</title>', `</title>\n    ${head}`) : html
+}
+
 mkdirSync('dist/work', { recursive: true })
-// the harbour picture is for the front page only
-const page = readFileSync('dist/index.html', 'utf8').replace(/\s*<link rel="preload" as="image"[^>]*>/, '').replace(/\s*<!-- the harbour[\s\S]*?<\/script>/, '').replaceAll('a Hong Kong walkthrough', 'software and ML engineer')
-for (const id of ids) writeFileSync(`dist/work/${id}.html`, page)
-writeFileSync('dist/globe.html', page) // the earlier version of the site
-copyFileSync('dist/index.html', 'dist/404.html')
-console.log(`project pages: ${ids.join(', ')}`)
+for (const p of projects) writeFileSync(`dist/work/${p.id}.html`, page({ at: `/work/${p.id}`, title: `${p.name}: ${p.tagline.replace(/\.$/, "")}`, what: p.blurb }))
+writeFileSync('dist/hk.html', page({
+  at: '/hk', title: 'Hong Kong, a 3D city in the browser', picture: '/og-hk.jpg', front: readFileSync('scripts/front-hk.html', 'utf8'),
+  what: 'Walk, drive and fly around the Hong Kong harbour front, built from the government\'s open 3D map. It runs in the browser.',
+  head: '<link rel="preload" as="image" href="/station/first.webp" fetchpriority="high" />',
+}))
+const other = once(index, FRONT, '')
+writeFileSync('dist/globe.html', other) // where this page was until December 30 2026
+writeFileSync('dist/404.html', other)
+console.log(`pages: hk, globe, ${projects.map((p) => p.id).join(', ')}`)

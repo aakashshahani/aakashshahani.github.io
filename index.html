@@ -12,22 +12,21 @@
     <title>Aakash Shahani: software and ML engineer</title>
     <meta
       name="description"
-      content="Software and ML engineer. Six projects on the Hong Kong waterfront: tap one, or walk, drive and fly between them in a 3D city built from real map data."
+      content="Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish the results."
     />
 
-    <link rel="preload" as="image" href="/station/first.webp" fetchpriority="high" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Aakash Shahani: a Hong Kong walkthrough" />
+    <meta property="og:title" content="Aakash Shahani: software and ML engineer" />
     <meta
       property="og:description"
-      content="Software and ML engineer. Six projects on the Hong Kong waterfront: tap one, or walk, drive and fly between them in a 3D city built from real map data."
+      content="Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish the results."
     />
     <meta property="og:url" content="https://aakashshahani.github.io" />
     <meta property="og:image" content="https://aakashshahani.github.io/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Aakash Shahani: a Hong Kong walkthrough" />
+    <meta name="twitter:title" content="Aakash Shahani: software and ML engineer" />
     <meta name="twitter:image" content="https://aakashshahani.github.io/og.jpg" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -46,25 +45,19 @@
     </script>
   </head>
   <body>
-    <!-- the harbour and the name, there before any code is; the front page takes over from it (StationHome.tsx) -->
-    <div id="front">
-      <style>
-        @font-face { font-family: StationSans; src: url(/station/fonts/sans.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
-        #front { position: fixed; inset: 0; background: #050506; color: #fff; font-family: StationSans, 'Segoe UI', sans-serif; }
-        #front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-        #front div { position: absolute; left: clamp(18px, 4vw, 64px); bottom: 34px; text-shadow: 0 1px 14px rgb(0 0 0 / .75); }
-        #front p { margin: 0; font-size: 21px; line-height: 1.35; }
-        #front a { margin-right: 18px; color: #ffc15a; font-size: 19px; }
-        #front p + p + p { max-width: 27em; margin-top: 8px; font-size: 19px; }
-        #front p:first-child { font-size: clamp(34px, 3.6vw, 54px); font-weight: 600; line-height: 1.1; }
-        @media (max-width: 1239px) { #front div { bottom: 108px; } }
-        @media (max-width: 819px), (max-height: 519px) { #front div { bottom: 96px; } }
-      </style>
-      <img src="/station/first.webp" alt="" />
-      <div><p>Aakash Shahani</p><p>Software &amp; ML Engineer</p><p>The exchange, the poker table and the 3D truck in this city come from projects I built.</p><nav hidden><a href="/resumes/Aakash_Shahani_Resume.pdf">Resume</a> <a href="https://github.com/aakashshahani">GitHub</a> <a href="/">Load the page again</a></nav></div>
+    <!-- the opening's words, there before any code is; the page takes over from it in the same place (src/home/Hero.tsx) -->
+    <div id="front" class="fixed inset-0 overflow-hidden bg-[#03050a] text-[#e9ecf0]">
+      <div class="flex h-16 items-center px-4 font-display text-[17px] font-bold tracking-tight sm:px-8">Aakash Shahani</div>
+      <div class="absolute inset-0 flex flex-col px-4 pt-[44svh] sm:px-8 lg:justify-center lg:pb-16 lg:pt-20">
+        <div class="max-w-[560px]">
+          <h1 class="font-display text-[clamp(50px,min(8.2vw,15svh),118px)] font-extrabold leading-[0.88] tracking-[-0.045em]">Aakash<br />Shahani</h1>
+          <p class="mt-5 max-w-[36ch] text-[clamp(18px,1.6vw,22px)] leading-snug text-white/90">Software and ML engineer. I build trading systems, machine learning models and data pipelines, test them on real data, and publish the results.</p>
+          <nav hidden class="mt-6 underline"><a class="mr-5" href="/resumes/Aakash_Shahani_Resume.pdf">Resume</a><a class="mr-5" href="https://github.com/aakashshahani">GitHub</a><a class="mr-5" href="https://linkedin.com/in/aakash-shahani">LinkedIn</a><a href="/">Load the page again</a></nav>
+        </div>
+      </div>
     </div>
     <script>
-      if (location.pathname !== '/' || location.hash) document.getElementById('front').remove()
+      if (location.pathname !== '/') document.getElementById('front')?.remove()
     </script>
     <script>
       // if the code cannot be fetched the picture must not be a dead end. After a new release an old page can
@@ -79,7 +72,7 @@
         setTimeout(links, 15000)
       })()
     </script>
-    <noscript><style>#front nav { display: block; }</style></noscript>
+    <noscript><style>#front nav { display: block !important; }</style></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
