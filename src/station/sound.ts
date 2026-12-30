@@ -589,23 +589,15 @@ export function bump(hard: number) {
   g.gain.setValueAtTime(1.4 * hard, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28)
   n.connect(f).connect(g).connect(out); n.start(); n.stop(t + 0.3)
 }
-/** A card sliding over felt. */
-export function card() {
+/** A wooden disc put down on a wooden board; harder when it says check. */
+export function placed(hard = false) {
   if (!on || !ctx) return
-  const t = ctx.currentTime, n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain()
-  f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(5200, t + 0.09)
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13)
-  n.connect(f).connect(g).connect(out); n.start(); n.stop(t + 0.15)
-}
-/** A few chips put down on others. */
-export function chips() {
-  if (!on || !ctx) return
-  for (let i = 0; i < 4; i++) {
-    const t = ctx.currentTime + 0.12 + i * 0.045 + Math.random() * 0.02, o = ctx.createOscillator(), g = ctx.createGain()
-    o.type = 'triangle'; o.frequency.setValueAtTime(3100 + Math.random() * 1500, t)
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045)
-    o.connect(g).connect(out); o.start(t); o.stop(t + 0.06)
-  }
+  const t = ctx.currentTime, n = noise(true), f = ctx.createBiquadFilter(), g = ctx.createGain(), o = ctx.createOscillator(), h = ctx.createGain(), k = hard ? 1.7 : 1
+  f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.value = 1900
+  g.gain.setValueAtTime(0.3 * k, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05)
+  o.type = 'triangle'; o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(310, t + 0.05)
+  h.gain.setValueAtTime(0.16 * k, t); h.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
+  n.connect(f).connect(g).connect(out); o.connect(h).connect(out); n.start(t); n.stop(t + 0.06); o.start(t); o.stop(t + 0.1)
 }
 /** A rubber stamp coming down on a ticket. */
 export function thunk() {

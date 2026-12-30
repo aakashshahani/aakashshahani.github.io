@@ -1,0 +1,10 @@
+/* the chess table's panel */
+.st-chess h2 span { margin-right: 6px; font-family: StationSong, serif; }
+.st-chess .say { margin: 6px 0 0; font-size: 19px; font-weight: 600; color: var(--lamp, #ffc15a); }
+.st-chess .say span { font-family: StationSong, serif; }
+.st-chess .how { margin: 12px 0 0; padding: 0; list-style: none; max-height: 38vh; overflow-y: auto; }
+.st-chess .how li { display: flex; gap: 12px; padding: 5px 0; font-size: 15px; line-height: 1.3; }
+.st-chess .how b { flex: none; width: 54px; font-family: StationSong, serif; font-size: 20px; }
+.st-chess .how i { display: block; font-style: normal; font-weight: 700; }
+.st-chess .go button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 819px), (max-height: 519px) { .st-chess .say { font-size: 16px; margin-top: 2px; } .st-chess.play .fig { display: none; } .st-chess .how { max-height: 26vh; } }
