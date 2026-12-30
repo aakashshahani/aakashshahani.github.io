@@ -60,7 +60,7 @@ export const DAYLIGHT = `
   const vec4 AREA = vec4( ${FIELD.x}.0, ${FIELD.z}.0, ${FIELD.w}.0, ${FIELD.d}.0 );
   vec3 sunlight() { return mix( vec3( 3.5, 2.25, 1.28 ), vec3( 0.0 ), smoothstep( 0.0, 0.45, uDusk ) ); }
   // by night blue-black, and low down the glow of the city on the damp air
-  vec3 night_( float up ) { return mix( vec3( 0.0105, 0.0155, 0.031 ), vec3( 0.0036, 0.0060, 0.0170 ), smoothstep( 0.05, 0.75, up ) ) + vec3( 0.047, 0.035, 0.019 ) * exp( -up * 11.0 ); }
+  vec3 night_( float up ) { return mix( vec3( 0.0095, 0.0145, 0.028 ), vec3( 0.0036, 0.0060, 0.0170 ), smoothstep( 0.05, 0.75, up ) ) + vec3( 0.041, 0.034, 0.020 ) * exp( -up * 11.0 ); }
   // the sky, by direction: warm round the sun, blue away from it
   vec3 heaven( vec3 d ) {
     float up = max( d.y, 0.0 ), s = max( dot( normalize( vec3( d.x, 0.0, d.z ) + 1e-5 ), normalize( vec3( uSun.x, 0.0, uSun.z ) ) ), -1.0 ) * 0.5 + 0.5, near = s * s * s;
@@ -72,7 +72,7 @@ export const DAYLIGHT = `
     vec3 now = uDusk < 0.5 ? mix( day, blue, smoothstep( 0.0, 0.5, uDusk ) ) : mix( blue, late, smoothstep( 0.5, 1.0, uDusk ) );
     if ( uRain < 0.001 ) return now;
     // in the rain the clouds hang low and the city lights them from below
-    vec3 grey = mix( mix( vec3( 0.150, 0.098, 0.105 ), vec3( 0.062, 0.050, 0.072 ), smoothstep( 0.0, 0.35, up ) ), vec3( 0.026, 0.027, 0.045 ), smoothstep( 0.2, 0.9, up ) );
+    vec3 grey = mix( mix( vec3( 0.108, 0.090, 0.078 ), vec3( 0.045, 0.047, 0.056 ), smoothstep( 0.0, 0.35, up ) ), vec3( 0.022, 0.026, 0.038 ), smoothstep( 0.2, 0.9, up ) );
     return mix( now, grey + uFlash * vec3( 0.30, 0.34, 0.50 ) * ( 0.4 + 0.6 * up ), uRain * 0.92 );
   }
   float tall( vec2 p, float lod ) { vec2 u = ( p - AREA.xy ) / AREA.zw; return u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ? 0.0 : textureLod( uTall, u, lod ).r * ${FIELD.high}.0; }
