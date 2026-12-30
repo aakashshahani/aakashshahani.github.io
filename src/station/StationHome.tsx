@@ -33,6 +33,7 @@ import { PRINTS_VIEW } from './flatprints'
 import { COUNTER, SEATS, STOPS as STANDS } from './stands'
 import { bumps } from './bump'
 import { stir } from './city/stir'
+import { TUBE } from './city/isle-map'
 import { approach, LONG } from './city/big/approach'
 import type { Sign } from './poses'
 import './hands.css'
@@ -240,6 +241,8 @@ export default function StationHome() {
   const [driving, setDriving] = useState(false)
   const [cable, setCable] = useState(false) // on the way up to the Buddha
   const [flying, setFlying] = useState(false)
+  /** in the tunnel, or on the island */
+  const [side, setSide] = useState<'' | 'below' | 'over'>('')
   /** the walls in the city seen so far, and whether all of them just have been */
   const [walls, setWalls] = useState<string[]>([])
   /** between two shots of the tour: the last picture stays */
@@ -711,6 +714,7 @@ export default function StationHome() {
     const w = world.current
     if (!w?.far.city || stageNow.current !== 'city' || busy.current) return
     sound.tap()
+    if (w.far.city.below) return
     if (w.far.city.taxi.driven) { w.man.keys.clear(); sound.bump(0.35); await cut(() => { w.far.unboard(); w.e.pose(() => w.man.shot()) }); setDriving(false); return }
     turn.current++; risen.current = false
     setTide(-1); setClose('')
@@ -721,6 +725,29 @@ export default function StationHome() {
     })
     sound.doorChime()
     setDriving(true)
+  }, [cut])
+
+  /** Through the tunnel under the harbour, with the taxi, and out of it again on the other side. */
+  const tunnel = useCallback(async (skip = false) => {
+    const w = world.current, c = w?.far?.city
+    if (!w || !c?.taxi.driven || stageNow.current !== 'city' || busy.current) return
+    if (skip) sound.tap()
+    if (!c.below) { await cut(async () => { await c.dive(); w.far.board(); w.man.orbit = w.man.tilt = 0; w.e.pose(() => w.man.shot()) }); return }
+    const way = skip ? c.below : c.taxi.z < TUBE.from ? -1 : 1
+    await cut(async () => {
+      if (way > 0 && !c.ready) setLate('Almost through')
+      const ok = await c.emerge(way); setLate(''); if (!ok) tell(LOST, 8000); else if (way > 0) did('over')
+      w.far.board() // every cut puts him out on the street
+      if (!c.away) c.fares?.start(c.taxi, seenNow.current)
+      w.man.orbit = w.man.tilt = 0; w.e.pose(() => w.man.shot())
+    })
+  }, [cut, did, tell])
+  const through = useRef<() => void>(() => {})
+  useEffect(() => { through.current = () => void tunnel() }, [tunnel])
+  /** From the island back to where the city begins. */
+  const goBack = useCallback(async () => {
+    const w = world.current, f = w?.far; if (!w || !f?.city || stageNow.current !== 'city' || busy.current) return
+    sound.tap(); await cut(() => { f.unboard(); f.city.go(false); const { x, z, heading } = f.city.start; w.man.put(x, z, heading, f.city.ground); w.man.orbit = w.man.tilt = 0; w.e.look.set(0, 0); w.e.pose(() => w.man.shot()) }); setDriving(false); setFlying(false)
   }, [cut])
 
   /** Up in the helicopter from the hotel's roof, and back to where he stood. */
@@ -1192,16 +1219,17 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       w.e.camera.getWorldDirection(ahead)
       const near = c.shows.sights.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a)), d = Math.hypot(near.x - p.x, near.z - p.z)
       c.chart.draw(cv.getContext('2d')!, size, p.x, p.z, ahead.x, ahead.z, c.shows.sights, near.id, c.heli.driven ? 210 : c.taxi.driven ? 150 : 105, c.taxi.driven ? null : { x: c.taxi.x, z: c.taxi.z }, c.taxi.driven ? c.fares?.route : undefined)
-      const say = d < 9 && !c.riding ? '' : `${REELS[near.id as ReelId].name}, ${d < 9 ? 'here' : `${Math.round(d / 5) * 5} m`}`
+      const say = c.below ? '' : c.away ? (c.taxi.driven ? '' : `Taxi, ${Math.round(Math.hypot(c.taxi.x - p.x, c.taxi.z - p.z) / 5) * 5} m`) : d < 9 && !c.riding ? '' : `${REELS[near.id as ReelId].name}, ${d < 9 ? 'here' : `${Math.round(d / 5) * 5} m`}`
       if (say !== sign) { sign = say; el.querySelector('p')!.textContent = say }
     }
-    let atStall = '', atShop = '', told = -1, byScope = false, atAim = false, wasTop = false, wasWay = false, atDrink = ''
+    let atSide: '' | 'below' | 'over' = '', atStall = '', atShop = '', told = -1, byScope = false, atAim = false, wasTop = false, wasWay = false, atDrink = ''
     const mark = new THREE.Vector3()
     const abroad = (w: World) => {
       const { far, man } = w, s = stageNow.current
       if (s === 'city' && chart.current && (odd = !odd)) plot(chart.current, w)
       if (man.carried && dial.current) dial.current.textContent = String(Math.round(far.city.heli.driven ? far.city.heli.y : Math.abs(far.city.taxi.speed) * 3.6))
       if (job.current) { const say = far.city?.fares?.job ?? ''; if (job.current.textContent !== say) job.current.textContent = say }
+      const on = s !== 'city' || !far.city ? '' : far.city.below ? 'below' : far.city.away ? 'over' : ''; if (on !== atSide) { atSide = on; setSide(on) } if (far.city?.through && !busy.current) through.current()
       if (far.shop !== atShop) { atShop = far.shop; setShop(atShop) }
       if (far.stall !== atStall) { atStall = far.stall; setStall(atStall); setStick(null) }
       const part = s === 'ferry' ? Math.floor((far.across - 0.1) / 0.24) : -1
@@ -1680,9 +1708,15 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     }
     if (s === 'city' && f?.city) {
       const { taxi, truck, table, heli } = f.city, q = truck.root.position, t = table.root.position
+      if (f.city.away) return [
+        { id: 'taxi', name: 'Drive the taxi', x: taxi.x, y: taxi.y + 0.8, z: taxi.z, r: 1.7, go: () => void drive() },
+        { id: 'heli', name: 'Fly a helicopter', x: heli.x, y: heli.y + 2, z: heli.z, go: () => { if (!heli.driven) void fly() } },
+        { id: 'back', name: 'Go back across the harbour', go: () => void goBack() },
+      ]
       return [
         { id: 'taxi', name: 'Drive the taxi', x: taxi.x, y: taxi.y + 0.8, z: taxi.z, r: 1.7, go: () => void drive() },
         { id: 'heli', name: 'Fly a helicopter', x: heli.x, y: heli.y + 2, z: heli.z, go: () => { if (!heli.driven) void fly() } },
+        { id: 'over', name: 'Drive under the harbour', go: () => void (async () => { await drive(); await tunnel() })() },
         { id: 'wave', name: 'Send a wave through the city', go: () => { sound.tap(); raise(f.city.lively ? 4 : 0) } },
         ...(f.city.lively ? [{ id: 'water', name: 'Check the water', go: () => { sound.tap(); if (xrayNow()) foldUp(); setProof((on) => !on) } }] : []),
         ...(f.city.lively ? [{ id: 'typhoon', name: 'Sit out a typhoon', go: () => { raise(4); blow(); did('typhoon') } }] : []),
@@ -2125,7 +2159,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (ev.key !== 'Escape' || list) return
       if (stageNow.current === 'tour') { touring.current = false; return }
       if (stageNow.current === 'city' && (tide >= 0 || close)) { if (tide >= 0) raise(-1); else void lean(''); return }
-      if (driving) { void drive(); return }
+      if (driving) { if (side === 'below') void tunnel(true); else void drive(); return }
       if (flying) { void fly(); return }
       if (stageNow.current === 'floor' && trade !== null) { setTrade(null); return }
       if (roamNow.current && at) void watchScreen()
@@ -2135,7 +2169,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [unwrite, at, list, toMap, watchScreen, peer, tide, close, raise, lean, photo, info, driving, drive, flying, fly, trade, leave])
+  }, [unwrite, at, list, toMap, watchScreen, peer, tide, close, raise, lean, photo, info, driving, drive, side, tunnel, flying, fly, trade, leave])
 
   // tried in some other way than from the list
   useEffect(() => { if (driving) did('taxi') }, [driving, did])
@@ -2223,7 +2257,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {driving && <Pad press={(k, on) => { const keys = world.current?.man.keys; if (on) keys?.add(k); else keys?.delete(k) }} />}
       {driving && <section className="st-fare" aria-label="Taxi meter"><b ref={due}>29.0</b><p><span lang="zh-Hant-HK">收費</span> Fare HK$</p></section>}
       {stage === 'city' && onWay && <div className="st-acts"><button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void ashore.current() }}>Skip to the harbour front</button></div>}
-      {stage === 'city' && !onWay && tide < 0 && !close && <div className="st-acts">{!flying && !driving && next_ && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void beside(next_) }}>{walls.length ? 'Next' : 'First'}: {REELS[next_].name}</button>}{hurt && <button className="keep" onClick={(ev) => { ev.currentTarget.blur(); const k = world.current?.far?.city?.crash; if (hurt === 'taxi') k?.mend(); else k?.home(); setHurt('') }}>{hurt === 'taxi' ? 'Repair the taxi' : 'Back to the pad'}</button>}{flying ? <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : null}{driving && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>Get out</button>}<button onClick={() => { sound.tap(); const c = world.current?.far.city; if (c) { const next = hour === 'night' ? 'rain' : hour === 'rain' ? 'sunset' : 'night'; c.hour = next === 'sunset' ? (flying ? 0.42 : 0) : 1; c.pour = next === 'rain' ? 1 : 0; setHour(next) } }}>{hour === 'night' ? 'Let it rain' : hour === 'rain' ? 'Back to sunset' : 'Wait for night'}</button></div>}
+      {stage === 'city' && !onWay && tide < 0 && !close && <div className="st-acts">{side === 'over' && !flying && !driving && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void goBack() }}>Back across the harbour</button>}{!side && !flying && !driving && next_ && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void beside(next_) }}>{walls.length ? 'Next' : 'First'}: {REELS[next_].name}</button>}{hurt && <button className="keep" onClick={(ev) => { ev.currentTarget.blur(); const k = world.current?.far?.city?.crash; if (hurt === 'taxi') k?.mend(); else k?.home(); setHurt('') }}>{hurt === 'taxi' ? 'Repair the taxi' : 'Back to the pad'}</button>}{flying ? <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void fly() }}>Land</button> : null}{side === 'below' && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void tunnel(true) }}>Skip the tunnel</button>}{driving && side !== 'below' && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void drive() }}>Get out</button>}{driving && side !== 'below' && <button className="keep" onClick={(ev) => { ev.currentTarget.blur(); void tunnel() }}>{side ? 'Back through the tunnel' : 'Take the harbour tunnel'}</button>}<button onClick={() => { sound.tap(); const c = world.current?.far.city; if (c) { const next = hour === 'night' ? 'rain' : hour === 'rain' ? 'sunset' : 'night'; c.hour = next === 'sunset' ? (flying ? 0.42 : 0) : 1; c.pour = next === 'rain' ? 1 : 0; setHour(next) } }}>{hour === 'night' ? 'Let it rain' : hour === 'rain' ? 'Back to sunset' : 'Wait for night'}</button></div>}
       {stage === 'floor' && (trade === null ? <Desk market={pitMarket} onDeal={deal} onRound={() => { sound.tap(); setTrade('') }} /> : <Duel key={trade} link={trade} onDeal={deal} onDone={() => setTrade(null)} />)}
       {stage === 'floor' && <div className="st-acts"><button onClick={() => void travel('city')}>Back to the city</button></div>}
       {stage === 'landing' && <div className="st-acts">{!lifted && <button className="main keep" onClick={(ev) => { ev.currentTarget.blur(); void press() }}>Press the lift button</button>}<button onClick={() => void travel('city')}>Skip to the harbour</button></div>}

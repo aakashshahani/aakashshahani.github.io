@@ -240,9 +240,10 @@ export class Cars {
     c.lane = l[l.length - 1]; for (const i of l) { q -= this.paths[i].long; if (q <= 0) { c.lane = i; break } }
   }
   /** Everybody drives there from now on; without a place, at the harbour front again. */
-  move(to: Round | null) {
+  move(to: Round | null, most = 1e9) {
+    this.crew ??= this.cars.filter((c) => c.lane >= 0); for (const c of this.cars) if (c.lane >= 0 && c.kind !== 'tram' && !this.crew.includes(c)) this.crew.push(c)
     const r = this.round = to ?? this.home; this.over = r.cross.map(() => new Map()); this.on = r.paths.map(() => [])
-    const mine = this.cars.find((c) => c.lane < 0)!, all = this.cars.filter((c) => c !== mine && c.kind !== 'tram'), rails = r.tram.some(Boolean) ? this.rails : []
+    const mine = this.cars.find((c) => c.lane < 0)!, all = this.crew.slice(0, most), rails = r.tram.some(Boolean) ? this.rails : []
     for (const kind of [false, true]) { // even gaps along all the lanes of that sort, laid end to end
       const list = kind ? rails : all, lanes = r.paths.map((p, i) => ({ i, long: p.long })).filter((q) => r.tram[q.i] === kind), long = lanes.reduce((a, q) => a + q.long, 0)
       list.forEach((c, k) => { let s = ((k + 0.3 + 0.4 * ((k * 0.618) % 1)) / list.length) * long; for (const q of lanes) { c.lane = q.i; if (s < q.long) break; s -= q.long } c.s = Math.min(s, r.paths[c.lane].long - 3); c.v = SPEC[c.kind].v * 0.7; c.brake = c.sign = c.halt = 0; c.been = false })
@@ -250,6 +251,10 @@ export class Cars {
     this.cars = [...all, ...rails, mine]
     if (!this.mine.driven) Object.assign(this.mine, r.stand, { y: this.mine.high(r.stand.x, r.stand.z) })
   }
+  /** everybody who drives, also those there is no room for just now */
+  private crew: Car[] | null = null
+  /** Room on a lane for the taxi: whoever is there moves on. */
+  room(x: number, z: number) { const P = this.P; for (const c of this.cars) if (c.lane >= 0) for (let n = 0; n < 6; n++) { const p = this.paths[c.lane]; p.at(c.s, P); if (Math.hypot(P.x - x, P.z - z) > 14) break; c.s = (c.s + 16) % (p.long - 4) } }
   private put = Object.fromEntries(ALL.map((k) => [k, 0])) as Record<K, number>
   private few = Object.fromEntries(ALL.map((k) => [k, 0])) as Record<K, number>
   private wheel = Object.fromEntries(ALL.map((k) => [k, 0])) as Record<K, number>
@@ -324,7 +329,7 @@ export class Cars {
     if (!this.sight || this.sight.sees(x0, y0, z0, sp.long / 2 + 3)) {
       const thin = this.thin[c.kind], far = thin && this.eye && Math.hypot(x0 - this.eye.x, z0 - this.eye.z) > 48 ? thin : null, i = far ? this.few[c.kind]++ : this.put[c.kind]++, coat = coatOf(c), body = far ? far.body : this.body[c.kind], on = blink(this.time, c.i, c.sign)
       body.geometry.attributes.aCoat.setXYZ(i, coat.r, coat.g, coat.b)
-      body.setMatrixAt(i, M); (far ? far.flags : this.flags[c.kind]).setXYZW(i, c.i % 6 + 8 * (ALL.indexOf(c.kind) * 32 + c.i), 0.35 + 1.2 * c.brake, on.left, on.right); if (!far) this.glass[c.kind]?.setMatrixAt(i, M)
+      body.setMatrixAt(i, M); (far ? far.flags : this.flags[c.kind]).setXYZW(i, (c.kind === 'tram' ? (c.i % 2) * 3 : c.i % 6) + 8 * (ALL.indexOf(c.kind) * 32 + c.i), 0.35 + 1.2 * c.brake, on.left, on.right); if (!far) this.glass[c.kind]?.setMatrixAt(i, M)
       // both wheels on one side turn alike, and all but the steered ones differ only by where they are
       const mesh = this.wheels[c.kind]; for (const side of [-1, 1]) for (let k = 0; k < sp.axles.length; k++) {
         if (k < 2) { N.makeRotationZ(-c.s / sp.r); if (side > 0) N.multiply(OVER); /* the rim looks outwards, and both sides roll forwards */ if (steer && !k) N.premultiply(TURN.makeRotationY(steer)); N.premultiply(M) }

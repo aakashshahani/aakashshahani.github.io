@@ -7,6 +7,15 @@ export const ISLE = { x: -1760, z: 880, w: 800, d: 740 } as const
 /** Nobody goes nearer to the edge of it than this. */
 export const MARGIN = 14
 export const within = (x: number, z: number, edge = 0) => x >= ISLE.x + edge && z >= ISLE.z + edge && x < ISLE.x + ISLE.w - edge && z < ISLE.z + ISLE.d - edge
+/** The tunnel: the middle of its road, where it begins, how long it is, and how high it hangs, clear of masts and boats. `from` and `to` is as much of
+ * it as is driven: the open air at its ends is only painted. */
+export const TUBE = { x: -900, z: 330, long: 480, y: 60, from: 390, to: 750 } as const
+export const inTube = (x: number, z: number) => Math.abs(x - TUBE.x) < 8 && z >= TUBE.z && z <= TUBE.z + TUBE.long
+/** Its two lanes, both going the way the taxi goes: 1 to the island, -1 back. */
+export const bore = (way: 1 | -1): Beat => {
+  const [a, b] = way > 0 ? [TUBE.z + 4, TUBE.z + TUBE.long - 4] : [TUBE.z + TUBE.long - 4, TUBE.z + 4]
+  return { lanes: [-1.95, 1.95].map((x) => ({ p: [[TUBE.x + x, a], [TUBE.x + x, (a + b) / 2], [TUBE.x + x, b]], stop: [] })), cross: [], zebra: [], stand: { x: TUBE.x + 1.95 * way, z: way > 0 ? TUBE.from + 6 : TUBE.to - 6, a: (-Math.PI / 2) * way } }
+}
 /** how far a spot is from it, 0 inside */
 export const off = (x: number, z: number) => Math.hypot(Math.max(ISLE.x - x, 0, x - ISLE.x - ISLE.w), Math.max(ISLE.z - z, 0, z - ISLE.z - ISLE.d))
 
@@ -123,6 +132,8 @@ export const WALKS = [[660, 11.8, 8.2], [702, 9.3, 8.4]] as const
 export const LANDING: Pt = [-1090, 1040]
 /** at the kerb of the main street, its nose to the west */
 export const STAND = { x: -1352, z: 1468, a: 0 }
+/** Where the taxi comes up out of the tunnel: on the main street, in the lane that goes down its length to the crossing. */
+export const MOUTH = 440
 /** The lanes of the streets here. Hong Kong keeps left; the trams run down the middle of the main street. */
 export function beat(): Beat {
   const back = (p: Pt[]) => [...p].reverse(), lane = (p: Pt[], by: number, tram = false): Lane => ({ p: round(beside(p, by)), stop: [], ...(tram ? { tram } : {}) })

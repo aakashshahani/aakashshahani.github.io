@@ -59,15 +59,17 @@ export class Tiles {
     const work = async () => { for (let q; (q = list.shift());) { await this.get(q.it); if (q.d < reach && !--left) ok() } }, all = Promise.all([1, 2, 3, 4, 5, 6].map(work)).then(() => {})
     return { front, all }
   }
+  /** where he will be in a moment: the houses there are brought first */
+  soon: { x: number; y: number; z: number } | null = null
   private frustum = new THREE.Frustum(); private m = new THREE.Matrix4(); private tick = 0; private keep = new Set<string>()
   /** The camera is told in the map's own metres. */
   step(cam: THREE.PerspectiveCamera) {
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const { x, y, z } = cam.position
     if (this.tick++ % 8 === 0) {
       // from the street the houses in front hide all others; from the air one sees far more
-      this.reach = this.high < 14 ? 200 : 620
+      this.reach = this.high < 14 || this.soon ? 200 : 620; const to = this.soon ?? cam.position
       const now = performance.now(), fast = Math.hypot(x - this.was[0], y - this.was[1], z - this.was[2]) / Math.max(0.001, (now - this.was[3]) / 1000) > 60; this.was = [x, y, z, now] // the way in passes too quickly for them
-      const all: { id: string; far: number; size: number }[] = []; for (const it of this.near.values()) { it.far = away(it.q, x, y, z); all.push({ id: it.q.id, far: it.far, size: it.size }) }
+      const all: { id: string; far: number; size: number }[] = []; for (const it of this.near.values()) { it.far = away(it.q, to.x, to.y, to.z); all.push({ id: it.q.id, far: it.far, size: it.size }) }
       this.keep = this.close ? wanted(all, this.reach, this.room) : new Set()
       let best: Item | null = null, gap = 1e9
       for (const it of this.near.values()) {

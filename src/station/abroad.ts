@@ -564,6 +564,7 @@ export class Abroad {
   private dry = true
   unboard() {
     const { man } = this; if (!man.carried) return
+    if (this.city.below) this.city.leave_()
     if (this.city.heli.driven && this.city.away) { // on the island it stays where it has come down, and he stands beside it
       const { heli } = this.city; this.blades?.stop(); this.blades = null; heli.park(heli.down && heli.y < this.city.level(heli.x, heli.z) + 2 && !this.city.road(heli.x, heli.z) ? [heli.x, heli.z] : this.city.open(heli.x, heli.z))
       const s = Math.sin(heli.a), c = Math.cos(heli.a), [x, z] = this.city.near(heli.x - s * 3.4 + c * 2, heli.z - c * 3.4 - s * 2); man.carried = null; man.root.visible = true; man.put(x, z, Math.atan2(c, -s), this.city.ground); return
