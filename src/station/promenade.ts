@@ -3,6 +3,7 @@ import { compiled } from './compiled.ts'
 import type { Engine, Pose } from './engine'
 import type { Crowd, Passers, Stop } from './people'
 import { Blocks } from './city/blocks'
+import type { Big } from './city/big/big'
 import { FIELD, DAYLIGHT, NOISE, sky } from './city/light'
 import { MASK, Pavement, shine } from './city/ground'
 import { Plants } from './city/plants'
@@ -11,7 +12,7 @@ import type { Cars } from './city/cars'
 import { load } from './net'
 import { Sight } from './placing'
 import type { Quay } from './quay'
-import { aloft, along, between, moved, unpack, within, type Row, type Ways } from './ways'
+import { aloft, along, between, moved, unpack, type Row, type Ways } from './ways'
 
 /** The way to the harbour front on foot: down the footbridge beside the road, with the water on the left, to the promenade
  * at its foot. It is a piece of the city itself, further east, from the same 3D map and under the same sky, and it is only
@@ -19,7 +20,7 @@ import { aloft, along, between, moved, unpack, within, type Row, type Ways } fro
 
 /** What it needs of the city it is a part of. */
 export interface Host {
-  root: THREE.Object3D; blocks: Blocks; north: Blocks
+  root: THREE.Object3D; blocks: Blocks; big: Big
   walk: Uint16Array; high: Uint16Array; low: Uint16Array
   /** the ground's height as the shaders read it */
   wet: { uGround: { value: THREE.Texture | null } }
@@ -143,18 +144,7 @@ export class Promenade {
     tall.needsUpdate = lamp.needsUpdate = low.needsUpdate = true
   }
   /** Take the coarse shapes of the far city away where the detailed ones stand. */
-  private clear() {
-    const { ways: m } = this
-    for (const o of this.city.north.root.children as THREE.Mesh[]) {
-      const g = o.geometry, at = g.getAttribute('position') as THREE.InterleavedBufferAttribute, v = at.data.array, w = at.data.stride, I = g.index!, a = I.array, keep: number[] = []
-      const { x: sx, z: sz } = o.scale, { x: px, z: pz } = o.position; let cut = false
-      for (let i = 0; i < a.length; i += 3) {
-        const x = ((v[a[i] * w] + v[a[i + 1] * w] + v[a[i + 2] * w]) / 3) * sx + px, z = ((v[a[i] * w + 2] + v[a[i + 1] * w + 2] + v[a[i + 2] * w + 2]) / 3) * sz + pz, u = Math.floor(x - m.x), t = Math.floor(z - m.z)
-        if ((u >= 0 && t >= 0 && u < m.w && t < m.d && m.gone[t * m.w + u]) || within(m.house, x, z)) cut = true; else keep.push(a[i], a[i + 1], a[i + 2])
-      }
-      if (cut) g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1))
-    }
-  }
+  private clear() { this.city.big.yield(2, this.ways) }
   /** The city's own lamp posts. Theirs only stand where its ground does, so these are set up there and moved. */
   private lamps(rows: Row[]) {
     const by = 600, p = new Posts(rows.map(([x, y, z, k]) => [x - by, y, z + by, k ? 1 : 0]), () => 0), road = rows.filter((r) => !r[3])
@@ -272,7 +262,7 @@ export class Promenade {
     if (on !== this.away) {
       this.away = on
       // the houses on the land side stand too far back to show in the water from here
-      const { floor } = this.e, out = [city.north.root, this.blocks.root, city.cars.root]; if (on) floor.push(...out); else for (const o of out) floor.splice(floor.indexOf(o), 1)
+      const { floor } = this.e, out = [city.big.root, this.blocks.root, city.cars.root]; if (on) floor.push(...out); else for (const o of out) floor.splice(floor.indexOf(o), 1)
       if (on) { this.jolt = city.cars.jolt; city.cars.jolt = this.pass } else city.cars.jolt = this.jolt
     }
   }

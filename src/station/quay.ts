@@ -77,18 +77,7 @@ export class Quay {
     tall.needsUpdate = lamp.needsUpdate = low.needsUpdate = true
   }
   /** The coarse shapes of the far city make way where the detailed ones stand. */
-  private clear() {
-    const { ways: m } = this
-    for (const o of this.city.north.root.children as THREE.Mesh[]) {
-      const g = o.geometry, at = g.getAttribute('position') as THREE.InterleavedBufferAttribute, v = at.data.array, w = at.data.stride, a = g.index!.array, keep = new Uint32Array(a.length), { x: sx, z: sz } = o.scale, { x: px, z: pz } = o.position; let n = 0
-      for (let i = 0; i < a.length; i += 3) {
-        const p = a[i] * w, q = a[i + 1] * w, r = a[i + 2] * w, u = Math.floor(((v[p] + v[q] + v[r]) / 3) * sx + px - m.x), t = Math.floor(((v[p + 2] + v[q + 2] + v[r + 2]) / 3) * sz + pz - m.z)
-        if (u >= 0 && t >= 0 && u < m.w && t < m.d && m.gone[t * m.w + u] & 1) continue
-        keep[n++] = a[i]; keep[n++] = a[i + 1]; keep[n++] = a[i + 2]
-      }
-      if (n < a.length) g.setIndex(new THREE.BufferAttribute(keep.slice(0, n), 1))
-    }
-  }
+  private clear() { this.city.big.yield(1, this.ways, 2) }
   private dot(x: number, z: number, c: number) { const m = this.ways, i = Math.floor((x - m.x) * 4), j = Math.floor((z - m.z) * 4); return i < 0 || j < 0 || i >= m.w * 4 || j >= m.d * 4 ? 0 : m.mask[(j * m.w * 4 + i) * 4 + c] }
   /** Is this spot on the road here? */
   paved(x: number, z: number) { return this.ready && this.dot(x, z, 0) > 110 && this.dot(x, z, 1) > 110 }

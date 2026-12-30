@@ -21,7 +21,11 @@ import { Fireworks } from './fireworks'
 import type { Fares } from './city/fares'
 import type { Promenade } from './promenade'
 import type { Crowd } from './people'
-import { Heli, hinterland } from './city/heli'
+import { Heli } from './city/heli'
+import { beyond } from './city/big/beyond'
+import { Big } from './city/big/big'
+import { BIG, HIGH } from './city/big/plan'
+import { wide } from './city/big/wide'
 import { Rain } from './city/rain'
 import { drawn } from './under'
 import { Tyres } from './city/tyres'
@@ -60,7 +64,7 @@ float a_ = atan( v.x, v.z ), r_ = fbm( vec2( a_ * 4.0 + v.y * 3.0 + t * 0.05, v.
     }
     gl_FragColor = vec4( c, 1.0 );
   }`
-const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround; uniform float uUp; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
+const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; uniform float uUp; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
   #ifdef WAVE
   ${RISE}
   #else
@@ -72,6 +76,8 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround; uniform float
     vec2 steep; vec4 run = water( w.xz, steep ); if ( run.g < 0.015 ) discard;
     #else
     if ( apart( w.xz ) ) discard;
+    // under dry land there is none: from kilometres away the two would flicker through each other
+    if ( uUp < 0.02 ) { vec2 on_ = ( w.xz - vec2( ${BIG.x}.0, ${BIG.z}.0 ) ) / vec2( ${BIG.w}.0, ${BIG.d}.0 ); if ( on_.x > 0.0 && on_.y > 0.0 && on_.x < 1.0 && on_.y < 1.0 && textureLod( uWays, on_, 0.0 ).g > 0.56 ) discard; }
     #endif
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec2 g = swell( w.xz );
     #ifdef WAVE
@@ -139,6 +145,8 @@ export function ahead(e: Engine) {
 }
 
 let first: City | null = null
+/** Houses, however they are kept: they can be looked through and pressed. */
+type Piece = Pick<Blocks, 'each' | 'hit'>
 /** Somebody has come for the city: have its buildings sent while the rest is still being put up. */
 export function sent(e: Engine) { first ??= new City(e); void first.send(); return first }
 /** the one that was sent for, once, or a new one */
@@ -149,10 +157,8 @@ const WAVE_AT = { x: -300, z: 480 }
 export class City {
   root = new THREE.Group()
   blocks: Blocks
-  /** the island across the water */
-  isle: Blocks
-  /** the far shore west of what the island's own set holds, borrowed from the ferry's */
-  west: Blocks
+  /** both sides of the harbour, kilometres of them: everything but the harbour front itself */
+  big: Big
   floor: Pavement
   plants!: Plants
   cars!: Cars
@@ -168,7 +174,6 @@ export class City {
   up = 0
   private sea!: THREE.Mesh
   wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 }, uWave: { value: 0 } }
-  north: Blocks
   start = { x: -176.4, z: 178, heading: 1.62 }
   ground: Ground
   private e: Engine
@@ -191,9 +196,7 @@ export class City {
   constructor(e: Engine) {
     this.e = e
     this.blocks = new Blocks(e.renderer, '/city')
-    this.isle = new Blocks(e.renderer, '/city/isle', true)
-    this.west = new Blocks(e.renderer, '/city/cross', true)
-    this.north = new Blocks(e.renderer, '/city/north', true)
+    this.big = Big.of(e)
     this.floor = new Pavement(this.blocks, '/city')
     shine.uMirror = e.mirrorTex
     this.ground = { edges: [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z),
@@ -209,6 +212,7 @@ export class City {
   /** The ground's height, smooth between dots. */
   level(x: number, z: number): number {
     if (inStairs(x, z)) return this.level(STAIRS.x, STAIRS.z + 0.6) - sunk(z)
+    if (x < FIELD.x || z < FIELD.z || x >= FIELD.x + FIELD.w || z >= FIELD.z + FIELD.d) return this.big.plan?.level(x, z) ?? -5
     const u = (x - FIELD.x) * 2 - 0.5, v = (z - FIELD.z) * 2 - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j
     const h = (a: number, b: number) => (this.at(FIELD.x + (a + 0.5) / 2, FIELD.z + (b + 0.5) / 2) & 0x7fff) / 200 - 5
     const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1), here = h(Math.floor(u + 0.5), Math.floor(v + 0.5))
@@ -263,10 +267,12 @@ export class City {
   }
   private drawn: Chart | null = null
   /** the map in the corner, drawn the first time it is asked for */
-  get chart() { return this.drawn ??= new Chart((x, z) => !!(this.at(x, z) & 0x8000), (x, z) => this.tall(x, z), (x, z) => this.paved(x, z), (x, z) => (this.at(x, z) & 0x7fff) / 200 - 5) }
+  get chart() { if (this.drawn) return this.drawn; const c = this.drawn = new Chart((x, z) => !!(this.at(x, z) & 0x8000), (x, z) => this.tall(x, z), (x, z) => this.paved(x, z), (x, z) => (this.at(x, z) & 0x7fff) / 200 - 5), p = this.big.plan
+    if (p) c.under({ x: BIG.x, z: BIG.z, w: HIGH.w, d: HIGH.d, step: HIGH.step, coast: (x, z) => p.coast(x, z), kerb: (x, z) => p.kerb(x, z), house: (x, z) => p.top(x, z) > p.level(x, z) + 3, level: (x, z) => p.level(x, z) })
+    return c }
   tall(x: number, z: number) {
     const i = Math.floor(x - FIELD.x), j = Math.floor(z - FIELD.z)
-    return i < 0 || j < 0 || i >= FIELD.w || j >= FIELD.d ? 0 : this.high[j * FIELD.w + i] / 50
+    return i < 0 || j < 0 || i >= FIELD.w || j >= FIELD.d ? this.big.plan?.top(x, z) ?? 0 : this.high[j * FIELD.w + i] / 50
   }
   /** How far inside something a spot is: more than nothing means he cannot stand there. */
   inside(x: number, z: number) {
@@ -348,63 +354,24 @@ export class City {
     this.plants = new Plants(all)
     this.root.add((this.stand = new Posts(posts, (x, z) => { const i = Math.floor((x - MASK.x) * 4), j = Math.floor((z - MASK.z) * 4); return i < 0 || j < 0 || i >= mw || j >= md ? 0 : px[(j * mw + i) * 4] })).root)
   }
-  private land = { value: new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1) as THREE.Texture }
-  /** The hills of the island and of Kowloon, from their real summits. */
-  private hills() {
-    const land = this.land
-    const tops = [[-2665, 2073, 552], [-3726, 2549, 494], [-3150, 2300, 470], [-1583, 2859, 479], [-900, 3050, 370], [25, 3480, 439], [700, 3700, 330], [1417, 3978, 430], [2550, 3048, 433], [3571, 3590, 436], [4911, 2837, 532], [4200, 3200, 420], [6300, 3300, 312], [3055, 1987, 200], [-4700, 2900, 250], [1612, -6398, 495], [67, -6099, 457], [2900, -6600, 480], [4187, -6908, 577], [5630, -5136, 602], [-1400, -6500, 365], [-3000, -7200, 340]]
-    const seed = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s) }
-    const noise = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (seed(i, j) * (1 - u) + seed(i + 1, j) * u) * (1 - v) + (seed(i, j + 1) * (1 - u) + seed(i + 1, j + 1) * u) * v }
-    const g = new THREE.Group()
-    for (const [z0, z1] of [[900, 5200], [-8200, -4300]]) {
-      const p = new THREE.PlaneGeometry(14000, z1 - z0, 220, 70).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2), a = p.attributes.position as THREE.BufferAttribute
-      for (let i = 0; i < a.count; i++) {
-        const x = a.getX(i), z = a.getZ(i); let h = 0
-        for (const [tx, tz, th] of tops) { const d = Math.hypot(x - tx, z - tz); h = Math.max(h, th * Math.exp(-((d / (700 + th * 1.1)) ** 1.5))) }
-        if (z0 > 0) h *= THREE.MathUtils.smoothstep(z, 900, 2050) // down to the water, not cut off in mid-air
-        const spur = Math.abs(noise(x / 420, z / 420) - 0.5) * 2, fine = Math.abs(noise(x / 150 + 7, z / 150) - 0.5) * 2
-        a.setY(i, Math.max(h * (1.04 - 0.30 * spur - 0.13 * fine) - 12, z0 > 0 ? (z > 1720 ? 7 + 22 * fine : -20) : z < -4500 ? 8 + 14 * fine : -20))
-      }
-      p.computeVertexNormals()
-      const m = new THREE.Mesh(p, new THREE.ShaderMaterial({ uniforms: { ...sky, uUnder: land }, vertexShader: 'uniform sampler2D uUnder; varying vec3 w, n; void main() { w = position; n = normal; /* where the real heights are known, below them */ vec2 k = ( w.xz - vec2( -2760.0, -1360.0 ) ) / vec2( 4700.0, 3720.0 ); if ( k.x > 0.0 && k.x < 1.0 && k.y > 0.0 && k.y < 0.985 ) { vec2 q = texture2D( uUnder, k ).rg; if ( q.g > 0.4 && q.r < 0.98 ) w.y = min( w.y, q.r * 255.0 - 9.0 ); } gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w, n; ${NOISE} ${DAYLIGHT}
-        void main() { float a = ns( w.xz / 38.0 ), b = ns( w.xz / 11.0 ); vec3 N = normalize( normalize( n ) + vec3( a - 0.5, 0.0, b - 0.5 ) * 0.7 ), c = mix( vec3( 0.045, 0.075, 0.03 ), vec3( 0.085, 0.11, 0.05 ), a * b * 2.0 ); vec3 l = sunlight() * max( dot( N, uSun ), 0.0 ) + heaven( normalize( N + vec3( 0.0, 0.5, 0.0 ) ) ) * 0.8 + 0.01;
-          // a road here and there with lamps along it
-          vec2 q = w.xz / 26.0, i = floor( q ); float s = step( 0.985, h2( i ) ) * smoothstep( 0.3, 0.05, length( fract( q ) - 0.5 ) ) * smoothstep( 0.3, 0.8, uDusk ) * smoothstep( 330.0, 60.0, w.y ); gl_FragColor = vec4( air( c * l + s * vec3( 1.0, 0.62, 0.3 ) * 0.9, w ), 1.0 ); }` }))
-      m.renderOrder = BEYOND; g.add(m)
-    }
-    return g
-  }
   /** done when the island stands across the water */
   across: Promise<void> = Promise.resolve()
-  /** Where the street in full detail meets the city further on there is a gap of some metres: asphalt, from the height of the one to that of the other. */
-  private seam() {
-    const pos: number[] = [], idx: number[] = [], low = (x: number, z: number) => { let y = 99; for (let a = -4; a <= 4; a += 2) for (let b = -3; b <= 1; b += 2) y = Math.min(y, this.tall(x + a, z + b)); return y }
-    for (let x = -330, i = 0; x <= 440; x += 4, i++) {
-      const y = this.level(x, -97.5), far = low(x, -108), to = Math.abs(far - y) < 2.5 ? far : y
-      pos.push(x, y - 0.06, -97, x, y - 0.03, -100.5, x, to - 0.04, -106, x, to - 0.12, -114)
-      if (i) for (let k = 0; k < 3; k++) { const a = i * 4 + k, b = a - 4; idx.push(b, a, b + 1, b + 1, a, a + 1) }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx)
-    return new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...sky }, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; void main() { w = position; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: `varying vec3 w; ${NOISE} ${DAYLIGHT}
-      void main() { float g = grit( mod( w.xz, 16.0 ) * 55.0 ); gl_FragColor = vec4( air( vec3( 0.115, 0.108, 0.10 ) * ( 0.85 + 0.3 * g ) * light( w, vec3( 0.0, 1.0, 0.0 ) ), w ), 1.0 ); }` }))
-  }
   private coming: Promise<unknown> | null = null
   /** The buildings are what takes longest to come, and they wait for nothing: they may be sent for before anything else is here. */
-  send() { ahead(this.e); if (!this.coming) { this.coming = Promise.all([this.blocks, this.north].map((b) => b.open().then(() => b.outline()))); this.coming.catch(() => {}) } return this.coming }
+  send() { ahead(this.e); if (!this.coming) { this.coming = Promise.all([this.blocks.open().then(() => this.blocks.outline()), this.big.build().then(() => this.big.front)]); this.coming.catch(() => {}) } return this.coming }
   async build() {
     const near = this.send()
     await this.maps()
     const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky, uGale: gale.uGale, uScud: gale.uScud, uEye: gale.uEye, uBlow: gale.uBlow }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
     dome.frustumCulled = false; dome.renderOrder = LAST // the sky fills what is left, so it is painted last
-    this.root.add(this.hills())
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.wet, uMirror: this.e.mirrorTex }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
+    await this.big.build(); this.root.add(beyond(this.big.plan))
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.wet, uMirror: this.e.mirrorTex, uWays: wide.uWays }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
     sea.position.y = SEA; sea.renderOrder = BEYOND; this.e.floor.push(sea); this.sea = sea
     this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root, this.spill.root)
     this.shows.build((x, z) => this.near(x, z))
     this.taxi = new Drive({ tall: (x, z) => this.tall(x, z), fell: (x, z, a, u, v) => this.stand.hit(x, z, a, u, v) + (this.east?.quay?.hit(x, z, a, u, v) ?? 0), road: (x, z) => this.road(x, z), level: (x, z) => this.level(x, z), lens: (a, b, x, z) => this.lens(a, b, x, z) })
     this.cars = await Cars.make((x, z) => this.level(x, z), this.taxi, matchMedia('(hover: none) and (pointer: coarse)').matches)
     this.heli = new Heli({ top: (x, z) => this.tall(x, z), level: (x, z) => this.level(x, z) }); this.root.add(this.heli.root, this.heli.under); this.e.floor.push(this.heli.under); const land = pads(); this.root.add(land); this.e.floor.push(land)
-    void hinterland(this.land).then((g) => { this.root.add(g); this.e.floor.push(g) }).catch(() => {})
     this.root.add(hang(this.hooks()))
     this.truck = new Truck(unzip, this.e.floor); this.truck.root.position.set(116, this.level(116, 68), 68); this.truck.root.rotation.y = 0.5; this.truck.root.updateMatrixWorld(); this.root.add(this.truck.root)
     this.root.add(gates((x, z) => this.level(x, z))); this.ways()
@@ -412,13 +379,12 @@ export class City {
     for (let a = -3.6; a <= 3.6; a += 0.25) for (let b = -1.4; b <= 1.4; b += 0.25) { const c = Math.cos(0.5), s = Math.sin(0.5), i = Math.floor((116 + a * c + b * s - FIELD.x) * 2), j = Math.floor((68 - a * s + b * c - FIELD.z) * 2); this.walk[j * N + i] |= 0x8000 }
     this.table = new ChessTable(this.level(TABLE.x, TABLE.z)); this.root.add(this.table.root)
     for (let a = -1.7; a <= 1.7; a += 0.25) for (let b = -1.7; b <= 1.7; b += 0.25) if (a * a + b * b < 2.9) this.walk[Math.floor((TABLE.z + b - FIELD.z) * 2) * N + Math.floor((TABLE.x + a - FIELD.x) * 2)] |= 0x8000
-    this.root.add(this.isle.root, this.west.root, this.north.root, this.cars.root, this.boats.root)
-    this.root.add(this.seam())
+    this.big.into(this.root, true); this.root.add(this.cars.root, this.boats.root)
     this.crash = new Crash(this); this.lots = null; this.root.add(this.crash.root); this.e.floor.push(this.crash.root); this.cars.jolt = this.crash.jolt
     this.e.ahead('city', this.root) // the shaders of all this, while the pictures of the buildings come in
     // what is seen on the way in comes first; the island is behind the visitor then, and has until they turn round
     await near
-    this.across = Promise.all([this.isle.open().then(() => this.isle.outline()), this.west.open(/^a-[56]_[123]$/).then(() => this.west.outline())]).then(async () => { const names = await panels(); this.signs = names.userData.signs; const lasers = await beams(); this.storm.dims(lasers); this.root.add(names, lasers) }).catch((err) => { console.warn('the island did not load', err) })
+    this.across = this.big.all.then(async () => { const names = await panels(); this.signs = names.userData.signs; const lasers = await beams(); this.storm.dims(lasers); this.root.add(names, lasers) }).catch((err) => { console.warn('the island did not load', err) })
   }
   /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
   hour = 0.45
@@ -558,6 +524,6 @@ export class City {
   /** how the city is drawn, while somebody looks at that */
   xray: Inside | null = null
   /** every piece of it that stands, besides the harbour front */
-  get pieces(): Blocks[] { const e = this.east; return [this.isle, this.west, this.north, ...(e ? [e.blocks] : []), ...(e?.quay?.ready ? [e.quay.blocks] : [])] }
-  step(dt: number) { if (this.xray && !this.xray.step(Math.min(dt, 0.05))) this.xray = null; hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; Blocks.fast = (this.taxi.driven && Math.abs(this.taxi.speed) > FAST) || (this.heli.driven && Math.abs(this.heli.speed) > FAST); this.blocks.step(this.e.camera); this.isle.step(this.e.camera); this.west.step(this.e.camera); this.north.step(this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.eye = this.e.camera.position; this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.green = this.cars.walk; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  get pieces(): Piece[] { const e = this.east; return [this.big.tiles, ...(e ? [e.blocks] : []), ...(e?.quay?.ready ? [e.quay.blocks] : [])] }
+  step(dt: number) { if (this.xray && !this.xray.step(Math.min(dt, 0.05))) this.xray = null; hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; Blocks.fast = (this.taxi.driven && Math.abs(this.taxi.speed) > FAST) || (this.heli.driven && Math.abs(this.heli.speed) > FAST); this.blocks.step(this.e.camera); this.big.into(this.root, true); this.big.step(dt, this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.eye = this.e.camera.position; this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.green = this.cars.walk; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }

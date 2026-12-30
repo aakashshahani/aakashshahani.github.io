@@ -24,12 +24,12 @@ export class Inside {
   private twins = new Map<THREE.Mesh, THREE.Mesh>()
   private going = 1
   private over = false
-  private blocks: Blocks[]
+  private blocks: Pick<Blocks, 'each'>[]
   private near: Blocks
   view: View = 'triangles'
   /** how high the house is that was pressed last, in metres above the sea */
   high = 0
-  constructor(near: Blocks, others: Blocks[], x: number, z: number, still: boolean) {
+  constructor(near: Blocks, others: Pick<Blocks, 'each'>[], x: number, z: number, still: boolean) {
     this.near = near; this.blocks = [near, ...others]; this.from.value.set(x, 0, z); if (still) this.far.value = ALL
     this.paint = [0, 1].map((k) => new THREE.ShaderMaterial({ uniforms: { uFrom: this.from, uFar: this.far, uBy: this.by, uFull: { value: k } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }))
   }

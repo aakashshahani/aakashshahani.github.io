@@ -5,7 +5,15 @@ import { GANGWAY, STAIRS } from './gate'
 const K = 2, X0 = -420, Z0 = -400, W = 960, D = 640 // two dots to a metre
 export interface Mark { x: number; z: number; id?: string }
 
+/** The rest of the map, four metres to a dot, under the fine picture of the harbour front. */
+export interface Land { x: number; z: number; w: number; d: number; step: number; coast(x: number, z: number): number; kerb(x: number, z: number): number; house(x: number, z: number): boolean; level(x: number, z: number): number }
 export class Chart {
+  private far: { c: HTMLCanvasElement; at: Land } | null = null
+  under(at: Land) {
+    const c = document.createElement('canvas'); c.width = at.w; c.height = at.d; const g = c.getContext('2d')!, im = g.createImageData(at.w, at.d), d = new Uint32Array(im.data.buffer), rgb = (r: number, q: number, b: number) => 0xff000000 | (b << 16) | (q << 8) | r
+    for (let j = 0, i = 0; j < at.d; j++) for (let k = 0; k < at.w; k++, i++) { const x = at.x + (k + 0.5) * at.step, z = at.z + (j + 0.5) * at.step, y = Math.min(1, at.level(x, z) / 420); d[i] = at.coast(x, z) < 0 ? rgb(28, 62, 112) : at.kerb(x, z) > -0.5 ? rgb(178, 188, 206) : at.house(x, z) ? rgb(118, 127, 146) : rgb(84 - 26 * y, 92 + 14 * y, 108 - 42 * y) }
+    g.putImageData(im, 0, 0); this.far = { c, at }
+  }
   private base = document.createElement('canvas')
   /** `solid` says where something stands, `tall` how high it is, `road` whether it is a road, `level` how high the ground lies */
   constructor(solid: (x: number, z: number) => boolean, tall: (x: number, z: number) => number, road: (x: number, z: number) => boolean, level: (x: number, z: number) => number) {
@@ -28,7 +36,8 @@ export class Chart {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, size, size)
     g.save(); g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.clip()
     g.fillStyle = 'rgb(28 62 112)'; g.fillRect(0, 0, size, size)
-    g.translate(R, R); g.rotate(a); g.scale(k / K, k / K); g.imageSmoothingQuality = 'high'; g.drawImage(this.base, (X0 - x) * K, (Z0 - z) * K); g.restore()
+    g.translate(R, R); g.rotate(a); g.imageSmoothingQuality = 'high'; if (this.far) { const { c: f, at } = this.far; g.drawImage(f, (at.x - x) * k, (at.z - z) * k, at.w * at.step * k, at.d * at.step * k) }
+    g.scale(k / K, k / K); g.drawImage(this.base, (X0 - x) * K, (Z0 - z) * K); g.restore()
     const u = size / 168, dot = (m: Mark, r: number, fill: string, square = false) => {
       let [p, q] = to(m); const l = Math.hypot(p, q), most = R - 9 * u, off = l > most; if (off) { p *= most / l; q *= most / l }
       const w = off ? r * 0.72 : r; g.beginPath(); if (square) g.rect(R + p - w, R + q - w, w * 2, w * 2); else g.arc(R + p, R + q, w, 0, 7)
