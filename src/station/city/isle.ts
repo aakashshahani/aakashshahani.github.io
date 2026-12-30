@@ -6,7 +6,7 @@ import { load } from '../net'
 import { Sight } from '../placing'
 import { Blocks } from './blocks'
 import { shine } from './ground'
-import { beat, deep, every, Ground, ISLE, kept, pages, within, type Beat, type Pt } from './isle-map'
+import { beat, deep, every, Ground, ISLE, kept, MAIN, OVER, pages, within, type Beat, type Pt } from './isle-map'
 import { FIELD } from './light'
 import { hang, type Hook } from './neon'
 import { Plants } from './plants'
@@ -154,7 +154,18 @@ export class Isle {
     for (const i of [4, 6]) lines(mid(lanes[i].p, -1.7), [2, 4], over(i))
     lines(mid(lanes[8].p, -2), [3, 3], over(8))
   }
-  private hooks(): Hook[] { return [] }
+  /** Where a sign can hang: from the main street and the one that crosses it straight to the side, up to a wall of some height. */
+  private hooks() {
+    const out: Hook[] = [], g = this.ground, street = (p: Pt[], gap: number, from: number, to: number) => {
+      for (const side of [1, -1]) for (const c of every(p, gap, from + (side > 0 ? 0 : gap / 2))) {
+        if (c.s > to) break
+        const nx = c.dz * side, nz = -c.dx * side, y = this.level(c.x, c.z)
+        for (let o = 6; o < 24; o += 0.5) if (g.tall(c.x + nx * o, c.z + nz * o) > y + 9.5) { const top = Math.min(...[1, 2, 3].map((q) => g.tall(c.x + nx * (o + q), c.z + nz * (o + q)))) - y; if (o > 6.5 && top > 14 && g.kerb(c.x + nx * (o - 1), c.z + nz * (o - 1)) < 0) out.push({ top: Math.min(top, 24), x: c.x + nx * (o - 0.4), y: this.level(c.x + nx * (o - 1), c.z + nz * (o - 1)), z: c.z + nz * (o - 0.4), nx: -nx, nz: -nz }); break }
+      }
+    }
+    street(MAIN, 21, 330, 980); street(OVER, 17, 640, 900)
+    return out
+  }
   /** Whatever post stands in the way of the taxi's outline goes over. */
   hit(x: number, z: number, a: number, u: number, v: number) { return this.ready ? this.stand.hit(x, z, a, u, v) : 0 }
   step(dt: number, him: THREE.Vector3 | null) {
