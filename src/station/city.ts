@@ -514,7 +514,7 @@ export class City {
     const way = this.away ? -1 : 1; if (way > 0) void this.bring().catch(() => {})
     if (!this.tube) { const { Tunnel } = await import('./city/tunnel'), t = new Tunnel(); this.root.add(t.root); this.e.floor.push(t.root); await t.ready(this.e); this.tube = t }
     const b = bore(way), at = b.stand, [x, z] = this.mouth(way); this.below = way; this.tube.root.visible = true; light(this.tube.part); this.e.camera.far = 700; this.e.camera.updateProjectionMatrix(); this.others?.move(null); this.big.tiles.soon = { x, y: 8, z }
-    this.cars.move(await this.cars.learn(b, () => TUBE.y, () => Promise.resolve()), 16); this.cars.room(at.x, at.z); this.set_(at.x, at.z, at.a)
+    this.cars.move(await this.cars.learn(b, () => TUBE.y, () => Promise.resolve()), 11); this.cars.room(at.x, at.z); this.set_(at.x, at.z, at.a)
   }
   /** the taxi, put down on a road */
   private set_(x: number, z: number, a: number) { const t = this.taxi, on = t.driven; t.leave(); Object.assign(t, { x, z, a }); t.y = this.level(x, z); if (on) t.take() }
@@ -545,6 +545,7 @@ export class City {
     const there = this.away, s = this.streets, [a, b, c, d] = there ? [ISLE.x + MARGIN, ISLE.x + ISLE.w - MARGIN, ISLE.z + MARGIN, ISLE.z + ISLE.d - MARGIN] : [FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.d]
     Object.assign(this.ground.edges, [a, b, c, d]); light(there ? this.isle!.part : this.front)
     this.big.streams.own = there ? [ISLE.x, ISLE.z, ISLE.x + ISLE.w, ISLE.z + ISLE.d] : LEFT_OUT
+    if (!there && this.heli && !this.heli.driven) this.heli.park()
     this.cars.move(there ? s!.cars : null); this.others?.move(there ? s!.people : null)
   }
   /** The open ground nearest to a spot on the island that a helicopter can stand on: no wall, tree or lamp within reach of its blades, and no road. */

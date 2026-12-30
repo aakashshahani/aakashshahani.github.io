@@ -25,6 +25,8 @@ def main(out):
     G=np.where((R>-90)&(R-L<2.4),np.maximum(R,L),L); wet=twice(sea); G=np.where(wet,-3,G)
     # the scan's own surfaces step by centimetres where two of them meet: evened out, but never across a wall's foot
     m=nd.median_filter(G,5); G=np.where(np.abs(m-G)<.6,m,G); s=nd.gaussian_filter(G,1.6); G=np.where(np.abs(s-G)<.25,s,G).astype(np.float32)
+    # humps on a road, where the map lays the skin of a ramp or a stair over it: a road's own slope is as wide as the road
+    flat=nd.grey_opening(nd.gaussian_filter(G,1.),(61,61)); flat=nd.gaussian_filter(flat,6.); hump=(G-flat>.3)&(G-flat<3.2)&~wet; print('humps',int(hump.sum())//4,'square metres'); hump=nd.gaussian_filter(nd.binary_dilation(hump,iterations=3).astype(np.float32),2.); w=np.clip(hump*2,0,1); G=(G*(1-w)+np.minimum(G,flat)*w).astype(np.float32)
     # slits between two sheets of road, a metre deep: filled
     c=nd.grey_closing(G,(9,9)); G=np.where((c-G>.2)&(c-G<1.8)&(R>-90),c,G).astype(np.float32); s=nd.gaussian_filter(G,1.2); G=np.where(np.abs(s-G)<.25,s,G).astype(np.float32); street=(R>-90)&(R-G<1.)&(low-G>3.6)
     # walls as they are drawn from close by
@@ -44,7 +46,7 @@ def main(out):
     # the kerb as a distance, 24 to a metre, and what is grass
     road=(R>-90)&(R-G<1.)&~house&~wet; # a road under a bridge between two houses is a road
     road=nd.binary_opening(nd.binary_closing(road,iterations=2),iterations=2); lab,n=nd.label(~road); size=np.bincount(lab.ravel()); road|=size[lab]<40
-    k=nd.distance_transform_edt(road)-nd.distance_transform_edt(~road); k=nd.gaussian_filter(np.clip(k,-16,16),1.); kerb=np.clip(np.round(k/2*24+128),0,255).astype(np.uint8)
+    k=nd.distance_transform_edt(road)-nd.distance_transform_edt(~road); k=nd.gaussian_filter(np.clip(k,-16,16),2.8); kerb=np.clip(np.round(k/2*24+128),0,255).astype(np.uint8)
     pic=np.load('pic.npy',mmap_mode='r'); c=cut(pic,2).astype(np.float32); green=np.clip((c[...,1]/np.maximum(np.maximum(c[...,0],c[...,2]*1.06),1)-1.02)*9,0,1)*(~road)*(~B); green=nd.gaussian_filter(nd.median_filter(green,5),2.); lawn=np.clip(green*255,0,255).astype(np.uint8)
     zipped(out,'kerb.gz',thin(kerb)+thin(lawn))
     # light in the streets: shop windows along the foot of the houses, and lamps

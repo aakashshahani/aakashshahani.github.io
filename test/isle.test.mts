@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
-import { beat, beside, deep, every, Ground, ISLE, kept, LANDING, meets, off, pages, round, within, type Pt } from '../src/station/city/isle-map.ts'
+import { beat, beside, bore, deep, every, Ground, inTube, ISLE, kept, LANDING, meets, off, pages, round, TUBE, within, type Pt } from '../src/station/city/isle-map.ts'
 
 const file = (f: string) => new Uint8Array(gunzipSync(readFileSync(new URL(`../public/city/isle/${f}`, import.meta.url)))), { w, d } = ISLE
 const g = new Ground(deep(file('walk.gz'), w * 2, d * 2), deep(file('tall.gz'), w, d), pages(file('kerb.gz'), w * 2, d * 2, 2)), b = beat()
@@ -41,6 +41,14 @@ test('the taxi waits on the road, the helicopter comes down beside it, and peopl
   const { x, z } = b.stand; for (const s of [-2.3, 0, 2.3]) assert.ok(!shut(x + s * Math.cos(b.stand.a), z - s * Math.sin(b.stand.a)) && g.kerb(x + s * Math.cos(b.stand.a), z - s * Math.sin(b.stand.a)) > 0.3)
   assert.ok(g.kerb(...LANDING) < -1 && !shut(...LANDING))
   for (const way of b.zebra) { assert.ok(way.length > 1); for (const q of [way[0], way[way.length - 1]]) assert.ok(g.kerb(...q) < -0.2 && !shut(...q), `${q} is not on the pavement: ${g.kerb(...q)}`); assert.ok(every(way, 1).some((s) => g.kerb(s.x, s.z) > 2)) }
+})
+
+test('in the tunnel the taxi keeps left with a lane to itself, and starts well inside', () => {
+  for (const way of [1, -1] as const) {
+    const { lanes: [l], stand: q } = bore(way), [a, b] = [l.p[0], l.p[l.p.length - 1]]
+    assert.ok(Math.sign(b[1] - a[1]) === way && Math.abs(-Math.sin(q.a) - way) < 1e-9, 'both the same way'); assert.ok((q.x - TUBE.x) * way > 0, 'left of the middle'); assert.ok(Math.abs(l.p[0][0] - q.x) > 3.5)
+    assert.ok(q.z > TUBE.from && q.z < TUBE.to && inTube(q.x, q.z)); for (const e of l.p) assert.ok(inTube(...e))
+  }
 })
 
 test('where two ways cross, each knows from where to where, and waits before it', () => {

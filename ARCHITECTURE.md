@@ -79,6 +79,7 @@ the code is, and stays if the browser has no WebGL.
 | `hollow.ts` | The wall shader without what is only seen from close by. It is ready in about a third of the time, so walls start with it |
 | `inside.ts`, `../InsideCard.tsx` | The view of the city as triangles and as blocks, and what the renderer is doing |
 | `splat.ts`, `table.ts` | The lorry made of points and the chess table |
+| `isle.ts`, `isle-map.ts`, `tunnel.ts`, `where.ts` | The streets on the island, their lanes and heights, the road tunnel to them, and the light that goes with the visitor |
 
 ## Stages, loading and putting away
 
@@ -143,6 +144,22 @@ their own world while they are on (`into`).
 - **The mirror** under the promenade floor leaves out the ground, the trees and the cars, and on the visitor's own
   shore the squares more than 250 m off (layer `SOLID`).
 - `plan.ts`, `squares.ts` and `approach.ts` have no three.js in them and are tested in `test/big.test.mts`.
+
+### The streets on the island
+
+A second piece of ground, 800 m by 740 m, can be walked and driven. Its files are in `public/city/isle` (2.9 MB) and are
+fetched when the taxi enters the tunnel or the helicopter comes within 700 m, so nobody else pays for them.
+
+- The world keeps its coordinates. When he arrives, `City.go` sends the cars and the people there: they are the same
+  ones, on other lanes and pavements (`Cars.learn` and `move`, `Strollers.learn` and `move`). `City.level`, `at`, `road`
+  and `tall` ask whichever ground a spot lies on.
+- The shaders look up roofs, lamps and the ground in pictures of one area. `where.ts` gives them either the harbour
+  front's, always, or the area he is in now.
+- The houses are the big map's own. `isle.ts` adds the ground, the paint, the tram rails, lamps, trees and signs, and
+  the big map leaves a gap in its own ground there.
+- The tunnel hangs 60 m over the harbour, clear of the boats, and is only drawn while he is in it. The streets
+  load while he drives.
+- `station/city/big/isle.py` makes the maps and `more.py` adds the near squares round them.
 
 `station/city/big/bake.sh` makes the files, after `pull.py` (sheets in `sheets.sh`), `shape.py`, `land.py`,
 `scan.py` and `orth.py`. It takes shapes from the glTF models and colours from the scan. `names.py` paints over company names

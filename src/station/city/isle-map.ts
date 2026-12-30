@@ -11,10 +11,10 @@ export const within = (x: number, z: number, edge = 0) => x >= ISLE.x + edge && 
  * it as is driven: the open air at its ends is only painted. */
 export const TUBE = { x: -900, z: 330, long: 480, y: 60, from: 390, to: 750 } as const
 export const inTube = (x: number, z: number) => Math.abs(x - TUBE.x) < 8 && z >= TUBE.z && z <= TUBE.z + TUBE.long
-/** Its two lanes, both going the way the taxi goes: 1 to the island, -1 back. */
+/** What drives there with the taxi: in the other of its two lanes, so that his own is free. Both go his way: 1 to the island, -1 back. */
 export const bore = (way: 1 | -1): Beat => {
   const [a, b] = way > 0 ? [TUBE.z + 4, TUBE.z + TUBE.long - 4] : [TUBE.z + TUBE.long - 4, TUBE.z + 4]
-  return { lanes: [-1.95, 1.95].map((x) => ({ p: [[TUBE.x + x, a], [TUBE.x + x, (a + b) / 2], [TUBE.x + x, b]], stop: [] })), cross: [], zebra: [], stand: { x: TUBE.x + 1.95 * way, z: way > 0 ? TUBE.from + 6 : TUBE.to - 6, a: (-Math.PI / 2) * way } }
+  return { lanes: [{ p: [[TUBE.x - 1.95 * way, a], [TUBE.x - 1.95 * way, (a + b) / 2], [TUBE.x - 1.95 * way, b]], stop: [] }], cross: [], zebra: [], stand: { x: TUBE.x + 1.95 * way, z: way > 0 ? TUBE.from + 6 : TUBE.to - 6, a: (-Math.PI / 2) * way } }
 }
 /** how far a spot is from it, 0 inside */
 export const off = (x: number, z: number) => Math.hypot(Math.max(ISLE.x - x, 0, x - ISLE.x - ISLE.w), Math.max(ISLE.z - z, 0, z - ISLE.z - ISLE.d))
@@ -108,7 +108,7 @@ export function meets(a: readonly Pt[], b: readonly Pt[], wide = 3): [number, nu
 /** the main street, from the west to the east */
 export const MAIN: Pt[] = [[-1880, 940], [-1760, 995], [-1706, 1023], [-1655, 1060], [-1614, 1113], [-1593, 1139], [-1572, 1168], [-1533, 1218], [-1439, 1343], [-1402, 1395], [-1372, 1433], [-1329, 1492], [-1312, 1513], [-1289, 1525], [-1254, 1533], [-1168, 1557], [-1135, 1567], [-1116, 1584], [-1108, 1620], [-1095, 1680]]
 /** the wide road between it and the piers: the side that goes east, and the side that goes west */
-export const EAST: Pt[] = [[-1585, 780], [-1572, 880], [-1562, 934], [-1550, 1005], [-1533, 1047], [-1502, 1101], [-1468, 1149], [-1437, 1192], [-1406, 1230], [-1379, 1251], [-1350, 1280], [-1318, 1309], [-1281, 1322], [-1235, 1336], [-1202, 1349], [-1168, 1368], [-1110, 1388], [-1052, 1404], [-960, 1428], [-860, 1452]]
+export const EAST: Pt[] = [[-1585, 780], [-1572, 880], [-1562, 934], [-1550, 1005], [-1533, 1047], [-1502, 1101], [-1468, 1149], [-1437, 1192], [-1404.5, 1228], [-1376.5, 1248], [-1350, 1280], [-1318, 1309], [-1281, 1322], [-1235, 1336], [-1202, 1349], [-1168, 1368], [-1110, 1388], [-1052, 1404], [-960, 1428], [-860, 1452]]
 export const WEST: Pt[] = [[-860, 1468], [-960, 1442], [-1052, 1420], [-1110, 1403], [-1168, 1386], [-1218, 1372], [-1264, 1361], [-1302, 1346], [-1343, 1322], [-1379, 1295], [-1408, 1268], [-1435, 1234], [-1454, 1203], [-1472, 1177], [-1495, 1142], [-1516, 1107], [-1533, 1076], [-1552, 1038], [-1562, 1005], [-1572, 963], [-1581, 922], [-1587, 880], [-1597, 780]]
 /** from the piers across both of them, up to the first street under the hill and along it to the west */
 export const OVER: Pt[] = [[-1420, 805], [-1340, 820], [-1260, 850], [-1187, 907], [-1154, 917], [-1134, 928], [-1134, 949], [-1141, 980], [-1160, 1015], [-1177, 1047], [-1202, 1086], [-1222, 1126], [-1245, 1151], [-1260, 1178], [-1275, 1199], [-1295, 1238], [-1325, 1284], [-1343, 1322], [-1360, 1342], [-1381, 1372], [-1402, 1395], [-1443, 1426], [-1483, 1458], [-1495, 1463], [-1508, 1453], [-1529, 1424], [-1564, 1376], [-1595, 1334], [-1631, 1280], [-1666, 1232], [-1691, 1213], [-1714, 1192], [-1739, 1177], [-1760, 1160], [-1790, 1135], [-1840, 1090], [-1890, 1050]]

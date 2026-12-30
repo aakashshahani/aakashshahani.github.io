@@ -85,7 +85,7 @@ export class Big {
     home.uHome.value.copy(this.root.matrixWorld).invert(); const c = this.cam; c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false
     from.updateMatrixWorld(); c.matrixWorld.multiplyMatrices(home.uHome.value, from.matrixWorld); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.projectionMatrix.copy(from.projectionMatrix); c.position.setFromMatrixPosition(c.matrixWorld)
     // from high up nothing is close, and the card can tell far things apart much better then
-    const over = c.position.y - Math.max(0, this.plan.level(c.position.x, c.position.z)), near = own ? from.near : over > 14 ? Math.min(2.5, 0.05 * over) : 0.05
+    const over = c.position.y - Math.max(0, this.plan.level(c.position.x, c.position.z)), near = own ? from.near : this.tiles.soon ? 0.12 : over > 14 ? Math.min(2.5, 0.05 * over) : 0.05
     if (Math.abs(from.near - near) > near * 0.1) { from.near = near; from.updateProjectionMatrix() }
     // the mirror has no use for the ground, the trees and the cars
     if (this.tiles.spare === !!own) { this.tiles.spare = !own; this.earth.root.traverse((o) => { if (!o.userData.hill) o.layers.set(own ? 0 : SOLID) }); this.groves.mesh.layers.set(own ? 0 : SOLID); this.streams.cast(own ? 0 : SOLID) }
