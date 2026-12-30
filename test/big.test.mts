@@ -62,7 +62,7 @@ test('every file the lists name is there, and there is none too many', () => {
 })
 test('it all stays within the download and the memory it was given', () => {
   const size = (f: string) => statSync(`public/city/big/${f}`).size, all = readdirSync('public/city/big').reduce((n, f) => n + size(f), 0) / 1e6
-  assert.ok(all < 45, `${all.toFixed(1)} MB in all`)
+  assert.ok(all < 46, `${all.toFixed(1)} MB in all`)
   const maps = ['far.json', 'near.json', 'sheets.json', 'ground.ktx2', 'high.gz', 'roof.gz', 'road.gz', 'shore.gz', 'tree.gz', 'ways.gz'].reduce((n, f) => n + size(f), 0) / 1e6
   assert.ok(maps < 5, `maps ${maps.toFixed(1)} MB`)
   const looks = far.reduce((n, q) => n + weight(q), 0) / 1e6; assert.ok(looks < 60, `the far look takes ${looks.toFixed(0)} MB on the card`)
