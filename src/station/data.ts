@@ -49,13 +49,13 @@ export const START: Station = { id: 'clocktower', name: 'Clock Tower', zh: '鐘�
 
 /** What the big walls, the screens and the television show, drawn as it is watched (reels.ts). */
 export type ReelId = 'chess' | 'prices' | 'tides' | 'oldfilm' | 'racing' | 'lesson'
-export const REELS: Record<ReelId, { name: string; zh: string; what: string }> = {
-  chess: { name: 'Chinese Chess', zh: '象棋', what: 'The game on the table, live' },
-  prices: { name: 'Stock Prices', zh: '股價', what: 'Straight from the old exchange' },
-  tides: { name: 'Tides Today', zh: '潮汐', what: 'The harbour, hour by hour' },
-  oldfilm: { name: 'Old Film', zh: '舊片', what: 'The harbour in black and white' },
-  racing: { name: 'Racing Live', zh: '賽馬', what: 'Ten horses, one winner' },
-  lesson: { name: 'Speak Cantonese', zh: '廣東話', what: 'One line at a time' },
+export const REELS: Record<ReelId, { name: string; short: string; zh: string; what: string }> = {
+  chess: { name: 'Chinese Chess', short: 'Chess', zh: '象棋', what: 'The game on the table, live' },
+  prices: { name: 'Stock Prices', short: 'Shares', zh: '股價', what: 'Straight from the old exchange' },
+  tides: { name: 'Tides Today', short: 'Tides', zh: '潮汐', what: 'The harbour, hour by hour' },
+  oldfilm: { name: 'Old Film', short: 'Old film', zh: '舊片', what: 'The harbour in black and white' },
+  racing: { name: 'Racing Live', short: 'Racing', zh: '賽馬', what: 'Ten horses, one winner' },
+  lesson: { name: 'Speak Cantonese', short: 'Cantonese', zh: '廣東話', what: 'One line at a time' },
 }
 export const WALLS = Object.keys(REELS) as ReelId[]
 

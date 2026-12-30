@@ -2202,7 +2202,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {poster && <About key={poster} id={poster} act={about(poster).go?.[1]} onAct={() => { const to = about(poster).go![0]; setPoster(null); want(to) }} onClose={() => setPoster(null)} />}
       {stage === 'city' && close === 'book' && <Skyline ready={() => !!world.current?.far.city.ledger.market} quote={() => { const w = world.current; return w?.far?.city?.ledger.quote(w.e.camera) ?? null }} onTrade={(sell) => { sound.tap(); world.current?.far.city.ledger.trade(sell) }} onDone={() => void lean('')} />}
       {stage === 'city' && close === 'truck' && <Splats size={grain} count={() => world.current?.far.city.truck.count ?? 0} onSize={(k) => { world.current?.far.city.truck.size(k); setGrain(k) }} onDone={() => void lean('')} />}
-      {stage === 'city' && !onWay && <nav className="st-walls" aria-label="On the big walls"><b>On the walls</b>{WALLS.map((id) => <button key={id} aria-pressed={shop === id} className={walls.includes(id) ? 'seen' : undefined} onClick={() => void beside(id)}>{REELS[id].name}</button>)}</nav>}
+      {stage === 'city' && !onWay && <nav className="st-walls" aria-label="On the big walls"><b>On the walls</b>{WALLS.map((id) => <button key={id} aria-pressed={shop === id} className={walls.includes(id) ? 'seen' : undefined} onClick={() => void beside(id)}>{REELS[id].short}</button>)}</nav>}
       {(REAL.includes(stage) || (stage === 'tour' && credit)) && <p className="st-credit">3D city data: Lands Department, HKSAR Government, <a href="https://portal.csdi.gov.hk" target="_blank" rel="noreferrer">CSDI Portal</a></p>}
       {stage === 'city' && xray && !close && world.current && <Suspense fallback={null}><InsideCard engine={world.current.e} inside={xrayNow} onClose={foldUp} /></Suspense>}
       {stage === 'city' && proof && world.current?.far.city.lively && <Suspense fallback={null}><WaterCard renderer={world.current.e.renderer} onClose={() => setProof(false)} /></Suspense>}
@@ -2274,7 +2274,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       {((stage === 'loading' && still) || opening || stage === 'harbour') && (
         <>
           {!letter && <div className="st-who st-front"><p><span lang="zh-Hant-HK">香港</span> Hong Kong</p><p>The harbour front in 3D. Go anywhere.</p></div>}
-          {!walked && stage === 'harbour' && <p className="st-keys"><span>Or click where he should walk, and drag to look around.</span><span>Or tap where he should walk, and drag to look around.</span></p>}
+          {!walked && stage === 'harbour' && <p className="st-keys"><span>Or click where he should walk. Drag to look around.</span><span>Or tap where he should walk. Drag to look around.</span></p>}
         </>
       )}
       {((stage === 'loading' && still) || opening || stage === 'harbour' || stage === 'hall') && (
