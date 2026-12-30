@@ -49,8 +49,8 @@ class Effort {
   private late = false
   private place = ''
   private known = new Map<string, { level: number; first: number; quick: number; tries: number; up: number; shut: boolean }>()
-  /** Told of every picture; says whether something has changed. `light`: the card has time to spare. */
-  next(place: Place, busy: boolean, light: boolean) {
+  /** Told of every picture; says whether something has changed. `light`: the card has time to spare; `timed`: that is measured, not guessed. */
+  next(place: Place, busy: boolean, light: boolean, timed: boolean) {
     const now = performance.now(), ms = now - this.last, was = ease.level
     this.last = now
     if (!open(place)) { ease.level = 0; return was > 0 }
@@ -70,7 +70,7 @@ class Effort {
         if (!q.level) q.first = mid
         // a screen or a battery that allows thirty pictures a second and no more: leaving things out gains nothing there
         const capped = (ms: number) => ms > 32 && ms < 35
-        if (q.level === 3 && capped(q.first) && capped(mid)) { q.level = 0; q.shut = true } else q.level = Math.min(3, q.level + (mid > 45 ? 2 : 1))
+        if (!timed && q.level === 3 && capped(q.first) && capped(mid)) /* a slow card on a screen of sixty lands there too: only a guess */ { q.level = 0; q.shut = true } else q.level = Math.min(3, q.level + (mid > 45 ? 2 : 1))
       } else if (mid < 21 && q.level && q.tries < 2 && ++q.quick > 30) { q.quick = 0; q.up = 4; q.level-- } // it may only have been busy for a while
       ease.level = q.level
     }
@@ -97,6 +97,7 @@ class Finer {
   private place = ''
   private known = new Map<string, { most: number; before: number; gap: number; shut: boolean }>()
   private recent: number[] = []
+  get timed() { return this.recent.length >= 5 }
   /** slow pictures are not this card's doing: it is done in less than half the time they take */
   get light() { if (this.recent.length < 5) return false; const a = [...this.recent].sort((x, y) => x - y); return a[a.length >> 1] < 13 }
   constructor(gl: WebGL2RenderingContext) { this.gl = gl; this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') }
@@ -667,7 +668,7 @@ export class Engine {
   render() {
     if (this.window_[0] && !this.exact) {
       this.finer ??= new Finer(this.renderer.getContext() as WebGL2RenderingContext)
-      const [w, h, dpr] = this.window_, eased = this.effort.next(this.room_, pace.haste, this.finer.light), most = this.finer.next(this.room_, w * h * dpr * dpr, pace.haste)
+      const [w, h, dpr] = this.window_, eased = this.effort.next(this.room_, pace.haste, this.finer.light, this.finer.timed), most = this.finer.next(this.room_, w * h * dpr * dpr, pace.haste)
       if (eased || most !== this.most) { this.most = most; this.film.dispose(); this.resize(w, h, dpr); this.odd = 0 }
       this.finer.begin()
     }
