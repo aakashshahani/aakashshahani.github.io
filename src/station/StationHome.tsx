@@ -591,7 +591,7 @@ export default function StationHome() {
         e.wear([...man.mats, ...(man.brolly?.mats ?? [])], spot.room)
         far.alight()
         const walk = what === 'walk' ? await far.city.approach(w.crowd).catch((err) => { console.error(err); return null }) : null
-        if (walk) { e.wear(walk.people?.mats ?? [], spot.room); if (far.city.hour < 0.5) far.city.dusk(0.34) }
+        if (walk) { e.wear(walk.people?.mats ?? [], spot.room); void far.city.further(w.crowd).then((q) => far.dressed(q)).catch((err) => console.warn('the walk along the water did not load', err)); if (far.city.hour < 0.5) far.city.dusk(0.34) }
         const at = walk?.start || (where === 'night' && (door() || (from === 'market' && { x: 24, z: 8.4, heading: -Math.PI / 2 }))) || (what === 'stairs' && far.city.stairs) || (where === 'market' && from === 'court' && { x: 7.4, z: 1.3, heading: -Math.PI / 2 }) || spot.start
         if (['court', 'floor', 'races'].includes(where)) man.carry('') // what he bought goes with him along the street
         man.put(at.x, at.z, at.heading, spot.ground)
@@ -749,7 +749,7 @@ export default function StationHome() {
   const openUp = useCallback(async () => {
     const w = world.current, c = w?.far?.city; if (!w || !c) return
     const { Inside } = await import('./city/inside'); if (stageNow.current !== 'city') return
-    c.xray?.end(); c.xray = new Inside(c.blocks, [c.isle, c.west, c.north], w.man.pos.x, w.man.pos.z, calm.current); setXray(true)
+    c.xray?.end(); c.xray = new Inside(c.blocks, c.pieces, w.man.pos.x, w.man.pos.z, calm.current); setXray(true)
   }, [])
   const foldUp = useCallback(() => { const w = world.current; w?.far?.city?.xray?.shut(w.man.pos.x, w.man.pos.z, calm.current); setXray(false) }, [])
   useEffect(() => {
@@ -1683,6 +1683,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
         { id: 'floor', name: 'Go to the trading floor', go: () => void travel('floor') },
         { id: 'book', name: 'Show an order book on the skyline', go: () => void lean('book') },
         { id: 'inside', name: 'See how the city is drawn', go: () => { sound.tap(); if (xrayNow()) foldUp(); else void openUp() } },
+        { id: 'quay', name: 'Walk along the water to the footbridge', go: () => void cut(async () => { sound.tap(); did('quay'); setLate('Walking along the water'); try { const q = await f.city.further(w.crowd); f.dressed(q); f.unboard(); const { man, e } = w; man.put(...q.quay!.start, f.city.ground); e.look.set(0, 0); e.pose(() => man.shot()) } catch (err) { console.error(err); tell(LOST, 8000) } setLate('') }) },
         { id: 'lesson', name: 'Learn some Cantonese', go: learn },
       ]
     }

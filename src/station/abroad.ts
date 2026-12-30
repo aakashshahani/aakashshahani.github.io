@@ -638,7 +638,7 @@ export class Abroad {
       const { heli } = this.city; heli.step(dt, this.man.keys)
       if (taxi.driven) this.man.pos.set(taxi.x, taxi.y, taxi.z)
       if (heli.driven) { this.man.pos.set(heli.x, heli.y, heli.z); if (!this.blades) { const g = sound.graph(); if (g) this.blades = heli.rotor(g.ctx, g.room) } this.blades?.work(Math.min(1, Math.abs(heli.speed) / 40 + Math.max(0, heli.vy) / 20)) }
-      this.city.step(dt); this.city.east?.step(dt, man.carried ? null : man.pos, man); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position)); sound.howl(this.city.storm.wind)
+      this.city.step(dt); this.city.east?.step(dt, man.carried ? null : man.pos, man); void this.city.onward(man.pos, this.crowd).then((e) => { if (e) this.dressed(e) }); this.hover(dt); sound.downpour(sky.uRain.value, !this.city.weather.on(this.e.camera.position)); sound.howl(this.city.storm.wind)
       // the nearest car, on whichever side of the camera it is
       const cam = this.e.camera, [a] = this.city.cars.near.map((c) => ({ c, d: Math.hypot(c.x - this.man.pos.x, c.z - this.man.pos.z) })).sort((p, q) => p.d - q.d), m = cam.matrixWorld.elements
       sound.skid(taxi.driven ? taxi.slip : 0, sky.uRain.value)
@@ -657,6 +657,8 @@ export class Abroad {
       sound.bazaar(true, 1 / (1 + (Math.hypot(man.pos.x - 4.6, man.pos.z + 4.6) / 3.4) ** 2))
     }
   }
+  /** Whoever is out on the footbridge and along the water is lit like the rest of the city. */
+  dressed(e: { people: Passers | null; quay: { people: Passers | null } | null }) { const s = this.spots.city; if (s) this.e.wear([...(e.people?.mats ?? []), ...(e.quay?.people?.mats ?? [])], s.room) }
   /** Somewhere else now: nothing here goes on running. */
   hush() {
     this.court?.reset(); this.races?.reset()

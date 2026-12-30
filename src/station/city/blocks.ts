@@ -14,6 +14,7 @@ import { levelled } from './pads'
 import { show, BULB_GLSL, SHOW_GLSL } from './shows'
 import { FAMOUS } from './famous'
 import { slow, TOUCH_GLSL, touched } from './touch'
+import { fits, LATELY, MB, ROOM, spare, type Held } from './budget'
 
 /** The streets themselves: real buildings, bridges, trees and ground, from the Lands Department's open 3D map of
  * Hong Kong, repacked in blocks of 125 metres (see station/city). A block near the camera is drawn in full; one
@@ -21,7 +22,7 @@ import { slow, TOUCH_GLSL, touched } from './touch'
 
 interface Part { q: number; nv: number; ni: number; v: [number, number]; i: [number, number] }
 interface Entry { id: string; o: [number, number]; s: number; p: number; lo: number[]; hi: number[] }
-interface Look { meshes: THREE.Mesh[]; maps: THREE.Texture[] }
+interface Look { meshes: THREE.Mesh[]; maps: THREE.Texture[]; size: number }
 /** From how many metres on the walls are painted simply: without what the glass mirrors, the rooms behind it and strings of bulbs.
  * That is a third of the work on a slow graphics card. Others only do it in the mirror. */
 const plain = { from: 1e9, uPlain: { get value() { return now.mirror ? Math.min(plain.from, 40) : plain.from } } }
@@ -165,7 +166,7 @@ export class Blocks {
   }
   root = new THREE.Group()
   near = 190
-  private list: { e: Entry; at: THREE.Vector3; box: THREE.Box3; have: (Look | null)[]; due: (Promise<void> | null)[]; wait: number; busy: boolean; shown: number }[] = []
+  private list: { e: Entry; at: THREE.Vector3; box: THREE.Box3; have: (Look | null)[]; due: (Promise<void> | null)[]; wait: number; busy: boolean; shown: number; seen: number }[] = []
   private ktx: KTX2Loader
   private static ktx: KTX2Loader | null = null
   /** the far city has one look only, always drawn */
@@ -174,6 +175,24 @@ export class Blocks {
   private going = 0
   private shared = { ...sky, ...show, ...touched, uPlain: plain.uPlain }
   private aloft = false
+  /** Every piece of the city that comes in two looks. What they hold in full detail shares one allowance. */
+  private static all = new Set<Blocks>()
+  /** he is going too fast for full detail to come in time */
+  static fast = false
+  static get room() { return ease.level > 1 || matchMedia('(hover: none) and (pointer: coarse)').matches ? ROOM.small : ROOM.large }
+  /** what is held in full detail just now, all pieces together */
+  static get held() { const at: (Held & { of: Blocks; q: Blocks['list'][number] })[] = []; for (const of of Blocks.all) for (const q of of.list) if (q.have[0]) at.push({ of, q, size: q.have[0].size, seen: q.seen, far: q.shown }); return at }
+  private static last = 0
+  /** a picture's share of a block, shapes included, as the largest so far was: how much the next block will take is reckoned from it */
+  private static page = 2.9 * MB
+  /** and what is on its way takes up its share already */
+  private static coming = 0
+  /** Over the allowance, what was in view longest ago goes. Its simple look stays, and it can be fetched again. */
+  private static trim(now: number) {
+    if (now - Blocks.last < 250) return
+    Blocks.last = now; const all = Blocks.held; for (const i of spare(all, Blocks.room - Blocks.coming, now)) if (all[i].q.have[1]) all[i].of.drop(all[i].q)
+  }
+  private drop(q: Blocks['list'][number]) { const l = q.have[0]; q.have[0] = null; for (const m of l?.meshes ?? []) { Blocks.waiting.delete(m); m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose() } for (const t of l?.maps ?? []) t.dispose() }
   private walls = new Walls()
   constructor(renderer: THREE.WebGLRenderer, from: string, single = false, aloft?: Record<string, THREE.IUniform>) {
     if (aloft) { this.aloft = true; this.shared = { ...this.shared, ...aloft } }
@@ -182,10 +201,11 @@ export class Blocks {
     this.single = single
     this.ktx = Blocks.ktx ??= new KTX2Loader().setTranscoderPath('/station/basis/').setWorkerLimit(Math.min(6, Math.max(3, (navigator.hardwareConcurrency || 4) >> 1))).detectSupport(renderer)
   }
-  async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; t.onUpdate = () => { for (const m of t.mipmaps ?? []) (m as { data: unknown }).data = null }; return t } // once the graphics card has it, our copy goes: together they were 450 MB
+  async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; t.userData.size = (t.mipmaps ?? []).reduce((n, m) => n + ((m as { data: { byteLength: number } | null }).data?.byteLength ?? 0), 0); t.onUpdate = () => { for (const m of t.mipmaps ?? []) (m as { data: unknown }).data = null }; return t } // once the graphics card has it, our copy goes: together they were 450 MB
   async open(only = /./) {
     const all = ((await (await load(`${this.from}/index.json`)).json()) as Entry[]).filter((e) => only.test(e.id))
-    for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], due: [null, null], wait: 0, busy: false, shown: -1 }) }
+    for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], due: [null, null], wait: 0, busy: false, shown: -1, seen: 0 }) }
+    if (!this.single && !this.aloft) Blocks.all.add(this)
     await MeshoptDecoder.ready
   }
   private paint(map: THREE.Texture | null, short = this.aloft ? null : Blocks.short) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, uSoak: shine.uSoak, uTread: shine.uTread, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() }, uRooms: map && !this.aloft ? stock((url, sharp) => this.picture(url, sharp)) : shelves.uRooms }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: short ?? `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
@@ -209,7 +229,7 @@ export class Blocks {
   }
   private async fetchLook(e: Entry, far: number): Promise<Look> {
     const id = e.id, res = await load(`${this.from}/${id}${far ? 's' : ''}.hk`), b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true)
-    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { parts: Part[] }, meshes: THREE.Mesh[] = [], maps: THREE.Texture[] = []
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { parts: Part[] }, meshes: THREE.Mesh[] = [], maps: THREE.Texture[] = []; let size = 0
     await Promise.all(head.parts.map(async (p) => {
       const map = await this.picture(`${this.from}/${id}_${p.q}${far ? 's' : ''}.ktx2`, far ? 2 : 8)
       const v = new Uint8Array(p.nv * 12), i = new Uint8Array(p.ni * 4)
@@ -220,9 +240,10 @@ export class Blocks {
       g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
       const m = new THREE.Mesh(g, this.paint(map)); if (Blocks.short && !this.aloft) Blocks.waiting.add(m)
       m.scale.set(e.s, SY, e.s); m.position.set(e.o[0], -OY, e.o[1]); m.frustumCulled = false; m.visible = false; m.updateMatrixWorld(); m.matrixAutoUpdate = false
-      meshes.push(m); maps.push(map)
+      meshes.push(m); maps.push(map); size += (map.userData.size as number) + v.byteLength + i.byteLength
     }))
-    return { meshes, maps }
+    if (!this.single && !far) Blocks.page = Math.max(Blocks.page, size / Math.max(1, e.p))
+    return { meshes, maps, size }
   }
   /** Fetch every block's far look; resolves when all of them stand. */
   async outline(done?: (k: number) => void) {
@@ -244,12 +265,14 @@ export class Blocks {
     const now = performance.now()
     for (const q of this.list) {
       const d = q.box.distanceToPoint(cam.position), seen = this.frustum.intersectsBox(q.box), want = this.single || d < this.near ? 0 : 1, far = q.have[want] ? want : 1 - want
+      q.shown = d; if (want === 0 && (seen || d < 60)) q.seen = now
       for (const f of [0, 1]) for (const m of q.have[f]?.meshes ?? []) { m.visible = f === far && (seen || d < 60); m.renderOrder = orderAt(d) }
       if (want === 0 && !q.have[0] && !q.busy && now > q.wait) { const k = d + (seen ? 0 : 80); if (k < gap) { gap = k; best = q } }
       if (this.single) continue
-      if (d > this.near * 1.7 && q.have[0] && q.have[1]) { const l = q.have[0]; q.have[0] = null; for (const m of l.meshes) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose() } for (const t of l.maps) t.dispose() }
+      if (d > this.near * 1.7 && q.have[0] && q.have[1]) this.drop(q)
     }
-    if (best && this.going < 2) { const q = best; q.busy = true; this.going++; void this.get(q, 0).finally(() => { q.busy = false; this.going-- }) }
+    if (!this.single) Blocks.trim(now)
+    if (best && this.going < 2 && (this.single || (!Blocks.fast && fits(Blocks.held, best.e.p * Blocks.page, best.shown, Blocks.room - Blocks.coming, now, now - best.seen <= LATELY)))) { const q = best; const due = this.single ? 0 : q.e.p * Blocks.page; Blocks.coming += due; q.busy = true; this.going++; void this.get(q, 0).finally(() => { q.busy = false; this.going--; Blocks.coming -= due }) }
   }
   get waiting() { return this.going }
   /** Every piece of wall there is just now, and whether it belongs to a block drawn in full. */

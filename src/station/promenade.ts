@@ -10,6 +10,7 @@ import { Posts } from './city/street'
 import type { Cars } from './city/cars'
 import { load } from './net'
 import { Sight } from './placing'
+import type { Quay } from './quay'
 import { aloft, along, between, moved, unpack, within, type Row, type Ways } from './ways'
 
 /** The way to the harbour front on foot: down the footbridge beside the road, with the water on the left, to the promenade
@@ -61,7 +62,7 @@ const DECK_F = `varying vec3 w, n, k; ${NOISE} ${DAYLIGHT}
   }`
 
 /** A mesh in the making: corners with a normal and where on which part of it they are. */
-class Built {
+export class Built {
   p: number[] = []; n: number[] = []; h: number[] = []; i: number[] = []
   corner(p: THREE.Vector3, n: THREE.Vector3, a: number, b: number, k: number) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.h.push(a, b, k); return this.p.length / 3 - 1 }
   /** a round bar from one spot to another */
@@ -86,11 +87,18 @@ export class Promenade {
   start = { x: 0, z: 0, heading: 0 }
   ways!: Ways
   people: Passers | null = null
-  /** he has come to the end of it: on to the harbour front */
-  get over() { return this.gone_ > this.long + 13 }
+  /** he has come to the end of it and the walk along the water is not there (its files did not come): on to the harbour front in one step */
+  get over() { return !this.quay?.ready && this.gone_ > this.long + 13 }
+  /** the walk along the water, from the foot of this footbridge to the harbour front */
+  quay: Quay | null = null
+  private longer: Promise<void> | null = null
+  /** Have that ready too. Asked twice it is built once; a failed download may be tried again. */
+  extend(crowd?: Crowd) {
+    return this.longer ??= (async () => { await this.build(crowd); const { Quay } = await import('./quay'), q = new Quay(this.e, this.city); await q.build(crowd, this.ways.road); this.quay = q })().catch((err) => { this.longer = null; throw err })
+  }
   private gone_ = 0
   private long = 1e3
-  private blocks: Blocks
+  blocks: Blocks
   private floor!: Pavement
   private plants!: Plants
   private posts!: Posts
@@ -238,6 +246,7 @@ export class Promenade {
   }
   /** Where the railing over the water is best leaned on, half way down, and what the camera sees then. */
   get rest(): { at: [number, number]; look: [number, number, number]; pose: Pose } {
+    if (this.him && this.quay?.here(this.him)) return this.quay.rest(this.him)
     const q = this.spine()[24], [x, z] = this.spot(q.s, 0.98), e = q.p.clone().addScaledVector(q.sea, -0.5); return { at: [x, z], look: [x + q.sea.x * 60, q.p.y, z + q.sea.z * 60], pose: { p: [e.x + 1.9, q.p.y + 1.72, e.z - 1.75], t: [x - 9 + q.sea.x * 9, q.p.y + 1.25, z + 9 + q.sea.z * 9], fov: 56 } }
   }
   /** The harbour front's cars, lent to the road beside him: a few along its two lanes, and nobody draws the others. */
@@ -246,8 +255,9 @@ export class Promenade {
   private jolt: Cars['jolt'] = null
   private pass: Cars['jolt'] = (c, M) => {
     let n = this.slot.get(c); if (n === undefined) this.slot.set(c, (n = this.slot.size))
-    if (n > 6) { M.setPosition(0, -900, 0); return }
-    const line = this.ways.road[n % 2], long = (line.length - 1) * 3, s = ((n >> 1) * long * 0.29 + (n % 2) * 21 + this.clock * (n % 2 ? 11.5 : 10.5)) % long, i = Math.min(line.length - 2, Math.floor(s / 3)), u = s / 3 - i, a = line[i], b = line[i + 1]
+    const roads = this.quay?.ready ? this.quay.lanes : this.ways.road, R = roads.length
+    if (n > (R > 2 ? 15 : 6)) { M.setPosition(0, -900, 0); return }
+    const line = roads[n % R], long = (line.length - 1) * 3, s = (Math.floor(n / R) * long * (R > 2 ? 0.26 : 0.29) + (n % R) * 21 + this.clock * (n % 2 ? 11.5 : 10.5)) % long, i = Math.min(line.length - 2, Math.floor(s / 3)), u = s / 3 - i, a = line[i], b = line[i + 1]
     X.set(b[0] - a[0], b[2] - a[2], b[1] - a[1]).normalize(); Z.crossVectors(X, Y.set(0, 1, 0)).normalize(); Y.crossVectors(Z, X)
     // it comes into view and goes out of it small, at either end of the road
     const k = Math.min(1, s / 14, (long - s) / 14) + 0.001
@@ -256,7 +266,9 @@ export class Promenade {
   /** What cannot be made out from the other end is not drawn while he is at this one. */
   private away = false
   private lend(on: boolean) {
-    const { city } = this; for (const o of [city.blocks.root, city.plants.root, city.stand.root, city.table.root, city.others?.root]) if (o && (on || this.away)) o.visible = !on
+    // the nearer he comes to the harbour front the more of it there is: its houses first, its trees, its lamps, its people
+    const { city } = this, x = this.him?.x ?? 0, show = this.quay?.ready ? [850, 760, 700, 600, 640] : [0, 0, 0, 0, 0]
+    for (const [i, o] of [city.blocks.root, city.plants.root, city.stand.root, city.table.root, city.others?.root].entries()) if (o && (on || this.away)) o.visible = !on || x < show[i]
     if (on !== this.away) {
       this.away = on
       // the houses on the land side stand too far back to show in the water from here
@@ -265,18 +277,19 @@ export class Promenade {
     }
   }
   /** Is he on this side of the city at all? */
-  here(p: { x: number }) { return p.x > 700 }
+  here(p: { x: number; z: number }) { return this.quay?.ready ? p.x > 545 && p.z < -97 : p.x > 700 }
+  private him: THREE.Vector3 | null = null
   private was = -1
   /** `him` is where he is. The evening comes on as he goes down: by the foot of the footbridge all the lamps are lit. */
   step(dt: number, him: THREE.Vector3 | null, man?: Parameters<Passers['step']>[1]) {
     if (!this.root.parent) return
     const cam = this.e.camera.position, close = Math.hypot(cam.x - 890, cam.z + 440) < 420; this.near.visible = close
     this.blocks.step(this.e.camera); this.floor.step(cam, this.sees.look(this.e.camera, this.e.level)); if (close) this.plants.step(cam)
-    this.lend(!!him && this.here(him)); this.clock += dt
+    this.him = him; this.lend(!!him && this.here(him)); this.clock += dt; this.quay?.step(dt, him, man)
     if (!him || !this.here(him)) { this.gone_ = 0; this.was = -1; return }
     const { s } = along(this.ways.way, him.x, him.z); this.gone_ = s
     // up here the mirror is the sea's; on the promenade it lies on the paving again, where the puddles are
-    if (him.y > 5.4) this.e.level = shine.uLevel.value = SEA
+    if (him.y > 5.4 && him.x > 845) this.e.level = shine.uLevel.value = SEA
     if (this.was < 0) this.was = this.city.hour
     if (this.was < 0.6) this.city.hour = Math.max(this.city.hour, Math.min(0.62, this.was + (0.62 - this.was) * THREE.MathUtils.clamp(s / this.long, 0, 1)))
     if (!man || !this.people) return

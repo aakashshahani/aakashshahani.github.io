@@ -75,17 +75,18 @@ export class Pavement {
   private grid = (n: number) => { const g = new THREE.PlaneGeometry(1, 1, n, n).rotateX(-Math.PI / 2).translate(0.5, 0, 0.5); return g }
   private fine = this.grid(125)
   private rough = this.grid(25)
-  private tiles: { m: THREE.Mesh; x: number; z: number; near: THREE.Texture | null; far: THREE.Texture; busy: boolean }[] = []
+  private tiles: { m: THREE.Mesh; x: number; z: number; near: THREE.Texture | null; far: THREE.Texture; busy: boolean; from: string }[] = []
   private blocks: Blocks
   private from: string
   constructor(blocks: Blocks, from: string) { this.blocks = blocks; this.from = from }
 
-  async build(tiles: [number, number][], height: THREE.Texture, mask: THREE.Texture, quay: [number, number][][], level: (x: number, z: number) => number) {
-    await Promise.all(tiles.map(async ([cx, cz]) => {
-      const far = await this.blocks.picture(`${this.from}/g${cx}_${cz}_0s.ktx2`, 4)
+  /** A tile may come from another piece's folder. */
+  async build(tiles: [number, number, string?][], height: THREE.Texture, mask: THREE.Texture, quay: [number, number][][], level: (x: number, z: number) => number) {
+    await Promise.all(tiles.map(async ([cx, cz, from = this.from]) => {
+      const far = await this.blocks.picture(`${from}/g${cx}_${cz}_0s.ktx2`, 4)
       const m = new THREE.Mesh(this.rough, new THREE.ShaderMaterial({ uniforms: { ...sky, ...shine, map: { value: far }, uMask: { value: mask }, uGround: { value: height }, at: { value: new THREE.Vector2(cx * SIZE, cz * SIZE) } }, vertexShader: VERT, fragmentShader: FRAG }))
       m.frustumCulled = false
-      this.root.add(m); this.tiles.push({ m, x: (cx + 0.5) * SIZE, z: (cz + 0.5) * SIZE, near: null, far, busy: false })
+      this.root.add(m); this.tiles.push({ m, x: (cx + 0.5) * SIZE, z: (cz + 0.5) * SIZE, near: null, far, busy: false, from })
     }))
     laid.uGround.value = height
     // the wall down to the water
@@ -97,7 +98,7 @@ export class Pavement {
         // the height a step inland: the edge itself lies half in the water
         let top = -9; for (let a = 0; a < 8; a++) top = Math.max(top, level(x + Math.cos(a * 0.785) * 1.5, z + Math.sin(a * 0.785) * 1.5))
         pos.push(x, top + 0.03, z, x, -1, z); uv.push(run, top, run, -1)
-        if (i && !(z < -99.2 && line[i - 1][1] < -99.2)) { // not where the detailed ground merely ends
+        if (i && !(z < -99.2 && line[i - 1][1] < -99.2 && this.from !== '/city/quay')) { // not where the detailed ground merely ends
           const k = pos.length / 3 - 4; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3) }
       })
     }
@@ -114,7 +115,7 @@ export class Pavement {
       const map = (t.m.material as THREE.ShaderMaterial).uniforms.map
       if (close && !t.near && !t.busy) {
         t.busy = true
-        const name = `${this.from}/g${Math.floor(t.x / SIZE)}_${Math.floor(t.z / SIZE)}_0.ktx2`
+        const name = `${t.from}/g${Math.floor(t.x / SIZE)}_${Math.floor(t.z / SIZE)}_0.ktx2`
         void this.blocks.picture(name, 8).then((x) => { t.near = x; map.value = x }).catch(() => new Promise((r) => setTimeout(r, 10000))).finally(() => { t.busy = false })
       } else if (!close && t.near && d > 220) { t.near.dispose(); t.near = null; map.value = t.far }
     }

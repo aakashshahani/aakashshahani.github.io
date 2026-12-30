@@ -1,6 +1,8 @@
 /** The maps of the way along the water, unpacked, and how to find oneself in them: see promenade.ts. */
 
 export type Row = [number, number, number, number]
+/** a lane of the road, a point every three metres: x, z, how high */
+export type Lane = [number, number, number][]
 export interface Ways {
   x: number; z: number; w: number; d: number
   /** the middle of the footbridge every three metres, from the top down: x, z, how high, half its width */
@@ -13,10 +15,13 @@ export interface Ways {
   road: [number, number, number][][]
   /** the outline of a big house further on, whose coarse shape makes way too */
   house: [number, number][]
+  /** the railing over the water, a post every metre and a half (only between the footbridge and the harbour front) */
+  rail?: [number, number][]
   walk: Uint16Array; tall: Uint16Array; ground: Uint16Array
   /** three maps of a quarter of a metre: how far inside the road, the land, the green */
   mask: Uint8Array; lit: Uint8Array
-  /** where the coarse shapes of the city further off make way */
+  /** where the coarse shapes of the city further off make way: 1. Between the footbridge and the harbour front also which spots its maps
+   * are for: 2 for the whole metre, 4, 8, 16 and 32 for its quarters */
   gone: Uint8Array
 }
 /** Unpack ways.gz: a heading, then the maps one after another, the heights as steps from one dot to the next. */
@@ -69,6 +74,29 @@ export function between(way: Row[], x: number, z: number, room: number): [number
   }
   return out
 }
+/** One lane that goes on into another. Where they run side by side the first is left at the second's beginning, and what lies between them is
+ * made up over the next forty metres. */
+export function joined(a: Lane, b: Lane): Lane {
+  let i = 0, best = 1e9
+  a.forEach(([x, z], k) => { const d = Math.hypot(x - b[0][0], z - b[0][1]); if (d < best) { best = d; i = k } })
+  const off = a[i].map((v, c) => v - b[0][c]), all: Lane = [...a.slice(0, i), ...b.map((p, k) => { const u = Math.max(0, 1 - k / 14), w = u * u * (3 - 2 * u); return p.map((v, c) => v + off[c] * w) as Lane[number] })]
+  // a point every three metres again: the cars count on that
+  const out: Lane = [all[0]]; let left = 3
+  for (let k = 1; k < all.length; k++) {
+    let p = all[k - 1]; const q = all[k]; let l = Math.hypot(q[0] - p[0], q[1] - p[1])
+    while (l >= left) { const u = left / l; p = p.map((v, c) => v + (q[c] - v) * u) as Lane[number]; out.push(p); l -= left; left = 3 }
+    left -= l
+  }
+  return out
+}
+/** The boards by the water: at which post of the railing, how many metres in from it, and whose. The shops are made up. */
+export const BOARDS = [
+  { id: 'cafe', post: 34, back: 8.6, zh: '月球茶餐廳', en: 'Moon Cafe', more: '奶茶 菠蘿包', plain: 'Milk tea, pineapple buns', paper: '#f6e7c4', ink: '#8c1f18' },
+  { id: 'tailor', post: 112, back: 8.6, zh: '海風洋服', en: 'Sea Breeze Tailors', more: '西裝 補衫', plain: 'Suits made, shirts mended', paper: '#dfe6e2', ink: '#1a3350' },
+  { id: 'seafood', post: 196, back: 8.6, zh: '大眼雞海鮮酒家', en: 'Big Eye Seafood', more: '蝦 蟹 蜆 魷魚', plain: 'Prawns, crab, clams, squid', paper: '#cfe7ec', ink: '#0d4657' },
+]
+/** Where one stands to walk to the footbridge from the end of the harbour front, and which way one looks. */
+export const START: [number, number, number] = [526, -93, 2.53]
 interface Area { x: number; z: number; w: number; d: number }
 /** The city's ground, told where the picture of its kinds lies here. */
 export function moved(s: string, from: Area, to: Area) {
