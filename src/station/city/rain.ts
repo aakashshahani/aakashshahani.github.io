@@ -67,11 +67,16 @@ export class Rain {
   }
   private looked = 0
   private splashed = 0
+  /** Asked for before the city is on show, so that its shaders are built along with all others. */
+  shade(town: City) {
+    if (this.contact) return
+    this.contact = new Contact(town); this.haze = new Haze(); this.lamps = heads(town); this.root.add(this.contact.mesh, this.haze.root)
+  }
   /** Once the city stands: the shade under things, the light in the air, and what gets on the lens. */
   private near(dt: number, still: boolean, town: City) {
     if (!town.plants || !town.cars || !town.posts.length) return
-    if (!this.contact) { this.contact = new Contact(town); this.haze = new Haze(); this.lamps = heads(town); this.root.add(this.contact.mesh, this.haze.root) }
-    const cam = town['e'].camera, p = cam.position, m = cam.matrixWorld.elements; this.contact.step(p); this.haze!.step(p, this.lamps, town.cars.near.map((c) => ({ ...c, y: town.level(c.x, c.z) })), sky.uDusk.value > 0.12, sky.uRain.value > 0.02)
+    this.shade(town)
+    const cam = town['e'].camera, p = cam.position, m = cam.matrixWorld.elements; this.contact!.step(p); this.haze!.step(p, this.lamps, town.cars.near.map((c) => ({ ...c, y: town.level(c.x, c.z) })), sky.uDusk.value > 0.12, sky.uRain.value > 0.02)
     // looking up into it, for the first moments, or a bus that goes by through the wet; never in front of a wall with a screen
     const wet = sky.uRain.value > 0.5 && !still && this.on(p) && !town.sight, up = -m[9]
     this.looked = up > 0.12 ? this.looked + dt : Math.max(0, this.looked - dt * 0.5)

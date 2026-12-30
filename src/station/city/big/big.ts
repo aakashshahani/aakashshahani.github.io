@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { breath } from '../../breath'
-import { compiled } from '../../compiled'
 import type { Engine } from '../../engine'
 import { load } from '../../net'
 import { SOLID } from '../../placing'
@@ -55,7 +54,7 @@ export class Big {
     await Promise.all([this.earth.open(), this.tiles.open()])
     const { front, all } = this.tiles.outline((x, z) => Math.min(Math.hypot(x + 60, z + 200), beside(x, z) * 1.15), 900); this.front = front; this.all = all
     // the walls from close by have the longest shader of all: they stay as they look from afar until it is ready
-    void all.then(() => { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), m = new THREE.Mesh(g, facade(null, true, stock(this.pics))); return compiled(this.e.renderer, m, this.e.camera, this.e.scene) }).then(() => { this.tiles.close = true }).catch(() => { this.tiles.close = true })
+    void all.then(() => { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), m = new THREE.Mesh(g, facade(null, true, stock(this.pics))); return this.e.ahead('city', m) }).then(() => { this.tiles.close = true }).catch(() => { this.tiles.close = true })
   }
   /** Another part of the city draws this piece in detail from now on: its houses here go, and the ground under it sinks out of sight.
    * `box` says which square metres are its own, by this `bit` if not all marks count. */

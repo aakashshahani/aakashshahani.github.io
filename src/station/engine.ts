@@ -366,7 +366,7 @@ export class Engine {
       this.stand = this.pm.fromCubemap(rt.texture).texture
       rt.dispose()
     }
-    root.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && !o.material.envMap) o.material.envMap = this.stand })
+    this.gleam(root)
     const was = this.room_
     this.show(which)
     this.renderer.setRenderTarget(this.film)
@@ -384,11 +384,13 @@ export class Engine {
     await this.pour()
     await this.prime(which, root, guest, unseen)
   }
+  /** Something to reflect until the room has its own picture: with and without are different shaders. */
+  private gleam(root: THREE.Object3D) { root.traverse((o) => { if (this.stand && o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && !o.material.envMap) o.material.envMap = this.stand }) }
   private early: THREE.Object3D[] = [] // kept: a shader nobody holds is thrown away
   /** Start on the shaders of a room that is not built yet, from a sample of it with the same lights. */
   ahead(which: Place, sample: THREE.Object3D) {
     const was = this.room_, rt = this.renderer.getRenderTarget()
-    this.early.push(sample)
+    this.early.push(sample); this.gleam(sample)
     this.show(which)
     this.renderer.setRenderTarget(this.film)
     const done = compiled(this.renderer, sample, this.camera, this.scene)
