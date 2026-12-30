@@ -5,14 +5,14 @@ import type { Person } from '../people'
 /** What the people in the street do besides walking: chat, take a picture, pose for one, tai chi by the water. Like their
  * steps, each is worked out once with the full body and kept bone by bone; the graphics card goes from one moment to the next. */
 
-export type Act = 'stand' | 'talk' | 'photo' | 'pose' | 'taichi' | 'slow' | 'run' | Sudden
+export type Act = 'stand' | 'talk' | 'photo' | 'pose' | 'taichi' | 'slow' | 'run' | 'read' | 'cup' | Sudden
 /** What somebody does all of a sudden, and is done with in a few seconds: the arms come up, do it, and go down again. */
 export type Sudden = 'wave' | 'hail' | 'point' | 'gasp' | 'flinch' | 'nod'
 /** where each starts among the moments written down, how many there are, how long they last, and whether they go round
  * (or there and back again). `up`: how many of them are the way there */
 export interface Part { at: number; n: number; secs: number; round: boolean; up: number }
-const LIST: [Act, number, number, boolean, number?][] = [['stand', 4, 2.6, false], ['talk', 28, 5, false], ['photo', 3, 2.6, false], ['pose', 3, 2.6, false], ['taichi', 26, 14, true], ['slow', 24, 0, true], ['run', 20, 0, true],
-  ['wave', 5, 0.3, false, 2], ['hail', 5, 0.36, false, 2], ['point', 3, 1, false, 2], ['gasp', 3, 1, false, 2], ['flinch', 2, 1, false, 1], ['nod', 2, 1, false, 1]]
+const LIST: [Act, number, number, boolean, number?][] = [['stand', 4, 2.6, false], ['talk', 24, 5, false], ['photo', 3, 2.6, false], ['pose', 3, 2.6, false], ['taichi', 26, 14, true], ['slow', 24, 0, true], ['run', 20, 0, true],
+  ['wave', 5, 0.3, false, 2], ['hail', 5, 0.36, false, 2], ['point', 3, 1, false, 2], ['gasp', 3, 1, false, 2], ['flinch', 2, 1, false, 1], ['nod', 2, 1, false, 1], ['read', 2, 2.6, false], ['cup', 2, 2.6, false]]
 export const MOMENTS = LIST.reduce((a, [, n]) => a + n, 0)
 export function parts(from: number) {
   const o = {} as Record<Act, Part>; let at = from
@@ -55,6 +55,7 @@ export function arms(name: Sudden | 'shy', s: number): Arm[] {
   return []
 }
 
+const SPOT = new THREE.Matrix4()
 const V = Array.from({ length: 8 }, () => new THREE.Vector3()), Q = Array.from({ length: 4 }, () => new THREE.Quaternion())
 /** Turn a bone so that what hangs from it points somewhere else. */
 function aim(o: THREE.Object3D, tip: THREE.Object3D, to: THREE.Vector3) {
@@ -73,6 +74,23 @@ function limb(top: THREE.Object3D, mid: THREE.Object3D, end: THREE.Object3D, to:
   side.copy(out).addScaledVector(dir, -out.dot(dir)).normalize()
   aim(top, mid, side.multiplyScalar(off).addScaledVector(dir, along).add(from)); aim(mid, end, to)
 }
+
+/** Something held before the chest in the right hand: where the wrist goes from the neck of somebody a metre and a half up to there, which way the fingers and the palm, and where
+ * the thing lies: out of the palm, along the fingers. A telephone lies in the hand with its face up to theirs, a cup stands in it. */
+const HOLD = {
+  phone: { at: [-0.055, -0.27, 0.285], to: [0.30, 0.62, 0.62], palm: [0.22, 0.50, -0.80], off: 0.022, on: 0.098 },
+  cup: { at: [-0.135, -0.33, 0.245], to: [0.42, 0.16, 0.90], palm: [0.93, 0.05, -0.36], off: 0.052, on: 0.080 },
+} as const
+/** Raise the right arm of this body to hold it, over whatever else it does; what comes back says where the thing is then. */
+export function raise(p: Person, grip: Hand | null, what: keyof typeof HOLD, out: THREE.Matrix4) {
+  const bone = (n: string) => p.body.getObjectByName(`Bip01_${n}`)!, h = HOLD[what], X = new THREE.Vector3(), to = new THREE.Vector3().fromArray(h.to).normalize(), palm = new THREE.Vector3().fromArray(h.palm), neck = bone('Neck').getWorldPosition(new THREE.Vector3()), k = neck.y / 1.5
+  palm.addScaledVector(to, -palm.dot(to)).normalize()
+  const hand = bone('R_Hand'); limb(bone('R_UpperArm'), bone('R_Forearm'), hand, X.fromArray(h.at).multiplyScalar(k).add(neck), new THREE.Vector3(-0.38, -1, -0.25)); grip?.close(to, palm, GRIP[what])
+  hand.getWorldPosition(X).addScaledVector(palm, h.off).addScaledVector(to, h.on)
+  if (what === 'cup') out.makeTranslation(X); else out.makeBasis(new THREE.Vector3().crossVectors(to, palm), to, palm).setPosition(X)
+}
+/** Those bones as they are now, to be put back afterwards. */
+export function kept(p: Person) { const l: [THREE.Object3D, THREE.Quaternion][] = []; p.body.getObjectByName('Bip01_R_UpperArm')!.traverse((o) => { l.push([o, o.quaternion.clone()]) }); return () => { for (const [o, q] of l) o.quaternion.copy(q); p.root.updateMatrixWorld(true) } }
 
 const WAY = { men: { talk: 'talk', slow: 1.012 }, women: { talk: 'ftalk', slow: 0.88 } }
 /** the phone while a picture is taken, as the one who takes it has it before them */
@@ -93,6 +111,7 @@ export function* perform(p: Person, to: Record<Act, Part>, write: (row: number) 
   each(to.talk, way.talk); yield
   const grips = [Hand.of(p.body, 0), Hand.of(p.body, 1)]
   each(to.photo, idle, () => { for (const i of [0, 1]) { const k = i ? -1 : 1; limb(...arm(i), X.set(k * HELD.out, HELD.up, HELD.ahead), Y.set(k * 0.75, -1, 0)); grips[i]?.close(X.set(-k * HELD.in, HELD.over, HELD.on), Y.set(-k, 0, 0), GRIP.phone) } })
+  for (const [q, what] of [[to.read, 'phone'], [to.cup, 'cup']] as const) each(q, idle, () => raise(p, grips[1], what, SPOT))
   m.face.smile = 1.15
   // two fingers up beside the face, as everybody here does the moment a lens comes up
   each(to.pose, idle, () => {

@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Hand } from '../hands'
 import { Person, type Crowd } from '../people'
 import { Umbrella, plainUmbrella } from '../umbrella'
 import { DAYLIGHT, NOISE, sky } from './light'
-import { alike, bodyOf, BODIES, look, shares, type Look } from './cast'
-import { distant, fewer, many, measured, painted, shadows } from './folk'
+import { alike, bodyOf, BODIES, look, shares, THING, type Look } from './cast'
+import { things } from './things'
+import { belongings, distant, fewer, many, measured, painted, shadows } from './folk'
 import { ease } from '../engine'
-import { between, MOMENTS, parts, perform, PHONE, POSTS, RISE, sudden, whole, type Act, type Post, type Sudden } from './acts'
+import { between, kept, MOMENTS, parts, perform, PHONE, POSTS, raise, RISE, sudden, whole, type Act, type Post, type Sudden } from './acts'
 import { answers, stir, type News } from './stir'
 import { bumps, recoil, shove } from '../bump'
 import { turnTo } from '../moves'
@@ -17,8 +19,10 @@ import { among, aside, APART, blocks, pass, WIDE, type Body, type View } from '.
  * pace, a phase and clothes of its own. Where they go is a net of straight lines laid over whatever can be walked on. */
 
 const FRAMES = 64, FAR = 175
-/** after the walk and the walk under an umbrella comes everything else they do. In half the digits, so that it takes no more room than those two did */
-const PART = parts(FRAMES * 2), ROWS = FRAMES * 2 + MOMENTS
+/** after the walk come the walk under an umbrella, with a telephone and with a cup (these two with half as many moments), and then everything else they do. In half the digits, so that it takes no more room than those two did */
+const HALF = FRAMES / 2, PART = parts(FRAMES * 3), ROWS = FRAMES * 3 + MOMENTS
+/** how near one has to be to see what they carry, in metres, and how far they bow their heads over a telephone, in hundredths */
+const BAG = 42, NOD = 40
 /** a colour no cloth has: this one is a telephone */
 const SCREEN = new THREE.Color(-1, 0, 0)
 const AT = { a: 0, b: 0, k: 0 }
@@ -26,8 +30,9 @@ const CLOTH = ['#15171c', '#1c2436', '#15171c', '#8a1f24', '#1f4d46', '#20242c',
 
 export interface Town { free(x: number, z: number): boolean; road(x: number, z: number): boolean; level(x: number, z: number): number }
 interface Row { meshes: THREE.InstancedMesh[]; step: THREE.InstancedBufferAttribute; dye: THREE.InstancedBufferAttribute; legs: THREE.InstancedBufferAttribute; face: THREE.InstancedBufferAttribute; live: THREE.InstancedBufferAttribute; n: number }
-/** the full body, the one across the street, and the one further off */
-interface Kind { held: THREE.Matrix4[]; stride: number; slow: number; run: number; rows: [Row, Row, Row] }
+const BAGS = ['#17181b', '#1d2536', '#5a4632', '#8d8f92', '#b7aa8e', '#33402f', '#6d1f22', '#2c4a63', '#17181b'].map((c) => new THREE.Color(c))
+/** the full body, the one across the street, the one further off, and what they carry */
+interface Kind { held: THREE.Matrix4[]; stride: number; slow: number; run: number; rows: [Row, Row, Row, Row] }
 interface Stroller { kind: number; x: number; z: number; y: number; heading: number; pace: number; phase: number; own: Look; blink: number; eye: number; aim: number; to: number; from: number; side: number; shy: number; clear: number; tall: number; trip?: Trip; scare: number; flee: number; file: string; woman: boolean; turn: number; gone: boolean
   /** how they move, metres a second */ u: number; v: number
   /** who they are out with; one of the two leads and the other keeps beside them, unless they have lost each other */ pal?: Stroller; more?: Stroller; led: boolean; lost: boolean
@@ -41,6 +46,7 @@ interface Stroller { kind: number; x: number; z: number; y: number; heading: num
   /** walked into by him: seconds since, on which side, and the way they are pushed */ hit: number; hitSide: number; hx: number; hz: number
   /** how far along they have got, and for how long they have got no further */ on: number; held: number
   /** something they do all of a sudden: seconds since it began, and how long it takes; small steps as they turn, 0 to 1 */ s: number; len: number; foot: number
+  /** how far what is in the right hand is held up, 0 to 1 */ hand: number
   /** time that has gone by without them, while nobody saw them */ late: number }
 
 /** One pair of steps of this body, as a picture: a row for each moment, three dots for each bone. */
@@ -49,7 +55,7 @@ function* steps(p: Person, pace: number) {
   p.root.traverse((o) => { if (!rig && o instanceof THREE.SkinnedMesh) rig = o })
   const mesh = rig as unknown as THREE.SkinnedMesh, sk = mesh.skeleton, n = sk.bones.length, neck = sk.bones.find((b) => b.name === 'Bip01_Head')!, N = new THREE.Vector3(); let nape = 0; const data = new Uint16Array(n * 3 * ROWS * 4), half = THREE.DataUtils.toHalfFloat, m = p.move
   // written down twice: once with the arms swinging, once with an umbrella up, and where that is held
-  const up = new Umbrella({ value: 1 }, '#fff'), held: THREE.Matrix4[] = []; p.root.add(up.root)
+  const up = new Umbrella({ value: 1 }, '#fff'), held: THREE.Matrix4[] = [], seat = { phone: new THREE.Matrix4(), cup: new THREE.Matrix4() }, grip = Hand.of(p.body, 1), palm = p.body.getObjectByName('Bip01_R_Hand')!, at = new THREE.Matrix4(); p.root.add(up.root)
   m.face.still = true; m.gaze = new THREE.Vector3(0, 1.1, 5) // eyes on the way ahead, and open
   m.pos.set(0, 0, 0); m.heading = 0; m.speed = pace; p.size = 1; p.root.scale.setScalar(1)
   for (let i = 0; i < 90; i++) m.animate(1 / 60)
@@ -62,7 +68,9 @@ function* steps(p: Person, pace: number) {
   while (k < FRAMES && time < 4) {
     if (m.stride >= k / FRAMES || m.stride < was - 0.5) {
       p.place(); p.root.updateMatrixWorld(true); nape += N.setFromMatrixPosition(neck.matrixWorld).z / FRAMES
-      write(k); up.hold(p); p.root.updateMatrixWorld(true); write(FRAMES + k); held.push(up.root.matrixWorld.clone())
+      write(k); const back = kept(p)
+      if (!(k & 1)) for (const [what, row] of [['phone', 2 * FRAMES], ['cup', 2 * FRAMES + HALF]] as const) { raise(p, grip, what, at); p.root.updateMatrixWorld(true); write(row + k / 2); if (!k) seat[what].copy(palm.matrixWorld).invert().multiply(at); back() }
+      up.hold(p); p.root.updateMatrixWorld(true); write(FRAMES + k); held.push(up.root.matrixWorld.clone())
       k++
       if (m.stride >= k / FRAMES) continue
     }
@@ -72,7 +80,7 @@ function* steps(p: Person, pace: number) {
   yield
   const { slow, run } = yield* perform(p, PART, (row) => { p.root.updateMatrixWorld(true); write(row) })
   const t = new THREE.DataTexture(data, n * 3, ROWS, THREE.RGBAFormat, THREE.HalfFloatType); t.needsUpdate = true
-  return { t, held, nape, slow, run, stride: (pace * time * FRAMES) / (FRAMES - 1) }
+  return { t, held, seat, nape, slow, run, stride: (pace * time * FRAMES) / (FRAMES - 1) }
 }
 
 /** what may be in a hand: an umbrella, or a telephone held up. The colour of each one says which */
@@ -171,7 +179,7 @@ export class Strollers {
         let from = room[0], far = -1
         for (let q = 0; q < 6; q++) { const n = room[Math.floor(this.r() * room.length)], [x, z] = this.nodes[n]; let d = 1e9; for (const o of this.all) if (o.kind === kind) d = Math.min(d, Math.hypot(o.x - x, o.z - z)); if (d > far) { far = d; from = n } }
         const to = this.ways[from][Math.floor(this.r() * this.ways[from].length)], t = this.r(), a = this.nodes[from], c = this.nodes[to], own = look(b, kind * 1000 + i), old = b.age === 'old'
-        const w: Stroller = { kind, x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, y: 0, heading: Math.atan2(c[0] - a[0], c[1] - a[1]), pace: old ? 0.8 + this.r() * 0.25 : b.age === 'young' ? 1.15 + this.r() * 0.42 : 1.08 + this.r() * 0.36, phase: this.r(), own, blink: this.r() * 4, eye: 0, aim: 0, to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: own.tall, scare: 0, flee: 0, file: 'p', woman: b.woman, turn: 0, gone: false, u: 0, v: 0, led: false, lost: false, look: 0, eyes: 0, hold: this.r() * 4, veer: 0, keep: 1, px: 0, pz: 0, t: this.r(), rate: 0.8 + this.r() * 0.4, was: 0, mix: 1, row: 0, off: false, rest: 0, face: 0, i: 0, grey: b.hair !== 'dark', bold: this.r(), hit: 99, hitSide: 1, hx: 0, hz: 0, on: 0, held: 0, s: 0, len: 0, foot: 0, late: 0 }
+        const w: Stroller = { kind, x: a[0] + (c[0] - a[0]) * t, z: a[1] + (c[1] - a[1]) * t, y: 0, heading: Math.atan2(c[0] - a[0], c[1] - a[1]), pace: old ? 0.8 + this.r() * 0.25 : b.age === 'young' ? 1.15 + this.r() * 0.42 : 1.08 + this.r() * 0.36, phase: this.r(), own, blink: this.r() * 4, eye: 0, aim: 0, to, from, side: 0.35 + this.r() * 0.5, shy: 0, clear: 1, tall: own.tall, scare: 0, flee: 0, file: 'p', woman: b.woman, turn: 0, gone: false, u: 0, v: 0, led: false, lost: false, look: 0, eyes: 0, hold: this.r() * 4, veer: 0, keep: 1, px: 0, pz: 0, t: this.r(), rate: 0.8 + this.r() * 0.4, was: 0, mix: 1, row: 0, off: false, rest: 0, face: 0, i: 0, grey: b.hair !== 'dark', bold: this.r(), hit: 99, hitSide: 1, hx: 0, hz: 0, on: 0, held: 0, s: 0, len: 0, foot: 0, hand: 0, late: 0 }
         if (later) { w.clear = 0; w.gone = true } // they come in where nobody looks
         this.all.push(w); const post = posts.shift(); if (post) { w.post = post; w.off = true; w.rate = 0.85 + this.r() * 0.3 }
         if (old) w.gait = 'slow'
@@ -336,11 +344,11 @@ export class Strollers {
 
   private async kind(p: Person, most: number, rest: () => Promise<unknown>): Promise<Kind> {
     p.measure(); const pace = 1.3, work = steps(p, pace); let part = work.next(); while (!part.done) { await rest(); part = work.next() }
-    const { t, held, nape, stride, slow, run } = part.value, it = measured(p, t, nape, BODIES[bodyOf(p.file)].cloth); await rest()
+    const { t, held, seat, nape, stride, slow, run } = part.value, it = measured(p, t, nape, BODIES[bodyOf(p.file)].cloth, seat); await rest()
     const paint = painted(it); await rest(); const { mid, far } = await fewer(it, paint); await rest()
-    const own = () => new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), row = (): Row => ({ meshes: [], step: own(), dye: own(), legs: own(), face: own(), live: own(), n: 0 }), rows: Kind['rows'] = [row(), row(), row()]
-    const add = (r: Row, g: THREE.BufferGeometry, m: THREE.Material) => {
-      g.setAttribute('aStep', r.step); g.setAttribute('aFace', r.face); g.setAttribute('aLive', r.live); g.setAttribute('aDye', r.dye); g.setAttribute('aLegs', r.legs)
+    const own = () => new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), row = (): Row => ({ meshes: [], step: own(), dye: own(), legs: own(), face: own(), live: own(), n: 0 }), rows: Kind['rows'] = [row(), row(), row(), row()]
+    const add = (r: Row, g: THREE.BufferGeometry, m: THREE.Material, bag = false) => {
+      g.setAttribute('aStep', r.step); g.setAttribute('aFace', r.face); g.setAttribute('aLive', r.live); if (bag) g.setAttribute('aThing', r.dye); else { g.setAttribute('aDye', r.dye); g.setAttribute('aLegs', r.legs) }
       const im = new THREE.InstancedMesh(g, m, most); im.frustumCulled = false; im.count = 0; im.visible = false; r.meshes.push(im); this.root.add(im)
     }
     for (const o of it.all) {
@@ -350,7 +358,7 @@ export class Strollers {
       m.customProgramCacheKey = () => 'stroll'; this.mats.push(m)
       for (const [r, index] of [[rows[0], o.geometry.index!], [rows[1], new THREE.BufferAttribute(mid.get(o)!, 1)]] as const) { const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(o.geometry.attributes)) g.setAttribute(n, a as THREE.BufferAttribute); g.setIndex(index); add(r, g, m) }
     }
-    const f = distant(it.rig); this.mats.push(f); add(rows[2], far, f)
+    const f = distant(it.rig), b = belongings(it.rig); this.mats.push(f, b); add(rows[2], far, f); add(rows[3], things(it.frame), b, true)
     return { held, stride, slow, run, rows }
   }
 
@@ -428,6 +436,12 @@ export class Strollers {
   private eyeing(w: Stroller, eye: THREE.Vector3, d: number) {
     if (d > 6 || (this.clock * 0.13 + w.bold * 5) % 1 > 0.42) return null
     const t = turnTo(w.heading + w.look, Math.atan2(eye.x - w.x, eye.z - w.z)); return Math.abs(t) < 0.75 ? THREE.MathUtils.clamp(t, -0.5, 0.5) : null
+  }
+  /** What somebody has with them, moved the way they are. */
+  private bag(k: Kind, at: THREE.Matrix4, pose: typeof AT, look: number, has: number, own: Look, sex: number, clear: number) {
+    const row = k.rows[3], i = row.n; if (i >= row.step.count) return
+    row.n++; const c = BAGS[Math.floor(own.seed * 997) % BAGS.length]; for (const m of row.meshes) m.setMatrixAt(i, at)
+    row.step.setXYZW(i, pose.a, pose.b, pose.k, look); row.dye.setXYZW(i, has, c.r, c.g, c.b); row.face.setXYZW(i, own.seed, own.build, own.skin, sex); row.live.setXYZW(i, clear, 0, 0, 0)
   }
   /** What somebody has their eyes on, as a turn of the head: whoever they are talking to, him as he comes by, or this and that. */
   private glance(w: Stroller, dt: number, him: THREE.Vector3 | null, n: News | undefined) {
@@ -586,23 +600,31 @@ export class Strollers {
       else if (seen && !w.gone && (d < 1.1 || (walk && d < 7 && blocks(w.x, w.z, view)))) w.gone = true
       const to = this.away || w.gone || d > FAR || who > most ? 0 : 1; w.clear += THREE.MathUtils.clamp(to - w.clear, -dt * 10, dt * (d < 30 ? 10 : 4))
       if (w.clear < 0.03 || !seen) continue
-      const row = k.rows[d < full ? 0 : d < half ? 1 : 2], i = row.n++, own = w.own
+      const row = k.rows[d < full ? 0 : d < half ? 1 : 2], i = row.n++, own = w.own, free = up_ <= 0.02 && !w.gait && (!w.act || w.act === 'stand'), sips = free && (own.things & THING.cup) > 0
       M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, w.hit < 1 ? w.heading + w.hitSide * 0.45 * shove(w.hit) : w.heading), s.setScalar(w.tall)); for (const m of row.meshes) m.setMatrixAt(i, M)
       if (dt > 0 && d < 60) this.glance(w, dt, walk ? him : null, news)
       const f = Math.floor(w.phase * FRAMES) % FRAMES, pose = AT; pose.a = pose.b = f + (up_ > 0.02 ? FRAMES : 0); pose.k = 0
+      // the telephone comes up for a while and goes down again; not on the road, and not while there is something to see
+      const reads = free && (own.things & THING.phone) > 0 && !(w.trip && !w.trip.stay) && w.scare <= 0 && w.hit > 2.3 && !news && (this.clock * 0.023 + w.bold * 7) % 1 < 0.62
+      w.hand = sips ? 1 : Math.max(0, Math.min(1, w.hand + (reads ? dt * 1.5 : -dt * 1.8))); const lift = w.hand * w.hand * (3 - 2 * w.hand), what = own.things & THING.cup ? 'cup' : 'read'
+      if (free && !w.act && lift > 0) { const from = FRAMES * 2 + (what === 'cup' ? HALF : 0), g = (w.phase * HALF) % HALF, i = Math.floor(g); pose.b = from + i; pose.k = lift; if (lift >= 1) { pose.a = pose.b; pose.b = from + ((i + 1) % HALF); pose.k = g - i } }
       if (w.act) { const part = PART[w.act]; if (w.act === 'taichi') w.t = this.clock / part.secs - (w.post?.late ?? 0); else w.t = (w.t + (dt * w.rate) / (part.secs * 2)) % 1
         if (part.up) { const act = w.act as Sudden; w.s += dt; sudden(part, RISE[act], w.s, w.len - w.s, pose); if (w.s >= w.len) this.begin(w, 'stand') } else between(part, w.t, pose)
-        if (w.foot > 0.02 && w.act === 'stand') { pose.b = PART.slow.at + Math.floor(w.phase * PART.slow.n) % PART.slow.n; pose.k = 0.5 * w.foot } }
+        if (free && lift > 0) { if (lift >= 1) between(PART[what], w.t, pose); else { pose.b = PART[what].at + 1; pose.k = lift } }
+        else if (w.foot > 0.02 && w.act === 'stand') { pose.b = PART.slow.at + Math.floor(w.phase * PART.slow.n) % PART.slow.n; pose.k = 0.5 * w.foot } }
       else if (w.gait && up_ <= 0.02) between(PART[w.gait], w.phase, pose)
-      if (w.mix < 1) { w.mix = Math.min(1, w.mix + dt / 0.4); pose.b = pose.a; pose.a = w.was; pose.k = w.mix * w.mix * (3 - 2 * w.mix) }
-      if (w.mix > 0.6) w.row = w.foot > 0.02 ? pose.a : pose.b
+      if (w.mix < 1) { w.mix = Math.min(1, w.mix + dt / 0.4); if (pose.k < 0.5) pose.b = pose.a; pose.a = w.was; pose.k = w.mix * w.mix * (3 - 2 * w.mix) }
+      if (w.mix > 0.6) w.row = w.foot > 0.02 || pose.k < 0.5 ? pose.a : pose.b
       if (w.act === 'photo' && w.mix > 0.4 && w.clear > 0.5 && d < 60) { this.brollies.setMatrixAt(dry, M.multiply(PHONE)); this.brollies.setColorAt(dry++, SCREEN) }
       if (up_ > 0.02 && w.clear > 0.5 && !w.act && !BODIES[w.kind].age.startsWith('c')) { this.brollies.setMatrixAt(dry, M.multiply(k.held[f]).scale(s.set(0.12 + 0.88 * up_, 1, 0.12 + 0.88 * up_))); this.brollies.setColorAt(dry++, CLOTH[Math.floor(mine * 97) % CLOTH.length]) }
       // the lids come down every few seconds, the eyes are quicker than the head, and the mouth goes while they speak
       if (d < 14) { if ((w.blink -= dt) < -0.16) w.blink = 1.6 + this.r() * 4; const n = this.eyeing(w, eye, d) ?? THREE.MathUtils.clamp(w.aim * 0.6, -0.42, 0.42); w.eye += (n - w.eye) * Math.min(1, dt * 18) }
       const word = w.act === 'talk' || w.eyes === 9 && w.pal && !w.lost && (this.clock * 0.21 + w.bold) % 1 < 0.5 ? Math.max(0, Math.sin(this.clock * 17 + w.bold * 40) * 0.5 + Math.sin(this.clock * 11.3 + w.bold * 9) * 0.45 + 0.25) : 0
       const sex = w.woman ? -1 : 1
-      row.step.setXYZW(i, pose.a, pose.b, pose.k, w.look); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, sex); row.live.setXYZW(i, w.clear, w.eye, w.blink < 0 ? Math.sin((-w.blink / 0.16) * Math.PI) : 0, word)
+      const down = free && what === 'read' ? lift : 0, look = w.look * (1 - 0.85 * down) + 4 * Math.round(down * NOD), lids = Math.max(down * 0.4, w.blink < 0 ? Math.sin((-w.blink / 0.16) * Math.PI) : 0)
+      row.step.setXYZW(i, pose.a, pose.b, pose.k, look); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, sex); row.live.setXYZW(i, w.clear, w.eye * (1 - down), lids, word)
+      let has = own.things; if (up_ > 0.02) has &= ~THING.brolly; if (!sips) has &= ~THING.cup; if (!free || lift < 0.02) has &= ~THING.phone; if (w.act === 'taichi' || w.gait === 'run') has &= THING.glasses
+      if (has && d < BAG) this.bag(k, M.compose(p.set(w.x, w.y, w.z), q, s.setScalar(w.tall)), pose, look, has, own, sex, Math.min(w.clear, (BAG - d) / 5))
       if (w.clear > 0.5 && d < 70) this.cast.put(casts++, w.x, w.y, w.z, w.tall, w.phase, w.act ? 0 : 1, w.clear, w.heading)
       if (w.clear > 0.9 && d < 90) { p.y += 0.02; this.shadow.setMatrixAt(shadows++, M.compose(p, q.identity(), s.setScalar(1))) }
     }
@@ -612,11 +634,12 @@ export class Strollers {
       ball.center.set(w.x, w.y + 0.9, w.z); if (!fr.intersectsSphere(ball)) continue
       const row = this.kinds[w.kind]!.rows[d < full ? 0 : d < half ? 1 : 2], i = row.n, own = w.own, clear = Math.min(1, (near - d) * 0.25), t = this.clock * 0.09 + w.n * 0.618, blink = (this.clock + w.n * 1.7) % (3.1 + (w.n % 4))
       if (i >= row.step.count || casts >= this.cast.most) continue
-      row.n++; const shot = w.n % 7 === 3, face = Math.sin(w.n * 7.1) * 0.35, turn = Math.sin(t * 2.3) * 0.7 * Math.sin(t * 0.77 + w.n); between(PART[shot ? 'photo' : 'stand'], t % 1, AT)
+      row.n++; const shot = w.n % 7 === 3, face = Math.sin(w.n * 7.1) * 0.35, turn = Math.sin(t * 2.3) * 0.7 * Math.sin(t * 0.77 + w.n); const holds = shot ? 'photo' : own.things & THING.phone ? 'read' : own.things & THING.cup ? 'cup' : 'stand'; between(PART[holds], t % 1, AT)
       M.compose(p.set(w.x, w.y, w.z), q.setFromAxisAngle(up, face), s.setScalar(own.tall)); for (const m of row.meshes) m.setMatrixAt(i, M)
       if (shot && clear > 0.5) { this.brollies.setMatrixAt(dry, M.multiply(PHONE)); this.brollies.setColorAt(dry++, SCREEN) }
-      row.step.setXYZW(i, AT.a, AT.b, AT.k, shot ? 0 : turn); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, BODIES[w.kind].woman ? -1 : 1)
+      const look = shot ? 0 : holds === 'read' ? 4 * NOD : turn; row.step.setXYZW(i, AT.a, AT.b, AT.k, look); row.dye.setXYZW(i, own.top[0], own.top[1], own.top[2], own.hair); row.legs.setXYZW(i, own.legs[0], own.legs[1], own.legs[2], own.pattern + own.seed); row.face.setXYZW(i, own.seed, own.build, own.skin, BODIES[w.kind].woman ? -1 : 1)
       row.live.setXYZW(i, clear, 0, blink < 0.16 ? Math.sin((blink / 0.16) * Math.PI) : 0, 0); this.cast.put(casts++, w.x, w.y, w.z, own.tall, 0, 0, clear, face)
+      const has = own.things & ~(shot ? THING.phone | THING.cup : 0); if (has) this.bag(this.kinds[w.kind]!, M.compose(p.set(w.x, w.y, w.z), q, s.setScalar(own.tall)), AT, look, has, own, 1, clear)
     }
     for (const k of this.kinds) if (k) for (const q of k.rows) { for (const m of q.meshes) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = q.n > 0 } if (q.n) q.step.needsUpdate = q.dye.needsUpdate = q.legs.needsUpdate = q.face.needsUpdate = q.live.needsUpdate = true }
     this.cast.end(casts)

@@ -1,7 +1,7 @@
 // Who is about: many looks out of a few bodies, muted clothes, all ages, and no body left out
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { alike, BODIES, bodyOf, dice, look, PATTERN, shares } from '../src/station/city/cast.ts'
+import { alike, BODIES, bodyOf, dice, look, PATTERN, shares, THING } from '../src/station/city/cast.ts'
 
 const grey = (c: readonly number[]) => Math.max(...c.map(Math.sqrt)) - Math.min(...c.map(Math.sqrt))
 
@@ -37,4 +37,13 @@ test('a crowd has every body and every age in it, by how often each is met', () 
 test('somebody is most like themselves, and one row of numbers fills its range evenly', () => {
   for (let i = 0; i < 50; i++) { const a = look(BODIES[3], i), b = look(BODIES[3], i + 7); assert.ok(alike(a, a) > 0.99); assert.ok(alike(a, b) <= alike(a, a)) }
   const r = dice(5), bins = [0, 0, 0, 0]; for (let i = 0; i < 4000; i++) bins[Math.floor(r() * 4)]++; for (const b of bins) assert.ok(b > 880 && b < 1120, `${bins}`)
+})
+
+test('one bag at a time and one thing in the right hand, and enough of them with a telephone', () => {
+  const bits = (n: number, l: (keyof typeof THING)[]) => l.filter((k) => n & THING[k]).length; let phones = 0, bags = 0, all = 0
+  for (const [i, b] of BODIES.entries()) for (let k = 0; k < 400; k++) {
+    const h = look(b, i * 1000 + k).things; all++; assert.ok(bits(h, ['pack', 'tote', 'sling']) < 2 && bits(h, ['paper', 'cup', 'case', 'phone']) < 2)
+    if (b.age === 'child') assert.equal(h & ~THING.pack, 0); if (h & THING.phone) phones++; if (bits(h, ['pack', 'tote', 'sling', 'paper', 'case'])) bags++
+  }
+  assert.ok(phones / all > 0.08 && phones / all < 0.3, `${phones} telephones among ${all}`); assert.ok(bags / all > 0.35 && bags / all < 0.75, `${bags} bags among ${all}`)
 })

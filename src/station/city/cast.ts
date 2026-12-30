@@ -37,11 +37,31 @@ export const TOPS: Record<Cut, RGB[]> = { suit: FORMAL, tee: [...QUIET, ...QUIET
 export const PATTERN = { plain: 0, hoops: 1, pins: 2, check: 3, print: 4, yoke: 5, dots: 6, ribs: 7 } as const
 const WHICH: Record<Cut, number[]> = { suit: [0, 0, 0, 2], tee: [0, 0, 0, 1, 4, 4, 4, 5, 6], shirt: [0, 0, 2, 3, 3, 0], knit: [7, 7, 0], hood: [0, 4, 5] }
 
-export interface Look { top: RGB; legs: RGB; /** the pattern, and after the comma what makes this one of its kind */ pattern: number; seed: number; /** -1 thin to 1 stout */ build: number; /** -1 pale to 1 brown */ skin: number; tall: number; hair: number }
+export interface Look { top: RGB; legs: RGB; /** the pattern, and after the comma what makes this one of its kind */ pattern: number; seed: number; /** -1 thin to 1 stout */ build: number; /** -1 pale to 1 brown */ skin: number; tall: number; hair: number; /** bits of THING */ things: number }
 
 /** A row of numbers that is the same every time. */
 export const dice = (seed: number) => { let s = (Math.imul(seed + 1, 2654435761) >>> 0) || 1; const r = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 }; r(); r(); return r }
 const pick = <T,>(l: readonly T[], r: () => number) => l[Math.floor(r() * l.length)]
+
+/** What they have with them, one bit each. */
+export const THING = { glasses: 1, sling: 2, pack: 4, tote: 8, paper: 16, case: 32, phone: 64, cup: 128, brolly: 256 } as const
+export type Thing = keyof typeof THING
+/** how many of each age have it */
+const GOES: Record<Body['age'], Partial<Record<Thing, number>>> = {
+  child: { pack: 0.6 },
+  young: { glasses: 0.3, pack: 0.3, tote: 0.16, sling: 0.2, phone: 0.34, cup: 0.12, paper: 0.12, brolly: 0.04 },
+  grown: { glasses: 0.4, pack: 0.1, tote: 0.24, sling: 0.14, phone: 0.26, cup: 0.12, paper: 0.16, case: 0.3, brolly: 0.08 },
+  old: { glasses: 0.45, sling: 0.16, paper: 0.36, tote: 0.12, brolly: 0.22 },
+}
+/** only one of each of these at a time: on the shoulder, and in the right hand */
+const EITHER: Thing[][] = [['pack', 'tote', 'sling'], ['paper', 'cup', 'case', 'phone']]
+function things(body: Body, r: () => number) {
+  let has = 0
+  for (const [name, much] of Object.entries(GOES[body.age]) as [Thing, number][]) if (r() < much) has |= THING[name]
+  if (body.tops !== 'suit' || body.woman) has &= ~THING.case
+  for (const l of EITHER) { const both = l.filter((n) => has & THING[n]); if (both.length > 1) { const one = pick(both, r); for (const n of both) if (n !== one) has &= ~THING[n] } }
+  return has
+}
 
 /** Somebody: with the same number always the same. */
 export function look(body: Body, seed: number): Look {
@@ -53,7 +73,7 @@ export function look(body: Body, seed: number): Look {
   const child = body.age === 'child'
   return {
     top, legs, pattern: body.striped ? (pick(WHICH[body.tops], r), PATTERN.plain) : pick(WHICH[body.tops], r), seed: r() * 0.98 + 0.01, build: child ? bell() * 0.4 : body.age === 'old' ? bell() * 0.7 + 0.3 : bell() * 0.9, skin: bell(),
-    tall: (child ? 0.92 : body.age === 'old' ? 0.955 : 0.985) + bell() * (child ? 0.09 : 0.055), hair: body.hair === 'dark' && !child && r() < (body.age === 'young' ? 0.3 : 0.12) ? 0.35 + r() * 0.65 : 0,
+    tall: (child ? 0.92 : body.age === 'old' ? 0.955 : 0.985) + bell() * (child ? 0.09 : 0.055), hair: body.hair === 'dark' && !child && r() < (body.age === 'young' ? 0.3 : 0.12) ? 0.35 + r() * 0.65 : 0, things: things(body, r),
   }
 }
 

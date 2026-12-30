@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Frame } from './things'
 import type { Person } from '../people'
 import { sky, DAYLIGHT, NOISE } from './light'
 
@@ -7,22 +8,24 @@ import { sky, DAYLIGHT, NOISE } from './light'
 
 /** which bone moves a point, and how far the head's own parts go. `aLive`: how much of them is there, eyes to the left, lids down, mouth open */
 export const BONES = `
-  attribute vec4 skinIndex, skinWeight, aStep, aFace, aLive; uniform highp sampler2D uBones; uniform mat4 uBind; uniform float uNape, uUnit; uniform vec4 uParts, uBox; uniform vec3 uEyeL, uEyeR; flat varying float clear;
+  attribute vec4 skinIndex, skinWeight, aStep, aFace, aLive; uniform highp sampler2D uBones; uniform mat4 uBind; uniform float uNape, uNeck, uUnit; uniform vec4 uParts, uBox; uniform vec3 uEyeL, uEyeR; flat varying float clear;
   mat4 bone_( float i, int f ) { int x = int( i + 0.5 ) * 3; vec4 a = texelFetch( uBones, ivec2( x, f ), 0 ), b = texelFetch( uBones, ivec2( x + 1, f ), 0 ), c = texelFetch( uBones, ivec2( x + 2, f ), 0 ); return transpose( mat4( a, b, c, vec4( 0.0, 0.0, 0.0, 1.0 ) ) ); }
   mat4 at_( int f ) { mat4 m = bone_( skinIndex.x, f ) * skinWeight.x; if ( skinWeight.y > 0.0 ) m += bone_( skinIndex.y, f ) * skinWeight.y; if ( skinWeight.z > 0.0 ) m += bone_( skinIndex.z, f ) * skinWeight.z; if ( skinWeight.w > 0.0 ) m += bone_( skinIndex.w, f ) * skinWeight.w; return m * uBind; }
   // from one moment to the next, where the two are not the same
   mat4 skin_() { mat4 m = at_( int( aStep.x + 0.5 ) ); if ( aStep.z > 0.0 ) m = m * ( 1.0 - aStep.z ) + at_( int( aStep.y + 0.5 ) ) * aStep.z; return m; }
   // the head turns on its own, and how much of that a point follows is in \`k\`
-  mat2 turn_( float k ) { float a = aStep.w * k, c = cos( a ), s = sin( a ); return mat2( c, - s, s, c ); }
+  // nought to a hundred and one steps down come on top of the turn, four apart, for whoever looks at what they hold
+  float down_() { return floor( ( aStep.w + 2.0 ) * 0.25 ); }
+  mat2 turn_( float k ) { float a = ( aStep.w - 4.0 * down_() ) * k, c = cos( a ), s = sin( a ); return mat2( c, - s, s, c ); }
   float of_( float b ) { return b < 0.0 ? 0.0 : dot( vec4( 1.0 ) - step( vec4( 0.5 ), abs( skinIndex - b ) ), skinWeight ); }
   // thin or stout: more or less of them round the middle, less at the arms and legs, a belly on some, and cheeks to go with it
   vec3 build_( vec3 p, vec3 n, float head_, float under ) {
     float b = aFace.y, y = ( p.y - uBox.x ) / uBox.y, x = ( p.x - uBox.z ) / uBox.y;
     float mid = smoothstep( 0.44, 0.52, y ) * ( 1.0 - smoothstep( 0.76, 0.83, y ) ) * ( 1.0 - 0.6 * smoothstep( 0.10, 0.13, abs( x ) ) ), low = smoothstep( 0.06, 0.16, y ) * ( 1.0 - smoothstep( 0.44, 0.52, y ) );
     vec2 c_ = vec2( p.x - uBox.z, p.z ); // the hem of a jacket is folded over: what faces inwards there has to go the same way as the cloth outside it, or its corners look out
-    vec3 way = mix( n, vec3( c_.x, 0.0, c_.y ) / max( length( c_ ), 0.02 * uUnit ), ( 1.0 - under ) * ( 1.0 - smoothstep( 0.54, 0.62, y ) ) );
+    vec3 out_ = vec3( c_.x, 0.0, c_.y ) / max( length( c_ ), 0.02 * uUnit ), way = mix( n, out_, max( 1.0 - under, smoothstep( 0.45, 0.48, y ) ) * ( 1.0 - smoothstep( 0.54, 0.62, y ) ) );
     p += way * uUnit * b * ( mid * 0.019 + low * 0.010 ); if ( n.z > 0.0 ) p.z += n.z * uUnit * max( b, 0.0 ) * 0.045 * exp( - pow( ( y - 0.60 ) / 0.075, 2.0 ) ) * ( 1.0 - smoothstep( 0.07, 0.11, abs( x ) ) );
-    p -= n * uUnit * under * 0.018 * smoothstep( 0.41, 0.47, y ); // the waist of the trousers stays under what is worn over it
+    p -= mix( n, out_, smoothstep( 0.45, 0.48, y ) ) * uUnit * under * 0.018 * smoothstep( 0.41, 0.47, y ) * ( 1.0 - smoothstep( 0.12, 0.15, abs( x ) ) ); // the waist of the trousers stays under what is worn over it, and so does the lining of a jacket
     p.x = mix( p.x, uBox.z + ( p.x - uBox.z ) * ( 1.0 + 0.035 * b ), head_ ); return p;
   }
   vec3 face_( vec3 p ) {
@@ -31,22 +34,24 @@ export const BONES = `
     p.y -= lid * aLive.z * 0.0090 * uUnit; p.z += lid * aLive.z * 0.0010 * uUnit; return p;
   }`
 
-export interface Rig { bones: THREE.DataTexture; bind: THREE.Matrix4; nape: number; unit: number; parts: THREE.Vector4; box: THREE.Vector4; eyes: [THREE.Vector3, THREE.Vector3]; jaw: number; base: THREE.Vector2 }
-export const uniforms = (r: Rig): Record<string, THREE.IUniform> => ({ uBones: { value: r.bones }, uBind: { value: r.bind }, uNape: { value: r.nape }, uUnit: { value: r.unit }, uParts: { value: r.parts }, uBox: { value: r.box }, uEyeL: { value: r.eyes[0] }, uEyeR: { value: r.eyes[1] }, uJaw: { value: r.jaw } })
+export interface Rig { bones: THREE.DataTexture; bind: THREE.Matrix4; nape: number; /** how high the neck is, in metres */ neck: number; unit: number; parts: THREE.Vector4; box: THREE.Vector4; eyes: [THREE.Vector3, THREE.Vector3]; jaw: number; base: THREE.Vector2 }
+export const uniforms = (r: Rig): Record<string, THREE.IUniform> => ({ uBones: { value: r.bones }, uBind: { value: r.bind }, uNape: { value: r.nape }, uNeck: { value: r.neck }, uUnit: { value: r.unit }, uParts: { value: r.parts }, uBox: { value: r.box }, uEyeL: { value: r.eyes[0] }, uEyeR: { value: r.eyes[1] }, uJaw: { value: r.jaw } })
 
 const named = (n: string) => 'Bip01_' + n.replace(/^([LR])(UpperArm|Hand|Finger|Forearm|Clavicle|Foot)/, '$1_$2')
 const meshes = (p: Person) => { const l: THREE.SkinnedMesh[] = []; p.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) l.push(o) }); return l }
 const kindOf = (m: THREE.Mesh) => (m.material as THREE.Material).name.split('_').pop()
 
 /** Where things are on this body as it was modelled, in its own measure. */
-export function measured(p: Person, bones: THREE.DataTexture, nape: number, cloth: [number, number]) {
+export function measured(p: Person, bones: THREE.DataTexture, nape: number, cloth: [number, number], held: Frame['seat']) {
   const all = meshes(p), body = all.find((m) => kindOf(m) === 'body')!, head = all.find((m) => kindOf(m) === 'head')!, sk = head.skeleton, back = head.bindMatrix.clone().invert()
   const index = (n: string) => sk.bones.findIndex((b) => b.name === named(n)), at = (n: string) => { const i = index(n), v = new THREE.Vector3(); return i < 0 ? v : v.applyMatrix4(sk.boneInverses[i].clone().invert()).applyMatrix4(back) }
   const box = (body.material as THREE.Material).userData.box.value as THREE.Vector4
   // some are modelled in metres and some in centimetres
   const tall = box.y, unit = tall > 20 ? 100 : 1
-  const rig: Rig = { bones, bind: head.bindMatrix.clone(), nape, unit, parts: new THREE.Vector4(index('LEye'), index('REye'), index('LEyeBlinkTop'), index('REyeBlinkTop')), box: box.clone(), eyes: [at('LEye'), at('REye')], jaw: index('MJaw'), base: new THREE.Vector2(...cloth) }
-  return { rig, body, head, all }
+  const rig: Rig = { bones, bind: head.bindMatrix.clone(), nape, neck: at('Head').y / unit, unit, parts: new THREE.Vector4(index('LEye'), index('REye'), index('LEyeBlinkTop'), index('REyeBlinkTop')), box: box.clone(), eyes: [at('LEye'), at('REye')], jaw: index('MJaw'), base: new THREE.Vector2(...cloth) }
+  // from metres in front of them into the hand as it was modelled
+  const own = back.clone().multiply(sk.boneInverses[index('RHand')].clone().invert()), seat = { phone: own.clone().multiply(held.phone), cup: own.clone().multiply(held.cup) }
+  return { rig, body, head, all, frame: { at, index, unit, head, body, seat } as Frame }
 }
 
 const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
@@ -95,8 +100,8 @@ export async function fewer(k: ReturnType<typeof measured>, paint: Map<THREE.Ski
 }
 
 const MOVED = (k: string, more = '') => ({
-  normal: `#include <beginnormal_vertex>\n mat4 sk_ = skin_(); clear = aLive.x; vec3 as_ = objectNormal; objectNormal = mat3( sk_ ) * objectNormal; float follow_ = ${k}; mat2 look_ = turn_( follow_ ); objectNormal.xz = look_ * objectNormal.xz;`,
-  place: `${more} transformed.xz = look_ * ( transformed.xz - vec2( 0.0, uNape ) ) + vec2( 0.0, uNape );\n#include <project_vertex>`,
+  normal: `#include <beginnormal_vertex>\n mat4 sk_ = skin_(); clear = aLive.x; vec3 as_ = objectNormal; objectNormal = mat3( sk_ ) * objectNormal; float follow_ = ${k}; mat2 look_ = turn_( follow_ ); float nod_ = down_() * 0.01 * follow_; mat2 bow_ = mat2( cos( nod_ ), sin( nod_ ), - sin( nod_ ), cos( nod_ ) ); objectNormal.yz = bow_ * objectNormal.yz; objectNormal.xz = look_ * objectNormal.xz;`,
+  place: `${more} transformed.yz = bow_ * ( transformed.yz - vec2( uNeck, uNape ) ) + vec2( uNeck, uNape ); transformed.xz = look_ * ( transformed.xz - vec2( 0.0, uNape ) ) + vec2( 0.0, uNape );\n#include <project_vertex>`,
 })
 /** The full body's own shaders, told where each of its many is. */
 export function many(s: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> }, rig: Rig) {
@@ -121,6 +126,22 @@ export function distant(rig: Rig) {
   }
   m.customProgramCacheKey = () => 'distant'; return m
 }
+/** What they carry and wear besides. `aThing`: which parts are theirs, and the colour of the bag. */
+export function belongings(rig: Rig) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.78, side: THREE.DoubleSide })
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms(rig)); const v = MOVED('bit < 1.5 ? 1.0 : 0.0', 'transformed = anchor.w > 0.5 ? ( sk_ * vec4( anchor.xyz, 1.0 ) ).xyz + transformed / uUnit : ( sk_ * vec4( bit == 64.0 || bit == 128.0 ? transformed : build_( transformed, as_, follow_, 0.0 ), 1.0 ) ).xyz; if ( mod( floor( aThing.x / bit ), 2.0 ) < 0.5 ) transformed = vec3( 0.0, -9.0, 0.0 );')
+    s.vertexShader = `attribute vec4 paint, anchor, aThing; attribute float bit; varying vec4 paint_; flat varying vec3 tint_; flat varying float seed_; ${BONES}\n` + s.vertexShader.replace('#include <beginnormal_vertex>', v.normal.replace('objectNormal = mat3( sk_ ) * objectNormal;', 'if ( anchor.w < 0.5 ) objectNormal = mat3( sk_ ) * objectNormal;') + ' paint_ = paint; tint_ = aThing.yzw; seed_ = aFace.x;').replace('#include <project_vertex>', v.place)
+    s.fragmentShader = 'varying vec4 paint_; flat varying vec3 tint_; flat varying float seed_; flat varying float clear;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', FADE).replace('#include <color_fragment>', `
+      float k_ = floor( paint_.a + 0.5 ), d_ = fract( seed_ * 7.3 ); vec3 c_ = paint_.rgb;
+      if ( k_ == 1.0 ) c_ *= tint_;
+      else if ( k_ == 3.0 ) c_ = d_ < 0.3 ? vec3( 0.42, 0.27, 0.15 ) : d_ < 0.55 ? vec3( 0.72, 0.70, 0.66 ) : d_ < 0.7 ? vec3( 0.03 ) : d_ < 0.85 ? vec3( 0.36, 0.03, 0.03 ) : vec3( 0.42, 0.50, 0.42 );
+      else if ( k_ == 5.0 ) c_ = d_ < 0.6 ? vec3( 0.012, 0.013, 0.016 ) : d_ < 0.8 ? vec3( 0.015, 0.025, 0.065 ) : vec3( 0.13, 0.015, 0.02 ); diffuseColor.rgb = c_;`)
+      .replace('#include <emissivemap_fragment>', 'if ( k_ == 4.0 ) { diffuseColor.rgb = vec3( 0.0 ); totalEmissiveRadiance = c_ * 0.55; }')
+  }
+  m.customProgramCacheKey = () => 'belongings'; return m
+}
+
 /** Shadows on the pavement: one flat sheet each, with a person drawn on it, laid away from the sun as long as the sun is low;
  * after dark short and soft, away from the nearest light. `aWho`: how far through the step, how far the legs go, how much of them is there, facing where. */
 export function shadows(most: number) {
