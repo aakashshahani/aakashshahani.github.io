@@ -37,6 +37,7 @@ the code is, and stays if the browser has no WebGL.
 | `places.ts` | The list of places, the line at the bottom, the next place to suggest |
 | `people.ts`, `moves.ts`, `poses.ts`, `feet.ts`, `hands.ts`, `food.ts`, `munch.ts`, `loose.ts` | The man you steer, passers-by, their animation, feet that stay where they are put, sitting, gestures, food eaten bite by bite, and things that swing |
 | `lobby.ts`, `promenade.ts`, `ways.ts` | The way from the flat to the harbour front: lift, footbridge, quay. Its map data is in `public/city/east` |
+| `quay.ts` | The walk along the water that joins the two, with its lamps, people and posters. Fetched when he comes down from the flat or nears the end of the harbour front. Its map data is in `public/city/quay` |
 | `city/haze.ts`, `city/contact.ts`, `under.ts`, `street-rain.ts` | Light in the rain, dark under feet and things, spray |
 | `flat.ts`, `flatplan.ts`, `flatshape.ts`, `flatprints.ts` | The flat: what moves, where things are, its walls and furniture, and the pictures on the wall. After a change to the last one run `node scripts/flat-light.mjs 160` and put the number it prints into `LIGHT` |
 | `lens.ts` | The last step of each picture: glow, exposure that follows the light, grain |
@@ -96,7 +97,10 @@ A far place:
 
 Putting away is hiding. `Engine.show` leaves only one place visible; places are not disposed, so returning is
 instant and memory grows with each place visited. The exception is the city: `city/blocks.ts` frees the detailed
-version of a block once it is far away, and fetches it again when near. Leaving the page stops the loop, silences
+version of a block once it is far away, and fetches it again when near.
+All detailed blocks together share one allowance (`city/budget.ts`: 320 MB, 150 MB on phones and slow cards); past it,
+the block out of view for longest goes first. Above 15 m/s in the taxi or the helicopter no detailed block is fetched.
+Leaving the page stops the loop, silences
 sound and disposes the renderer.
 
 ## The frame loop
