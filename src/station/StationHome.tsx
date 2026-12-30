@@ -560,7 +560,7 @@ export default function StationHome() {
     const w = world.current, from = stageNow.current, walking = roamNow.current, wall = what.startsWith('wall:') ? what.slice(5) : ''
     if (!w || from === 'flat' || from === 'loading' || (from === 'moving' && what !== 'tram')) return
     const door = () => {
-      const x = w.far.night.shops.find((s) => s.id === what)?.x
+      const x = w.far.night?.shops.find((s) => s.id === what)?.x
       return x === undefined ? null : { x: x - 2.2, z: 8.2, heading: 0.5 }
     }
     if (from !== where) setBound(placeOf(where))
@@ -1201,7 +1201,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (s === 'ferry' && calm.current) now = Math.floor(performance.now() / 8000) % 3 // the boat stands still, so they take turns
       if (now !== told) { told = now; setTale(now) }
       if (s === 'ferry' && far.across >= 1) void travel('night')
-      if (s === 'night') { const x = far.night.exit; if (Math.hypot(man.pos.x - x.x, man.pos.z - x.z) < 0.7) void below.current(); else if (man.pos.x > 25.2) void travel('market') }
+      if (s === 'night') { const x = far.night!.exit; if (Math.hypot(man.pos.x - x.x, man.pos.z - x.z) < 0.7) void below.current(); else if (man.pos.x > 25.2) void travel('market') }
       if (s === 'market' && man.pos.x < far.market.exit.x) void travel('night')
       if (s === 'cafe' && man.pos.x < far.cafe.exit.x) void travel('night')
       if (s === 'rooms' && far.flat.going(man.pos.x, man.pos.z, man.move.heading)) far.flat.leave()
@@ -1739,7 +1739,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     const act = (id: string, name: string, go: () => unknown) => ({ id, name, go: () => { sound.tap(); did(id); void go() } })
     const to = (id: string, name: string, x: number, z: number, go: () => void) => ({ id, name, go: async () => { sound.tap(); await w.man.walk([[x, z]], 1.9, true); if (stageNow.current === s && Math.hypot(w.man.pos.x - x, w.man.pos.z - z) < 1.4) { did(id); go() } } })
     if (s === 'harbour') return [...own, act('sky', 'Write in the sky', () => { setPeek(''); setWalked(true); setLetter({ from: '' }); void w.e.go(SKY, 1.4) }), act('bench', 'Sit on a bench', () => w.man.sit(SEATS.promenade[0])), act('chime', 'Hear the clock tower', () => w.harbour.street.chime())]
-    if (s === 'night') return [...own, to('crossing', 'Press the crossing button', -9.5, 6.4, () => f!.night.push()), act('signs', 'Black out the signs', () => f!.night.trip())]
+    if (s === 'night') return [...own, to('crossing', 'Press the crossing button', -9.5, 6.4, () => f!.night!.push()), act('signs', 'Black out the signs', () => f!.night!.trip())]
     if (s === 'cafe') return [...own, act('booth', 'Sit in a booth', () => w.man.sit(inBooth(SEATS.cafe[2]))), to('milktea', 'Order milk tea', 2.3, -0.12, () => { const by = f!.spots.cafe!.people.all.at(0)!.who; void w.man.receive('tea', by); order.current(SOLD.tea, by.move.pos) }), to('lemontea', 'Order lemon tea', 2.3, -0.12, () => void w.man.receive('lemon', f!.spots.cafe!.people.all.at(0)!.who)), to('toast', 'Order French toast', 2.3, -0.12, () => void w.man.receive('toast', f!.spots.cafe!.people.all.at(0)!.who)), act('cat', 'Pat the lucky cat', () => f!.cafe.pat()), act('fan', 'Switch the ceiling fans', () => f!.cafe.fan())]
     if (s === 'ferry') return [...own, act('deck', 'Sit on deck', () => w.man.sit(f!.ferry.mine[0])), act('swing', 'Swing a seat back over', () => f!.ferry.swing(0)), act('bell', 'Ring the bell', () => f!.ferry.ring()), act('ferryhorn', 'Sound the horn', () => f!.ferry.hoot())]
     if (s === 'peak') return [...own, act('peakbench', 'Sit on the bench', () => w.man.sit(SEATS.peak[0])), act('fireworks', 'Watch the fireworks', () => f!.peak.show())]
@@ -1878,7 +1878,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       const seen = stageNow.current === 'city' && w.far.city.xray
       if (seen) { const h = w.far.city.roof(ray.ray); if (h) { seen.high = h; sound.tap(); return } }
       if (stageNow.current === 'city' && w.far.city.press(ray.ray)) { sound.tap(); return }
-      if (stageNow.current === 'night' && w.far?.night.press(ray.ray)) return
+      if (stageNow.current === 'night' && w.far?.night?.press(ray.ray)) return
       if (w.man.carried) return
       const hit = ground(ev.clientX, ev.clientY), twice = performance.now() - tapped.current < 420; tapped.current = performance.now()
       if (hit) {

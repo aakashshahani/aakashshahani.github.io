@@ -42,7 +42,8 @@ const SKIN = new THREE.Vector3(10.5, 0.93, -2.75)
 /** above everything that stands between the walls and the water, in metres */
 const ROOFS = 64
 export class Abroad {
-  night!: Night
+  /** not there before he has been to the street */
+  night?: Night
   traffic!: Traffic
   ferry!: Ferry
   private shores: Crossing | null = null
@@ -477,7 +478,7 @@ export class Abroad {
   // ---- the shop windows
   calm = false
   /** The set in a shop's window runs while he is at it. */
-  private windows(at: string) { const q = at && !this.calm ? this.night.shops.find((s) => s.id === at) : null; if (q) play(q.reel) }
+  private windows(at: string) { const q = at && !this.calm ? this.night?.shops.find((s) => s.id === at) : null; if (q) play(q.reel) }
   private beat = 0
   plane!: Airliner
   private crossing = -12
@@ -586,8 +587,8 @@ export class Abroad {
     const shine = r === 'dawn' ? 0.5 : r === 'cafe' ? 1.1 : r === 'rooms' ? this.flat.light : r === 'landing' ? 0.9 : r === 'peak' ? 0.95 : 2.1
     if (man.mats[0].envMapIntensity !== shine) this.gleam(shine)
     if (r === 'night') {
-      this.night.signal = this.traffic.signal; this.night.still = this.calm
-      this.night.step(dt, cam)
+      this.night!.signal = this.traffic.signal; this.night!.still = this.calm
+      this.night!.step(dt, cam)
       this.traffic.step(dt, this.seat ? cam : man.pos)
       const jet = this.plane, ahead = Math.cos(this.seat ? 0 : man.view - Math.PI / 2)
       if (!this.calm) jet.step(dt, cam, ahead)
@@ -602,7 +603,7 @@ export class Abroad {
         sound.tick(1 / (1 + (Math.hypot(man.pos.x - this.crossing, man.pos.z - 6.6) / 3.5) ** 2))
       }
       let near = 2.4, at = ''
-      if (!this.seat) for (const s of this.night.shops) { const d = Math.abs(s.x - man.pos.x); if (d < near && man.pos.z > 7.7) { near = d; at = s.id } }
+      if (!this.seat) for (const s of this.night!.shops) { const d = Math.abs(s.x - man.pos.x); if (d < near && man.pos.z > 7.7) { near = d; at = s.id } }
       this.shop = at
       this.windows(at)
     } else if (r === 'ferry') {
