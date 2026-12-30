@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FAMOUS } from '../famous'
 import { NOISE } from '../light'
 import { SHOP_GLSL } from '../shops'
 import { touched } from '../touch'
@@ -18,7 +19,7 @@ const NEAR_V = corners('attribute float what; attribute vec4 way, grid; varying 
 const SHOPS = swap(SHOP_GLSL.replace(/float ground_\( vec3 p, vec3 n \)[^\n]*/, 'float ground_( vec3 p, vec3 n ) { return land( p.xz + n.xz * 2.5 ); }'),
   ['if ( w.x > -186.0 && w.x < -106.0 && w.z > -96.0 && w.z < -28.0 ) {', 'if ( false ) {'], ['w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || ', ''])
 
-const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice; ${NOISE} ${WIDE} ${SHOPS} ${TINT}
+const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice; ${NOISE} ${WIDE} ${SHOPS} ${TINT} ${FAMOUS}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 n0 = normalize( N ), n = dot( n0, E ) < 0.0 && kind != 0.0 ? -n0 : n0;
     vec3 a = texture2D( map, u ).rgb, soft = textureLod( map, u, 3.0 ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), ar = dot( soft, vec3( 0.3, 0.59, 0.11 ) );
@@ -54,6 +55,8 @@ const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; fla
         }
       }
     } else if ( kind == 2.0 && n0.y > 0.8 ) a = mix( a, vec3( 0.085, 0.082, 0.080 ) * ( 0.8 + 0.4 * grit( mod( w.xz, 16.0 ) * 55.0 ) ), 0.45 );
+    // the towers everybody knows wear their own lights
+    if ( w.y > 18.0 && abs( n0.y ) < 0.35 && uDusk > 0.15 ) glow += famous( w, n, normalize( vec2( -n.z, n.x ) ) ) * smoothstep( 0.15, 0.55, uDusk );
     vec3 c = a * light( w, n ) + shine; if ( mirrors > 0.0 || glassy > 0.0 ) { vec3 r = reflect( -E, n ); if ( glassy > 0.0 ) mirrors = glassy * ( 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ) ) * 0.5; c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * mirrors; }
     if ( uRain > 0.01 && n.y > 0.8 ) c = c * ( 1.0 - 0.35 * uRain ) + heaven( reflect( -E, n ) ) * 0.10 * uRain;
     gl_FragColor = vec4( air( c + glow, w ), 1.0 );
@@ -61,7 +64,7 @@ const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; fla
 
 const FAR_V = corners('attribute float what; attribute vec4 way; varying vec2 u; flat varying vec3 N; flat varying float kind, dice;', 'u = uv; N = way.xyz; kind = mod( what, 256.0 ); dice = floor( what / 256.0 );')
 /** Further off: the photographed walls, a glint in the glass, and by night the windows. */
-const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying vec3 N; flat varying float kind, dice; ${NOISE} ${WIDE} ${TINT}
+const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varying vec3 N; flat varying float kind, dice; ${NOISE} ${WIDE} ${TINT} ${FAMOUS}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 n0 = normalize( N ), n = dot( n0, E ) < 0.0 ? -n0 : n0;
     vec3 a = texture2D( map, u ).rgb, glow = vec3( 0.0 ); float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), mirrors = 0.0; a = mix( vec3( lum ), a, 1.12 );
@@ -72,6 +75,8 @@ const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varyi
       if ( uDusk > 0.1 ) glow = lampy( id, dice ) * mix( step( h2( id + dice * 1.7 ), 0.33 ) * pane * smoothstep( 0.15, 0.6, uDusk ), crowd( g, size, dice ) * 0.7, blur ) * mix( glass, 0.35, blur * 0.8 ) * 1.5;
       glow *= smoothstep( 2.0, 6.0, w.y - land( w.xz + n.xz * 4.0 ) );
     }
+    // the towers everybody knows wear their own lights
+    if ( w.y > 18.0 && abs( n0.y ) < 0.35 && uDusk > 0.15 ) glow += famous( w, n, normalize( vec2( -n.z, n.x ) ) ) * smoothstep( 0.15, 0.55, uDusk );
     vec3 c = a * light( w, n ); if ( mirrors > 0.0 ) { vec3 r = reflect( -E, n ); c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * mirrors; }
     // far off one cannot see the lamps, only what they light
     glow += ( a + 0.03 ) * lamps( w, vec3( 0.0, 1.0, 0.0 ) ) * smoothstep( 300.0, 1500.0, dist ) * 1.6;

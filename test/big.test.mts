@@ -4,7 +4,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { approach, beside, KEYS, LONG } from '../src/station/city/big/approach.ts'
-import { brink, deep, FINE, HIGH, lanes, onward, Plan, thin, trees, ways } from '../src/station/city/big/plan.ts'
+import { BIG, brink, deep, FINE, HIGH, lanes, onward, Plan, thin, trees, ways } from '../src/station/city/big/plan.ts'
 import { away, cell, parts, quarter, wanted, weight, type Square } from '../src/station/city/big/squares.ts'
 import { bytes, read } from './kit.mts'
 
@@ -66,4 +66,12 @@ test('it all stays within the download and the memory it was given', () => {
   const maps = ['far.json', 'near.json', 'sheets.json', 'ground.ktx2', 'high.gz', 'roof.gz', 'road.gz', 'shore.gz', 'tree.gz', 'ways.gz'].reduce((n, f) => n + size(f), 0) / 1e6
   assert.ok(maps < 5, `maps ${maps.toFixed(1)} MB`)
   const looks = far.reduce((n, q) => n + weight(q), 0) / 1e6; assert.ok(looks < 60, `the far look takes ${looks.toFixed(0)} MB on the card`)
+})
+
+test('the famous towers wear their own lights on the big map too, from close by and from afar', () => {
+  const s = read('src/station/city/big/front.ts'), shaders = s.split(/const (?:NEAR|FAR)_F = /).slice(1)
+  assert.equal(shaders.length, 2); for (const f of shaders) { assert.ok(f.includes('${FAMOUS}')); assert.match(f, /glow \+= famous\(/) }
+  // the places the lights are tied to lie on the map
+  const at = [...read('src/station/city/famous.ts').matchAll(/vec[23]\( (-\d+\.0), (-?\d+\.0)(?:, \d+\.0)? \)/g)].map((m) => [+m[1], +m[2]])
+  assert.ok(at.length >= 5); for (const [x, z] of at) assert.ok(x > BIG.x && x < BIG.x + BIG.w && z > BIG.z && z < BIG.z + BIG.d, `${x}, ${z}`)
 })
