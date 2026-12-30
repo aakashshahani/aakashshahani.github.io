@@ -72,6 +72,7 @@ the code is, and stays if the browser has no WebGL.
 | `cars.ts`, `rules.ts`, `drive.ts`, `fares.ts`, `meter.ts`, `tyres.ts`, `crash.ts`, `impact.ts`, `crunch.ts` | Traffic, the taxi, collisions, dents and their sound |
 | `heli.ts`, `pads.ts`, `boats.ts`, `gate.ts`, `chart.ts` | Helicopter, boats, ways out, corner map |
 | `swe.ts`, `proof.ts` (exact answers to hold it against), `wave.ts`, `bed.ts`, `storm.ts`, `gale.ts`, `rain.ts`, `route.ts` | Water and weather |
+| `streets.ts`, `fronts.ts`, `kerb.ts`, `parts.ts`, `sheet.ts`, `shop.ts`, `road.ts`, `stands.ts` | The streets at eye height: shop boards, awnings, windows, railings, shelters, what is painted on the road, and who stands about there |
 | `shows.ts`, `neon.ts`, `panels.ts`, `famous.ts`, `plants.ts`, `street.ts` | Light shows, signs, trees, lamps |
 | `cast.ts`, `folk.ts`, `things.ts` | The bodies everybody else is made of, their clothes and faces, the simpler versions for further off, shadows, and the bags, telephones, cups and umbrellas they carry |
 | `strollers.ts`, `acts.ts`, `stir.ts` | Crowds in the streets, and how news of a crash or a firework passes from one to the next |

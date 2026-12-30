@@ -166,7 +166,8 @@ Project and job details are in [`src/data/content.ts`](src/data/content.ts). To 
   `station/people.py`.
 - **Voices:** made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both Apache
   2.0). Other sounds are made by the browser as you hear them.
-- **Fonts:** Noto Serif HK, Source Sans 3 and Bricolage Grotesque.
+- **Fonts:** Noto Serif HK, Source Sans 3 and Bricolage Grotesque. The shop boards in the city are drawn with WDXL Lubrifont TC, LXGW WenKai TC,
+  Noto Serif TC, Noto Sans TC, Chiron GoRound TC, Cactus Classical Serif, Oswald and Playfair Display (all SIL Open Font License).
 - **Project pages:** Earth imagery from NASA; a sample of 644 news titles from the MIND data set, for
   non-commercial demonstration; 3Dmol.js.
 
