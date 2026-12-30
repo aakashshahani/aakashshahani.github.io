@@ -29,5 +29,5 @@ export default function FerryName({ ferry, e, onPick }: { ferry: Ferry; e: Engin
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
   }, [ferry, e])
-  return id ? <button ref={box} className="st-ferryname" style={{ visibility: 'hidden' }} onClick={() => onPick(id)}><span>See {ferry.ahead?.name}</span></button> : null
+  return id ? <button ref={box} className="st-ferryname" style={{ visibility: 'hidden' }} onClick={() => onPick(id)}><span>Go to {ferry.ahead?.name}</span></button> : null
 }

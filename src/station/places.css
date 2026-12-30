@@ -45,6 +45,7 @@
   .st:has(.st-line) .st-dark .st-load span { translate: 0 -66px; }
   .st:has(.st-line .here) .st-who { visibility: hidden; }
   .st:has(.st-line) :is(.st-acts, .st-shop:not(.st-peek, .st-done), .st-fare, .st-says:not(.lost), .st-keys, .st-ticket, .st-treat, .st-meter, .st-who, .st-go, .st-tale, .st-skip) { translate: 0 -62px; }
+  .st:has(.st-line):has(.st-credit) .st-shop:not(.st-peek, .st-done) { translate: 0 -74px; } /* the line about the map data stays readable under a card */
 }
 
 /* signs on the things to do that he has not tried yet */
