@@ -38,7 +38,11 @@ const cityLooks = () => towns.flatMap(({ dir, single }) => index(dir).flatMap(({
   return [name, ...parts.map((p) => `${dir}/${id}_${p.q}${far}.ktx2`)]
 })))
 const tiles: [number, number][] = JSON.parse(read('public/city/tiles.json'))
+const FILMED = ['tickforge', 'highwater', 'splatforge', 'scholarlens', 'pokersim', 'urbanflow', 'tradepulse', 'fraudguard', 'newsrec', 'jobhunt'] // for the front page
 const MADE: Record<string, () => string[]> = {
+  '/station/live/*.mp4': () => FILMED.map((id) => `/station/live/${id}.mp4`),
+  '/station/live/*.webp': () => FILMED.map((id) => `/station/live/${id}.webp`),
+  '/station/live/small/*.webp': () => [...FILMED, 'proteinbind'].map((id) => `/station/live/small/${id}.webp`),
   '/station/tex/*.webp': () => sources.flatMap((p) => [...read(p).matchAll(/\btex\('(\w+)'/g)].map((m) => `/station/tex/${m[1]}.webp`)),
   '/station/*_light.webp': () => sources.flatMap((p) => [...read(p).matchAll(/\blightmap\('(\w+)'/g)].map((m) => `/station/${m[1]}_light.webp`)),
   '/station/people/*.glb': () => ['man', ...cast.map((c) => c.file)].map((f) => `/station/people/${f}.glb`),
