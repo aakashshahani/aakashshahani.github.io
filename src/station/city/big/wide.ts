@@ -16,7 +16,7 @@ const cut = (s: string, from: string, to: string, by: string) => { const a = s.i
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`)
 
 const steps = swap(DAYLIGHT, ['uniform sampler2D uTall, uLamp;', 'uniform sampler2D uTop, uLand, uWays;'],
-  ['vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 +', 'vec3 o = p + n * 5.0; float s = 1.0, d = 3.0 +'], ['i < 24', 'i < 20'], ['d *= 1.22', 'd *= 1.26'], ['0.35 * noise_', '0.2 * noise_'],
+  ['vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 +', 'vec3 o = p + n * 5.0; float s = 1.0, d = 3.0 +'], ['i < 24', 'i < ( off_ ? 12 : 20 )'], ['d *= 1.22', 'd *= off_ ? 1.46 : 1.26'], ['float sunny( vec3 p, vec3 n ) {', 'float sunny( vec3 p, vec3 n ) { bool off_ = distance( p, cameraPosition ) > 900.0; // from far off, fewer and longer steps'], ['0.35 * noise_', '0.2 * noise_'],
   // the longer the step, the coarser the heights it reads: otherwise the steps show as a pattern of dots along every shadow
   ['tall( q.xz, 0.0 )', 'tall( q.xz, max( 0.0, log2( d * 0.36 ) ) )'])
 const area = steps.replace(/const vec4 AREA = vec4\([^;]*;/, `const vec4 AREA = vec4( ${f(BIG.x)}, ${f(BIG.z)}, ${f(BIG.w)}, ${f(BIG.d)} );`)
@@ -24,10 +24,11 @@ const high = area.replace(/float tall\( vec2 p, float lod \)[^\n]*/, `float tall
   float land( vec2 p ) { return textureLod( uLand, ( p - AREA.xy ) / AREA.zw, 0.0 ).r; }
   // metres to the kerb and to the water: more than nothing on the road, and on land
   vec2 ways( vec2 p ) { return ( textureLod( uWays, ( p - AREA.xy ) / AREA.zw, 0.0 ).rg * 255.0 - 128.0 ) / vec2( 12.0, 8.0 ); }`)
-export const WIDE = cut(high, 'vec3 lamps( vec3 p, vec3 n )', '  // all light but that of the lamps', `vec3 lamps( vec3 p, vec3 n ) {
+export const WIDE = cut(high, 'vec3 lamps( vec3 p, vec3 n )', '  // all light but that of the lamps', `float over_ = 9.0; // how high above the ground that was, for whoever asks next
+  vec3 lamps( vec3 p, vec3 n ) {
     float on = smoothstep( 0.12, 0.6, uDusk ); if ( on <= 0.0 ) return vec3( 0.0 );
-    vec2 q = p.xz + n.xz * 4.0; float k = ways( q ).x, h = p.y - land( q ), dense = clamp( ( tall( q, 7.0 ) - p.y + h ) / 45.0, 0.12, 1.0 ), much = smoothstep( -11.0, 0.0, k ) * exp( -max( h - 3.0, 0.0 ) * 0.13 ) * smoothstep( -9.0, -1.0, h );
-    vec3 tint = mix( mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.76, 0.50 ), smoothstep( 0.40, 0.60, ns( q * 0.006 ) ) ), mix( vec3( 1.0, 0.86, 0.68 ), vec3( 0.95, 0.42, 0.50 ), step( 0.72, ns( q * 0.045 + 9.0 ) ) ), smoothstep( 0.35, 0.75, ns( q * 0.03 ) ) * dense );
+    vec2 q = p.xz + n.xz * 4.0; float k = ways( q ).x, h = over_ = p.y - land( q ), dense = clamp( ( tall( q, 7.0 ) - p.y + h ) / 45.0, 0.12, 1.0 ), much = smoothstep( -11.0, 0.0, k ) * exp( -max( h - 3.0, 0.0 ) * 0.13 ) * smoothstep( -9.0, -1.0, h );
+    vec3 tint = mix( mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.76, 0.50 ), smoothstep( -0.3, 0.3, sin( q.x * 0.011 + 2.0 * sin( q.y * 0.007 ) ) ) ), mix( vec3( 1.0, 0.86, 0.68 ), vec3( 0.95, 0.42, 0.50 ), step( 0.72, ns( q * 0.045 + 9.0 ) ) ), smoothstep( 0.35, 0.75, ns( q * 0.03 ) ) * dense );
     // what the streets throw back climbs the walls between which they run, weaker and weaker
     float climb = dense * dense * exp( -max( h, 0.0 ) * 0.026 ) * 0.085;
     return ( tint * much * ( 0.18 + 0.9 * dense ) * ( 0.75 + 0.5 * ns( q * 0.07 ) ) * 1.15 + mix( tint, vec3( 1.0, 0.72, 0.50 ), 0.6 ) * climb ) * on * ( 1.0 - 0.78 * max( -n.y, 0.0 ) );

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { ways } from '../src/station/city/big/plan.ts'
 import { APART, strung } from '../src/station/city/big/strings.ts'
+import { TOWERS } from '../src/station/city/famous.ts'
 import { CHAMBER, HOUSE, WINDOWS } from '../src/station/city/windows.ts'
 import { bytes, read } from './kit.mts'
 
@@ -22,7 +23,7 @@ test('the whole map has enough lamps to draw its roads and few enough to cost no
   for (let i = 0; i < at.length; i++) assert.ok(Number.isFinite(at[i])); for (let i = 3; i < at.length; i += 4) assert.ok(at[i] >= 0 && at[i] <= 1)
 })
 test('every wall of the city asks the same who is at home', () => {
-  for (const f of ['src/station/city/blocks.ts', 'src/station/city/big/front.ts']) { const s = read(f); assert.match(s, /\$\{WINDOWS\}/); assert.match(s, /inside\( id, dice, H, work \)/); assert.match(s, /throng\( \w, px, dice, H, work \)/) }
+  for (const f of ['src/station/city/blocks.ts', 'src/station/city/big/front.ts']) { const s = read(f); assert.match(s, /\$\{WINDOWS\}/); assert.match(s, /inside\( id, dice, H, (work|H\.w) \)/); assert.match(s, /throng\( \w, px, dice, H, (work|H\.w) \)/) }
   // what they are made of is there, and NOISE comes first, which it is made from
   for (const f of ['house', 'offices', 'landing', 'inside', 'throng']) assert.match(HOUSE + WINDOWS, new RegExp(`(float|vec4) ${f}\\(`)); assert.match(CHAMBER, /float chamber\(/)
   for (const f of ['src/station/city/blocks.ts', 'src/station/city/big/front.ts']) for (const l of read(f).split('\n')) if (l.includes('${WINDOWS}')) assert.ok(l.indexOf('${NOISE}') >= 0 && l.indexOf('${NOISE}') < l.indexOf('${WINDOWS}'))
@@ -30,4 +31,8 @@ test('every wall of the city asks the same who is at home', () => {
 test('by night the sky is blue-black overhead and the glow low down is warmer than it, not mauve', () => {
   const s = read('src/station/city/light.ts').match(/vec3 night_\( float up \) \{ return mix\( vec3\(([^)]+)\), vec3\(([^)]+)\)[^+]+\+ vec3\(([^)]+)\) \* exp/)!, [low, top, glow] = [1, 2, 3].map((i) => s[i].split(',').map(Number)), rim = low.map((v, i) => v + glow[i])
   assert.ok(top[2] > top[1] && top[1] > top[0] && top[2] < 0.03); assert.ok(rim[0] > rim[2] && rim[1] >= rim[2] * 0.98, rim.join(' ')) // mauve is where green is the least
+})
+test('the towers that wear their own lights are looked for where they are drawn', () => {
+  const s = read('src/station/city/famous.ts'), drawn = [...s.matchAll(/vec[23]\( (-?\d+)\.0, (-?\d+)\.0(?:, \d+\.0)? \)/g)].map((m) => `${m[1]},${m[2]}`)
+  assert.equal(TOWERS.length, 6); for (const [x, z] of TOWERS) assert.ok(drawn.includes(`${x},${z}`), `${x}, ${z}`)
 })

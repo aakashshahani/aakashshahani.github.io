@@ -78,7 +78,7 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
   #else
   ${APART}
   #endif
-  vec2 swell( vec2 p ) { vec2 g = vec2( 0.0 ); float a = 0.055, f = 0.16; vec2 d = vec2( 0.83, 0.55 ); int most = distance( p, cameraPosition.xz ) > 450.0 ? 4 : 7; for ( int i = 0; i < most; i++ ) { float h = dot( p, d ) * f + t * sqrt( f * 9.8 ) * 0.55; g += d * a * cos( h + 1.4 * ns( p * f * 0.4 ) ); d = mat2( 0.737, 0.676, -0.676, 0.737 ) * d; f *= 1.82; a *= 0.86; } return g; }
+  vec2 swell( vec2 p ) { vec2 g = vec2( 0.0 ); float a = 0.055, f = 0.16; vec2 d = vec2( 0.83, 0.55 ); int most = distance( p, cameraPosition.xz ) > 260.0 ? 4 : 7; for ( int i = 0; i < most; i++ ) { float h = dot( p, d ) * f + t * sqrt( f * 9.8 ) * 0.55; g += d * a * cos( h + 1.4 * ns( p * f * 0.4 ) ); d = mat2( 0.737, 0.676, -0.676, 0.737 ) * d; f *= 1.82; a *= 0.86; } return g; }
   void main() {
     #ifdef WAVE
     vec2 steep; vec4 run = water( w.xz, steep ); if ( run.g < 0.015 ) discard;
@@ -100,7 +100,7 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
     // over the streets it is shallow and brown, with froth along every wall it stands against
     float froth = 0.0; vec2 u = ( w.xz - AREA.xy ) / AREA.zw;
     // from high up one sees no waves, but where the wind lies on the water and where it is smooth, and the tracks the boats leave
-    if ( dist > 120.0 ) { vec2 along = vec2( dot( w.xz, vec2( 0.94, 0.34 ) ), dot( w.xz, vec2( -0.34, 0.94 ) ) ); float bend = ns( w.xz * 0.0045 ), slick = ns( along * vec2( 0.0048, 0.013 ) + bend * 3.2 ) * 0.55 + ns( along * vec2( 0.026, 0.062 ) + bend * 5.0 ) * 0.45, far_ = smoothstep( 120.0, 600.0, dist ); deep *= 1.0 + far_ * 0.42 * ( slick - 0.5 ); f = min( f * ( 1.0 + far_ * 0.42 * ( slick - 0.5 ) ), 0.72 ); }
+    if ( dist > 120.0 ) { vec2 along = vec2( dot( w.xz, vec2( 0.94, 0.34 ) ), dot( w.xz, vec2( -0.34, 0.94 ) ) ); float bend = 0.5 + 0.3 * sin( w.x * 0.0061 + 1.7 * sin( w.z * 0.0043 ) ) + 0.2 * sin( w.z * 0.0107 + w.x * 0.0031 ), slick = ns( along * vec2( 0.0048, 0.013 ) + bend * 3.2 ) * 0.55 + ns( along * vec2( 0.026, 0.062 ) + bend * 5.0 ) * 0.45, far_ = smoothstep( 120.0, 600.0, dist ); deep *= 1.0 + far_ * 0.42 * ( slick - 0.5 ); f = min( f * ( 1.0 + far_ * 0.42 * ( slick - 0.5 ) ), 0.72 ); }
     vec3 zenith = heaven( vec3( 0.0, 1.0, 0.0 ) ), glim = lamps( w, vec3( 0.0, 1.0, 0.0 ) );
     {
       #ifdef WAVE

@@ -6,7 +6,7 @@ export const HOUSE = `
   // four numbers that belong to the house, 0 to 1: how many are in, how wide its flats are, its white, and offices or homes
   vec4 house( float dice ) { return fract( dice * vec4( 0.6180, 0.7549, 0.5698, 0.4142 ) + vec4( 0.37, 0.11, 0.71, 0.53 ) ); }
   // the business districts on both shores have more offices
-  float offices( vec4 H, vec2 at ) { vec2 a = ( at - vec2( -1150.0, 1350.0 ) ) / vec2( 750.0, 520.0 ), b = ( at - vec2( 60.0, -20.0 ) ) / vec2( 700.0, 420.0 ); return step( 1.0 - ( 0.16 + 0.50 * exp( -dot( a, a ) ) + 0.24 * exp( -dot( b, b ) ) ), H.w ); }
+  float offices( vec4 H, vec2 at ) { vec2 a = ( at - vec2( -1150.0, 1350.0 ) ) / vec2( 750.0, 520.0 ), b = ( at - vec2( 60.0, -20.0 ) ) / vec2( 700.0, 420.0 ); return step( 1.0 - ( 0.16 + 0.50 * max( 1.0 - 0.5 * dot( a, a ), 0.0 ) + 0.24 * max( 1.0 - 0.5 * dot( b, b ), 0.0 ) ), H.w ); }
   `
 export const WINDOWS = `
   vec3 bulb( float k ) { return k < 0.44 ? vec3( 1.0, 0.55, 0.23 ) : k < 0.72 ? vec3( 1.0, 0.78, 0.50 ) : vec3( 0.70, 0.87, 1.0 ); }

@@ -1,3 +1,5 @@
+/** Where those stand that wear lights of their own, in the order below. */
+export const TOWERS = [[-1026, 1708], [-1238, 1033], [236, 1617], [-1711, 1108], [-1115, 1669], [-1149, -951]] as const
 /** The towers everybody knows by their lights. Places and heights are read off the scan itself. */
 export const FAMOUS = `
   float line( float d, float r ) { float p = fwidth( d ); return smoothstep( r + p, r, abs( d ) ) * min( 1.0, r * 2.0 / max( p, 1e-3 ) + 0.35 ); }
