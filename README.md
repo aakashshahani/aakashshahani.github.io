@@ -16,7 +16,7 @@ with a page for each of the eleven projects, [about](https://aakashshahani.githu
 ## What you can do in Hong Kong
 
 - **Walk** along the real waterfront, up to the clock tower and between the towers.
-- **Fly a helicopter** over the harbour, or **drive a taxi**: pick people up, and watch the meter, which charges what a
+- **Fly a helicopter** over both sides of the harbour, up to the Peak, or **drive a taxi**: pick people up, and watch the meter, which charges what a
   red taxi charges. Both can be damaged, and repaired.
 - **Sit out a typhoon.** The storm signals go up from No. 1 to No. 10, the eye passes over, and the shallow water
   equations, worked out on your graphics card, bring the sea over the promenade.
@@ -93,7 +93,8 @@ More in [ARCHITECTURE.md](ARCHITECTURE.md). The tests are described in [TESTING.
 
 - Shops, railings, lights, trees, traffic, crowds, light shows and the helicopter are added by this site.
   Trees stand where the map's scan has them.
-- Lit streets on the far shore are invented where the map has none.
+- Which windows are lit, the traffic on the far streets and the hills beyond the map are invented. Where the map has
+  no photographs (the hills south of the Peak) the woods are drawn.
 - The depth of the harbour is assumed, so the wave and the typhoon are demonstrations and not forecasts.
 - The cable car's cabin, ropes and clouds are modelled by eye, and its 25 minutes are cut to one.
 - The subway stops are named after landmarks; only the spoken announcements name real stations. The lines are not the real ones.
@@ -117,7 +118,7 @@ Compressed with gzip from the build of 25 December 2026:
 | App and React | 90 kB |
 | Harbour front code (`city`, `blocks`), on demand | 124 kB |
 
-The city's data is much larger (`public/city` is about 130 MB in all) and is fetched block by block as needed.
+The city's data is much larger (`public/city` is about 150 MB in all) and is fetched block by block as needed.
 Frame rate and load time have not been measured formally, so none are quoted here.
 
 ## Browsers and limits

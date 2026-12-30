@@ -19,6 +19,7 @@ On 30 December 2026 there were 243 tests and all of them passed, in about half a
 | Words | every character is in the shipped fonts; no banned text; resume has no phone number; map credit is shown where the city is | `text.test.mts` |
 | Content | unique project ids, images exist, counts agree with the text | `content.test.mts` |
 | Taxi, crashes, helicopter | collisions, springs, dents, loose objects, getting free, nobody on foot is touched | `crash.test.mts` |
+| Big map | unpacking, which squares are had, traffic lanes, heights at known spots, the way in clears every roof, every file named is there, sizes | `big.test.mts` |
 | People | keeping out of the camera, passing each other, bumps, outfits, timed actions | `aside`, `pass`, `bump`, `acts`, `food` |
 | Feet, walls and news | planted feet do not slide, a press hits the wall under the pointer, the order book matches the engine, news spreads, ends, and moves nobody into the road | `feet`, `touch`, `stir`, `loose` |
 | Camera and picking | coming round behind the man, what is under the pointer | `follow`, `near` |

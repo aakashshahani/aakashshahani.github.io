@@ -123,8 +123,25 @@ when the graphics card has time to spare.
 The source is the Lands Department's 3D Visualisation Map (CSDI Portal). The scripts in `station/city/` turn
 map sheets into what the page fetches, roughly in this order: `pull.py` (download), `undraco.mjs`, `bake.py`
 (125 m blocks with packed textures), `seal.mjs` (near and far meshes, `.hk` and `.ktx2`), `maps.py` (walking,
-height, lamp and ground maps), then `kerbs.py`, `beds.py`, `quaylamps.py`, `ground.py`. `sky.py`, `cross.sh`
-and `peak.sh` make the far views; `truck.py` packs the splat.
+height, lamp and ground maps), then `kerbs.py`, `beds.py`, `quaylamps.py`, `ground.py`. `truck.py` packs the splat.
+
+## The big map
+
+Everything but the harbour front itself, seven kilometres by six, is one set in `public/city/big`, drawn by
+`src/station/city/big`. There is one instance (`Big.of`), and the walk, the ferry and the Peak each put it into
+their own world while they are on (`into`).
+
+- **Houses** come in squares. A far look of 500 m is fetched for all of the map, nearest to the harbour front and
+  to the way in first. A near look of 250 m comes within 620 m of the camera, at most 70 MB of them, closest first.
+- **The ground** is one grid of patches lifted by a map of heights. Roads and shore are kept as distances
+  to their edge, so kerbs and quays stay sharp from close by with a dot every two metres.
+- **Doubles**: a house that the quay or the promenade draws in detail carries a mark, and `Big.yield` hides it
+  and sinks the ground under it, but only on foot. From the ferry and the Peak the big map's own houses show.
+- `plan.ts`, `squares.ts` and `approach.ts` have no three.js in them and are tested in `test/big.test.mts`.
+
+`station/city/big/bake.sh` makes the files, after `pull.py` (sheets in `sheets.sh`), `shape.py`, `land.py`,
+`scan.py` and `orth.py`. It takes shapes from the glTF models and colours from the scan. Like the rest it needs
+a `sheets.json` with links that carry a key, and has not been run from a fresh clone.
 
 `station/city/requirements.txt` lists the Python packages. `pull.py` takes single files out of the zips on the
 server (`rz.py`) and needs a `sheets.json` with the links to the sheets, which carry a key from the Lands
