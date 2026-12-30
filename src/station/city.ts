@@ -538,6 +538,7 @@ export class City {
   /** To the island with everybody, or back to the harbour front. */
   go(there: boolean) {
     if (there === this.away || (there && !this.streets)) return
+    if (there && this.hour < 0.42) this.dusk(0.42) // the low sun does not reach the bottom of these streets, so the lamps are on
     this.away = there; this.lots = null; [this.posts, this.kept] = [this.kept.length ? this.kept : this.isle!.posts, this.posts]; this.settle()
   }
   /** Everybody and everything that goes with him, put on the side he is on. */
