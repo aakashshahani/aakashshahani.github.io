@@ -39,7 +39,10 @@ export async function fetched(url: string) {
   send(url)
   const data = await coming.get(url)!
   coming.delete(url)
-  return loader.parseAsync(data, '')
+  const g = await loader.parseAsync(data, '')
+  // Bone numbers as they come are whole numbers, and for those Chrome on Windows builds the whole shader again when it first draws: 160 to 200 ms each time, in which nothing moves.
+  g.scene.traverse((o) => { const q = (o as THREE.Mesh).geometry, a = q?.getAttribute('skinIndex'); if (a && !(a.array instanceof Float32Array)) q.setAttribute('skinIndex', new THREE.BufferAttribute(Float32Array.from({ length: a.count * 4 }, (_, i) => a.getComponent(i >> 2, i & 3)), 4)) })
+  return g
 }
 
 /** A soft dark patch, so feet meet the floor. */
