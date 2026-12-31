@@ -29,6 +29,15 @@ async function shoot(renderer: THREE.WebGLRenderer, crowd: Crowd) {
   const mats: THREE.Material[] = [], bones: THREE.Skeleton[] = [], ready: Promise<unknown>[] = [], rows: THREE.Object3D[][] = ROWS.map(() => [])
   // drawn with smooth edges, then copied to a picture a quarter of the size in memory: square roots, so that dark clothes keep their folds
   const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 })
+  const out = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 })
+  const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { map: { value: rt.texture } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'uniform sampler2D map; varying vec2 u; void main() { vec4 a = texture2D( map, u ); gl_FragColor = vec4( sqrt( clamp( a.rgb * 0.5, 0.0, 1.0 ) ), a.a ); }' }))
+  copy.frustumCulled = false
+  const draw = (what: THREE.Object3D, to: THREE.WebGLRenderTarget, clean: boolean) => {
+    const was = renderer.getRenderTarget(), auto = renderer.autoClear, back = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha()
+    renderer.setClearColor(0, 0); renderer.autoClear = clean; renderer.setRenderTarget(to); renderer.render(what, eye)
+    renderer.setRenderTarget(was); renderer.autoClear = auto; renderer.setClearColor(back, a)
+  }
+  draw(copy, out, true); await breath() // its shader first: later it would wait behind the big ones, and the whole page with it
   for (let r = 0; r < ROWS.length; r++) for (let c = 0; c < COLS; c++) {
     const who = crowd.people[c].twin(r + 1), q = ROWS[r]
     who.move.pos.set((c + 0.5) * WIDE, 0, 0)
@@ -46,15 +55,7 @@ async function shoot(renderer: THREE.WebGLRenderer, crowd: Crowd) {
     rows[r].push(who.root)
     await breath()
   }
-  await Promise.all(ready)
-  const out = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 })
-  const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { map: { value: rt.texture } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'uniform sampler2D map; varying vec2 u; void main() { vec4 a = texture2D( map, u ); gl_FragColor = vec4( sqrt( clamp( a.rgb * 0.5, 0.0, 1.0 ) ), a.a ); }' }))
-  copy.frustumCulled = false
-  const draw = (what: THREE.Object3D, to: THREE.WebGLRenderTarget, clean: boolean) => {
-    const was = renderer.getRenderTarget(), auto = renderer.autoClear, back = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha()
-    renderer.setClearColor(0, 0); renderer.autoClear = clean; renderer.setRenderTarget(to); renderer.render(what, eye)
-    renderer.setRenderTarget(was); renderer.autoClear = auto; renderer.setClearColor(back, a)
-  }
+  await Promise.all(ready); await breath()
   for (let r = 0; r < ROWS.length; r++) { rows.forEach((l, i) => l.forEach((o) => { o.visible = i === r })); draw(scene, rt, r === 0); await breath() }
   draw(copy, out, true)
   rt.dispose(); copy.geometry.dispose(); copy.material.dispose()
