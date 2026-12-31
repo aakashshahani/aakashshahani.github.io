@@ -11,7 +11,7 @@ interface Ask { what: THREE.Object3D; mat: THREE.Material; since: number; begun:
 type Direct = THREE.WebGLRenderer['renderBufferDirect']
 
 /** after this long it is drawn all the same, and the page waits if it has to */
-const LONGEST = 4000
+const LONGEST = 20000
 
 export class Patience {
   /** only while somebody is looking: behind a black screen everything is to be there at once */
