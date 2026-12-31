@@ -68,7 +68,8 @@ It is the job `pages` in `ci.yml`.
 
 - No test renders a component by itself. The pages are opened (see above), but beyond coming up, only "Check the
   water" is used there: most of `StationHome.tsx`, `engine.ts`, `abroad.ts` and `people.ts` can break unseen.
-- The live tiles, and how the globe looks.
+- The live tiles, and how the bars look and move. `test/stage.test.mts` checks their data: every shape unpacks, stands on the
+  ground and has its picture, and every control says something true at both ends.
 - The contact form.
 - Behaviour when the graphics context is lost. Asking again for a dropped download is tested (`net.test.mts`), the message shown
   when it fails for good is not.

@@ -10,12 +10,22 @@ GitHub Pages cannot rewrite addresses, so `scripts/spa-routes.mjs` writes one fi
 `index.html`, each with its own title, description and preview picture. What is on the screen before any code has loaded
 is in `index.html` for the front page and in `scripts/front-hk.html` for the city.
 
-## The front page
+## The bars (`src/stage/`)
 
-`home/stops.ts` holds the four places of the opening, `Film.tsx` runs them and `Planet.tsx` draws the globe: one shader on one
-rectangle, no 3D library. It gets its land from `world/map-*.webp`, a grey picture made from NASA's Earth in which black is
-sea. It draws only while the globe turns. `world/globe.webp` is a photograph of the first stop: it is there before
-the code is, and stays if the browser has no WebGL.
+One canvas (`Stage.tsx`) lies over the top of the written pages and stays when the page changes. It draws one set of 40,000 small
+lit boxes, which take the shape of whatever the open page asks for (`Model.tsx`): the Earth, or data of a project.
+
+- `engine.ts`: WebGL 2, no 3D library. A shader moves the boxes as springs (transform feedback), another draws them with a shadow map.
+  Where a frame takes too long it draws at a lower resolution first, and then without shadows.
+- `scripts/shapes.py` makes the shapes from the projects' own files and packs them into `public/stage/*.bin.gz` (1 to 550 kB);
+  beside each function it says where the data comes from. `shapes.ts` says it for visitors, `load.ts` unpacks them.
+- `play.ts` is the one control on each project's page. It changes the boxes by the number that each carries (its group), and says
+  in words what is seen. The numbers for that are in `numbers.json`, also written by `shapes.py`.
+- `live.ts` is a second canvas that moves into the tile that is pointed at in the list of projects.
+- `public/stage/*.webp` are pictures of the shapes (`scripts/stills.mjs`): they are there before the code is, and stay if the
+  browser has no WebGL 2. With reduced motion the boxes are drawn once and stand still.
+
+`scripts/gen-og.mjs` makes the pictures that go with shared links.
 
 ## Which file does what (`src/station/`)
 

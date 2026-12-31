@@ -5,13 +5,16 @@
 **[The portfolio](https://aakashshahani.github.io)** · **[Hong Kong in 3D](https://aakashshahani.github.io/hk)** ·
 [Resume](https://aakashshahani.github.io/resumes/Aakash_Shahani_Resume.pdf)
 
-![The front page: a globe drawn like a printed map, with a project beside the place it is about](public/og.jpg)
+![The front page: my name beside a globe built from small red and white bars](public/og.jpg)
 
 Two things are in this repo. One is the portfolio, as short pages: the front page, [work](https://aakashshahani.github.io/work)
-with a page for each of the eleven projects, [about](https://aakashshahani.github.io/about) and
+with a page for each project, [about](https://aakashshahani.github.io/about) and
 [contact](https://aakashshahani.github.io/contact). The other is a 3D Hong Kong at `/hk`: you walk from the harbour into the real waterfront, and drive, sail and fly from there.
 
 ![The harbour at night, with the skyline of Hong Kong Island](public/og-hk.jpg)
+
+On the written pages, 40,000 small bars take the shape of each project's own data: an order book, the highest water of a
+hurricane, taxi pickups by the hour. Each project page has one control that changes them.
 
 ## What you can do in Hong Kong
 
@@ -59,7 +62,7 @@ npm run preview
 
 ## How it is built
 
-React, Vite, TypeScript, Tailwind CSS and three.js. There is no server: the site is static files.
+React, Vite, TypeScript, Tailwind CSS, and three.js for the city. There is no server: the site is static files.
 
 ```mermaid
 flowchart LR
@@ -166,9 +169,10 @@ Project and job details are in [`src/data/content.ts`](src/data/content.ts). To 
   `station/people.py`.
 - **Voices:** made offline with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and canto-tts (both Apache
   2.0). Other sounds are made by the browser as you hear them.
-- **Fonts:** Noto Serif HK, Source Sans 3 and Bricolage Grotesque. The shop boards in the city are drawn with WDXL Lubrifont TC, LXGW WenKai TC,
+- **Fonts:** Source Serif 4, Noto Serif HK, Source Sans 3 and Bricolage Grotesque. The shop boards in the city are drawn with WDXL Lubrifont TC, LXGW WenKai TC,
   Noto Serif TC, Noto Sans TC, Chiron GoRound TC, Cactus Classical Serif, Oswald and Playfair Display (all SIL Open Font License).
-- **Project pages:** Earth imagery from NASA; a sample of 644 news titles from the MIND data set, for
+- **Project pages:** Earth and night light imagery from NASA; the protein is entry 1NRG of the Protein Data Bank; the truck is
+  from the Tanks and Temples data set; a sample of 644 news titles from the MIND data set, for
   non-commercial demonstration; 3Dmol.js.
 
 The code written for this site is under the MIT licence. The writing, resume and personal images are
