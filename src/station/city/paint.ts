@@ -53,7 +53,7 @@ export class Paint {
   /** how many marks there are, and the longest it took, in milliseconds */
   took = { marks: 0, ms: 0 }
   constructor(e: Engine, w: Ways, land: Land, uniforms: Record<string, THREE.IUniform>, vert: string, frag: string) {
-    this.w = w; this.land = land; this.hand = new Painter(w, { has: (x, z) => land.has(x, z), kerb: (x, z) => land.kerb(x, z), bridge: (x, z) => land.bridge(x, z) }); const R = w.roads.length
+    this.w = w; this.land = land; this.hand = new Painter(w, { has: (x, z) => land.has(x, z), kerb: (x, z) => land.kerb(x, z), bridge: (x, z) => land.bridge(x, z), ramp: (x, z) => { const y = land.bridge(x, z); return y - land.ground(x, z) < 2 ? y : -99 } }); const R = w.roads.length
     this.boxes = new Float32Array((R + w.crossings) * 4)
     w.roads.forEach((r, i) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let k = 0; k < r.p.length; k += 3) { a = Math.min(a, r.p[k]); c = Math.max(c, r.p[k]); b = Math.min(b, r.p[k + 2]); d = Math.max(d, r.p[k + 2]) } this.boxes.set([a - 12, b - 12, c + 12, d + 12], i * 4) })
     w.at.forEach((all, n) => { const o = (R + n) * 4; if (!all.length || !w.lit[n]) { this.boxes.set([1e9, 1e9, 1e9, 1e9], o); return } const p = along(w, all[0], w.roads[all[0]].a === n ? 0 : 1e9); this.boxes.set([p.x - 18, p.z - 18, p.x + 18, p.z + 18], o) })

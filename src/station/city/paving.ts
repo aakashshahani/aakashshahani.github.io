@@ -10,7 +10,7 @@ export const paving = (head: string) => `uniform mat4 uLook; uniform sampler2D u
     if ( gone( w ) ) discard; mat2 turn = mat2( uTurn.x, -uTurn.y, uTurn.y, uTurn.x );
     vec4 k_ = texture2D( uKerb, spot( w.xz ) ); float kerb_ = ( k_.r * 255.0 - 128.0 ) / 24.0;
     #ifdef DECK
-    kerb_ = deck_( w.xz ); if ( kerb_ < -0.2 ) discard; k_.g = 0.0;
+    kerb_ = deck_( w.xz ); if ( kerb_ < -0.2 ) discard; k_.g = 0.0; kerb_ = max( kerb_, 0.7 * smoothstep( 0.55, 0.25, w.y - floor_( w.xz ) ) ); // where it comes down to the street it has no edge
     #endif
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 a = photo( w.xz, 0.0 ), soft = photo( w.xz, 8.0 );
     float px = length( fwidth( w.xz ) ), road = smoothstep( -0.05 - px * 0.5, 0.05 + px * 0.5, kerb_ ), grass = smoothstep( LAWN * 0.3, LAWN * 0.6, k_.g ) * ( 1.0 - road ), near = 1.0 - smoothstep( 8.0, 45.0, dist ), fine = smoothstep( 1.2, 0.2, px );

@@ -17,7 +17,7 @@ export type Glyph = keyof typeof GLYPHS
 const ORDER = Object.keys(GLYPHS) as Glyph[]
 
 /** the ground the paint lies on */
-export interface Bed { has(x: number, z: number): boolean; kerb(x: number, z: number): number; bridge(x: number, z: number): number }
+export interface Bed { has(x: number, z: number): boolean; kerb(x: number, z: number): number; bridge(x: number, z: number): number; /** the road of a ramp here, no more than a man's height over the ground, or -99 */ ramp?(x: number, z: number): number }
 
 interface At { x: number; z: number; dx: number; dz: number }
 /** a place `s` metres along a road and `u` to the left of its middle, and the way it goes there */
@@ -34,9 +34,10 @@ export class Painter {
   /** one straight mark; not where there is no road under it */
   private bar(x: number, z: number, dx: number, dz: number, long: number, wide: number, what: number, edge = 0.12) {
     if (long < 0.05 || !this.g.has(x, z)) return
-    if (this.up !== GROUND) { const y = this.g.bridge(x, z); if (y < -90) return; this.up = y }
-    else for (const k of [-1, 0, 1]) if (this.g.kerb(x + dx * long * 0.5 * k, z + dz * long * 0.5 * k) < edge) return
-    this.o.push(x, z, this.up, Math.atan2(dz, dx), long / 2, wide / 2, what, (Math.abs(x * 7.13 + z * 3.71)) % 1)
+    let up = this.up
+    if (up !== GROUND) { const y = this.g.bridge(x, z); if (y < -90) return; up = y }
+    else if ((up = this.g.ramp?.(x, z) ?? -99) < -90) { up = GROUND; for (const k of [-1, 0, 1]) if (this.g.kerb(x + dx * long * 0.5 * k, z + dz * long * 0.5 * k) < edge) return }
+    this.o.push(x, z, up, Math.atan2(dz, dx), long / 2, wide / 2, what, (Math.abs(x * 7.13 + z * 3.71)) % 1)
   }
   private glyph(g: Glyph, x: number, z: number, dx: number, dz: number, edge = 0.4) { const [, , , , long, wide] = GLYPHS[g]; this.bar(x, z, dx, dz, long, wide, FIRST + ORDER.indexOf(g), edge) }
   /** along a road, `u` to the left of its middle: in pieces of `on` metres with `off` between them, or in one line */
