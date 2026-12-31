@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Engine } from '../../engine'
 import { NOISE } from '../light'
 import { corners, dots, lights, WIDE } from '../big/wide'
 import { OY, quarter, SY } from '../big/squares.ts'
@@ -47,6 +48,11 @@ export class Rows {
     this.tiles = tiles; this.land = land; this.root.name = 'rows'; const s = surfaces(`${NOISE} ${WIDE}`, dots), vertexShader = corners('attribute vec4 way; attribute vec4 hue; uniform float uDusk; varying vec3 n; varying vec2 u; varying vec4 h; flat varying float k;', `n = way.xyz; k = floor( way.w * 127.0 + 0.5 ); u = uv; h = hue; if ( k == ${STUFF.pool}.0 && uDusk < 0.05 ) p = vec3( 0.0 );`), uniforms = { ...lights(), ...this.u }
     // (by day there is no light of the shops on the pavement, and nothing is drawn for it)
     this.solid = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: s.solid, side: THREE.DoubleSide }); this.thin = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: s.thin, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
+  }
+  /** Everything the city has to say about it: the rows of its other streets, once the harbour front stands and the big map is there. */
+  static async along(c: { e: Engine; root: THREE.Object3D; big: { tiles: Tiles; plan: City; all: Promise<unknown> }; kerbside: { sheet: THREE.Texture | null }; blocks: { picture(url: string, sharp: number): Promise<THREE.Texture> } }) {
+    const r = new Rows(c.big.tiles, c.big.plan); if (matchMedia('(hover: none) and (pointer: coarse)').matches) r.scale = 0.6
+    await c.big.all; await r.open(Promise.resolve(c.kerbside.sheet!), c.blocks.picture('/streets/boards2.ktx2', 8), (o) => c.e.ahead('city', o)); c.root.add(r.root); c.e.floor.push(r.root); return r
   }
   /** Fetches the two sheets of signs and has the shaders made. `sheet` is the first one, which the harbour front has too. */
   async open(sheet: Promise<THREE.Texture>, more: Promise<THREE.Texture>, made: (o: THREE.Object3D) => Promise<unknown>) {
