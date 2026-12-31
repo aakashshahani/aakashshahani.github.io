@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { education, experience, profile, publications, resumes, skills, story } from '../data/content'
+import { contributions, education, experience, profile, publications, resumes, skills, story } from '../data/content'
 import { useSeo } from '../lib/useSeo'
 import Away from '../home/Away'
 import Page from '../home/Page'
@@ -30,6 +30,16 @@ export default function About() {
         <Part title="Paper">
           <p className="max-w-[60ch] font-display text-[21px] leading-snug">{paper.title}</p>
           <p className="mt-2 text-dim">{paper.authors}. <i>{paper.venue}</i>, {paper.year}. {paper.status}.</p>
+        </Part>
+        <Part title="Open source">
+          {contributions.map((c) => (
+            <div key={c.href}>
+              <h3 className="font-display text-[24px] leading-tight">{c.project}</h3>
+              <p className="mt-1 text-dim">{c.what[0].toUpperCase() + c.what.slice(1)}. {c.when}.</p>
+              <p className="mt-3 max-w-[68ch] leading-relaxed">{c.did}</p>
+              <p className="mt-3"><Away href={c.href} className="underline underline-offset-4">See the change on GitHub</Away></p>
+            </div>
+          ))}
         </Part>
         <Part title="Education">
           <h3 className="font-display text-[24px] leading-tight">{education.school}</h3>

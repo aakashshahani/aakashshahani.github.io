@@ -93,6 +93,17 @@ export const publications = [
   },
 ]
 
+/** Changes to other people's projects that their maintainers have merged. */
+export const contributions = [
+  {
+    project: 'JobSpy',
+    what: 'a Python library that collects job postings, with about 5,200 stars on GitHub',
+    did: 'I found and fixed salaries that it could not read on JobsDB, the Hong Kong job board. On six live searches with 87 salary labels, the unread ones went from 16 to 3, and those three do not state a salary.',
+    when: 'Merged in December 2026',
+    href: 'https://github.com/speedyapply/JobSpy/pull/491',
+  },
+]
+
 export const education = {
   school: 'University of South Florida',
   degree: 'B.S. in Computer Science',
