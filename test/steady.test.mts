@@ -1,0 +1,13 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { felt, Turns } from '../src/station/steady.ts'
+
+test('steady pictures feel as long as they are', () => { assert.equal(felt(Array(45).fill(16.7)), 16.7); assert.equal(felt([]), 0) })
+test('two in five late is slow, although the middle one is in time', () => { assert.equal(felt(Array.from({ length: 45 }, (_, i) => (i % 5 < 2 ? 33.4 : 16.7))), 33.4) })
+test('one long picture in a while is not a slow card', () => { assert.equal(felt([...Array(43).fill(16.7), 90, 140]), 16.7) })
+
+const drawn = (own: number, n = 600) => { const q = new Turns(), out: number[] = []; for (let i = 1; i <= n; i++) if (q.next(i * own)) out.push(i * own); return out.slice(-60).map((t, i, a) => (i ? t - a[i - 1] : 0)).slice(1) }
+test('a screen of 120 gets an even sixty', () => { for (const g of drawn(1000 / 120)) assert.ok(Math.abs(g - 1000 / 60) < 0.01) })
+test('a screen of 144 gets an even 72', () => { for (const g of drawn(1000 / 144)) assert.ok(Math.abs(g - 1000 / 72) < 0.01) })
+test('screens of 50, 56, 60 and 75 are drawn at every turn', () => { for (const hz of [50, 56, 60, 75]) for (const g of drawn(1000 / hz)) assert.ok(Math.abs(g - 1000 / hz) < 0.01, `${hz}`) })
+test('a slow computer on a screen of 60 is not halved again', () => { const q = new Turns(); let t = 0, n = 0; for (let i = 0; i < 400; i++) { t += i % 3 ? 33.3 : 16.7; if (q.next(t)) n++ } assert.equal(n, 400) })
