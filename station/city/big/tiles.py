@@ -91,6 +91,8 @@ def chunk(a):
     # a piece of the bridge that the map gives as ground, between two that it does not: the ground is what lies around, and it a bridge
     e=np.pad(over,24); e=(nd.distance_transform_edt(~e)<24); e=(nd.distance_transform_edt(e)>=24)[24:-24,24:-24]; gap=e&~over&twice(cut(HIGH,X,Z,W,D))&(R>-90)&(np.abs(R-G)<1.1); gap=nd.binary_opening(gap,iterations=2); gap=nd.binary_dilation(gap,iterations=3)&~over&(R>-90)&(np.abs(R-G)<1.1)
     if gap.any(): i=nd.distance_transform_edt(nd.binary_dilation(gap,iterations=2),return_distances=False,return_indices=True); g=G[tuple(i)]; gap&=R-g>1.6; G=np.where(gap,g,G); over|=gap; road&=~gap
+    # down each ramp to where it leaves the ground: a bridge that began a metre up could not be driven on to
+    over|=nd.binary_dilation(over,iterations=120,mask=nd.binary_opening((R>-90)&(R-G>.15)&~(roof>R+.5)&~wet,iterations=2)|over)
     reach=nd.binary_dilation(over,iterations=8)&(R>-90)&(np.abs(R-G)<1.1); U=np.where(over|reach,np.where(R>-90,R,nd.grey_closing(R,(5,5))),-99); U=np.where(U>-90,U,-99)
     # the foot of a ramp's side: a step nobody takes. Stairs are not as steep
     step=nd.maximum_filter(G,3)-nd.minimum_filter(G,3)>1.1; B|=step&~wet

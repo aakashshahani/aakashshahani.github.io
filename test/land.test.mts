@@ -51,6 +51,13 @@ test('a bridge carries whoever is on it, and leaves the street under it free', (
   assert.equal(land.level(-170, -350, up), up); assert.equal(land.level(-170, -350, down), down); assert.ok(!land.closed(-170, -350, up)); assert.ok(land.kerb(-170, -350, up) > 0)
 })
 
+test('the taxi drives up on to the bridge, along it and down again', () => {
+  // the lane north over the side street, from the street to the street
+  const over: [number, number][] = [[-105.4, -128.3], [-110.9, -139.0], [-116.5, -162.6], [-119.8, -176.4], [-122.4, -188.2], [-124.6, -198.1], [-136.5, -236.7], [-141.7, -252.0], [-145.4, -269.8], [-149.7, -280.9], [-152.5, -290.4], [-180.0, -375.4], [-182.8, -387.0], [-185.0, -398.9], [-191.1, -415.7], [-201.4, -448.1], [-205.3, -459.4]]; let y = 5, high = 0
+  go(-160, -300); for (const [x, z] of along(over, 0.5)) { const n = land.level(x, z, y); assert.ok(Math.abs(n - y) < (z > -130 ? 2 : 0.2), `a step of ${(n - y).toFixed(2)} at ${x.toFixed(0)}, ${z.toFixed(0)}`); y = n; assert.ok(!land.closed(x, z, y) && land.kerb(x, z, y) > 0, `no road at ${x.toFixed(0)}, ${z.toFixed(0)}`); high = Math.max(high, y - land.ground(x, z)) }
+  assert.ok(high > 5, `never higher than ${high.toFixed(1)} over the street`)
+})
+
 test('what has not come is shut, and a square that comes too late goes nowhere', () => {
   const l = new Land(names); l.follow(90, -300); assert.ok(l.closed(90, -300) && !l.has(90, -300)); const first = l.missing(90, -300)[0]; assert.equal(first.name, Land.name(90, -300)); assert.ok(l.put(first.name, tile(first.name)) && l.has(90, -300)); assert.deepEqual(l.box(90, -300, 288, 32).map((v) => v % 32 === 0), [true, true, true, true])
   assert.equal(l.follow(90, -340), false, 'it does not follow every step'); l.follow(3000, 3000); assert.ok(!l.put(first.name, tile(first.name)) && !l.has(90, -300))
