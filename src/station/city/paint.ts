@@ -49,7 +49,7 @@ export class Paint {
   private have = new Map<number, Have>()
   private boxes: Float32Array
   private near: number[] = []; private todo: number[] = []; private new_ = false
-  private at = { x: 1e9, z: 1e9, n: '' }
+  private at = { x: 1e9, z: 1e9, n: -1 }
   /** how many marks there are, and the longest it took, in milliseconds */
   took = { marks: 0, ms: 0 }
   constructor(e: Engine, w: Ways, land: Land, uniforms: Record<string, THREE.IUniform>, vert: string, frag: string) {
@@ -64,18 +64,20 @@ export class Paint {
   }
   /** which squares of ground lie under something, of those that are there */
   private under(i: number) { const b = this.boxes, o = i * 4; let s = ''; for (let z = Math.floor(b[o + 1] / 256); z <= Math.floor(b[o + 3] / 256); z++) for (let x = Math.floor(b[o] / 256); x <= Math.floor(b[o + 2] / 256); x++) if (this.land.tiles.has(`${x}_${z}`)) s += `${x}_${z} `; return s }
-  step(x: number, z: number, tiles: string) {
-    const { at, boxes: b } = this
+  /** `tiles` changes with every square of ground that comes or goes. One thing a picture: look for roads, work some out, or put them together. */
+  step(x: number, z: number, tiles: number) {
+    const { at, boxes: b } = this, from = performance.now()
     if (Math.hypot(x - at.x, z - at.z) > STEP || tiles !== at.n) {
       this.at = { x, z, n: tiles }; this.near = []; this.todo = []
       for (let i = 0; i < b.length / 4; i++) { const o = i * 4; if (b[o] > x + REACH || b[o + 2] < x - REACH || b[o + 1] > z + REACH || b[o + 3] < z - REACH) continue; this.near.push(i); const h = this.have.get(i); if (!h || h.seen !== this.under(i)) this.todo.push(i) }
       const mid = (i: number) => Math.hypot(Math.max(b[i * 4] - x, 0, x - b[i * 4 + 2]), Math.max(b[i * 4 + 1] - z, 0, z - b[i * 4 + 3])); this.todo.sort((p, q) => mid(q) - mid(p)); this.new_ = true
       if (this.have.size > 1500) { const keep = new Set(this.near); for (const k of this.have.keys()) if (!keep.has(k)) this.have.delete(k) }
+      this.took.ms = Math.max(this.took.ms, performance.now() - from); return
     }
     if (!this.new_) return
-    const from = performance.now(), R = this.w.roads.length
+    const R = this.w.roads.length, some = this.todo.length > 0
     while (this.todo.length && performance.now() - from < MS) { const i = this.todo.pop()!; this.have.set(i, { d: Float32Array.from(i < R ? this.hand.road(i) : this.hand.box(i - R)), seen: this.under(i) }) }
-    if (this.todo.length) { this.took.ms = Math.max(this.took.ms, performance.now() - from); return }
+    if (some) { this.took.ms = Math.max(this.took.ms, performance.now() - from); return }
     let n = 0; const o = this.a.array as Float32Array; for (const i of this.near) { const d = this.have.get(i)!.d; if (n + d.length > o.length) break; o.set(d, n); n += d.length }
     this.a.clearUpdateRanges(); this.a.addUpdateRange(0, n); this.a.needsUpdate = true; this.g.instanceCount = n / EACH; this.new_ = false; this.took.marks = n / EACH; this.took.ms = Math.max(this.took.ms, performance.now() - from)
   }

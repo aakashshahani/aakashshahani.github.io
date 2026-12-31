@@ -4,7 +4,8 @@ import { DAYLIGHT, NOISE, still } from './where'
 
 /** Trees and palms, standing where the scan of the city has them, as tall and as wide as they are there. */
 
-export interface Plant { x: number; z: number; y: number; h: number; r: number; palm: boolean }
+/** `n` says which of the three trees it is and how it is turned; its place in the list, if it has none */
+export interface Plant { x: number; z: number; y: number; h: number; r: number; palm: boolean; n?: number }
 
 const seeded = (s: number) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646 }
 
@@ -164,40 +165,35 @@ const NEAR = 75
 const BEFORE_WALL = (x: number, z: number) => x > -150 && x < -127 && z > 138 && z < 166 && x * 0.75 + z * 0.66 > -10
 export class Plants {
   root = new THREE.Group()
-  private sets: { mesh: THREE.Mesh; who: Plant[]; kind: number; far: number }[] = []
+  private sets: { mesh: THREE.Mesh; n: number }[] = []
   private all: Plant[]
   private at = new THREE.Vector3(1e6, 0, 0)
   /** `room`: for how many at most, where they change with `plant` */
   constructor(every: Plant[], look: typeof still = still, room = 0) {
     const all = this.all = every.filter((p) => !(p.palm && BEFORE_WALL(p.x, p.z)))
     const twig = leaves(), feather = frond()
-    const make = (g: THREE.InstancedBufferGeometry, isPalm: boolean, kind: number, far: number) => {
+    const make = (g: THREE.InstancedBufferGeometry, isPalm: boolean) => {
       const n = Math.max(1, all.length, room)
       for (const k of ['where', 'made']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage))
       g.instanceCount = 0
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...look, uGale: gale.uGale, uBlow: gale.uBlow, map: { value: isPalm ? feather : twig }, uPalm: { value: isPalm ? 1 : 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true }))
-      m.frustumCulled = false; this.root.add(m); this.sets.push({ mesh: m, who: [], kind, far })
+      m.frustumCulled = false; this.root.add(m); this.sets.push({ mesh: m, n: 0 })
     }
-    ;[3, 8, 21].forEach((s, i) => { make(tree(s, 620, 0.075), false, i, 0); make(tree(s, 170, 0.125), false, i, 1) })
-    make(palm(4), true, 9, -1)
+    ;[3, 8, 21].forEach((s) => { make(tree(s, 620, 0.075), false); make(tree(s, 170, 0.125), false) })
+    make(palm(4), true)
   }
   private far = 1e9
-  /** Others from now on, and only those within `far` metres of the eye. */
-  plant(all: Plant[], far: number) {
-    this.all = all; this.far = far; this.at.set(1e6, 0, 0)
-    for (const s of this.sets) { const g = s.mesh.geometry as THREE.InstancedBufferGeometry; if (g.attributes.where.count < all.length) for (const k of ['where', 'made']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(all.length * 6), 4).setUsage(THREE.DynamicDrawUsage)) }
-  }
+  /** Others from now on, and only those within `far` metres of the eye: no more of one kind than there is `room` for. */
+  plant(all: Plant[], far: number) { this.all = all; this.far = far; this.at.set(1e6, 0, 0) }
   step(cam: THREE.Vector3) {
     if (cam.distanceTo(this.at) < 8) return
     this.at.copy(cam)
-    for (const s of this.sets) {
-      const g = s.mesh.geometry as THREE.InstancedBufferGeometry, a = g.attributes.where as THREE.InstancedBufferAttribute, b = g.attributes.made as THREE.InstancedBufferAttribute; let n = 0
-      this.all.forEach((p, i) => {
-        const d = Math.hypot(p.x - cam.x, p.z - cam.z, p.y - cam.y), far = d > NEAR ? 1 : 0
-        if (d > this.far || (p.palm ? s.kind !== 9 : s.kind !== i % 3 || s.far !== far)) return
-        a.setXYZW(n, p.x, p.y, p.z, 0); b.setXYZW(n, p.h, p.r, i * 2.4, (i * 0.618) % 1); n++
-      })
-      g.instanceCount = n; a.needsUpdate = b.needsUpdate = true; s.mesh.visible = n > 0
+    const sets = this.sets.map((s) => { const g = s.mesh.geometry as THREE.InstancedBufferGeometry; s.n = 0; return [g.attributes.where as THREE.InstancedBufferAttribute, g.attributes.made as THREE.InstancedBufferAttribute] }), most = sets[0][0].count
+    for (let k = 0; k < this.all.length; k++) {
+      const p = this.all[k], d = Math.hypot(p.x - cam.x, p.z - cam.z, p.y - cam.y); if (d > this.far) continue
+      const i = p.n ?? k, q = p.palm ? 6 : (i % 3) * 2 + (d > NEAR ? 1 : 0), s = this.sets[q]; if (s.n >= most) continue
+      sets[q][0].setXYZW(s.n, p.x, p.y, p.z, 0); sets[q][1].setXYZW(s.n++, p.h, p.r, i * 2.4, (i * 0.618) % 1)
     }
+    this.sets.forEach((s, q) => { (s.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = s.n; s.mesh.visible = s.n > 0; for (const a of sets[q]) { a.clearUpdateRanges(); if (s.n) { a.addUpdateRange(0, s.n * 4); a.needsUpdate = true } } })
   }
 }

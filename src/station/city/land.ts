@@ -19,6 +19,8 @@ export class Land {
   /** which squares there are at all; the others are water */
   readonly names: ReadonlySet<string>
   private here = new Array<string>(ACROSS * ACROSS).fill('')
+  /** goes up with everything that changes here, and how many squares are still to come */
+  stamp = 0; short = ACROSS * ACROSS
   tiles = new Map<string, Tile>()
   constructor(names: Iterable<string>) { this.names = new Set(names) }
 
@@ -30,8 +32,9 @@ export class Land {
     if (ox === this.ox && oz === this.oz) return false
     this.ox = ox; this.oz = oz
     for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) { const n = `${ox + i}_${oz + j}`, s = this.slot(ox + i, oz + j); if (this.here[s] !== n) { this.tiles.delete(this.here[s]); this.here[s] = ''; if (!this.names.has(n)) { this.blank(ox + i, oz + j); this.here[s] = n } } }
-    return true
+    this.count(); return true
   }
+  private count() { this.stamp++; this.short = 0; for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) if (this.here[this.slot(this.ox + i, this.oz + j)] !== `${this.ox + i}_${this.oz + j}`) this.short++ }
   /** the squares round him that are still to come, the nearest first */
   missing(x: number, z: number) {
     const o: { name: string; x: number; z: number; far: number }[] = []
@@ -45,14 +48,15 @@ export class Land {
     for (let j = 0; j < SIDE; j++) { const a = (z + j) * SPAN + x; this.low.fill(200, a, a + SIDE); this.high.fill(0, a, a + SIDE); this.deck.fill(0, a, a + SIDE) }
     for (let j = 0; j < SIDE * 2; j++) { const a = (z * 2 + j) * W + x * 2; this.shut.fill(1, a, a + SIDE * 2); this.kerbs.fill(0, a * 2, (a + SIDE * 2) * 2) }
   }
-  /** Put a square in its place, if he has not gone on since it was sent for. */
-  put(name: string, t: Tile) {
+  /** Put a square in its place, if he has not gone on since it was sent for: all at once, or the first half and then the second, with which it is there. */
+  put(name: string, t: Tile, half = 0) {
     const [tx, tz] = name.split('_').map(Number); if (!this.holds(tx, tz)) return false
     const x = (tx * SIDE) & M, z = (tz * SIDE) & M, H = SIDE * 2
-    for (let j = 0; j < SIDE; j++) { const a = (z + j) * SPAN + x, q = j * SIDE; this.low.set(t.low.subarray(q, q + SIDE), a); this.high.set(t.high.subarray(q, q + SIDE), a); if (t.deck) this.deck.set(t.deck.subarray(q, q + SIDE), a); else this.deck.fill(0, a, a + SIDE) }
+    if (half < 2) for (let j = 0; j < SIDE; j++) { const a = (z + j) * SPAN + x, q = j * SIDE; this.low.set(t.low.subarray(q, q + SIDE), a); this.high.set(t.high.subarray(q, q + SIDE), a); if (t.deck) this.deck.set(t.deck.subarray(q, q + SIDE), a); else this.deck.fill(0, a, a + SIDE) }
+    if (half === 1) return true
     for (let j = 0; j < H; j++) { const a = (z * 2 + j) * W + x * 2, q = j * H; this.shut.set(t.shut.subarray(q, q + H), a); this.kerbs.set(t.kerb.subarray(q * 2, (q + H) * 2), a * 2) }
     for (let i = 0; i < t.lamps.length; i += 3) this.shut[(z * 2 + t.lamps[i + 1] * 2 + 1) * W + x * 2 + t.lamps[i] * 2 + 1] = 1
-    this.here[this.slot(tx, tz)] = name; this.tiles.set(name, t); return true
+    this.here[this.slot(tx, tz)] = name; this.tiles.set(name, t); this.count(); return true
   }
   /** Is the ground there at hand? Water always is. */
   has(x: number, z: number) { const tx = Math.floor(x / SIDE), tz = Math.floor(z / SIDE); return this.holds(tx, tz) && this.here[this.slot(tx, tz)] === `${tx}_${tz}` }

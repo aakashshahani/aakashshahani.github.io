@@ -32,10 +32,13 @@ export class Sight {
   private m = new THREE.Matrix4()
   private ball = new THREE.Sphere()
   private flat = 0
+  private was = new THREE.Matrix4()
+  /** whether everything lies where it lay when `look` was last called */
+  still = false
   /** `level` is how high the mirror lies. */
   look(cam: THREE.Camera, level: number) {
     cam.updateMatrixWorld()
-    this.f.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.flat = level
+    this.f.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.still = this.flat === level && this.was.equals(this.m); this.was.copy(this.m); this.flat = level
     return this
   }
   sees(x: number, y: number, z: number, r: number) {
