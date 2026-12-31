@@ -59,8 +59,10 @@ const thin = (head: string) => `${head}
 
 /** One heap of triangles as something to draw. */
 export function heap(q: Parts, m: THREE.Material) {
-  const g = new THREE.BufferGeometry(), b = q.bytes, f32 = new THREE.InterleavedBuffer(new Float32Array(b), CORNER / 4), i8 = new THREE.InterleavedBuffer(new Int8Array(b), CORNER), u16 = new THREE.InterleavedBuffer(new Uint16Array(b), CORNER / 2), u8 = new THREE.InterleavedBuffer(new Uint8Array(b), CORNER)
-  g.setAttribute('position', new THREE.InterleavedBufferAttribute(f32, 3, 0)); g.setAttribute('way', new THREE.InterleavedBufferAttribute(i8, 4, 12, true)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(u16, 2, 8, true)); g.setAttribute('hue', new THREE.InterleavedBufferAttribute(u8, 4, 20, true)); g.setIndex(q.index)
+  // four lists of their own: as four views of one heap the graphics card would be sent the whole heap four times
+  const b = q.bytes, n = q.count, from = { f: new Float32Array(b), i: new Int32Array(b) }, f = new Float32Array(n * 3), way = new Int32Array(n), uv = new Int32Array(n), hue = new Int32Array(n)
+  for (let i = 0, k = 0; i < n; i++, k += CORNER / 4) { f[i * 3] = from.f[k]; f[i * 3 + 1] = from.f[k + 1]; f[i * 3 + 2] = from.f[k + 2]; way[i] = from.i[k + 3]; uv[i] = from.i[k + 4]; hue[i] = from.i[k + 5] }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.setAttribute('way', new THREE.BufferAttribute(new Int8Array(way.buffer), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(uv.buffer), 2, true)); g.setAttribute('hue', new THREE.BufferAttribute(new Uint8Array(hue.buffer), 4, true)); g.setIndex(q.index)
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; return o
 }
 /** The same surfaces in another light: `day` is what NOISE and DAYLIGHT are here, `dots` sees to where the map stands. */

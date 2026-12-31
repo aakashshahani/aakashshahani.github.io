@@ -109,7 +109,8 @@ const FRAG = `varying vec3 w; varying vec2 at; flat varying vec3 N; flat varying
     }
     // dirt from the pavement, and the shade under the boards
     a *= 0.82 + 0.18 * smoothstep( -0.1, 0.35, h );
-    vec3 c = a * light( w, n ) + g, r = reflect( -E, n ); c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * glassy * ( 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ) ) * 0.5 * ( tall( w.xz + r.xz * 40.0, 4.0 ) > w.y + r.y * 40.0 ? 0.35 : 1.0 );
+    // where one looks into a room the light outside does not matter, and following the sun costs the most of all
+    vec3 c = g, r = reflect( -E, n ); if ( max( a.r, max( a.g, a.b ) ) > 0.0125 ) c += a * light( w, n ); if ( glassy > 0.02 ) c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * glassy * ( 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ) ) * 0.5 * ( tall( w.xz + r.xz * 40.0, 4.0 ) > w.y + r.y * 40.0 ? 0.35 : 1.0 );
     gl_FragColor = vec4( air( c, w ), 1.0 );
   }`
 
