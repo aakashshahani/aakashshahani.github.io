@@ -23,7 +23,7 @@ function page({ at, title, what, picture = '/og.jpg', front = '', head = '', fon
 }
 
 mkdirSync('dist/work', { recursive: true })
-for (const p of projects) writeFileSync(`dist/work/${p.id}.html`, page({ at: `/work/${p.id}`, title: `${p.name}: ${p.tagline.replace(/\.$/, "")}`, what: p.blurb }))
+for (const p of projects) writeFileSync(`dist/work/${p.id}.html`, page({ at: `/work/${p.id}`, title: `${p.name}: ${p.tagline.replace(/\.$/, "")}`, what: p.blurb, picture: `/og/${p.id}.jpg` }))
 for (const [at, title, what] of [
   ['/work', 'Work: Aakash Shahani', `${Word(projects.length)} projects in systems, machine learning, AI applications and data engineering, with what was measured in each.`],
   ['/about', 'About: Aakash Shahani', 'Experience, education, paper and tools of Aakash Shahani, software and ML engineer.'],
