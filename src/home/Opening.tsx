@@ -47,7 +47,7 @@ export default function Opening() {
         <div className="relative z-[3] mt-auto md:pt-6">
           <div className="min-h-[122px] md:w-[320px] md:min-h-[118px]">
             <div key={id} className="come-in">
-              <p className="font-display text-[22px] leading-tight">{p ? p.name : 'Drag to turn it'}</p>
+              <p className="font-display text-[22px] leading-tight">{p ? p.name : 'Drag to turn it, click to shake it'}</p>
               <p className="mt-1.5 text-[16px] leading-snug text-rose">{LOOKS[id].says}{id === 'hongkong' && ` ${CREDIT}.`}</p>
             </div>
           </div>

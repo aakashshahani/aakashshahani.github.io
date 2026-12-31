@@ -1,5 +1,6 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, type CSSProperties, type RefObject } from 'react'
 import { stage, useDrawn } from './ask'
+import { LOOKS } from './shapes'
 
 /**
  * The part of a page's top that a shape stands in. Until the bars are there, and where they cannot be, a still
@@ -11,7 +12,7 @@ export default function Model({ id, hero, box, className = '' }: { id: string; h
   useEffect(() => () => stage.set(null), [])
   return (
     <div ref={box} aria-hidden className={`pointer-events-none [container-type:size] ${className}`}>
-      {!drawn && <img src={`/stage/${id}.webp`} alt="" width={1100} height={1100} className="still" />}
+      {!drawn && <img src={`/stage/${id}.webp`} alt="" width={1100} height={1100} style={{ '--k': LOOKS[id].open ?? 1 } as CSSProperties} className="still" />}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 import { square, stage } from './ask'
 import { Engine } from './engine'
 import { load } from './load'
+import { LOOKS } from './shapes'
 
 /**
  * The one canvas of the bars. It lies over the top of whatever page is open and stays when the page changes, so the bars
@@ -21,7 +22,7 @@ export default function Stage() {
       if (!hero || !box) return
       const h = hero.getBoundingClientRect(), b = box.getBoundingClientRect(), top = h.top + window.scrollY
       c.style.top = `${top}px`; c.style.height = `${h.height}px`
-      e.size(h.width, h.height, { x: b.left - h.left + b.width / 2, y: b.top - h.top + b.height / 2, size: square(b.width, b.height) }, glide && shown !== '' && !still.current)
+      e.size(h.width, h.height, { x: b.left - h.left + b.width / 2, y: b.top - h.top + b.height / 2, size: square(b.width, b.height) * (LOOKS[wanted]?.open ?? 1) }, glide && shown !== '' && !still.current)
     }
     const frame = (t: number) => {
       raf = 0
@@ -42,8 +43,8 @@ export default function Stage() {
       const id = (wanted = a.id)
       load(id).then((s) => {
         if (gone || wanted !== id) return
-        e.show(s, still.current); shown = id
-        c.style.visibility = 'visible'; fit(false); wake(); requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone && !e.lost) { c.style.opacity = '1'; stage.drawn(true) } }))
+        const first = shown === ''; e.show(s, still.current); shown = id
+        c.style.visibility = 'visible'; fit(!first); wake(); requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone && !e.lost) { c.style.opacity = '1'; stage.drawn(true) } }))
       }, () => { if (wanted === id) wanted = '' })
     }
     const eyes = new IntersectionObserver(([x]) => { seen = x.isIntersecting; if (seen) wake() })
@@ -56,7 +57,7 @@ export default function Stage() {
     const move = (x: PointerEvent) => {
       if (held) { const dx = x.clientX - px, dy = x.clientY - py; e.turn(dx, x.pointerType === 'touch' ? 0 : dy); moved += Math.abs(dx); px = x.clientX; py = x.clientY; if (still.current) wake() } else if (x.pointerType !== 'touch') e.point(...at(x))
     }
-    const up = () => { held = false; hero?.style.removeProperty('cursor') }, leave = () => e.leave()
+    const up = (x?: PointerEvent) => { if (held && x?.type === 'pointerup' && moved < 5 && !still.current) e.touch(...at(x)); held = false; hero?.style.removeProperty('cursor') }, leave = () => e.leave()
     const grab = (h: HTMLElement) => { h.addEventListener('pointerdown', down); h.addEventListener('pointermove', move); h.addEventListener('pointerleave', leave) }
     const drop = () => { if (!hero) return; hero.removeEventListener('pointerdown', down); hero.removeEventListener('pointermove', move); hero.removeEventListener('pointerleave', leave) }
     const lost = (x: Event) => { x.preventDefault(); e.lost = true; c.style.opacity = '0'; stage.drawn(false) }

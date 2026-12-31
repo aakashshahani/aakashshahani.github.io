@@ -16,7 +16,7 @@ const MOVE = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aVel; layout(location=2) in vec3 aHalf; layout(location=3) in vec4 aTurn; layout(location=4) in vec2 aSpare;
 layout(location=5) in vec3 tPos; layout(location=6) in vec3 tHalf; layout(location=7) in vec4 tTurn; layout(location=8) in vec4 tCol;
-uniform float dt, since, push; uniform vec3 rayAt, rayTo, shove; uniform vec2 sweep;
+uniform float dt, since, push; uniform vec3 rayAt, rayTo, shove; uniform vec2 sweep; uniform vec4 wave; uniform float base;
 out vec3 vPos; out vec4 vVel; out vec3 vHalf; out vec4 vTurn; out vec2 vSpare;
 ${QUAT}
 float chance(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -35,6 +35,8 @@ void main() {
   vec3 off = aPos - rayAt; off -= rayTo * dot(off, rayTo);
   float d = length(off), near = exp(-d * d * 34.0) * push;
   a += (off / max(d, 0.02) * 26.0 + shove * 5.0 + vec3(0.0, 9.0 * r3, 0.0)) * near;
+  // a wave runs out from where it was touched: up on a map, outward on a ball
+  float ring = (distance(tPos, wave.xyz) - wave.w * 1.9) * 6.5; a += normalize(tPos - vec3(0.0, base, 0.0)) * exp(-ring * ring) * exp(-wave.w * 1.1) * step(0.0, wave.w) * 46.0;
   v += a * dt; vec3 p = aPos + v * dt;
   float ease = 1.0 - exp(-dt * mix(1.2, 7.0, go)), fast = min(length(v), 3.0);
   vec4 aim = tTurn; float lean = fast * 0.55 * (r2 - 0.3);
@@ -81,7 +83,7 @@ ${SHADE}
 void main() {
   vec3 base = pow(vCol.rgb, vec3(2.2)), n = normalize(vN), v = normalize(eye - vAt);
   float key = max(dot(n, sun), 0.0) * lit(vSun, 0.0028, 5), fill = max(dot(n, side), 0.0), sky = 0.5 + 0.5 * n.y;
-  vec3 c = base * (vec3(1.0, 0.95, 0.88) * key * 1.45 + vec3(0.62, 0.68, 0.72) * fill * 0.30 + mix(vec3(0.27, 0.15, 0.16), vec3(0.42, 0.37, 0.37), sky)) * vCol.a;
+  vec3 c = base * (vec3(1.0, 0.95, 0.88) * key * 1.5 + vec3(0.78, 0.70, 0.68) * fill * 0.36 + mix(vec3(0.34, 0.19, 0.18), vec3(0.50, 0.43, 0.42), sky)) * vCol.a;
   // the edge of a bar catches the light, as long as there are dots enough to draw it
   vec2 e = (1.0 - abs(vUv)) * vWide, px = fwidth(vUv) * vWide; float edge = 1.0 - smoothstep(0.0, 1.0, min(e.x / max(px.x, 1e-5), e.y / max(px.y, 1e-5)) / 1.4);
   c += base * edge * smoothstep(5.0, 14.0, min(vWide.x / max(px.x, 1e-5), vWide.y / max(px.y, 1e-5)) * 2.0) * 0.35;
@@ -132,6 +134,8 @@ export class Engine {
   private hand = { yaw: 0, pitch: 0, vy: 0 }
   private spun = 0; private clock = 0
   private place: Place = { x: 0, y: 0, size: 100 }; private from: Place | null = null; private eased = 1
+  private lean = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0 }
+  private wave = { at: [0, 0, 0], t: -1 }; private due: [number, number] | null = null
   private mouse = { x: -1, y: -1, dx: 0, dy: 0, push: 0 }
   private sharp = 1; private slow = 0; private fine = 0; private sun = true; private frames = 0
   private haze = [0.102, 0.0033, 0.0116]
@@ -218,7 +222,11 @@ export class Engine {
 
   /** The pointer over the picture, in the canvas's px. */
   point(x: number, y: number) { const m = this.mouse; if (m.x >= 0) { m.dx += x - m.x; m.dy += y - m.y; m.push = Math.min(1, m.push + Math.hypot(x - m.x, y - m.y) / 60) } m.x = x; m.y = y }
-  leave() { this.mouse.x = -1; this.mouse.push = 0 }
+  leave() { this.mouse.x = -1; this.mouse.push = 0; this.follow(0, 0) }
+  /** Looks a little round the shape, the way the pointer goes: both from -1 to 1. */
+  follow(x: number, y: number) { this.lean.toYaw = -x * 0.75; this.lean.toPitch = y * 0.22 }
+  /** A wave through the bars, from the place under this point of the canvas. */
+  touch(x: number, y: number) { this.due = [x, y] }
   turn(dx: number, dy: number) { this.hand.yaw -= dx * 0.0075; this.hand.vy = -dx * 0.0075; this.hand.pitch = Math.max(-0.5, Math.min(0.9, this.hand.pitch + dy * 0.005)) }
   letGo() { /* it runs on by itself, see tick */ }
 
@@ -231,8 +239,9 @@ export class Engine {
     if (this.from) { this.eased = still ? 1 : Math.min(1, this.eased + dt / 1.1); if (this.eased >= 1) this.from = null }
     c.yaw += (L.yaw - c.yaw) * k; c.pitch += (L.pitch - c.pitch) * k; c.r += (L.r - c.r) * k; c.mid += (L.mid - c.mid) * k
     if (!held) { this.hand.yaw += this.hand.vy; this.hand.vy *= Math.exp(-dt * 3); this.hand.pitch *= Math.exp(-dt * 0.6); if (!still) { if (L.spin) this.spun += L.spin * dt; else { this.hand.yaw *= Math.exp(-dt * 0.35) } } }
+    const l = this.lean, q = still ? 1 : 1 - Math.exp(-dt * 4); l.yaw += (l.toYaw - l.yaw) * q; l.pitch += (l.toPitch - l.pitch) * q
     const sway = L.spin || still ? 0 : Math.sin(this.clock * 0.32) * 0.2
-    const yaw = c.yaw + this.spun + this.hand.yaw + sway, pitch = Math.max(0.02, Math.min(1.45, c.pitch + this.hand.pitch))
+    const yaw = c.yaw + this.spun + this.hand.yaw + sway + l.yaw, pitch = Math.max(0.02, Math.min(1.45, c.pitch + this.hand.pitch + l.pitch))
 
     // the eye far enough away that a ball of radius r fills the place
     const FOV = 0.46, p = this.where(), [W, H] = this.css, dist = (c.r / Math.sin(FOV / 2)) * 1.0, at = [0, c.mid, 0]
@@ -247,10 +256,16 @@ export class Engine {
     if (!still) {
       const m = this.mouse, steps = dt > 1 / 45 ? 2 : 1
       // the line of sight through the pointer
-      const nx = ((m.x - p.x) / (p.size / 2)) / f, ny = -((m.y - p.y) / (p.size / 2)) / f, to = unit([0, 1, 2].map((i) => right[i] * nx + view.y[i] * ny - view.z[i]))
+      const sight = (x: number, y: number) => { const nx = ((x - p.x) / (p.size / 2)) / f, ny = -((y - p.y) / (p.size / 2)) / f; return unit([0, 1, 2].map((i) => right[i] * nx + view.y[i] * ny - view.z[i])) }
+      const to = sight(m.x, m.y), w = this.wave
+      if (this.due) {
+        // on a map where the line meets the ground, on a ball where it comes nearest to the middle
+        const s = sight(...this.due), ball = L.mid > 0.6, far = ball || s[1] > -0.05 ? dot(at.map((a, i) => a - eye[i]), s) - (ball ? 0.8 : 0) : -eye[1] / s[1]
+        w.at = eye.map((e, i) => Math.max(-1.6, Math.min(1.9, e + s[i] * far))); w.t = 0; this.due = null
+      } else if (w.t >= 0) { w.t += dt; if (w.t > 2.4) w.t = -1 }
       const shove = [0, 1, 2].map((i) => (right[i] * m.dx - view.y[i] * m.dy) * 0.06)
       gl.useProgram(this.move.p); gl.enable(gl.RASTERIZER_DISCARD)
-      gl.uniform1f(this.move.u.push, m.x < 0 || held ? 0 : m.push); gl.uniform3fv(this.move.u.rayAt, eye); gl.uniform3fv(this.move.u.rayTo, to); gl.uniform3fv(this.move.u.shove, shove.map((s) => Math.max(-3, Math.min(3, s)))); gl.uniform2fv(this.move.u.sweep, this.sweep)
+      gl.uniform1f(this.move.u.push, m.x < 0 || held ? 0 : m.push); gl.uniform3fv(this.move.u.rayAt, eye); gl.uniform3fv(this.move.u.rayTo, to); gl.uniform3fv(this.move.u.shove, shove.map((s) => Math.max(-3, Math.min(3, s)))); gl.uniform2fv(this.move.u.sweep, this.sweep); gl.uniform4f(this.move.u.wave, w.at[0], w.at[1], w.at[2], w.t); gl.uniform1f(this.move.u.base, L.mid > 0.6 ? L.mid : -2.5)
       for (let i = 0; i < steps; i++) {
         this.since += dt / steps; gl.uniform1f(this.move.u.dt, dt / steps); gl.uniform1f(this.move.u.since, this.since)
         gl.bindVertexArray(this.vMove[this.at]); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, this.feed[1 - this.at])

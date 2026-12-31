@@ -8,8 +8,8 @@ let e: Engine | null = null, c: HTMLCanvasElement | null = null, raf = 0, last =
 /** `box` is where the shape stands, `k` how much larger than it. The bars may go anywhere in the tile around it. */
 export function wake(box: HTMLElement, id: string, ground: string, k: number) {
   if (on === box) return
-  const mine = ++turn
   rest(); on = box
+  const mine = ++turn // after rest(), which calls off whatever was on its way
   load(id).then((s) => {
     if (mine !== turn) return
     if (e?.lost) { c?.remove(); e = null }
@@ -20,7 +20,7 @@ export function wake(box: HTMLElement, id: string, ground: string, k: number) {
     const tile = box.closest('a')!; tile.prepend(c!); e.ground(ground); e.leave(); e.show(s, true)
     const t = tile.getBoundingClientRect(), b = box.getBoundingClientRect(), still = box.querySelector('img')!
     e.size(t.width, t.height, { x: b.left - t.left + b.width / 2, y: b.top - t.top + b.height / 2, size: square(b.width, b.height) * k })
-    last = 0
+    e.touch(b.left - t.left + b.width / 2, b.top - t.top + b.height / 2); last = 0
     const frame = (t: number) => {
       if (mine !== turn || !e) return
       e.tick(last ? (t - last) / 1000 : 0.001, false); if (last) still.style.opacity = '0'
@@ -35,4 +35,4 @@ export function rest(box?: HTMLElement) {
   if (on) { on.querySelector('img')!.style.opacity = '1'; c?.remove() }
   on = null
 }
-export function point(box: HTMLElement, x: number, y: number) { if (on === box && e) { const r = c!.getBoundingClientRect(); e.point(x - r.left, y - r.top) } }
+export function point(box: HTMLElement, x: number, y: number) { if (on === box && e) { const r = c!.getBoundingClientRect(); e.point(x - r.left, y - r.top); e.follow(((x - r.left) / r.width) * 2 - 1, ((y - r.top) / r.height) * 2 - 1) } }
