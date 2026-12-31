@@ -54,16 +54,17 @@ export default function Stage() {
       raf = 0
       if (document.hidden || gone) { last = 0; return }
       if (!turns.next(t) && last) { raf = requestAnimationFrame(frame); return }
+      if (!last && !still) e.crisp(false)
       const at = shown ? spot() : null, up = (whole ||= asked && Number(getComputedStyle(c).opacity) > 0.98), title = (titled || words.since < 0.62) && up && Math.abs(down - top) < 3
       if (up && shown && !pictured) { pictured = true; stage.drawn(true) }
       if (title && greet) { greet = false; words.wave = 0 }
       if (at) { e.place = at; if (box?.isConnected) alone = t }
       root.classList.toggle('bars', title && !still)
       { const s = (t - changed) / 1000; e.strict = Math.max(0, Math.min(1, (s - 0.12) / 0.24)); e.loose = Math.max(0, Math.min(1, (1.7 - s) / 0.8)) }
-      const dt = last ? (t - last) / 1000 : 1 / 60, w = c.clientWidth, h = c.clientHeight
-      e.tick(dt, held, still, still ? { shape: Boolean(at), under: () => {}, over: () => {} } : { shape: Boolean(at), under: () => { words.step(Math.min(dt, 1 / 24), down); words.ground(w, h, down) }, over: () => words.write(w, h, down, title) }); last = t
+      const dt = last ? (t - last) / 1000 : 1 / 60, w = c.clientWidth, h = c.clientHeight, draw = (dt: number) => e.tick(dt, held, still, still ? { shape: Boolean(at), under: () => {}, over: () => {} } : { shape: Boolean(at), under: () => { words.step(Math.min(dt, 1 / 24), down); words.ground(w, h, down) }, over: () => words.write(w, h, down, title) })
+      draw(dt); last = t
       if (e.lost) { lose(); return }
-      if ((asked && !up) || (!still && ((at && !e.resting) || words.moving))) raf = requestAnimationFrame(frame); else { last = 0; e.pause() }
+      if ((asked && !up) || (!still && ((at && !e.resting) || words.moving))) raf = requestAnimationFrame(frame); else { last = 0; e.pause(); if (at && !still && e.crisp(true)) draw(0) }
     }
     const wake = () => { if (!raf) raf = requestAnimationFrame(frame) }
     const lose = () => { e.lost = true; c.style.opacity = '0'; asked = whole = pictured = false; stage.drawn(false); root.classList.remove('bars', 'arriving'); flight.leave = flight.enter = undefined }

@@ -3,10 +3,10 @@
 const at = (sorted: number[], k: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * k))]
 
 /** How long the pictures feel, in milliseconds. The middle one alone says nothing about a picture that jerks: with two in five
- * late it is still a good one. So where one in seven or more is late it is the late ones that count; a rare one is let go. */
+ * late it is still a good one. So where one in ten or more is late it is the late ones that count; a rare one is let go. */
 export function felt(gaps: number[]) {
   if (!gaps.length) return 0
-  const s = [...gaps].sort((a, b) => a - b), mid = at(s, 0.5), slow = at(s, 0.86)
+  const s = [...gaps].sort((a, b) => a - b), mid = at(s, 0.5), slow = at(s, 0.9)
   return slow > mid * 1.4 ? slow : mid
 }
 

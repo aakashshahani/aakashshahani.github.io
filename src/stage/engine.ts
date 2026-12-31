@@ -347,15 +347,21 @@ export class Engine {
     const late = felt(this.gaps) > 25; this.gaps = []
     if (!late) return
     this.frames = 0
-    if (this.sharp > 0.6) this.sharp = Math.max(0.6, this.sharp - 0.2); else if (this.sun) this.sun = false; else return
+    if (this.sharp > 0.9) this.sharp = 0.8; else if (this.sun) this.sun = false; else if (this.sharp > 0.7) this.sharp = 0.6; else return
     this.size(this.css[0], this.css[1], this.place)
     this.onSlow?.()
   }
-  private gaps: number[] = []
+  private gaps: number[] = []; private low = 0
+  /** A picture that stands still can be as sharp as the screen, however slow the card is. Says whether that is a change. */
+  crisp(on: boolean) {
+    if (on ? this.sharp > 0.9 : !this.low) return false
+    if (on) { this.low = this.sharp; this.sharp = 1 } else { this.sharp = this.low; this.low = 0 }
+    this.size(this.css[0], this.css[1], this.place); return true
+  }
   /** It was not drawing for a while: what is counted for pace() starts again. */
   pause() { this.gaps = []; this.frames = 0 }
   get quality() { return { sharp: this.sharp, sun: this.sun, count: this.count, since: this.since } }
 
   end() { this.gl.getExtension('WEBGL_lose_context')?.loseContext() }
 }
-const SUN = 1536, DOTS = 3.2e6
+const SUN = 1536, DOTS = 2.6e6

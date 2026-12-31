@@ -108,6 +108,6 @@ test('at every step the whole shape stays in its own part of the page, on a lapt
 test('a fast screen is drawn on evenly, and late pictures count, not the average', () => {
   const run = (hz: number) => { const t = new Turns(); let n = 0; for (let i = 0; i < 1200; i++) if (t.next((i * 1000) / hz) && i >= 600) n++; return n / 600 }
   assert.deepEqual([run(60), run(120), run(240)], [1, 0.5, 0.25])
-  assert.equal(felt([...Array(40).fill(16.7), ...Array(5).fill(34)]), 16.7) // a rare one
-  assert.equal(felt([...Array(30).fill(16.7), ...Array(15).fill(34)]), 34)
+  assert.equal(felt([...Array(42).fill(16.7), ...Array(3).fill(34)]), 16.7) // a rare one
+  assert.equal(felt([...Array(39).fill(16.7), ...Array(6).fill(34)]), 34)
 })
