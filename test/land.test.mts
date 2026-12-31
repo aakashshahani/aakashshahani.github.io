@@ -62,3 +62,9 @@ test('what has not come is shut, and a square that comes too late goes nowhere',
   const l = new Land(names); l.follow(90, -300); assert.ok(l.closed(90, -300) && !l.has(90, -300)); const first = l.missing(90, -300)[0]; assert.equal(first.name, Land.name(90, -300)); assert.ok(l.put(first.name, tile(first.name)) && l.has(90, -300)); assert.deepEqual(l.box(90, -300, 288, 32).map((v) => v % 32 === 0), [true, true, true, true])
   assert.equal(l.follow(90, -340), false, 'it does not follow every step'); l.follow(3000, 3000); assert.ok(!l.put(first.name, tile(first.name)) && !l.has(90, -300))
 })
+
+test('water is cleared a square at a time while he goes, and all of it at once if asked', () => {
+  const l = new Land(['0_0']); assert.ok(l.follow(128, 128, true)); assert.equal(l.short, 16); assert.ok(!l.has(300, 10)); for (let k = 0; k < 15; k++) l.tidy()
+  assert.equal(l.short, 1); assert.ok(l.has(300, 10) && l.closed(300, 10) && !l.has(10, 10)); assert.deepEqual(l.missing(128, 128).map((q) => q.name), ['0_0'])
+  const all = new Land(['0_0']); all.follow(128, 128); assert.equal(all.short, 1)
+})

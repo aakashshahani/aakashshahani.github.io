@@ -163,12 +163,12 @@ export class Terrain {
   step(dt: number, him: { x: number; z: number; vx: number; vz: number }, most: number) {
     if (!this.ready) return
     const { land } = this
-    if (land.follow(him.x, him.z)) { this.part.uArea.value.set(land.ox * SIDE, land.oz * SIDE, SPAN, SPAN); this.part.uRoll.value.set(land.ox / ACROSS, land.oz / ACROSS); this.changed() }
+    land.tidy(); if (land.follow(him.x, him.z, true)) { this.part.uArea.value.set(land.ox * SIDE, land.oz * SIDE, SPAN, SPAN); this.part.uRoll.value.set(land.ox / ACROSS, land.oz / ACROSS); this.changed() }
     this.send(him.x, him.z, him.vx, him.vz, most); this.lay()
     const cam = this.e.camera.position, cell = `${Math.floor(him.x / CELL)} ${Math.floor(him.z / CELL)} ${land.stamp}`, fresh = cell !== this.cell
     if (fresh) { this.cell = cell; const b = land.box(him.x, him.z, REACH, CELL); if (b.some((v, i) => v !== this.rect[i])) { this.rect = b; this.uRect.value.fromArray(b); this.onChange?.() } }
     const sight = this.sees.look(this.e.camera, this.e.level); if (fresh || !sight.still) this.choose(cam, sight)
-    this.paint.mesh.visible = cam.y < 420; this.paint.step(him.x, him.z, land.stamp); this.him.set(him.x, 0, him.z)
+    this.paint.mesh.visible = cam.y < 420; this.paint.step(him.x, him.z, land.turns); this.him.set(him.x, 0, him.z)
     for (const p of this.pieces.values()) { p.posts.root.visible = Math.hypot(p.x - cam.x, p.z - cam.z) < REACH + 120 && cam.y < 260; p.posts.step(dt, this.him) }
     this.near.visible = cam.y < 420; this.plants!.step(cam)
   }

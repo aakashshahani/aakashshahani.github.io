@@ -21,24 +21,29 @@ export class Land {
   private here = new Array<string>(ACROSS * ACROSS).fill('')
   /** goes up with everything that changes here, and how many squares are still to come */
   stamp = 0; short = ACROSS * ACROSS
+  /** goes up when squares with something on them come or go */
+  turns = 0
   tiles = new Map<string, Tile>()
   constructor(names: Iterable<string>) { this.names = new Set(names) }
 
   static name(x: number, z: number) { return `${Math.floor(x / SIDE)}_${Math.floor(z / SIDE)}` }
   private slot(tx: number, tz: number) { return (tz & (ACROSS - 1)) * ACROSS + (tx & (ACROSS - 1)) }
-  /** Go along with him. Says whether it had to. */
-  follow(x: number, z: number) {
+  /** Go along with him. Says whether it had to. What is only water is cleared at once, or a square at a time by `tidy`. */
+  follow(x: number, z: number, slowly = false) {
     const go = (o: number, v: number) => { const c = v / SIDE - ACROSS / 2; return Math.abs(c - o) > 0.65 ? Math.round(c) : o }, ox = go(this.ox, x), oz = go(this.oz, z)
     if (ox === this.ox && oz === this.oz) return false
-    this.ox = ox; this.oz = oz
-    for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) { const n = `${ox + i}_${oz + j}`, s = this.slot(ox + i, oz + j); if (this.here[s] !== n) { this.tiles.delete(this.here[s]); this.here[s] = ''; if (!this.names.has(n)) { this.blank(ox + i, oz + j); this.here[s] = n } } }
-    this.count(); return true
+    this.ox = ox; this.oz = oz; this.turns++
+    for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) { const n = `${ox + i}_${oz + j}`, s = this.slot(ox + i, oz + j); if (this.here[s] !== n) { this.tiles.delete(this.here[s]); this.here[s] = ''; if (!this.names.has(n)) this.water.push([ox + i, oz + j]) } }
+    this.count(); if (!slowly) while (this.water.length) this.tidy()
+    return true
   }
+  private water: [number, number][] = []
+  tidy() { const q = this.water.pop(); if (!q) return; const n = `${q[0]}_${q[1]}`, s = this.slot(q[0], q[1]); if (!this.holds(q[0], q[1]) || this.here[s] === n) return; this.blank(q[0], q[1]); this.here[s] = n; this.count() }
   private count() { this.stamp++; this.short = 0; for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) if (this.here[this.slot(this.ox + i, this.oz + j)] !== `${this.ox + i}_${this.oz + j}`) this.short++ }
   /** the squares round him that are still to come, the nearest first */
   missing(x: number, z: number) {
     const o: { name: string; x: number; z: number; far: number }[] = []
-    for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) { const tx = this.ox + i, tz = this.oz + j, name = `${tx}_${tz}`; if (this.here[this.slot(tx, tz)] !== name) o.push({ name, x: tx, z: tz, far: Land.off(tx, tz, x, z) }) }
+    for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) { const tx = this.ox + i, tz = this.oz + j, name = `${tx}_${tz}`; if (this.names.has(name) && this.here[this.slot(tx, tz)] !== name) o.push({ name, x: tx, z: tz, far: Land.off(tx, tz, x, z) }) }
     return o.sort((a, b) => a.far - b.far)
   }
   static off(tx: number, tz: number, x: number, z: number) { return Math.hypot(Math.max(tx * SIDE - x, 0, x - (tx + 1) * SIDE), Math.max(tz * SIDE - z, 0, z - (tz + 1) * SIDE)) }
@@ -56,7 +61,7 @@ export class Land {
     if (half === 1) return true
     for (let j = 0; j < H; j++) { const a = (z * 2 + j) * W + x * 2, q = j * H; this.shut.set(t.shut.subarray(q, q + H), a); this.kerbs.set(t.kerb.subarray(q * 2, (q + H) * 2), a * 2) }
     for (let i = 0; i < t.lamps.length; i += 3) this.shut[(z * 2 + t.lamps[i + 1] * 2 + 1) * W + x * 2 + t.lamps[i] * 2 + 1] = 1
-    this.here[this.slot(tx, tz)] = name; this.tiles.set(name, t); this.count(); return true
+    this.here[this.slot(tx, tz)] = name; this.tiles.set(name, t); this.turns++; this.count(); return true
   }
   /** Is the ground there at hand? Water always is. */
   has(x: number, z: number) { const tx = Math.floor(x / SIDE), tz = Math.floor(z / SIDE); return this.holds(tx, tz) && this.here[this.slot(tx, tz)] === `${tx}_${tz}` }
