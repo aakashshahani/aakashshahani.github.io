@@ -10,7 +10,7 @@ import { away, cell, OY, parts, quarter, SY, wanted, weight, type Square } from 
  * when somebody is close and goes again when they have left. */
 
 type Pics = (url: string, sharp: number) => Promise<THREE.Texture>
-interface Look { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material[]>; map: THREE.Texture; state: string }
+interface Look { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material[]>; map: THREE.Texture; state: string; seen: number }
 interface Item { q: Square; at: [number, number]; look: Look | null; due: Promise<void> | null; wait: number; far: number; box: THREE.Box3; size: number }
 
 export class Tiles {
@@ -51,7 +51,7 @@ export class Tiles {
     await line.add(q.nv * S + q.ni * 4, () => {}) // no two of them in one picture
     const mesh = new THREE.Mesh(g, [facade(map, near)]); mesh.scale.set(q.s, SY, q.s); mesh.position.set(q.o[0], -OY, q.o[1]); mesh.frustumCulled = false; mesh.visible = false; mesh.userData.raw = v
     { const c = it.box.getCenter(new THREE.Vector3()); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((c.x - q.o[0]) / q.s, (c.y + OY) / SY, (c.z - q.o[1]) / q.s), 65535) } // three.js would go through all corners for it
-    it.look = { mesh, map, state: '' }; this.root.add(mesh)
+    it.look = { mesh, map, state: '', seen: 0 }; this.root.add(mesh)
   }
   private get(it: Item) {
     if (it.look) return Promise.resolve()
@@ -83,7 +83,8 @@ export class Tiles {
       }
       if (best && this.going < 3 && !fast) { this.going++; void this.get(best).finally(() => { this.going-- }) }
     }
-    const has = (id: string) => { const it = this.near.get(id); return !!it?.look }
+    // the far look stays until the near one has been there for some pictures: what is new is not drawn at once (patience.ts), and there would be a hole
+    const has = (id: string) => (this.near.get(id)?.look?.seen ?? 0) > 6
     for (const it of this.far) {
       const l = it.look; if (!l) continue
       if (!(l.mesh.visible = this.frustum.intersectsBox(it.box))) continue
@@ -91,7 +92,7 @@ export class Tiles {
       // the water shows the other shore; what lies behind the visitor's own front it does not
       const m = l.mesh.layers; if (m.mask !== 1 << 31) m.set(this.spare && it.far > 250 && (it.box.min.z + it.box.max.z > 1000) === z > 500 ? SOLID : 0)
     }
-    for (const it of this.near.values()) { const l = it.look; if (l && (l.mesh.visible = this.frustum.intersectsBox(it.box))) { it.far = away(it.q, x, y, z); this.dress(it, l, () => false) } }
+    for (const it of this.near.values()) { const l = it.look; if (l && (l.mesh.visible = this.frustum.intersectsBox(it.box))) { l.seen++; it.far = away(it.q, x, y, z); this.dress(it, l, () => false) } }
   }
   private dress(it: Item, l: Look, near: (k: number) => boolean) {
     const state = `${this.detail}${it.q.id[0] === 'f' ? [0, 1, 2, 3].map((k) => (near(k) ? 1 : 0)).join('') : ''}`; l.mesh.renderOrder = orderAt(it.far)
