@@ -41,15 +41,15 @@ function Nav({ named }: { named: boolean }) {
   return (
     <>
       <header className={`sticky top-0 z-30 border-b transition-colors duration-300 ${down ? 'border-line bg-page' : 'border-transparent bg-[linear-gradient(var(--page)_35%,transparent)]'}`}>
-        <div className={`${wide} flex h-16 items-center gap-2 sm:gap-3`}>
-          <Link to="/" className={`mr-auto whitespace-nowrap font-display text-[18px] tracking-[-0.01em] transition-opacity duration-300 sm:text-[20px] ${named && !down ? 'opacity-0 focus-visible:opacity-100' : ''}`}>{profile.name}</Link>
+        <div className={`${wide} flex h-16 items-center gap-1.5 min-[375px]:gap-2 sm:gap-3`}>
+          <Link to="/" className={`mr-auto whitespace-nowrap font-display text-[17px] min-[375px]:text-[18px] tracking-[-0.01em] transition-opacity duration-300 sm:text-[20px] ${named && !down ? 'opacity-0 focus-visible:opacity-100' : ''}`}>{profile.name}</Link>
           <nav aria-label="Pages" className="mr-2 hidden items-center gap-7 text-[16px] lg:flex">{menu}</nav>
           <div className="mr-1 hidden gap-5 border-l border-line pl-6 text-[16px] md:flex"><Switches /></div>
-          <Link to={CITY} className="flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-line-strong pl-1 pr-2.5 text-[15px] font-semibold hover:border-accent hover:text-accent">
+          <Link to={CITY} className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line-strong pl-1 pr-2 sm:gap-2 sm:pr-2.5 text-[15px] font-semibold hover:border-accent hover:text-accent">
             <img src="/world/hongkong-small.webp" alt="" width={200} height={160} className="h-8 w-8 rounded object-cover sm:w-11" />
             <span><span className="hidden sm:inline">Explore </span>Hong Kong</span>
           </Link>
-          <Away href={resumes[0].file} className="flex h-10 shrink-0 items-center rounded-md bg-solid px-3 text-[15px] font-semibold text-solid-ink hover:bg-solid-over sm:px-4">Resume</Away>
+          <Away href={resumes[0].file} className="flex h-10 shrink-0 items-center rounded-md bg-solid px-2.5 text-[15px] font-semibold text-solid-ink hover:bg-solid-over sm:px-4">Resume</Away>
         </div>
       </header>
       <nav aria-label="Pages" className={`${wide} relative z-[3] flex items-center gap-5 text-[16px] sm:gap-7 lg:hidden`}>{menu}<span className="ml-auto flex gap-4 md:hidden"><Switches /></span></nav>
