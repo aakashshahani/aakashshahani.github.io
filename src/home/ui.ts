@@ -2,7 +2,7 @@
 export const CITY = '/hk'
 export const CREDIT = '3D city data: Lands Department, HKSAR Government, CSDI Portal'
 /** The number that says most about a project, where that is not the first one. */
-export const LEAD: Record<string, number> = { tickforge: 1, urbanflow: 1, proteinbind: 2, newsrec: 2 }
+export const LEAD: Record<string, number> = { tickforge: 1, urbanflow: 1, proteinbind: 1, newsrec: 2 }
 
 export const wrap = 'mx-auto w-full max-w-[1200px] px-5 sm:px-8'
 /** the width of what stands on the stage */

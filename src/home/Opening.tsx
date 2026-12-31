@@ -33,7 +33,7 @@ export default function Opening() {
   return (
     <section ref={hero} aria-label="Aakash Shahani" className="stage relative -mt-[108px] cursor-grab touch-pan-y select-none overflow-clip pt-[108px] md:-mt-16 md:pt-16">
       <div className="mx-auto flex w-full max-w-[1560px] flex-col px-5 pb-6 sm:px-10 md:min-h-[calc(100svh-64px)]">
-        <h1 className="relative z-[1] mt-[clamp(12px,5svh,56px)] w-fit cursor-text select-text font-title text-[clamp(76px,23.5vw,132px)] leading-[0.84] tracking-[-0.035em] md:text-[min(13.4vw,25svh,224px)]">Aakash<br />Shahani</h1>
+        <h1 className="relative z-[1] mt-[clamp(12px,5svh,56px)] w-fit cursor-text select-text font-title text-[clamp(76px,23.5vw,132px)] leading-[0.84] tracking-[-0.035em] md:text-[min(12.4vw,25svh,216px)]">Aakash<br />Shahani</h1>
         <div className="relative z-[3] mt-7 w-fit md:mt-[3.6svh]">
           <p className="max-w-[28ch] cursor-text select-text font-display text-[clamp(21px,1.75vw,28px)] leading-[1.28] lg:max-w-[33ch]">{profile.headline}</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-[18px] gap-y-3 text-[16px] sm:gap-x-6 sm:text-[17px]">
@@ -42,7 +42,7 @@ export default function Opening() {
           </div>
         </div>
 
-        <Model id={id} hero={hero} box={box} className="relative -mx-5 mt-2 h-[92vw] max-h-[560px] md:absolute md:bottom-[72px] md:left-[37%] md:right-0 md:top-[52px] md:mx-0 md:mt-0 md:h-auto md:max-h-none" />
+        <Model id={id} hero={hero} box={box} className="relative -mx-5 mt-2 h-[92vw] max-h-[560px] md:absolute md:bottom-[72px] md:left-[41%] md:right-0 md:top-[52px] md:mx-0 md:mt-0 md:h-auto md:max-h-none" />
 
         <div className="relative z-[3] mt-auto md:pt-6">
           <div className="min-h-[122px] md:w-[320px] md:min-h-[118px]">

@@ -2,18 +2,18 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { profile, resumes } from '../data/content'
 import Away from './Away'
-import { CITY, h2, link, wide, wrap } from './ui'
+import { CITY, h2, link, wide } from './ui'
 
 const MENU = [['/work', 'Work'], ['/about', 'About'], ['/contact', 'Contact']] as const
 
 /** What is around every written page: the menu at the top and how to reach me at the foot. */
-export default function Page({ children, foot = true, stage = false, named = false }: { children: ReactNode; foot?: boolean; /** the page opens with the bars, and the menu lies on them */ stage?: boolean; /** with my name so large that the menu need not say it too */ named?: boolean }) {
+export default function Page({ children, foot = true, stage = false, named = false, flush = false }: { children: ReactNode; foot?: boolean; /** the page opens with the bars, and the menu lies on them */ stage?: boolean; /** with my name so large that the menu need not say it too */ named?: boolean; /** nothing between the page and the foot */ flush?: boolean }) {
   return (
     <div className="flex min-h-screen flex-col bg-page text-text">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-page focus:px-4 focus:py-2">Skip to the page</a>
       <Nav stage={stage} named={named} />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">{children}</main>
-      <Foot full={foot} width={stage ? wide : wrap} />
+      <Foot full={foot} flush={flush} />
     </div>
   )
 }
@@ -30,11 +30,11 @@ function Nav({ stage, named }: { stage: boolean; named: boolean }) {
     return () => { io.disconnect(); removeEventListener('scroll', moved) }
   }, [stage])
   const menu = MENU.map(([to, name]) => (
-    <NavLink key={to} to={to} className={({ isActive }) => `py-2 ${isActive ? 'font-semibold text-accent' : over ? 'hover:text-white' : 'hover:text-accent'}`}>{name}</NavLink>
+    <NavLink key={to} to={to} className={({ isActive }) => `py-2 ${isActive ? (over ? 'font-semibold underline decoration-flame decoration-2 underline-offset-[7px]' : 'font-semibold text-accent') : over ? 'hover:text-white' : 'hover:text-accent'}`}>{name}</NavLink>
   ))
   return (
     <header className={`sticky top-0 z-30 ${over ? `text-bone ${down ? 'bg-lacquer' : ''}` : 'border-b border-line bg-page'}`}>
-      <div className={`${stage ? wide : wrap} flex h-16 items-center gap-2 sm:gap-3`}>
+      <div className={`${wide} flex h-16 items-center gap-2 sm:gap-3`}>
         <Link to="/" className={`mr-auto whitespace-nowrap font-display text-[18px] tracking-[-0.01em] transition-opacity duration-300 sm:text-[20px] ${named && over && !down ? 'opacity-0 focus-visible:opacity-100' : ''}`}>{profile.name}</Link>
         <nav aria-label="Pages" className="mr-2 hidden items-center gap-7 text-[16px] md:flex">{menu}</nav>
         <Link to={CITY} className={`flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border pl-1 pr-2.5 text-[15px] font-semibold ${over ? 'border-rose/50 hover:border-bone' : 'border-line-strong hover:border-accent hover:text-accent'}`}>
@@ -43,16 +43,16 @@ function Nav({ stage, named }: { stage: boolean; named: boolean }) {
         </Link>
         <Away href={resumes[0].file} className={`flex h-10 shrink-0 items-center rounded-md px-3 sm:px-4 text-[15px] font-semibold ${over ? 'bg-bone text-lacquer hover:bg-white' : 'bg-accent text-accent-ink hover:bg-accent-deep'}`}>Resume</Away>
       </div>
-      <nav aria-label="Pages" className={`${stage ? wide : wrap} flex gap-7 border-t text-[16px] md:hidden ${over ? 'border-rose/30' : 'border-line'}`}>{menu}</nav>
+      <nav aria-label="Pages" className={`${wide} flex gap-7 border-t text-[16px] md:hidden ${over ? 'border-rose/30' : 'border-line'}`}>{menu}</nav>
     </header>
   )
 }
 
-function Foot({ full, width }: { full: boolean; width: string }) {
+function Foot({ full, flush }: { full: boolean; flush: boolean }) {
   const links = [[profile.linkedin, 'LinkedIn'], [profile.github, 'GitHub'], [resumes[0].file, 'Resume']] as const
   return (
-    <footer className="mt-24 bg-surface">
-      <div className={`${width} ${full ? 'grid gap-x-16 gap-y-8 py-16 lg:grid-cols-[1.3fr_1fr] lg:items-end' : 'py-8'}`}>
+    <footer className={`bg-surface ${flush ? '' : 'mt-20'}`}>
+      <div className={`${wide} ${full ? 'grid gap-x-16 gap-y-8 py-12 lg:grid-cols-[1.3fr_1fr] lg:items-end' : 'py-8'}`}>
         {full && (
           <div>
             <h2 className={h2}>Contact</h2>

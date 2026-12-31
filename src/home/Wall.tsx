@@ -7,28 +7,41 @@ import { inOrder } from '../stage/order'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
 import { CREDIT, LEAD } from './ui'
 
-type Wide = 'half' | 'third' | 'full'
-/** The ground of each, and how much of a row it takes: 5 + 7, 4 + 4 + 4 or all of it. */
-const HOW: Record<string, { span: string; wide: Wide; ground: string; dark: boolean; /** how much of its place the picture takes: over 1 it may run off the edge */ k: number; /** and where it stands, in % of its place to the right and down, clear of the words */ x: number; y: number }> = {
-  tickforge: { span: 'lg:col-span-7', wide: 'half', ground: '#5A0B1C', dark: true, k: 1.28, x: 7, y: 9 },
-  highwater: { span: 'lg:col-span-5', wide: 'half', ground: '#D3E9EE', dark: false, k: 1.12, x: 9, y: 10 },
-  splatforge: { span: 'lg:col-span-5', wide: 'half', ground: '#F0512F', dark: false, k: 1.25, x: 3, y: 5 },
-  scholarlens: { span: 'lg:col-span-7', wide: 'half', ground: '#1C0E12', dark: true, k: 1.2, x: 8, y: 5 },
-  proteinbind: { span: 'lg:col-span-4', wide: 'third', ground: '#D3E9EE', dark: false, k: 1.08, x: 0, y: 2 },
-  jobhunt: { span: 'lg:col-span-4', wide: 'third', ground: '#5A0B1C', dark: true, k: 1.2, x: 0, y: 4 },
-  pokersim: { span: 'lg:col-span-4', wide: 'third', ground: '#F3E6E0', dark: false, k: 1.02, x: 0, y: 7 },
-  hongkong: { span: 'lg:col-span-12', wide: 'full', ground: '#8A1A30', dark: true, k: 1.28, x: 2, y: 5 },
-  urbanflow: { span: 'lg:col-span-7', wide: 'half', ground: '#D3E9EE', dark: false, k: 1.2, x: 15, y: 8 },
-  tradepulse: { span: 'lg:col-span-5', wide: 'half', ground: '#1C0E12', dark: true, k: 1.08, x: 2, y: 7 },
-  fraudguard: { span: 'lg:col-span-4', wide: 'third', ground: '#F3E6E0', dark: false, k: 1.12, x: 1, y: 1 },
-  newsrec: { span: 'lg:col-span-4', wide: 'third', ground: '#5A0B1C', dark: true, k: 1.12, x: 0, y: 2 },
-  'agent-review-skills': { span: 'lg:col-span-4', wide: 'third', ground: '#D3E9EE', dark: false, k: 1.05, x: 0, y: 5 },
+interface How {
+  ground: string
+  /** the first four are large, the rest are half as wide and hold the words beside the picture */
+  span?: string
+  /** how much of its place the picture takes: over 1 it may run off the edge; and where it stands, in % of its place to the right and down */
+  k: number; x?: number; y?: number
+}
+const NIGHT = '#1C0E12', ICE = '#D3E9EE', LACQUER = '#5A0B1C', SHELL = '#F3E6E0'
+/** In this order no two tiles of one ground touch, whether they stand in one, two or three columns. */
+const HOW: Record<string, How> = {
+  tickforge: { ground: LACQUER, span: 'xl:col-span-7', k: 1.42, x: 14, y: 6 },
+  highwater: { ground: ICE, span: 'xl:col-span-5', k: 1.22, x: 17, y: 16 },
+  splatforge: { ground: '#F0512F', span: 'xl:col-span-5', k: 1.12, x: 7, y: 15 },
+  hongkong: { ground: '#8A1A30', span: 'xl:col-span-7', k: 1.45, x: 15, y: 10 },
+  scholarlens: { ground: NIGHT, k: 1.18, x: 9, y: 6 },
+  proteinbind: { ground: ICE, k: 1.2, x: 14 },
+  jobhunt: { ground: LACQUER, k: 1.4, x: 21, y: 4 },
+  pokersim: { ground: SHELL, k: 1.3, x: 23, y: 6 },
+  tradepulse: { ground: NIGHT, k: 1.12, x: 3, y: 6 },
+  urbanflow: { ground: ICE, k: 1.35, x: 14 },
+  newsrec: { ground: LACQUER, k: 1.15, x: 5 },
+  fraudguard: { ground: SHELL, k: 1.2, x: 14, y: 6 },
+  'agent-review-skills': { ground: NIGHT, k: 1.3, x: 20, y: 6 },
 }
 
 /** All the projects as one wall of colour. Each picture is made of the project's own data, and moves when it is pointed at. */
 export default function Wall() {
-  const reduced = usePrefersReducedMotion(), wall = useRef<HTMLUListElement>(null)
-  // with a finger nothing is pointed at: the picture nearest to the middle of the screen moves
+  const wall = useRef<HTMLUListElement>(null)
+  useNearest(wall)
+  return <ul ref={wall} className="grid md:grid-cols-2 xl:grid-cols-12">{inOrder.map((p, i) => <li key={p.id} className={`${HOW[p.id].span ?? 'xl:col-span-4'} ${i === inOrder.length - 1 && i % 2 === 0 ? 'md:max-xl:col-span-2' : ''}`}><Tile p={p} /></li>)}</ul>
+}
+
+/** With a finger nothing is pointed at: the picture nearest to the middle of the screen moves. */
+function useNearest(wall: React.RefObject<HTMLElement | null>) {
+  const reduced = usePrefersReducedMotion()
   useEffect(() => {
     if (reduced || !matchMedia('(hover: none)').matches) return
     let t = 0
@@ -36,38 +49,38 @@ export default function Wall() {
       window.clearTimeout(t)
       t = window.setTimeout(async () => {
         const live = await import('../stage/live'), mid = innerHeight / 2
-        const near = [...wall.current!.querySelectorAll<HTMLElement>('[data-shape]')].map((b) => { const r = b.getBoundingClientRect(); return { b, d: Math.abs(r.top + r.height / 2 - mid) } }).sort((x, y) => x.d - y.d)[0]
-        if (near.d < innerHeight * 0.4) live.wake(near.b, near.b.dataset.shape!, near.b.dataset.ground!, Number(near.b.dataset.k)); else live.rest()
+        const near = [...(wall.current?.querySelectorAll<HTMLElement>('[data-shape]') ?? [])].map((b) => { const r = b.getBoundingClientRect(); return { b, d: Math.abs(r.top + r.height / 2 - mid) } }).sort((x, y) => x.d - y.d)[0]
+        if (near && near.d < innerHeight * 0.4) live.wake(near.b, near.b.dataset.shape!, near.b.dataset.ground!, Number(near.b.dataset.k)); else live.rest()
       }, 220)
     }
     addEventListener('scroll', look, { passive: true })
     return () => { window.clearTimeout(t); removeEventListener('scroll', look) }
-  }, [reduced])
-  useEffect(() => () => { import('../stage/live').then((l) => l.rest()) }, [])
-  return <ul ref={wall} className="grid md:grid-cols-2 lg:grid-cols-12">{inOrder.map((p) => <Tile key={p.id} p={p} still={reduced} />)}</ul>
+  }, [reduced, wall])
 }
 
-function Tile({ p, still }: { p: Project; still: boolean }) {
-  const { span, wide, ground, dark, k, x, y } = HOW[p.id], box = useRef<HTMLDivElement>(null), m = p.metrics[LEAD[p.id] ?? 0]
+/** One project. `next`: as the last thing on another project's page, over its whole width. */
+export function Tile({ p, next = false }: { p: Project; next?: boolean }) {
+  const { ground, span, k, x = 0, y = 0 } = HOW[p.id], box = useRef<HTMLDivElement>(null), m = p.metrics[LEAD[p.id] ?? 0], still = usePrefersReducedMotion()
+  const large = Boolean(span) || next, dark = ground !== ICE && ground !== SHELL && ground !== '#F0512F'
   const on = () => { if (!still) import('../stage/live').then((l) => box.current && l.wake(box.current, p.id, ground, k)) }
   const off = () => { import('../stage/live').then((l) => box.current && l.rest(box.current)) }
+  useEffect(() => { const b = box.current; return () => { import('../stage/live').then((l) => b && l.rest(b)) } }, [])
   const soft = dark ? 'text-rose' : ground === '#F0512F' ? 'text-night' : 'text-night/80'
   return (
-    <li className={`${span} ${wide === 'full' ? 'md:col-span-2' : ''} ${p.id === 'agent-review-skills' ? 'md:max-lg:col-span-2' : ''}`} style={{ background: ground }}>
-      <Link to={`/work/${p.id}`} onPointerEnter={(e) => { if (e.pointerType !== 'touch') on() }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') off() }} onPointerMove={(e) => { if (box.current && e.pointerType !== 'touch') import('../stage/live').then((l) => box.current && l.point(box.current, e.clientX, e.clientY)) }} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) on() }} onBlur={off}
-        className={`group relative flex h-full flex-col overflow-clip px-5 pt-9 outline-offset-[-6px] sm:px-8 ${dark ? 'text-bone focus-visible:outline-bone' : 'text-night focus-visible:outline-night'} ${wide === 'full' ? 'md:min-h-[560px] lg:px-10' : wide === 'third' ? 'justify-between lg:min-h-[600px]' : 'lg:min-h-[600px] lg:px-10'}`}>
-        <div className={`relative z-[1] ${wide === 'full' ? 'md:max-w-[360px]' : ''}`}>
-          <h3 className={`font-title leading-[1] tracking-[-0.02em] ${wide === 'third' ? 'text-[38px] xl:text-[44px]' : 'text-[44px] xl:text-[62px]'}`}><span className="decoration-2 underline-offset-[0.14em] group-hover:underline">{p.name}</span></h3>
-          <p className="mt-3.5 max-w-[40ch] text-[18px] leading-snug">{PAGES[p.id].headline}</p>
-          <p className={`tnum mt-3 max-w-[44ch] text-[16px] leading-snug ${soft}`}><b className={`font-semibold ${dark ? 'text-bone' : 'text-night'}`}>{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
-          {p.id === 'hongkong' && <p className={`mt-3 max-w-[44ch] text-[15px] leading-snug ${soft}`}>{CREDIT}</p>}
+    <Link to={`/work/${p.id}`} style={{ background: ground }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') on() }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') off() }} onPointerMove={(e) => { if (box.current && e.pointerType !== 'touch') import('../stage/live').then((l) => box.current && l.point(box.current, e.clientX, e.clientY)) }} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) on() }} onBlur={off}
+      className={`group relative block h-full overflow-clip px-5 outline-offset-[-6px] sm:px-10 ${dark ? 'text-bone focus-visible:outline-bone' : 'text-night focus-visible:outline-night'} ${large ? 'min-h-[410px] pb-8 pt-8 md:min-h-[430px]' : 'min-h-[212px] py-7 md:min-h-[296px]'}`}>
+      <div className={`relative z-[1] ${large ? 'max-w-[360px]' : 'max-w-[55%] md:max-w-[50%]'}`}>
+        {next && <p className={`mb-2 ${soft}`}>Next project</p>}
+        <h3 className={`font-title leading-[1.02] tracking-[-0.02em] ${large ? 'text-[44px] xl:text-[60px]' : p.name.length > 12 ? 'text-[28px] xl:text-[32px]' : 'text-[32px] xl:text-[38px]'}`}><span className="decoration-2 underline-offset-[0.14em] group-hover:underline">{p.name}</span></h3>
+        <p className={`mt-3 leading-snug ${large ? 'text-[18px]' : 'text-[16px] md:text-[17px]'}`}>{PAGES[p.id].headline}</p>
+        <p className={`tnum mt-3 leading-snug ${large ? 'text-[16px]' : 'hidden text-[15.5px] md:block'} ${soft}`}><b className={`font-semibold ${dark ? 'text-bone' : 'text-night'}`}>{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
+        {p.id === 'hongkong' && <p className={`mt-3 max-w-[260px] text-[15px] leading-snug ${soft}`}>{CREDIT}</p>}
+      </div>
+      <div className={`absolute ${large ? 'inset-x-0 bottom-0 top-[170px] sm:left-[30%] sm:top-[80px] xl:top-0' : 'inset-y-0 left-[57%] right-0 md:left-[52%]'}`}>
+        <div ref={box} data-shape={p.id} data-ground={ground} data-k={k} style={{ '--k': k, transform: `translate(${x}%, ${y}%)` } as CSSProperties} className="absolute inset-0 [container-type:size]">
+          <img src={`/stage/${p.id}.webp`} alt="" loading="lazy" width={1100} height={1100} className="still" />
         </div>
-        <div className={wide === 'full' ? 'relative -mx-5 mt-2 h-[88vw] max-h-[460px] md:absolute md:inset-y-0 md:left-[30%] md:right-0 md:mx-0 md:mt-0 md:h-auto md:max-h-none' : `relative -mx-5 h-[80vw] max-h-[420px] sm:-mx-8 ${wide === 'half' ? 'lg:absolute lg:inset-x-0 lg:bottom-0 lg:top-[110px] lg:mx-0 lg:h-auto lg:max-h-none' : 'lg:h-[400px] lg:max-h-none'}`}>
-          <div ref={box} data-shape={p.id} data-ground={ground} data-k={k} style={{ '--k': k, transform: `translate(${x}%, ${y}%)` } as CSSProperties} className="absolute inset-0 [container-type:size]">
-            <img src={`/stage/${p.id}.webp`} alt="" loading="lazy" width={1100} height={1100} className="still" />
-          </div>
-        </div>
-      </Link>
-    </li>
+      </div>
+    </Link>
   )
 }
