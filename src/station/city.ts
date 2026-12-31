@@ -314,8 +314,10 @@ export class City {
   }
   private drawn: Chart | null = null
   /** the map in the corner, drawn the first time it is asked for */
-  get chart() { if (this.drawn) return this.drawn; const c = this.drawn = new Chart((x, z) => !!(this.at(x, z) & 0x8000), (x, z) => this.tall(x, z), (x, z) => this.paved(x, z), (x, z) => (this.at(x, z) & 0x7fff) / 200 - 5), p = this.big.plan
-    if (p) c.under({ x: BIG.x, z: BIG.z, w: HIGH.w, d: HIGH.d, step: HIGH.step, coast: (x, z) => p.coast(x, z), kerb: (x, z) => p.kerb(x, z), house: (x, z) => p.top(x, z) > p.level(x, z) + 3, level: (x, z) => p.level(x, z) })
+  get chart() { if (this.drawn) return this.drawn; const c = this.drawn = new Chart(), p = this.big.plan, z0 = this.who?.z ?? 0
+    const front = () => c.front((x, z) => !!(this.at(x, z) & 0x8000), (x, z) => this.tall(x, z), (x, z) => this.paved(x, z), (x, z) => (this.at(x, z) & 0x7fff) / 200 - 5, z0)
+    if (!p) { void front(); return c }
+    void front().then(() => c.under({ x: BIG.x, z: BIG.z, w: HIGH.w, d: HIGH.d, step: HIGH.step, coast: (x, z) => p.coast(x, z), kerb: (x, z) => p.kerb(x, z), house: (x, z) => p.top(x, z) > p.level(x, z) + 3, level: (x, z) => p.level(x, z) }, z0))
     return c }
   tall(x: number, z: number) {
     if (this.below && inTube(x, z)) return Math.abs(x - TUBE.x) < 4 ? TUBE.y : TUBE.y + 5

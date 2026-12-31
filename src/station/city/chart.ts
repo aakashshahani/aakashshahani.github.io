@@ -1,3 +1,4 @@
+import { breath, Spell } from '../breath'
 import { GANGWAY, STAIRS } from './gate'
 
 /** The small round map in the corner: the real streets from above, turned so that ahead is up. */
@@ -7,27 +8,37 @@ export interface Mark { x: number; z: number; id?: string }
 
 /** The rest of the map, four metres to a dot, under the fine picture of the harbour front. */
 export interface Land { x: number; z: number; w: number; d: number; step: number; coast(x: number, z: number): number; kerb(x: number, z: number): number; house(x: number, z: number): boolean; level(x: number, z: number): number }
+const rgb = (r: number, q: number, b: number) => 0xff000000 | (b << 16) | (q << 8) | r
 export class Chart {
   private far: { c: HTMLCanvasElement; at: Land } | null = null
-  under(at: Land) {
-    const c = document.createElement('canvas'); c.width = at.w; c.height = at.d; const g = c.getContext('2d')!, im = g.createImageData(at.w, at.d), d = new Uint32Array(im.data.buffer), rgb = (r: number, q: number, b: number) => 0xff000000 | (b << 16) | (q << 8) | r
-    for (let j = 0, i = 0; j < at.d; j++) for (let k = 0; k < at.w; k++, i++) { const x = at.x + (k + 0.5) * at.step, z = at.z + (j + 0.5) * at.step, y = Math.min(1, at.level(x, z) / 420); d[i] = at.coast(x, z) < 0 ? rgb(28, 62, 112) : at.kerb(x, z) > -0.5 ? rgb(178, 188, 206) : at.house(x, z) ? rgb(118, 127, 146) : rgb(84 - 26 * y, 92 + 14 * y, 108 - 42 * y) }
-    g.putImageData(im, 0, 0); this.far = { c, at }
+  /** Two and a half million dots: a band at a time, those round him first, a few milliseconds of it between two pictures. */
+  private async bands(rows: number, from: number, band: (j: number, to: number) => void) {
+    const all = Array.from({ length: Math.ceil(rows / 8) }, (_, i) => i * 8).sort((a, b) => Math.abs(a + 4 - from) - Math.abs(b + 4 - from)), spell = new Spell()
+    for (const j of all) { band(j, Math.min(rows, j + 8)); if (spell.over) { await breath(); spell.start() } }
+  }
+  async under(at: Land, z0: number) {
+    const c = document.createElement('canvas'); c.width = at.w; c.height = at.d; const g = c.getContext('2d')!; this.far = { c, at }
+    await this.bands(at.d, (z0 - at.z) / at.step, (j0, j1) => {
+      const im = g.createImageData(at.w, j1 - j0), d = new Uint32Array(im.data.buffer)
+      for (let j = j0, i = 0; j < j1; j++) for (let k = 0; k < at.w; k++, i++) { const x = at.x + (k + 0.5) * at.step, z = at.z + (j + 0.5) * at.step, y = Math.min(1, at.level(x, z) / 420); d[i] = at.coast(x, z) < 0 ? rgb(28, 62, 112) : at.kerb(x, z) > -0.5 ? rgb(178, 188, 206) : at.house(x, z) ? rgb(118, 127, 146) : rgb(84 - 26 * y, 92 + 14 * y, 108 - 42 * y) }
+      g.putImageData(im, 0, j0)
+    })
   }
   private base = document.createElement('canvas')
+  constructor() { this.base.width = W * K; this.base.height = D * K }
   /** `solid` says where something stands, `tall` how high it is, `road` whether it is a road, `level` how high the ground lies */
-  constructor(solid: (x: number, z: number) => boolean, tall: (x: number, z: number) => number, road: (x: number, z: number) => boolean, level: (x: number, z: number) => number) {
-    const c = this.base; c.width = W * K; c.height = D * K
-    const g = c.getContext('2d')!, im = g.createImageData(c.width, c.height), d = new Uint32Array(im.data.buffer)
-    const rgb = (r: number, q: number, b: number) => 0xff000000 | (b << 16) | (q << 8) | r
-    const SEA = rgb(28, 62, 112), LAND = rgb(84, 92, 108), ROAD = rgb(178, 188, 206), WALL = rgb(38, 43, 54), HOUSE = rgb(118, 127, 146)
-    const house = new Uint8Array(c.width * c.height)
-    for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { const x = X0 + (i + 0.5) / K, z = Z0 + (j + 0.5) / K; house[j * c.width + i] = solid(x, z) && tall(x, z) > 9 ? 1 : 0 }
-    for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) {
-      const x = X0 + (i + 0.5) / K, z = Z0 + (j + 0.5) / K, q = j * c.width + i; if (z < -99) continue // there the picture of the whole map shows
-      if (house[q]) { const edge = !house[q - 2] || !house[q + 2] || !house[q - 2 * c.width] || !house[q + 2 * c.width]; d[q] = edge ? WALL : HOUSE } else d[q] = level(x, z) < 1.7 ? SEA : road(x, z) ? ROAD : LAND
-    }
-    g.putImageData(im, 0, 0)
+  async front(solid: (x: number, z: number) => boolean, tall: (x: number, z: number) => number, road: (x: number, z: number) => boolean, level: (x: number, z: number) => number, z0: number) {
+    const { width: w, height: h } = this.base, g = this.base.getContext('2d')!, SEA = rgb(28, 62, 112), LAND = rgb(84, 92, 108), ROAD = rgb(178, 188, 206), WALL = rgb(38, 43, 54), HOUSE = rgb(118, 127, 146)
+    const house = new Uint8Array(w * h), known = new Uint8Array(h), first = Math.max(0, Math.ceil((-99 - Z0) * K)) // north of that the picture of the whole map shows
+    const row = (j: number) => { if (j < 0 || j >= h || known[j]) return; known[j] = 1; const z = Z0 + (j + 0.5) / K; for (let i = 0; i < w; i++) { const x = X0 + (i + 0.5) / K; if (solid(x, z) && tall(x, z) > 9) house[j * w + i] = 1 } }
+    await this.bands(h - first, (z0 - Z0) * K - first, (a, b) => {
+      const im = g.createImageData(w, b - a), d = new Uint32Array(im.data.buffer); for (let j = a - 2; j < b + 2; j++) row(j + first)
+      for (let j = a, o = 0; j < b; j++) for (let i = 0; i < w; i++, o++) {
+        const x = X0 + (i + 0.5) / K, z = Z0 + (j + first + 0.5) / K, q = (j + first) * w + i
+        if (house[q]) { const edge = !house[q - 2] || !house[q + 2] || !house[q - 2 * w] || !house[q + 2 * w]; d[o] = edge ? WALL : HOUSE } else d[o] = level(x, z) < 1.7 ? SEA : road(x, z) ? ROAD : LAND
+      }
+      g.putImageData(im, 0, a + first)
+    })
   }
   /** `size` dots across, the place in the middle, and which way he looks. Marks too far off wait at the rim. */
   draw(g: CanvasRenderingContext2D, size: number, x: number, z: number, dx: number, dz: number, marks: Mark[], here: string, wide: number, cab: Mark | null, route: [number, number][] = []) {
