@@ -1,6 +1,6 @@
 /** Reads the walls of one square of the map: where along a street the ground floors really have a wall, put together into straight runs and
- * those into bays, and where the windows above them are. The same square always gives the same answer, whichever way one came. It is done
- * in small slices: whoever asks goes on with `next()` as long as there is time. No three.js here, so it can be tested. */
+ * those into bays, and where the windows above them are. The same square always gives the same answer, whichever way one came. No
+ * three.js here, so that it runs in a worker and can be tested. */
 
 /** A square's corners as they lie in memory (big/tiles.ts): x, y, z and what in sixteen bits, the way at byte 12, the window grid at 15. */
 export interface Raw { v: Uint8Array; stride: number; index: ArrayLike<number>; groups: { start: number; count: number }[]; o: readonly [number, number]; s: number; sy: number; oy: number; fine: boolean }
@@ -23,13 +23,12 @@ interface Col { out: number; top: number; a: number; b: number }
 interface Frame { dice: number; nx: number; nz: number; cols: Map<number, Col>; fl: number; bay: number; px: number; py: number; sure: number; cells: Map<number, number>; outs: Map<number, [number, number]> }
 interface Seg { dice: number; nx: number; nz: number; s0: number; s1: number; out: number; top: number; fl: number; sure: number }
 
-export function* read(q: Raw, land: Land): Generator<void, Found> {
+export function read(q: Raw, land: Land): Found {
   const S = q.stride, P = new Uint16Array(q.v.buffer, q.v.byteOffset, q.v.byteLength >> 1), N = new Int8Array(q.v.buffer, q.v.byteOffset, q.v.byteLength), I = q.index, frames = new Map<string, Frame>(), clutter = new Map<number, number>()
   const mark = (x: number, z: number, f: number) => { const k = (Math.floor(x / HALF) + 20000) * 40000 + Math.floor(z / HALF) + 20000; clutter.set(k, (clutter.get(k) ?? 0) | f) }
   const seen = (x: number, z: number) => clutter.get((Math.floor(x / HALF) + 20000) * 40000 + Math.floor(z / HALF) + 20000) ?? 0
-  const X = [0, 0, 0], Y = [0, 0, 0], Z = [0, 0, 0]; let n = 0
+  const X = [0, 0, 0], Y = [0, 0, 0], Z = [0, 0, 0]
   for (const { start, count } of q.groups) for (let t = start; t < start + count; t += 3) {
-    if (++n % 40 === 0) yield
     for (let k = 0; k < 3; k++) { const o = I[t + k] * (S / 2); X[k] = q.o[0] + P[o] * q.s; Y[k] = P[o + 1] * q.sy - q.oy; Z[k] = q.o[1] + P[o + 2] * q.s }
     const c = I[t + 2], what = P[c * (S / 2) + 3], kind = what & 255, lo = Math.min(Y[0], Y[1], Y[2]), hi = Math.max(Y[0], Y[1], Y[2]), mx = (X[0] + X[1] + X[2]) / 3, mz = (Z[0] + Z[1] + Z[2]) / 3, g = land.level(mx, mz)
     if (hi < g + 0.3 || lo > g + 32) continue
@@ -64,11 +63,9 @@ export function* read(q: Raw, land: Land): Generator<void, Found> {
       }
     }
   }
-  yield
   // columns side by side are one piece of wall
   const segs: Seg[] = []
   for (const f of frames.values()) {
-    if (++n % 60 === 0) yield
     const ks = [...f.cols].filter((c) => c[1].out > -1e8).sort((a, b) => a[0] - b[0]); let from = 0
     for (let i = 1; i <= ks.length; i++) {
       if (i < ks.length && ks[i][0] - ks[i - 1][0] <= 2 && Math.abs(ks[i][1].out - ks[i - 1][1].out) < 0.3) continue
@@ -76,12 +73,11 @@ export function* read(q: Raw, land: Land): Generator<void, Found> {
       segs.push({ dice: f.dice, nx: f.nx, nz: f.nz, s0: Math.max(a[1].a, (a[0] - 1) * STEP), s1: Math.min(b[1].b, (b[0] + 1) * STEP), out: Math.max(...l.map((c) => c[1].out)), top: tops[tops.length >> 1], fl: f.fl, sure: f.sure })
     }
   }
-  yield
   // pieces that go on from one another in nearly the same direction are one wall
   segs.sort((a, b) => b.s1 - b.s0 - (a.s1 - a.s0) || a.out - b.out || a.s0 - b.s0); const by = new Map<number, Seg[]>(); for (const s of segs) { const l = by.get(s.dice); if (l) l.push(s); else by.set(s.dice, [s]) }
   const runs: Run[] = [], bays: Bay[] = [], used = new Set<Seg>(), walls: Seg[] = []
   for (const s of segs) {
-    if (used.has(s)) continue; used.add(s); if (++n % 12 === 0) yield; const w = { ...s }; let more = true, high = s.top * (s.s1 - s.s0), len = s.s1 - s.s0
+    if (used.has(s)) continue; used.add(s); const w = { ...s }; let more = true, high = s.top * (s.s1 - s.s0), len = s.s1 - s.s0
     while (more) {
       more = false
       for (const r of by.get(s.dice)!) {
@@ -92,14 +88,11 @@ export function* read(q: Raw, land: Land): Generator<void, Found> {
     }
     w.top = high / (len || 1); if (w.s1 - w.s0 > 2.3) walls.push(w)
   }
-  yield
   const taken = new Map<number, Bay[]>(), near = (x: number, z: number) => { const o: Bay[] = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) o.push(...(taken.get((Math.floor(x / 4) + a + 5000) * 10000 + Math.floor(z / 4) + b + 5000) ?? [])); return o }
-  n = 0
   for (const w of walls) {
     const long = w.s1 - w.s0, many = Math.max(1, Math.round((long - 0.1) / 3.6)), wide = long / many, turn = Math.atan2(w.nx, w.nz), mid = (w.s0 + w.s1) / 2, x = mid * w.nz + w.out * w.nx, z = -mid * w.nx + w.out * w.nz, run: Run = { x, z, turn, long, up: w.top - land.level(x + w.nx * 1.5, z + w.nz * 1.5), dice: w.dice, floor: w.fl, sure: w.sure }; let mine = 0
     if (run.up < 4) continue
     for (let i = 0; i < many; i++) {
-      if (++n % 8 === 0) yield
       const s = w.s0 + (i + 0.5) * wide, bx = s * w.nz + w.out * w.nx, bz = -s * w.nx + w.out * w.nz, y = land.level(bx + w.nx * 1.2, bz + w.nz * 1.2), to = (d: number, r = 0): [number, number] => [bx + w.nx * d + w.nz * r, bz + w.nz * d - w.nx * r]
       // out from the wall to the kerb, with nothing in the way, and over the road
       let walk = -1, road = 0, shut = false
@@ -113,12 +106,11 @@ export function* read(q: Raw, land: Land): Generator<void, Found> {
     }
     if (mine) runs.push(run)
   }
-  yield
   const panes: Pane[] = []
   for (const f of frames.values()) {
     const from = q.fine ? q.o[0] * f.nz - q.o[1] * f.nx : 0, turn = Math.atan2(f.nx, f.nz)
     for (const [key, m] of f.cells) {
-      if (m !== 15) continue; if (++n % 100 === 0) yield
+      if (m !== 15) continue
       const i = Math.floor(key / 256) - 32768, j = (key % 256) - 64, s = (i + 0.5 + f.px) * f.bay + from, [out, back] = f.outs.get(key)!, x = s * f.nz + out * f.nx, z = -s * f.nx + out * f.nz, y = (j + f.py) * f.fl, high = y - land.level(x + f.nx * 1.5, z + f.nz * 1.5)
       if (high > 3.7 && high < 27 && out - back < 0.3) panes.push({ x, y, z, turn, w: f.bay, h: f.fl, dice: f.dice, i, j, high })
     }

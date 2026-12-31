@@ -3,8 +3,7 @@ import { NOISE } from '../light'
 import { KINDS, ROOM_GLSL, shelves } from '../shops'
 import { SHUTTERS, touched } from '../touch'
 import { corners, dots, lights, swap, WIDE } from '../big/wide'
-import { highOf } from './high.ts'
-import { KIND, TRADES, type Front } from './who.ts'
+import { KIND } from './who.ts'
 
 /** The ground floors away from the harbour front: one pane before each bay of the scanned wall, level and straight however crooked the scan is there.
  * What is behind the glass is found by following the line of sight, as on the harbour front, and costs no triangles. */
@@ -117,20 +116,4 @@ const FRAG = `varying vec3 w; varying vec2 at; flat varying vec3 N; flat varying
     gl_FragColor = vec4( air( c, w ), 1.0 );
   }`
 
-/** trades that often have no glass at all, only a shutter for the night */
-const OPEN = [1, 15, 16, 17, 18, 20, 21, 22, 29]
 export const glass = () => new THREE.ShaderMaterial({ uniforms: { ...lights(), ...touched, ...shelves }, vertexShader: VERT, fragmentShader: dots(FRAG) })
-/** Panes for these fronts, a hand's breadth before the wall. */
-export function panel(list: Front[], m: THREE.Material) {
-  const n = list.length, p = new Float32Array(n * 12), way = new Float32Array(n * 16), q = new Float32Array(n * 16), id = new Float32Array(n * 16), I: number[] = []
-  list.forEach((f, k) => {
-    const sx = Math.cos(f.turn), sz = -Math.sin(f.turn), nx = Math.sin(f.turn), nz = Math.cos(f.turn), hw = f.wide / 2, high = highOf(f)
-    ;[[-hw, -0.7], [hw, -0.7], [hw, high], [-hw, high]].forEach(([r, h], j) => {
-      const i = k * 4 + j; p.set([f.x + sx * r + nx * 0.07, f.y + h, f.z + sz * r + nz * 0.07], i * 3); way.set([nx, nz, f.bays, 0], i * 4); q.set([r + hw, h, f.wide, high], i * 4)
-      id.set([f.seed & 0xffff, (f.seed >>> 16) & 0xffff, f.kind, f.trade < 0 ? 0 : TRADES[f.trade].room + (OPEN.includes(f.trade) ? 16 : 0) + (f.trade > 15 ? 32 : 0) + (f.shut ? 64 : 0)], i * 4)
-    })
-    I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3)
-  })
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('way', new THREE.BufferAttribute(way, 4)); g.setAttribute('q', new THREE.BufferAttribute(q, 4)); g.setAttribute('id', new THREE.BufferAttribute(id, 4)); g.setIndex(I)
-  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; return o
-}

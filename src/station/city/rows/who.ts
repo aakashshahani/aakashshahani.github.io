@@ -47,13 +47,12 @@ export function sortOf(b: Bay, run: Run, land: City): { sort: Sort; high: number
 }
 
 /** Lets the bays of one square. */
-export function* rent(f: Found, land: City): Generator<void, Front[]> {
-  const out: Front[] = [], walls = new Map<number, Bay[]>(), at = new Map<string, Bay[]>(); let n = 0
+export function rent(f: Found, land: City): Front[] {
+  const out: Front[] = [], walls = new Map<number, Bay[]>(), at = new Map<string, Bay[]>()
   for (const b of f.bays) {
     // where two walls of the scan lap over each other only one of them gets the shop
     const i = Math.floor(b.x / 12), j = Math.floor(b.z / 12), c = Math.cos(b.turn), s = Math.sin(b.turn); let free = true
     for (let k = 0; k < 9 && free; k++) for (const o of at.get(`${i + (k % 3) - 1} ${j + Math.floor(k / 3) - 1}`) ?? []) { const x = o.x - b.x, z = o.z - b.z; if (o.run !== b.run && Math.cos(o.turn - b.turn) > 0.9 && Math.abs(x * s + z * c) < 1.5 && Math.abs(x * c - z * s) < (o.wide + b.wide) / 2 - 0.5) { free = false; break } }
-    if (++n % 60 === 0) yield
     if (!free) continue; const id = `${i} ${j}`, near = at.get(id), l = walls.get(b.run); if (near) near.push(b); else at.set(id, [b]); if (l) l.push(b); else walls.set(b.run, [b])
   }
   for (const [r, bays] of walls) {
@@ -61,7 +60,6 @@ export function* rent(f: Found, land: City): Generator<void, Front[]> {
     // a house that keeps well away from the road is a school or stands in a park
     if (bays.map((b) => b.walk).sort((a, b) => a - b)[bays.length >> 1] > 12) continue
     for (let k = 0; k < bays.length; k++) {
-      if (++n % 6 === 0) yield
       const b = bays[k], s = sortOf(b, run, land); if (!s) { was = -1; continue }
       const seed = seedOf(b.x, b.z), first = k === 0 || bays[k - 1].i !== b.i - 1, last = (q: number) => q === bays.length - 1 || bays[q + 1].i !== bays[q].i + 1, { sort, high } = s, up = Math.max(run.up, high * 0.6)
       if (first) door = false
@@ -89,7 +87,7 @@ export function* rent(f: Found, land: City): Generator<void, Front[]> {
   // the same tea house twice in one picture gives the game away
   const up: Record<'broad' | 'long', Front[]> = { broad: [], long: [] }
   for (const q of out) {
-    const sort = signOf(q); if (++n % 12 === 0) yield; if (!sort) continue; const m = SIGNS[sort], last = new Array<number>(m).fill(170), from = Math.floor(pick(q.seed, 10) * m); let best = -1
+    const sort = signOf(q); if (!sort) continue; const m = SIGNS[sort], last = new Array<number>(m).fill(170), from = Math.floor(pick(q.seed, 10) * m); let best = -1
     for (const o of up[sort]) last[o.sign] = Math.min(last[o.sign], Math.hypot(o.x - q.x, o.z - q.z))
     for (let k = 0; k < m; k++) { const i = (from + k * 5) % m; if (last[i] > best) { best = last[i]; q.sign = i } }
     up[sort].push(q)
