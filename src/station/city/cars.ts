@@ -93,7 +93,8 @@ const GLOW = `varying vec2 q; varying vec4 k; uniform float uDusk; void main() {
 
 const COATS = ['#a30f14', '#0d5a35'].map((c) => new THREE.Color(c)), PAINTS = ['#b6b7b6', '#0b0c0e', '#74777b', '#b6b7b6', '#1a2438', '#101114', '#b9b5a8', '#3a3d41', '#4a1216', '#b6b7b6', '#0b0c0e', '#9b9fa3', '#1d3550'].map((c) => new THREE.Color(c)), VANS = ['#b9b8b2', '#b9b8b2', '#8e9296', '#b9b8b2', '#b5ac94', '#2b3a4d'].map((c) => new THREE.Color(c)), BUSES = ['#7a0b10', '#8a1418', '#b8860f', '#7a0b10', '#0e4433', '#9c9684'].map((c) => new THREE.Color(c)), coatOf = (c: { kind: K; i: number }) => c.kind === 'tram' ? COATS[1] : c.kind === 'bus' ? BUSES[c.i % BUSES.length] : c.kind !== 'van' && owned(c.kind) ? PAINTS[(c.i * 3 + OWN.indexOf(c.kind) * 4) % PAINTS.length] : c.kind === 'van' ? VANS[c.i % VANS.length] : COATS[c.i % 2], OVER = new THREE.Matrix4().makeRotationY(Math.PI), TURN = new THREE.Matrix4()
 
-interface Car { kind: K; i: number; lane: number; s: number; v: number; brake: number; /** which way it is about to turn: -1 left, 1 right */ sign: number; /** seconds left at its stop, and whether it has been there this time round */ halt: number; been: boolean }
+interface Car { kind: K; i: number; lane: number; s: number; v: number; brake: number; /** which way it is about to turn: -1 left, 1 right */ sign: number; /** seconds left at its stop, and whether it has been there this time round */ halt: number; been: boolean
+  /** out on the map: how far above the road map it is, and how it leans on a hill */ rise?: number; tip?: number }
 /** what others take it for, who know three kinds */
 const LIKE = { bus: 'bus', minibus: 'minibus', taxi: 'taxi', car: 'taxi', suv: 'taxi', mpv: 'taxi', van: 'minibus', tram: 'bus' } as const
 /** a lane as a smooth line, looked up by distance along it */
@@ -339,6 +340,8 @@ export class Cars {
   private since = 0
   /** people on their way over a road somewhere on the map */
   crossers: Block[] = []
+  /** how high the road is under a wheel, for somebody about as high as that; null where only the big map knows */
+  floor: ((x: number, z: number, y: number) => number | null) | null = null
   join(w: Ways) { this.net = new Flow(w, ROAMING.map((k) => ({ long: SPEC[k].long, v: SPEC[k].v, acc: SPEC[k].acc, big: k === 'bus' }))) }
   private roam(dt: number, about: Block[]) {
     const { net, eye, own, P, X, Y, Z, M } = this; if (!net || !eye) return
@@ -355,7 +358,10 @@ export class Cars {
       if (r.x > own[0] && r.x < own[2] && r.z > own[1] && r.z < own[3]) continue
       live.add(r.id); let c = this.guests.get(r.id); if (!c) this.guests.set(r.id, (c = this.guest(r)))
       c.v = r.v; c.s += r.v * dt; c.brake = r.brake; c.sign = r.sign; const k = c.kind, sp = SPEC[k]
-      X.set(r.dx, r.dy, r.dz).normalize(); Z.crossVectors(X, Y.set(0, 1, 0)).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z).setPosition(P.set(r.x, r.y + 0.04, r.z))
+      // on the ground everybody walks on, as far as that is known: both axles, evened out a little
+      const h = sp.long * 0.3, near = !!this.floor && Math.hypot(r.x - eye.x, r.z - eye.z) < 160, a = near ? this.floor!(r.x + r.dx * h, r.z + r.dz * h, r.y) : null, b = near ? this.floor!(r.x - r.dx * h, r.z - r.dz * h, r.y) : null, ok = a !== null && b !== null && Math.abs((a + b) / 2 - r.y) < 1.5
+      const up = ok ? (a + b) / 2 - r.y : 0, tip = ok ? (a - b) / (2 * h) : r.dy, k_ = c.rise === undefined ? 1 : Math.min(1, dt * 9); c.rise = (c.rise ?? up) + (up - (c.rise ?? up)) * k_; c.tip = (c.tip ?? tip) + (tip - (c.tip ?? tip)) * k_
+      X.set(r.dx, c.tip, r.dz).normalize(); Z.crossVectors(X, Y.set(0, 1, 0)).normalize(); Y.crossVectors(Z, X); M.makeBasis(X, Y, Z).setPosition(P.set(r.x, r.y + c.rise + 0.02, r.z))
       const now = { x: r.x, z: r.z, v: r.v, kind: LIKE[k], long: sp.long, ax: r.dx, az: r.dz, mine: false }; if (Math.hypot(r.x - eye.x, r.z - eye.z) < 90) this.near.push(now)
       this.jolt?.(c, M, now); this.show(c, M, 0)
     }

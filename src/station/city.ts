@@ -604,7 +604,7 @@ export class City {
     const o = this.others, t = this.terrain, p = this.who, w = this.webbed, f = this.cars.net, big = this.big.streams; if ((w.wait -= dt) > 0) return; w.wait = 0.5
     if (this.away || this.below) { w.x = 1e9; return } // there they have corners of their own
     if (!o || !p || !t?.ready || !f || !big || (Math.hypot(p.x - w.x, p.z - w.z) < 50 && w.n === t.land.tiles.size)) return
-    w.x = p.x; w.z = p.z; w.n = t.land.tiles.size; o.wary = (x, z, u, v) => f.wary(x, z, u, v); this.cars.crossers = o.onRoad
+    w.x = p.x; w.z = p.z; w.n = t.land.tiles.size; o.wary = (x, z, u, v) => f.wary(x, z, u, v); this.cars.crossers = o.onRoad; this.cars.floor = (x, z, y) => this.land(x, z)?.level(x, z, y + 0.6) ?? null
     o.roam(big.w, p.x, p.z, 150, [FIELD.x, FIELD.x + FIELD.w, NORTH - 6, FIELD.z + FIELD.d], (q, a, b) => f.walk(q.road, q.node, a, b))
   }
   private around(dt: number) {
