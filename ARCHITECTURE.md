@@ -175,6 +175,7 @@ fetched when the taxi enters the tunnel or the helicopter comes within 700 m, so
 - The tunnel hangs 60 m over the harbour, clear of the boats, and is only drawn while he is in it. The streets
   load while he drives.
 - Its maps were made by `isle.py`, which became `tiles.py`; `more.py` adds near squares to a finished map.
+  `sink.mjs` puts the roads of bridges in them out of the way of the one that is driven on.
 
 ### The ground everywhere else
 
@@ -182,6 +183,8 @@ North of the harbour front the ground comes in squares of 256 m (`public/city/la
 
 - `station/city/big/tiles.py` works out one field for a whole box of the map and cuts the squares from it, so that
   neighbours fit. `land-tile.ts` says what a file holds and reads it, in a worker (`land-worker.ts`).
+- **Nothing large at once.** `pour.ts` is one line for all that goes to the graphics card: strips of packed pictures and squares of ground, a megabyte
+  and two and a half milliseconds between two frames. A square of ground is drawn when its last piece lies there.
 - `land.ts` keeps four squares by four round him, in rolls: a new square takes the place of the one that has gone out
   at the other side. It answers how high the ground is, where walls, kerbs and lawns are, and what is a bridge. Whoever
   asks says how high his feet are: on a bridge he stays on it, and under it he walks through.
