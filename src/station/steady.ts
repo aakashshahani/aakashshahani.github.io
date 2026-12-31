@@ -45,13 +45,13 @@ export class Turns {
     const gap = t - this.before; this.before = t
     if (!this.own || gap > 250 || gap <= 0) return
     if (this.held) { // once in a while it may try again; it may only have been busy
-      if (this.tries < 3 && (this.kept += gap) > 30000) { this.held = false; this.every = this.even; this.kept = this.late = 0; this.drawn = [] }
+      if (this.tries < 4 && (this.kept += gap) > 10000 * (this.tries + 1)) { this.held = false; this.every = this.even; this.kept = this.late = 0; this.drawn = [] }
       return
     }
     if (this.drawn.push(gap) < 60) return
     const slow = felt(this.drawn) > this.even * this.own * 1.4; this.drawn = []
     this.late = slow && spent ? this.late + 1 : 0
-    if (this.late < 3) return
+    if (this.late < 10) return // ten seconds and more of it: arriving somewhere, or another program at work, is over by then
     this.held = true; this.tries++; this.late = this.kept = 0; this.every = Math.max(this.even + 1, Math.floor(34.5 / this.own))
   }
 }
