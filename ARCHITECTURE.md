@@ -12,11 +12,21 @@ is in `index.html` for the front page and in `scripts/front-hk.html` for the cit
 
 ## The bars (`src/stage/`)
 
-One canvas (`Stage.tsx`) lies over the top of the written pages and stays when the page changes. It draws one set of 40,000 small
-lit boxes, which take the shape of whatever the open page asks for (`Model.tsx`): the Earth, or data of a project.
+One canvas (`Stage.tsx`) lies behind the words of all written pages and stays when the page changes. It draws one set of 40,000
+small lit boxes, which take the shape of whatever the open page asks for (`Model.tsx`): the Earth, or data of a project.
+It draws only while something moves and can be seen.
 
 - `engine.ts`: WebGL 2, no 3D library. A shader moves the boxes as springs (transform feedback), another draws them with a shadow map.
-  Where a frame takes too long it draws at a lower resolution first, and then without shadows.
+  Never more than 2.6 million dots. Where one picture in ten comes late (`steady.ts`) it draws fewer dots, then no shadow; a
+  picture that stands still is drawn once more at full sharpness. On a screen of 120 pictures a second it draws every second one.
+- `fit.ts` works out, from the bars themselves, how small a shape has to be and where to stand so that all of it stays in its
+  own part of the page. Bars that fly out of that part fold away, so that none is ever over the words.
+- `type.ts` reads the words that are on the screen and cuts them into upright bars; `words.ts` flies those from one page's words
+  to the next page's (`flight.ts`: a page says when it goes and when the next one is there). The words themselves are always
+  text in the document. The reading is done in slices while nothing happens, so that a click has nothing to wait for. Large
+  titles stay built of bars, smaller ones and all other text turn into the real letters once they have landed.
+- `steps.ts` says how the shape stands beside each paragraph of a project's page.
+- `settings.ts` keeps the two choices in the menu, dark or light and motion or still. `src/index.css` has the colors of both.
 - `scripts/shapes.py` makes the shapes from the projects' own files and packs them into `public/stage/*.bin.gz` (1 to 550 kB);
   beside each function it says where the data comes from. `shapes.ts` says it for visitors, `load.ts` unpacks them.
 - `play.ts` is the one control on each project's page. It changes the boxes by the number that each carries (its group), and says
