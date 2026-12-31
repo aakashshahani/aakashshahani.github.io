@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Engine } from '../../engine'
 import { NOISE } from '../light'
-import { corners, dots, lights, WIDE } from '../big/wide'
+import { corners, dots, lights } from '../big/wide'
 import { OY, quarter, SY } from '../big/squares.ts'
 import type { Tiles } from '../big/tiles'
 import { Parts, STUFF } from '../parts.ts'
@@ -9,18 +9,18 @@ import { orderAt, type Sight } from '../../placing'
 import { heap, heaped, surfaces } from '../streets'
 import { read, type Pane, type Raw } from './cut.ts'
 import { boards, clutter, pipes, sill } from './dress.ts'
-import { glass, panel } from './front.ts'
+import { glass, LITE, panel } from './front.ts'
 import { rent, type City, type Front } from './who.ts'
 
 /** Shops, signs and what hangs under the windows for any street of the map, put up as he comes and taken down behind him. A square of the map
- * is read once when its walls are here; from that its cells are dressed, the nearest first: at 160 metres the fronts and signs, in cells of 96
- * metres so that it takes few calls, at 80 what is small, in cells of 48. All of it in slices of a few milliseconds a picture, with a fixed most of triangles and calls. */
+ * is read once when its walls are here; from that its cells are dressed, the nearest first: at 160 metres the fronts and signs, in
+ * quarters of the square so that it takes few calls, at 80 what is small, in sixteenths. All of it in slices of a few milliseconds a picture, with a fixed most of triangles and calls. */
 
-const CELL = [96, 48] as const
+const CELL = [125, 62.5] as const
 /** painted before the walls that stand behind them, by so many metres: on Nathan Road that saves more than the shops cost */
 const AHEAD = 40
 /** how far, in metres, and the most that is ever drawn */
-export const REACH = { far: 165, fine: 78, triangles: 260000, calls: 48, slice: 2 } as const
+export const REACH = { far: 165, fine: 78, triangles: 260000, calls: 40, slice: 2 } as const
 interface Cell { /** 0: fronts and signs, 1: what is small */ k: 0 | 1; x: number; z: number; fronts: Front[]; panes: Pane[]; walls: [number, number, number, number, number, number][]; box: THREE.Box3; made: THREE.Mesh[] | null; weight: number; far: number }
 interface Block { id: string; state: 'read' | 'here'; cells: Cell[]; far: number }
 const count = (l: THREE.Mesh[] | null) => (l ?? []).reduce((a, m) => a + m.geometry.index!.count / 3, 0)
@@ -45,14 +45,14 @@ export class Rows {
   long: string[] = []
   private drawn = { cells: 0, calls: 0, triangles: 0 }
   constructor(tiles: Tiles, land: City) {
-    this.tiles = tiles; this.land = land; this.root.name = 'rows'; const s = surfaces(`${NOISE} ${WIDE}`, dots), vertexShader = corners('attribute vec4 way; attribute vec4 hue; uniform float uDusk; varying vec3 n; varying vec2 u; varying vec4 h; flat varying float k;', `n = way.xyz; k = floor( way.w * 127.0 + 0.5 ); u = uv; h = hue; if ( k == ${STUFF.pool}.0 && uDusk < 0.05 ) p = vec3( 0.0 );`), uniforms = { ...lights(), ...this.u }
+    this.tiles = tiles; this.land = land; this.root.name = 'rows'; const s = surfaces(`${NOISE} ${LITE}`, dots), vertexShader = corners('attribute vec4 way; attribute vec4 hue; uniform float uDusk; varying vec3 n; varying vec2 u; varying vec4 h; flat varying float k;', `n = way.xyz; k = floor( way.w * 127.0 + 0.5 ); u = uv; h = hue; if ( k == ${STUFF.pool}.0 && uDusk < 0.05 ) p = vec3( 0.0 );`), uniforms = { ...lights(), ...this.u }
     // (by day there is no light of the shops on the pavement, and nothing is drawn for it)
     this.solid = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: s.solid, side: THREE.DoubleSide }); this.thin = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: s.thin, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
   }
   /** Everything the city has to say about it: the rows of its other streets, once the harbour front stands and the big map is there. */
-  static async along(c: { e: Engine; root: THREE.Object3D; big: { tiles: Tiles; plan: City; all: Promise<unknown> }; kerbside: { sheet: THREE.Texture | null }; blocks: { picture(url: string, sharp: number): Promise<THREE.Texture> } }) {
+  static async along(e: Engine, c: { root: THREE.Object3D; big: { tiles: Tiles; plan: City; all: Promise<unknown> }; kerbside: { sheet: THREE.Texture | null }; blocks: { picture(url: string, sharp: number): Promise<THREE.Texture> } }) {
     const r = new Rows(c.big.tiles, c.big.plan); if (matchMedia('(hover: none) and (pointer: coarse)').matches) r.scale = 0.6
-    await c.big.all; await r.open(Promise.resolve(c.kerbside.sheet!), c.blocks.picture('/streets/boards2.ktx2', 8), (o) => c.e.ahead('city', o)); c.root.add(r.root); c.e.floor.push(r.root); return r
+    await c.big.all; await r.open(Promise.resolve(c.kerbside.sheet!), c.blocks.picture('/streets/boards2.ktx2', 8), (o) => e.ahead('city', o)); c.root.add(r.root); e.floor.push(r.root); return r
   }
   /** Fetches the two sheets of signs and has the shaders made. `sheet` is the first one, which the harbour front has too. */
   async open(sheet: Promise<THREE.Texture>, more: Promise<THREE.Texture>, made: (o: THREE.Object3D) => Promise<unknown>) {
@@ -68,7 +68,9 @@ export class Rows {
   }
   private *open_(b: Block, raw: Raw): Generator<void> {
     const f = yield* read(raw, this.land), fronts = yield* rent(f, this.land), cells = new Map<string, Cell>(); let n = 0
-    const at = (k: 0 | 1, x: number, z: number) => { const i = Math.floor(x / CELL[k]), j = Math.floor(z / CELL[k]), id = `${k} ${i} ${j}`; let c = cells.get(id); if (!c) cells.set(id, (c = { k, x: (i + 0.5) * CELL[k], z: (j + 0.5) * CELL[k], fronts: [], panes: [], walls: [], box: new THREE.Box3(), made: null, weight: 0, far: 1e9 })); return c }
+    const [bi, bj] = b.id.slice(1).split('_').map(Number), many = [2, 4]
+    // (a wall that pokes out of its square stays with it: a cell for each such sliver would be a call for each)
+    const at = (k: 0 | 1, x: number, z: number) => { const m = many[k], i = Math.min(bi * m + m - 1, Math.max(bi * m, Math.floor(x / CELL[k]))), j = Math.min(bj * m + m - 1, Math.max(bj * m, Math.floor(z / CELL[k]))), id = `${k} ${i} ${j}`; let c = cells.get(id); if (!c) cells.set(id, (c = { k, x: (i + 0.5) * CELL[k], z: (j + 0.5) * CELL[k], fronts: [], panes: [], walls: [], box: new THREE.Box3(), made: null, weight: 0, far: 1e9 })); return c }
     for (const q of fronts) { at(0, q.x, q.z).fronts.push(q); const c = at(1, q.x, q.z); c.fronts.push(q); if (q.first && q.up > 10 && q.up < 60) { const s = q.wide / 2 - 0.14; c.walls.push([q.x - Math.cos(q.turn) * s, q.y + 4.5, q.z + Math.sin(q.turn) * s, q.turn, q.dice, Math.min(26, q.up - 5)]) } }
     yield
     for (const p of f.panes) {
@@ -77,7 +79,7 @@ export class Rows {
       const nx = Math.sin(p.turn), nz = Math.cos(p.turn); if (this.land.kerb(p.x + nx * 7, p.z + nz * 7) < -7 || this.land.top(p.x + nx * 5, p.z + nz * 5) > p.y + 2) continue
       at(1, p.x, p.z).panes.push(p)
     }
-    b.cells = [...cells.values()]; for (const c of b.cells) { let lo = 1e9, hi = -1e9; for (const q of c.fronts) { lo = Math.min(lo, q.y); hi = Math.max(hi, q.y + 16) } for (const q of c.panes) { lo = Math.min(lo, q.y); hi = Math.max(hi, q.y + 4) } const e = CELL[c.k] / 2 + 6; c.box.set(new THREE.Vector3(c.x - e, lo - 1, c.z - e), new THREE.Vector3(c.x + e, hi, c.z + e)) }
+    b.cells = [...cells.values()]; for (const c of b.cells) { const p = new THREE.Vector3(); for (const q of c.fronts) c.box.expandByPoint(p.set(q.x, q.y - 1, q.z)).expandByPoint(p.set(q.x, q.y + 16, q.z)); for (const q of c.panes) c.box.expandByPoint(p.set(q.x, q.y - 2, q.z)).expandByPoint(p.set(q.x, q.y + 4, q.z)); c.box.expandByVector(p.set(8, 0, 8)) }
     b.state = 'here'
   }
   private put(list: THREE.Mesh[]) { for (const m of list) { m.visible = false; this.root.add(m) } return list }

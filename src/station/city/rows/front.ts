@@ -2,15 +2,18 @@ import * as THREE from 'three'
 import { NOISE } from '../light'
 import { KINDS, ROOM_GLSL, shelves } from '../shops'
 import { SHUTTERS, touched } from '../touch'
-import { corners, dots, lights, WIDE } from '../big/wide'
+import { corners, dots, lights, swap, WIDE } from '../big/wide'
 import { highOf } from './high.ts'
 import { KIND, TRADES, type Front } from './who.ts'
 
 /** The ground floors away from the harbour front: one pane before each bay of the scanned wall, level and straight however crooked the scan is there.
  * What is behind the glass is found by following the line of sight, as on the harbour front, and costs no triangles. */
 
+/** The light of the wide city with half as many steps towards the sun, each longer: these things fill the picture from close by. */
+export const LITE = swap(WIDE, ['i < ( off_ ? 12 : 20 )', 'i < 10'], ['d *= off_ ? 1.46 : 1.26', 'd *= 1.58'])
+
 const VERT = corners('attribute vec4 way, q, id; varying vec2 at; flat varying vec3 N; flat varying vec4 size, I;', 'at = q.xy; N = vec3( way.x, 0.0, way.y ); size = vec4( q.zw, way.zw ); I = id;')
-const FRAG = `varying vec3 w; varying vec2 at; flat varying vec3 N; flat varying vec4 size, I; ${NOISE} ${WIDE} ${ROOM_GLSL}
+const FRAG = `varying vec3 w; varying vec2 at; flat varying vec3 N; flat varying vec4 size, I; ${NOISE} ${LITE} ${ROOM_GLSL}
   const float STYLE[16] = float[16]( ${KINDS.map((k) => k.toFixed(1)).join(', ')} );
   float dice( float k ) { return bit( ivec2( int( I.x ) + int( k ) * 13, int( I.y ) + int( k ) * 7 ) ); }
   float line( float d, float half_, float px ) { return smoothstep( half_ + px, half_ - px, abs( d ) ) * min( 1.0, half_ * 2.0 / px ); }
