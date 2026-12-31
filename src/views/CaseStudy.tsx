@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { profile, projects, type Project } from '../data/content'
 import { PAGES, word } from '../data/pages'
@@ -8,6 +8,8 @@ import { useDrawn } from '../stage/ask'
 import Model from '../stage/Model'
 import { inOrder } from '../stage/order'
 import { alter, PLAYS } from '../stage/play'
+import { useTheme } from '../stage/settings'
+import { seen, STEPS } from '../stage/steps'
 import NotFound from '../components/NotFound'
 import LiveTile from '../live/LiveTile'
 import Away from '../home/Away'
@@ -16,8 +18,8 @@ import Page from '../home/Page'
 import { Tile } from '../home/Wall'
 import { CITY, CREDIT, wide } from '../home/ui'
 
-const bone = 'inline-flex items-center rounded-md bg-bone px-5 py-3 font-semibold text-lacquer hover:bg-white'
-const ring = 'inline-flex items-center rounded-md border border-rose/50 px-5 py-3 font-semibold hover:border-bone'
+const solid = 'inline-flex items-center rounded-md bg-solid px-5 py-3 font-semibold text-solid-ink hover:bg-solid-over'
+const ring = 'inline-flex items-center rounded-md border border-line-strong px-5 py-3 font-semibold hover:border-accent'
 
 /** One project: its bars with one control, the facts at a glance, the thing itself, then the story in plain words and the details. */
 export default function CaseStudy() {
@@ -27,74 +29,87 @@ export default function CaseStudy() {
   const page = PAGES[p.id], next = inOrder[(inOrder.indexOf(p) + 1) % inOrder.length]
   const facts = [['When', p.period], ['Data', page.data], ['Built with', p.stack.join(', ')]]
   return (
-    <Page stage flush>
-      <Top key={p.id} p={p} />
-      <div className={wide}>
-        <dl className="grid gap-x-10 gap-y-7 pb-10 pt-12 sm:grid-cols-3">
-          {p.metrics.map((m) => (
-            <div key={m.label} className="flex flex-col-reverse justify-end">
-              <dt className="mt-2 max-w-[32ch] leading-snug text-dim">{PLAIN[m.label] ?? m.label}</dt>
-              <dd className="tnum font-title text-[clamp(38px,4.4vw,64px)] leading-none tracking-[-0.02em]">{m.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="grid gap-x-16 border-t border-line md:grid-cols-2">
-          {page.parts.map(([title, text]) => (
-            <section key={title} className="pt-9">
-              <h2 className="font-display text-[26px] leading-tight tracking-[-0.01em]">{title}</h2>
-              <p className="mt-3 max-w-[60ch] text-[18.5px] leading-relaxed">{text}</p>
-            </section>
-          ))}
-        </div>
-      </div>
-
+    <Page tint={p.id} flush>
+      <Story p={p} />
       {p.id === 'hongkong' ? (
-        <div className={`${wide} mt-14`}>
+        <div className={`${wide} relative z-[3] bg-page pt-4`}>
           <Link to={CITY} className="group relative block overflow-clip rounded-md">
             <img src="/world/hongkong.webp" alt="The harbour of Hong Kong at night in the 3D city" loading="lazy" className="aspect-[16/8] w-full object-cover" />
-            <span className="absolute bottom-5 left-5 rounded-md bg-bone px-5 py-3 font-semibold text-lacquer group-hover:bg-white">Explore Hong Kong</span>
+            <span className="absolute bottom-5 left-5 rounded-md bg-solid px-5 py-3 font-semibold text-solid-ink group-hover:bg-solid-over">Explore Hong Kong</span>
           </Link>
           <p className="mt-3 text-[15.5px] text-dim">{CREDIT}</p>
         </div>
-      ) : p.id !== 'agent-review-skills' && <div className="mt-14 bg-surface py-10"><div className={wide}><LiveTile id={p.id} className="h-[480px] sm:h-[560px]" /></div></div>}
+      ) : p.id !== 'agent-review-skills' && <div className="relative z-[3] bg-page py-8"><div className={wide}><LiveTile id={p.id} className="h-[480px] sm:h-[560px]" /></div></div>}
 
-      <div className={`${wide} pb-16`}>
-        <h2 className="pt-12 font-display text-[26px] leading-tight tracking-[-0.01em]">For engineers</h2>
+      <div className="relative z-[3] bg-page"><div className={`${wide} pb-16`}>
+        <h2 className="pt-10 font-display text-[26px] leading-tight tracking-[-0.01em]">For engineers</h2>
         <ul className="mt-6 grid gap-x-16 gap-y-5 md:grid-cols-2">{p.highlights.map((h) => <li key={h} className="max-w-[72ch] leading-relaxed text-dim">{h}</li>)}</ul>
         <dl className="mt-10 grid gap-x-10 gap-y-5 border-t border-line pt-6 sm:grid-cols-[1fr_1.4fr_2fr]">
           {facts.map(([name, text]) => <div key={name}><dt className="text-[15.5px] text-dim">{name}</dt><dd className="mt-1 leading-snug">{text}</dd></div>)}
         </dl>
-      </div>
-      <Tile p={next} next />
+      </div></div>
+      <div className="relative z-[3]"><Tile p={next} next /></div>
     </Page>
   )
 }
 
-/** The project's name, what came of it, and its bars, which one control changes. */
-function Top({ p }: { p: Project }) {
-  const hero = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null), play = PLAYS[p.id], drawn = useDrawn()
-  const [v, setV] = useState<number | null>(null), [ready, setReady] = useState(!play.needs), change = useMemo(() => (v === null || !ready ? undefined : alter(play, v)), [play, v, ready])
-  const set = useMemo(() => (n: number) => { setV(n); play.needs?.().then(() => setReady(true), () => {}) }, [play])
-  const long = p.name.length > 12
+/** The project in plain words, and beside them its bars, which change with every paragraph and can be changed by hand. */
+function Story({ p }: { p: Project }) {
+  const hero = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), text = useRef<HTMLDivElement>(null), play = PLAYS[p.id], drawn = useDrawn(), theme = useTheme()
+  const [at, setAt] = useState(0), [hand, setHand] = useState<number | null>(null), [ready, setReady] = useState(!play.needs)
+  const step = at ? STEPS[p.id][at - 1] : null, v = hand ?? step?.v ?? null
+  // `theme`: what fades does so into the ground
+  const change = useMemo(() => (v === null || !ready || !theme ? undefined : alter(play, v)), [play, v, ready, theme]), look = useMemo(() => (step ? seen(p.id, step) : undefined), [p.id, step])
+  const set = useMemo(() => (n: number) => setHand(n), [])
+  useEffect(() => { if (v !== null && !ready) play.needs!().then(() => setReady(true), () => {}) }, [v, ready, play])
+  // the paragraph that the middle of the window is on
+  useEffect(() => {
+    const parts = [...text.current!.children], io = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) { setAt(parts.indexOf(e.target)); setHand(null) } }, { rootMargin: '-52% 0px -47% 0px' })
+    parts.forEach((e) => io.observe(e))
+    return () => io.disconnect()
+  }, [])
+  const long = p.name.length > 12, page = PAGES[p.id]
   return (
-    <section ref={hero} className="stage relative -mt-[108px] cursor-grab touch-pan-y select-none overflow-clip pt-[108px] md:-mt-16 md:pt-16">
-      <div className={`${wide} flex flex-col pb-6 md:min-h-[calc(min(100svh,960px)-120px)]`}>
-        <Link to="/work" className="relative z-[3] mt-5 w-fit py-1 text-[16px] text-rose underline decoration-rose/50 underline-offset-[5px] hover:text-bone">All {word(projects.length)} projects</Link>
-        <h1 className={`relative z-[1] mt-[clamp(10px,3svh,36px)] w-fit cursor-text select-text font-title leading-[0.95] tracking-[-0.03em] ${long ? 'text-[clamp(38px,5vw,84px)] md:max-w-[9ch]' : 'text-[clamp(54px,7.6vw,128px)]'}`}>{p.name}</h1>
-        <div className="relative z-[3] mt-5 md:max-w-[38%]">
-          <p className="cursor-text select-text font-display text-[clamp(21px,1.75vw,28px)] leading-[1.26]">{PAGES[p.id].headline}</p>
+    <div className={`${wide} flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-x-10`}>
+      <div aria-hidden className="fixed inset-0 -z-[1] bg-page lg:hidden" />
+      <div ref={text} className="contents lg:col-start-1 lg:row-start-1 lg:block">
+        <div className="flex flex-col pb-6 lg:min-h-[calc(100svh-64px)] lg:pb-10">
+          <Link to="/work" className="mt-4 w-fit py-1 text-[16px] text-dim underline decoration-line-strong underline-offset-[5px] hover:text-accent">All {word(projects.length)} projects</Link>
+          <h1 data-title className={`mt-[clamp(8px,2.5svh,28px)] w-fit font-title leading-[0.95] tracking-[-0.03em] ${long ? 'text-[clamp(40px,4.6vw,76px)] lg:max-w-[9ch]' : 'text-[clamp(54px,7vw,116px)]'}`}>{p.name}</h1>
+          <p className="mt-5 max-w-[30ch] font-display text-[clamp(21px,1.75vw,28px)] leading-[1.26]">{page.headline}</p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
-            {p.id === 'hongkong' ? <Link to={CITY} className={bone}>Explore Hong Kong</Link> : p.demo && <Away href={p.demo} className={bone}>Open the live site</Away>}
-            {p.repo && <Away href={p.repo} className={p.demo ? ring : bone}>Read the code</Away>}
-            {p.feature && <Away href={p.feature.href} className="px-2 py-3 underline decoration-rose/50 underline-offset-[5px] hover:decoration-bone">{p.feature.label}</Away>}
+            {p.id === 'hongkong' ? <Link to={CITY} className={solid}>Explore Hong Kong</Link> : p.demo && <Away href={p.demo} className={solid}>Open the live site</Away>}
+            {p.repo && <Away href={p.repo} className={p.demo ? ring : solid}>Read the code</Away>}
+            {p.feature && <Away href={p.feature.href} className="py-3 underline decoration-line-strong underline-offset-[5px] hover:text-accent">{p.feature.label}</Away>}
           </div>
+          <dl className="mt-8 grid grid-cols-3 gap-x-5 border-t border-line pt-5 lg:mt-auto">
+            {p.metrics.map((m) => (
+              <div key={m.label} className="flex flex-col-reverse justify-end">
+                <dt className="mt-1.5 text-[15px] leading-snug text-dim">{PLAIN[m.label] ?? m.label}</dt>
+                <dd className="tnum font-title text-[clamp(26px,2.5vw,40px)] leading-none tracking-[-0.02em]">{m.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <Model id={p.id} alter={change} hero={hero} box={box} className="relative -mx-5 mt-3 h-[84vw] max-h-[520px] md:absolute md:bottom-[96px] md:left-[40%] md:right-0 md:top-[56px] md:mx-0 md:mt-0 md:h-auto md:max-h-none" />
-        <div className={`relative z-[3] mt-auto border-t border-rose/30 pt-4 ${drawn ? '' : 'invisible'}`}>
-          <Control id={p.id} play={play} v={ready ? v : null} set={set} />
-          {p.id === 'hongkong' && <p className="mt-2 text-[15px] text-rose">{CREDIT}</p>}
-        </div>
+        {page.parts.map(([title, words], i) => (
+          <section key={title} className="order-2 flex min-h-[34svh] flex-col justify-center py-6 lg:min-h-[46svh]">
+            <h2 className={`w-fit font-display text-[27px] leading-tight tracking-[-0.01em] underline decoration-2 underline-offset-[8px] lg:text-[30px] ${at === i + 1 ? 'decoration-flame' : 'decoration-transparent'}`}>{title}</h2>
+            <p className="mt-4 max-w-[52ch] text-[18.5px] leading-relaxed">{words}</p>
+          </section>
+        ))}
       </div>
-    </section>
+      {/* on a narrow screen it stays at the top and the words go by under it */}
+      <div ref={hero} className="sticky top-16 z-[1] order-1 -mx-5 h-[40svh] touch-pan-y select-none bg-[linear-gradient(var(--page)_90%,transparent)] sm:-mx-10 lg:top-0 lg:z-auto lg:col-start-2 lg:row-start-1 lg:mx-0 lg:-mt-16 lg:h-svh lg:cursor-grab lg:bg-none">
+        <Model id={p.id} alter={change} look={look} hero={hero} box={box} className="absolute inset-x-0 bottom-2 top-0 lg:bottom-[170px] lg:top-[72px]" />
+        <div className={`absolute inset-x-0 bottom-0 hidden border-t border-line pb-6 pt-4 lg:block ${drawn ? '' : 'invisible'}`}><Says p={p} v={ready ? v : null} set={set} /></div>
+      </div>
+      <div className={`order-3 py-6 lg:hidden ${drawn ? '' : 'hidden'}`}><Says p={p} v={ready ? v : null} set={set} /></div>
+    </div>
   )
 }
+const Says = ({ p, v, set }: { p: Project; v: number | null; set: (v: number) => void }) => (
+  <>
+    <Control id={p.id} play={PLAYS[p.id]} v={v} set={set} />
+    {p.id === 'hongkong' && <p className="mt-2 text-[15px] text-dim">{CREDIT}</p>}
+  </>
+)

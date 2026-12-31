@@ -12,7 +12,7 @@ export default function About() {
   useSeo(`About: ${profile.name}`, `Experience, education, paper and tools. ${profile.intro}`)
   const paper = publications[0]
   return (
-    <Page stage>
+    <Page>
       <Top />
       <div className={wide}>
         <Part title="Experience">
@@ -57,22 +57,22 @@ function Top() {
   const hero = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null), [at, setAt] = useState(story.stops.length - 1)
   const { look, ring, alter } = useMemo(() => face(story.stops[at].at), [at])
   return (
-    <section ref={hero} className="stage relative -mt-[108px] cursor-grab touch-pan-y select-none overflow-clip pt-[108px] md:-mt-16 md:pt-16">
+    <section ref={hero} className="stage relative cursor-grab touch-pan-y select-none overflow-clip">
       <div className={`${wide} flex flex-col pb-7 md:min-h-[calc(min(100svh,900px)-150px)]`}>
-        <h1 className="relative z-[1] mt-[clamp(16px,6svh,64px)] w-fit cursor-text select-text font-title text-[clamp(54px,7.6vw,128px)] leading-[0.95] tracking-[-0.03em]">About</h1>
+        <h1 data-title className="relative z-[1] mt-[clamp(16px,6svh,64px)] w-fit cursor-text select-text font-title text-[clamp(54px,7.6vw,128px)] leading-[0.95] tracking-[-0.03em]">About</h1>
         <div className="relative z-[3] mt-6 md:max-w-[42%]">
           <p className="cursor-text select-text font-display text-[clamp(20px,1.6vw,25px)] leading-[1.34]">{story.narrative}</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Away href={resumes[0].file} className="inline-flex items-center rounded-md bg-bone px-5 py-3 font-semibold text-lacquer hover:bg-white">Resume (PDF, one page)</Away>
-            <Link to="/work" className="inline-flex items-center rounded-md border border-rose/50 px-5 py-3 font-semibold hover:border-bone">See my work</Link>
+            <Away href={resumes[0].file} className="inline-flex items-center rounded-md bg-solid px-5 py-3 font-semibold text-solid-ink hover:bg-solid-over">Resume (PDF, one page)</Away>
+            <Link to="/work" className="inline-flex items-center rounded-md border border-line-strong px-5 py-3 font-semibold hover:border-accent">See my work</Link>
           </div>
         </div>
         <Model id="globe" look={look} ring={ring} alter={alter} hero={hero} box={box} className="relative -mx-5 mt-4 h-[84vw] max-h-[520px] md:absolute md:bottom-[20px] md:left-[46%] md:right-0 md:top-[56px] md:mx-0 md:mt-0 md:h-auto md:max-h-none" />
         <div className="relative z-[3] mt-auto grid gap-x-8 gap-y-3 pt-8 md:max-w-[46%]">
           <div role="group" aria-label="Places" className="flex flex-wrap gap-2">
-            {story.stops.map((s, i) => <button key={s.place} type="button" aria-pressed={i === at} onClick={() => setAt(i)} className={`rounded-md border px-3.5 py-2 text-[16px] ${i === at ? 'border-bone bg-bone font-semibold text-lacquer' : 'border-rose/60 hover:border-bone'}`}>{s.place}</button>)}
+            {story.stops.map((s, i) => <button key={s.place} type="button" aria-pressed={i === at} onClick={() => setAt(i)} className={`rounded-md border px-3.5 py-2 text-[16px] ${i === at ? 'border-solid bg-solid font-semibold text-solid-ink' : 'border-line-strong hover:border-accent'}`}>{s.place}</button>)}
           </div>
-          <p key={at} className="come-in min-h-[2.8em] max-w-[52ch] text-[17px] leading-snug text-rose">{story.stops[at].note}</p>
+          <p key={at} className="come-in min-h-[2.8em] max-w-[52ch] text-[17px] leading-snug text-dim">{story.stops[at].note}</p>
         </div>
       </div>
     </section>

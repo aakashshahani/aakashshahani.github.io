@@ -24,7 +24,7 @@ export default function Work() {
     <Page foot={false} flush>
       <div className="grid lg:min-h-[calc(100svh-65px)] lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)]">
         <div className="px-5 pb-6 pt-6 sm:px-10 2xl:pl-[max(40px,calc((100vw-1560px)/2+40px))]">
-          <h1 className="font-title text-[clamp(44px,4.4vw,64px)] leading-none tracking-[-0.025em]">Work</h1>
+          <h1 data-title className="font-title text-[clamp(44px,4.4vw,64px)] leading-none tracking-[-0.025em]">Work</h1>
           <p className="mt-3 text-[17px] leading-snug text-dim">{Word(projects.length)} projects. {Word(projects.filter((p) => p.demo).length)} have a live site you can try, and the code for all of them is public.</p>
           <div role="group" aria-label="Show" className="mt-4 flex flex-wrap gap-2">
             {[undefined, ...KINDS].map((k) => (
@@ -37,7 +37,7 @@ export default function Work() {
               <li key={p.id} className="border-b border-line">
                 <Link to={`/work/${p.id}`} onPointerEnter={(e) => { if (e.pointerType !== 'touch') point(p.id) }} onFocus={() => point(p.id)}
                   className={`group grid grid-cols-[76px_1fr] items-center gap-x-4 py-3 sm:gap-x-6 lg:min-h-[clamp(40px,4.9svh,56px)] lg:grid-cols-[minmax(0,186px)_1fr] lg:gap-x-5 lg:py-0.5 ${seen === p.id ? 'lg:text-accent' : ''}`}>
-                  <span aria-hidden className="relative row-span-2 h-[70px] overflow-clip rounded bg-lacquer [container-type:size] lg:hidden"><img src={`/stage/${p.id}.webp`} alt="" loading="lazy" width={1100} height={1100} className="still" /></span>
+                  <span aria-hidden className="relative row-span-2 h-[70px] overflow-clip rounded bg-surface [container-type:size] lg:hidden"><img src={`/stage/${p.id}.webp`} alt="" loading="lazy" width={1100} height={1100} className="still" /></span>
                   <h2 className="font-display text-[23px] leading-tight group-hover:text-accent lg:text-[22px]">{p.name}</h2>
                   <p className="text-[15.5px] leading-[1.22] text-dim lg:text-[15px]">{PAGES[p.id].headline}{p.id === 'hongkong' && <span className="mt-1 block text-[13.5px] lg:hidden">{CREDIT}</span>}</p>
                 </Link>
@@ -62,7 +62,7 @@ function Panel({ id }: { id: string }) {
       <Model id={id} hero={hero} box={box} className="absolute inset-x-8 bottom-[215px] top-4" />
       <div key={id} className="come-in relative z-[3] mt-auto min-h-[150px]">
         <p className="tnum text-[17px] leading-snug"><b className="mr-1 font-title text-[44px] font-normal leading-none">{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
-        <p className="mt-3 max-w-[60ch] text-[16px] leading-snug text-rose">{LOOKS[id].says}{id === 'hongkong' && ` ${CREDIT}.`}</p>
+        <p className="mt-3 max-w-[60ch] text-[16px] leading-snug text-dim">{LOOKS[id].says}{id === 'hongkong' && ` ${CREDIT}.`}</p>
       </div>
     </section>
   )

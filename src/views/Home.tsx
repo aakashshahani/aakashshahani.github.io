@@ -13,10 +13,10 @@ export default function Home() {
   useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own copy of the opening
   const now = experience.find((e) => e.current)!, paper = publications[0]
   return (
-    <Page stage named>
+    <Page named>
       <Opening />
 
-      <section id="projects" className="scroll-mt-16">
+      <section id="projects" className="relative z-[3] scroll-mt-16 bg-page">
         <div className={`${wide} flex flex-wrap items-end justify-between gap-x-10 gap-y-3 pb-10 pt-16`}>
           <h2 className="font-title text-[clamp(38px,5vw,72px)] leading-[1] tracking-[-0.025em]">{Word(projects.length)} projects</h2>
           <p className="max-w-[46ch] text-[18px] leading-relaxed text-dim">Every picture is made of that project’s own data. Open one for the story, the live site and the code.</p>
