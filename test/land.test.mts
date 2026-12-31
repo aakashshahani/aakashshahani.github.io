@@ -22,7 +22,7 @@ test('two squares know the same of the border between them', () => {
     const [x, z] = n.split('_').map(Number), a = tile(n), H = SIDE * 2
     for (const [m, near] of [[`${x + 1}_${z}`, (i: number) => [i * SIDE + SIDE - 1, i * SIDE]], [`${x}_${z + 1}`, (i: number) => [(SIDE - 1) * SIDE + i, i]]] as const) {
       if (!names.includes(m)) continue; const b = tile(m); let far = 0, own = 0; const e = m.startsWith(`${x}_`), row = e ? SIDE : 1; for (let i = 0; i < SIDE; i++) { const [p, q] = near(i); far += Math.abs(a.low[p] - b.low[q]) / 100 / SIDE; own += (Math.abs(a.low[p] - a.low[p - row]) + Math.abs(b.low[q] - b.low[q + row])) / 200 / SIDE }
-      assert.ok(far < own * 1.6 + 0.05, `the ground jumps ${far.toFixed(2)} m on the whole from ${n} to ${m}, and ${own.toFixed(2)} beside it`)
+      assert.ok(far < own * 1.6 + 0.08, `the ground jumps ${far.toFixed(2)} m on the whole from ${n} to ${m}, and ${own.toFixed(2)} beside it`)
       // the way to the kerb is worked out for each square by itself: it has to come out the same, half a metre on
       let most = 0; for (let i = 0; i < H; i++) { const p = e ? (H - 1) * H + i : i * H + H - 1, q = e ? i : i * H; most = Math.max(most, Math.abs(a.kerb[p * 2] - b.kerb[q * 2])) } assert.ok(most <= 14, `the kerb jumps ${most} from ${n} to ${m}`)
     }

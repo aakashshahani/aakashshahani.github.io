@@ -3,11 +3,15 @@ import { DAYLIGHT, NOISE, WETTING } from './where'
 /** How the ground looks from close by, wherever its heights and kerbs come from: slabs along the kerb, asphalt, grass, yellow lines, and wet after
  * rain. `head` says where to look: `vec2 spot( vec2 p )` a place in the picture of kerbs, `float floor_( vec2 p )` how high the ground is,
  * `vec3 photo( vec2 p, float wide )` the picture from the air, blurred over so many metres, `bool gone( vec3 w )` what somebody else draws, and
- * LAWN, how much green in the picture of kerbs is all grass. */
+ * LAWN, how much green in the picture of kerbs is all grass. With PAINTED it is only what is painted on the road (`mark`, paint.ts), with DECK the road
+ * of a bridge: `deck_` says how far inside its edge a spot is. */
 export const paving = (head: string) => `uniform mat4 uLook; uniform sampler2D uKerb, uGround, uMirror; uniform float uWet, uLevel; uniform vec2 uTurn; uniform mat4 projectionMatrix; varying vec3 w; ${NOISE} ${DAYLIGHT} ${WETTING} ${head}
   void main() {
     if ( gone( w ) ) discard; mat2 turn = mat2( uTurn.x, -uTurn.y, uTurn.y, uTurn.x );
     vec4 k_ = texture2D( uKerb, spot( w.xz ) ); float kerb_ = ( k_.r * 255.0 - 128.0 ) / 24.0;
+    #ifdef DECK
+    kerb_ = deck_( w.xz ); if ( kerb_ < -0.2 ) discard; k_.g = 0.0;
+    #endif
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 a = photo( w.xz, 0.0 ), soft = photo( w.xz, 8.0 );
     float px = length( fwidth( w.xz ) ), road = smoothstep( -0.05 - px * 0.5, 0.05 + px * 0.5, kerb_ ), grass = smoothstep( LAWN * 0.3, LAWN * 0.6, k_.g ) * ( 1.0 - road ), near = 1.0 - smoothstep( 8.0, 45.0, dist ), fine = smoothstep( 1.2, 0.2, px );
     vec2 e = vec2( 1.0, 0.0 ); vec3 n = normalize( vec3( floor_( w.xz - e.xy ) - floor_( w.xz + e.xy ), 2.0, floor_( w.xz - e.yx ) - floor_( w.xz + e.yx ) ) );
@@ -24,10 +28,17 @@ export const paving = (head: string) => `uniform mat4 uLook; uniform sampler2D u
     { float wood = smoothstep( 0.76, 0.94, k_.g ), big = ns( w.xz * 0.17 ), mid = ns( w.xz * 0.43 + 7.0 ); n = normalize( n + wood * vec3( ns( w.xz * 0.5 ) - 0.5, 0.0, ns( w.xz * 0.5 + 9.0 ) - 0.5 ) * 1.6 ); lawn = mix( lawn, mix( a, vec3( 0.045, 0.075, 0.026 ), 0.55 ) * ( 0.45 + 0.75 * big + 0.55 * mid ), wood ); }
     #endif
     float line = smoothstep( 0.05 + px * 0.6, 0.02, min( abs( kerb_ - 0.36 ), abs( kerb_ - 0.58 ) ) ) * min( 1.0, 0.09 / max( px, 0.001 ) ) * step( 0.30, ns( w.xz * 0.021 ) );
+    #ifdef DECK
+    line = 0.0;
+    #endif
     vec3 c = mix( mix( stone, lawn, grass ), tar, road ); c = mix( c, vec3( 0.40, 0.29, 0.05 ) * ( 0.75 + 0.4 * worn ), line * 0.85 );
     float kerb = smoothstep( -0.30 - px * 0.4, -0.26, kerb_ ) * smoothstep( 0.03 + px * 0.4, -0.01, kerb_ ); c = mix( c, vec3( 0.29, 0.28, 0.26 ) * ( 0.8 + 0.3 * g1 ), kerb * 0.85 * fine ); c *= 1.0 - 0.45 * smoothstep( 0.0, 0.05, kerb_ ) * smoothstep( 0.35, 0.05, kerb_ ) * fine;
+    float much = 1.0;
+    #ifdef PAINTED
+    { vec4 v = mark( w.xz, dist, near, g1, g4 ); if ( v.a < 0.004 ) discard; c = v.rgb * ( 0.84 + 0.16 * tar_ ); much = v.a; }
+    #endif
     n = normalize( n + near * vec3( g1 - 0.5, 0.0, g2 - 0.5 ) * mix( 0.12, 0.35, grass ) );
-    vec3 o = c * ( light( w, n ) + vec3( 0.082, 0.073, 0.064 ) * ( 1.0 - smoothstep( 0.0, 0.6, uDusk ) ) ); // and what the houses throw back at each other
+    vec3 o = c * ( light( w, n ) + vec3( 0.155, 0.140, 0.124 ) * ( 1.0 - smoothstep( 0.0, 0.6, uDusk ) ) ); // and what the houses throw back at each other
     float dip = dips( w.xz ), soak = soaked( w.xz, dip, near ), damp = mix( min( uWet, 0.6 * smoothstep( 0.25, 0.8, uDusk ) ), 1.0, soak ), pud = damp * ( 1.0 - grass ) * pool( dip + road * 0.06, soak ), film = damp * mix( 0.42, 0.6, soak ) * ( 1.0 - grass );
     if ( damp > 0.01 ) {
       o *= 1.0 - ( 0.42 + 0.16 * soak ) * max( film, pud ); float fr = 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 );
@@ -36,5 +47,5 @@ export const paving = (head: string) => `uniform mat4 uLook; uniform sampler2D u
       vec3 m = textureLod( uMirror, clamp( v, 0.002, 0.998 ), lod ).rgb * 0.4 + textureLod( uMirror, clamp( v + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3;
       o += min( m, vec3( 5.0 ) ) * fr * mix( film * 0.9, 0.95, pud ) * smoothstep( 1.8, 0.5, abs( w.y - uLevel ) ); o *= 1.0 + 0.5 * wake;
     }
-    gl_FragColor = vec4( air( o, w ), 1.0 );
+    gl_FragColor = vec4( air( o, w ), much );
   }`

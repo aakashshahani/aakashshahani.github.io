@@ -28,9 +28,13 @@ export interface Tile {
   glow: Uint8Array
   /** the ground and the roofs again as pictures, in half numbers */
   lowPic: Uint16Array; highPic: Uint16Array
+  /** the road of a bridge as a picture, two half numbers each: how high, carried on a little way past its edge, and how far inside that edge */
+  deckPic: Uint16Array | null
   lamps: Uint8Array; trees: Uint8Array
   /** the lowest and the highest ground in each of its 8 x 8 pieces, metres */
   span: Float32Array
+  /** the highest bridge in each of them, 0 where there is none */
+  over: Float32Array | null
 }
 
 const F = new Float32Array(1), I = new Uint32Array(F.buffer)
@@ -69,6 +73,16 @@ function soft(a: Float32Array | Uint8Array, n: number, s: number) {
   return o
 }
 
+/** The road of a bridge for the graphics card. */
+function bridge(deck: Uint16Array, n: number) {
+  const on = new Uint8Array(n * n), over = new Float32Array(64); for (let i = 0; i < on.length; i++) if (deck[i]) { on[i] = 1; const s = ((i / n) >> 5) * 8 + ((i % n) >> 5), y = deck[i] / 100 - 5; if (y > over[s]) over[s] = y }
+  const inside = away(on, n, 1), outside = away(on, n, 0), far = (i: number) => (on[i] ? inside[i] - 0.5 : 0.5 - outside[i]); let y = Float32Array.from(deck, (v) => (v ? v / 100 - 5 : -50))
+  for (let k = 0; k < 4; k++) { const o = y.slice(); for (let z = 1; z < n - 1; z++) for (let x = 1; x < n - 1; x++) { const i = z * n + x; if (y[i] > -40) continue; let s = 0, m = 0; for (const q of [i - 1, i + 1, i - n, i + n, i - n - 1, i - n + 1, i + n - 1, i + n + 1]) if (y[q] > -40) { s += y[q]; m++ } if (m) o[i] = s / m } y = o }
+  const pic = new Uint16Array(n * n * 2)
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const i = z * n + x; let s = 0, m = 0; if (Math.abs(far(i)) < 4) { for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (x + a >= 0 && z + b >= 0 && x + a < n && z + b < n) { s += far(i + b * n + a); m++ } } else { s = far(i); m = 1 } pic[i * 2] = half(y[i]); pic[i * 2 + 1] = half(s / m) }
+  return { pic, over }
+}
+
 export function read(b: Uint8Array): Tile {
   if (b[0] !== 72 || b[1] !== 75 || b[2] !== 84 || b[3] !== 49) throw new Error('not a square of ground')
   const N = SIDE, H = N * 2, R = H + 2 * RIM, nl = b[4] | (b[5] << 8), nt = b[6] | (b[7] << 8), flags = b[8]; let at = 12
@@ -86,6 +100,7 @@ export function read(b: Uint8Array): Tile {
   for (let i = 0; i < 64; i++) { span[i * 2] = 1e9; span[i * 2 + 1] = -1e9 }
   for (let z = 0, i = 0; z < N; z++) for (let x = 0; x < N; x++, i++) { const y = low[i] / 100 - 5, s = ((z >> 5) * 8 + (x >> 5)) * 2; lowPic[i] = half(y); highPic[i] = half(Math.max(0, y + high[i] / 4) / HIGH); if (y < span[s]) span[s] = y; if (y > span[s + 1]) span[s + 1] = y }
   const lamps = b.slice(at, at + nl * 3), trees = b.slice(at + nl * 3)
-  return { low, high, shut, deck, kerb, glow, lowPic, highPic, lamps, trees, span }
+  const up = deck && bridge(deck, N)
+  return { low, high, shut, deck, kerb, glow, lowPic, highPic, deckPic: up ? up.pic : null, lamps, trees, span, over: up ? up.over : null }
 }
-export const handed = (t: Tile) => [t.low, t.high, t.shut, t.kerb, t.glow, t.lowPic, t.highPic, t.lamps, t.trees, t.span, ...(t.deck ? [t.deck] : [])].map((a) => a.buffer as ArrayBuffer)
+export const handed = (t: Tile) => [t.low, t.high, t.shut, t.kerb, t.glow, t.lowPic, t.highPic, t.lamps, t.trees, t.span, ...(t.deck ? [t.deck, t.deckPic!, t.over!] : [])].map((a) => a.buffer as ArrayBuffer)
