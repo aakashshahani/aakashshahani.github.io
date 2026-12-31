@@ -22,7 +22,9 @@ def load(f):
                 if np.linalg.det(M[:3,:3])<0: I=I[:,::-1]
                 U=acc(p['attributes']['TEXCOORD_0']).astype(np.float64) if 'TEXCOORD_0' in p['attributes'] else None
                 mt=j['materials'][p['material']] if 'material' in p else {}; q=mt.get('pbrMetallicRoughness',{}); tx=q.get('baseColorTexture'); im=None
-                if tx: im=os.path.join(d,j['images'][j['textures'][tx['index']]['source']]['uri'])
+                if tx:
+                    t=j.get('textures',[]); k=t[tx['index']]['source'] if tx['index']<len(t) else 1e9 # some files name a picture that is not in them
+                    if k<len(j.get('images',[])): im=os.path.join(d,j['images'][k]['uri'])
                 out.append((P,U,I,im,q.get('baseColorFactor',[1,1,1,1]),mt.get('alphaMode','OPAQUE')))
         for c in n.get('children',[]): walk(c,M)
     for r in j['scenes'][j.get('scene',0)]['nodes']: walk(r,np.eye(4))
