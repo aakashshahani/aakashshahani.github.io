@@ -72,7 +72,7 @@ export function* reading(root: HTMLElement, down: number, only = false): Generat
   }
   yield
   const bars = new Float32Array(big.length + small.length); bars.set(big); bars.set(small, big.length)
-  return { bars: order(bars, big.length / 6), title: big.length / 6, count: bars.length / 6, stays: found.some((f) => f.title && f.size * S >= 150) }
+  return { bars: order(bars, big.length / 6), title: big.length / 6, count: bars.length / 6, stays: found.some((f) => f.title && f.size >= 120) }
 }
 
 /** From left to right, the title and the rest each for itself, so that a bar does not have to cross the whole page. */
