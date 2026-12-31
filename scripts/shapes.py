@@ -76,6 +76,14 @@ def frames(t, u):
     return Rotation.from_matrix(m).as_quat()
 
 
+def note(name, **numbers):
+    """What the controls on a project's page say beside its shape: src/stage/numbers.json."""
+    f = ROOT / 'src/stage/numbers.json'
+    d = json.loads(f.read_text()) if f.exists() else {}
+    d[name] = numbers
+    f.write_text(json.dumps(dict(sorted(d.items())), separators=(',', ':')).replace('},"', '},\n"') + '\n')
+
+
 def globe():
     """Land from the site's map of the Earth, heights from NASA's Black Marble (city light at night), both public domain."""
     n = MOST
@@ -85,7 +93,7 @@ def globe():
     lat = np.arcsin(y)
     r = np.cos(lat)
     d = np.stack([r * np.sin(lng), y, r * np.cos(lng)], 1)
-    land = np.asarray(Image.open(ROOT / 'public/world/map-2048.webp').convert('L').resize((1024, 512), Image.BOX), float) / 255
+    land = np.asarray(Image.open(ROOT / 'scripts/source/land.webp').convert('L').resize((1024, 512), Image.BOX), float) / 255
     night = np.asarray(Image.open(ROOT / 'scripts/source/earth-night.jpg').convert('RGB').resize((1024, 512), Image.BOX), float) / 255
     warm = np.clip(night[..., 0] - 0.06 - np.maximum(0, night[..., 2] - night[..., 0]), 0, 1)
     a, b = np.clip((0.5 - lat / np.pi) * 512, 0, 511).astype(int), np.clip((lng / 2 / np.pi + 0.5) * 1024, 0, 1023).astype(int)
@@ -126,7 +134,8 @@ def tickforge():
     c = np.where(buy[..., None], mix(DEEP, (0xE8, 0xF7, 0xFA), h * 1.7), mix((0xB8, 0x2C, 0x2A), (0xFF, 0xC2, 0xA0), h * 1.7))
     keep = lots.ravel() > 0
     pos, half = stand(x.ravel()[keep], z.ravel()[keep], h.ravel()[keep], w * 0.46, 0.026 * 0.44)
-    write('tickforge', pos, half, c.reshape(-1, 3)[keep], buy.ravel()[keep])
+    write('tickforge', pos, half, c.reshape(-1, 3)[keep], T.ravel()[keep])  # group: which half second
+    note('tickforge', start=int(struct.unpack('<Q', b[32:40])[0] / 1e6) + a * step, step=step, bid=[round(float(v), 2) for v in bid[a:a + nt]], ask=[round(float(v), 2) for v in ask[a:a + nt]])
     print('  from', (struct.unpack('<Q', b[32:40])[0] / 1e9 + a * step / 1000) / 3600, 'h for', nt * step / 60000, 'min; prices', low / 100, (low + rows) / 100)
 
 
@@ -152,7 +161,8 @@ def highwater():
     c = np.where(wet[..., None], mix((0x2F, 0x7E, 0x96), (0xE4, 0xF6, 0xF9), t), mix(BONE, ROSE, np.clip(ground / 30, 0, 1)))
     c = np.where((flood & wet)[..., None], RED, c)
     pos, half = stand(x.ravel(), zz.ravel(), h.ravel(), s * 0.46)
-    write('highwater', pos, half, c.reshape(-1, 3), wet.ravel())
+    write('highwater', pos, half, c.reshape(-1, 3), (wet * 1 + (flood & wet)).ravel())  # group: 0 land, 1 sea, 2 land under water
+    note('highwater', top=round(float(np.nanmax(level[wet])), 2), half=round(float(np.median(level[wet])), 2))
 
 
 def splatforge():
@@ -203,6 +213,8 @@ def splatforge():
     first = np.concatenate([[True], np.diff(cube[o2]) != 0])
     rank[o2] = np.arange(len(o2)) - np.maximum.accumulate(np.where(first, np.arange(len(o2)), 0))
     keep = keep[np.lexsort((-cover, rank))[:MOST]]
+    size = np.sort(half[keep], 1)[:, 1:].prod(1)
+    big_first = np.argsort(np.argsort(-size))
     word = word[keep]
     # the format keeps the three smallest parts of (w, x, y, z)
     v = (np.stack([word >> 20 & 1023, word >> 10 & 1023, word & 1023], 1) / 1023 - 0.5) * np.sqrt(2)
@@ -221,7 +233,7 @@ def splatforge():
     col = 255 * np.clip((col - 0.02) * 1.12, 0, 1)
     s_ = np.clip(half[keep] * 1.6 * k, 0.0022, 0.075)
     o = np.lexsort((np.round(p[:, 1], 1), np.round(p[:, 0], 1)))
-    write('splatforge', p[o], s_[o], col[o], None, turn[o])
+    write('splatforge', p[o], s_[o], col[o], (big_first * 100 // len(keep))[o], turn[o])  # group: the largest first, in hundredths
 
 
 def scholarlens():
@@ -235,7 +247,7 @@ def scholarlens():
     rel = c.execute('select claim_lo, claim_hi, relationship from relationships').fetchall()
     papers.sort(key=lambda p: -len(claims.get(p, [])))
     print('scholarlens:', len(papers), 'papers,', sum(map(len, claims.values())), 'claims', [len(claims.get(p, [])) for p in papers])
-    pos, half, rgb, turn, where = [], [], [], [], {}
+    pos, half, rgb, turn, where, grp = [], [], [], [], {}, []
     W, H = 0.46, 0.66
     for k, p in enumerate(papers):
         a = 2 * np.pi * k / len(papers)
@@ -258,6 +270,7 @@ def scholarlens():
             half.append(np.tile([W * 0.78 / 24 * 0.98, 0.0075, 0.012], (12, 1)))
             rgb.append(np.tile(WINE, (12, 1)))
             turn.append(np.tile(q, (12, 1)))
+    grp.append(np.zeros(sum(map(len, pos))))
     left = MOST - sum(map(len, pos))
     kind = {'contradiction': (RED, 420, 0.0135), 'support': (ICE, 260, 0.0062), 'nuance': (ROSE, 150, 0.0034)}
     for lo, hi, r in rel:
@@ -272,9 +285,11 @@ def scholarlens():
         step = np.linalg.norm(tan, axis=1)
         pos.append(line), half.append(np.stack([step * 0.42, np.full(n, w), np.full(n, w)], 1)), rgb.append(np.tile(col, (n, 1))), turn.append(frames(tan, np.tile([0.0, 1, 0], (n, 1)) + 1e-3))
         left -= n
+        grp.append(np.full(n, 1 + list(kind).index(r)))  # group: 0 paper, 1 contradiction, 2 support, 3 nuance
     from collections import Counter
     print('  ', Counter(r for *_, r in rel), 'left', left)
-    write('scholarlens', np.concatenate(pos), np.concatenate(half), np.concatenate(rgb), None, np.concatenate(turn))
+    write('scholarlens', np.concatenate(pos), np.concatenate(half), np.concatenate(rgb), np.concatenate(grp), np.concatenate(turn))
+    note('scholarlens', papers=len(papers), claims=sum(map(len, claims.values())), **Counter(r for *_, r in rel))
 
 
 def proteinbind():
@@ -334,15 +349,16 @@ def proteinbind():
                 pos.append(c + side * (u * wide * 2)[None] if np.ndim(u) else c + side * u * wide * 2)
                 half.append(np.stack([step * 0.46, np.full(len(s), wide / across * 0.92), 0.0085 + 0.006 * hot], 1))
                 rgb.append(mix(mix(BONE, ROSE, 0.25), RED, hot))
-                turn.append(frames(tan, side)), grp.append(np.full(len(s), 1))
+                turn.append(frames(tan, side)), grp.append(np.round(pr * 100))  # group: how sure the model is, in %; 200 is the molecule
         a = (copy(het) - mid) @ ax.T * size
         fib = 34
         i = np.arange(fib) + 0.5
         ball = np.stack([np.sqrt(1 - (1 - 2 * i / fib) ** 2) * np.cos(i * 2.39996), 1 - 2 * i / fib, np.sqrt(1 - (1 - 2 * i / fib) ** 2) * np.sin(i * 2.39996)], 1)
         for x in a:
-            pos.append(x + ball * 0.036), half.append(np.tile([0.0105, 0.004, 0.0105], (fib, 1))), rgb.append(np.tile(ICE, (fib, 1))), turn.append(turn_to(ball)), grp.append(np.full(fib, 2))
+            pos.append(x + ball * 0.036), half.append(np.tile([0.0105, 0.004, 0.0105], (fib, 1))), rgb.append(np.tile(ICE, (fib, 1))), turn.append(turn_to(ball)), grp.append(np.full(fib, 200))
     pos = np.concatenate(pos)
     pos[:, 1] += 0.98
+    note('proteinbind', probs=[round(float(v), 3) for v in prob], real=d['labels'], threshold=0.3547)
     print('proteinbind: residues seen', len(ca), 'likely sites', int((prob >= 0.3547).sum()))
     write('proteinbind', pos, np.concatenate(half), np.concatenate(rgb), np.concatenate(grp), np.concatenate(turn))
 
@@ -387,7 +403,7 @@ def pokersim():
         f.write_text(json.dumps([[monte_carlo_equity((R[min(a, b)] + 's', R[max(a, b)] + ('s' if b > a else 'h')), (), 1, 6000, r) for b in range(13)] for a in range(13)]))
     e = np.array(json.loads(f.read_text()))
     print('pokersim: best', e.max(), 'worst', e.min(), 'AA', e[0, 0])
-    pos, half, rgb, grp = [], [], [], []
+    pos, half, rgb, grp, win = [], [], [], [], []
     s, chip = 0.19, 0.0135
     for a in range(13):
         for b in range(13):
@@ -399,9 +415,10 @@ def pokersim():
                 # a chip is four bars, crossed, so that its edge is round enough
                 for i in range(4):
                     ang = i * np.pi / 4 + (a * 5 + b * 3 + k) * 0.31
-                    pos.append([(b - 6) * s, y, (a - 6) * s]), half.append([0.076, chip / 2, 0.0315]), rgb.append(np.array(c) * (0.62 if band else 1)), grp.append(ang)
+                    pos.append([(b - 6) * s, y, (a - 6) * s]), half.append([0.076, chip / 2, 0.0315]), rgb.append(np.array(c) * (0.62 if band else 1)), grp.append(ang), win.append(int(e[a, b] * 100))  # group: its chance in %
     ang = np.array(grp)
-    write('pokersim', pos, half, rgb, None, np.stack([ang * 0, np.sin(ang / 2), ang * 0, np.cos(ang / 2)], 1))
+    note('pokersim', win=[int(v * 100) for v in e.ravel()])
+    write('pokersim', pos, half, rgb, win, np.stack([ang * 0, np.sin(ang / 2), ang * 0, np.cos(ang / 2)], 1))
 
 
 def urbanflow():
@@ -429,7 +446,11 @@ def urbanflow():
     h = 0.018 + 0.72 * np.clip(dens / top, 0, 1.1) ** 0.62
     s = 2.75 / z.shape[0]
     pos, half = stand((I - z.shape[1] / 2) * s, (J - z.shape[0] / 2) * s, h, s * 0.45)
-    write('urbanflow', pos, half, mix(mix(ROSE, BONE, np.clip(dens / top * 6, 0, 1)), RED, np.clip(dens / top * 1.25 - 0.12, 0, 1)), None)
+    # group: the zone, by its place in a list that the page reads with zone_hours.json
+    zones = sorted(set(ids.tolist()), key=lambda i: -trips.get(i, 0))
+    place = {i: min(k, 255) for k, i in enumerate(zones)}
+    note('urbanflow', zones=zones[:256], area=[int(area[i]) for i in zones[:256]], foot=0.018, tall=0.72)
+    write('urbanflow', pos, half, mix(mix(ROSE, BONE, np.clip(dens / top * 6, 0, 1)), RED, np.clip(dens / top * 1.25 - 0.12, 0, 1)), [place[int(i)] for i in ids])
 
 
 def tradepulse():
@@ -461,6 +482,7 @@ def tradepulse():
             for d in range(2):
                 for k in range(m):
                     pos.append([x + (u - 1) * w * 0.3, (k + 0.5) * q / m, -0.42 + d * w * 0.3]), half.append([w * 0.14, q / m * 0.47, w * 0.14]), rgb.append(ROSE), grp.append(i)
+    note('tradepulse', start=list(c)[first], close=[round(float(x), 2) for x in v[:, 3]])
     write('tradepulse', pos, half, rgb, grp)
 
 
@@ -483,6 +505,7 @@ def fraudguard():
                 for dd in range(4 if n else 1):
                     for q in range(m):
                         pos.append([x + (u - 1) * w * 0.3, (q + 0.5) * share * 1.35 / m, z0 + dd * 0.05]), half.append([w * 0.14, share * 1.35 / m * 0.44, 0.0225]), rgb.append(col), grp.append(s)
+    note('fraudguard', at=[round(float(x), 3) for x in th[i]], caught=[round(float(x), 4) for x in bad], stopped=[round(float(x), 4) for x in good])
     write('fraudguard', pos, half, rgb, grp)
 
 
@@ -503,6 +526,7 @@ def newsrec():
         for y in range(10):
             for x in range(6):
                 pos.append([q[0] * 1.15 + (x - 2.5) * 0.0145, 1.0 + q[1] * 0.92 + (4.5 - y) * 0.0125, q[2] * 1.1]), half.append([0.0068, 0.0058 if y != 2 else 0.002, 0.004]), rgb.append(np.array(tone[g]) * (0.72 if 3 <= y <= 5 and x < 3 else 1)), grp.append(names.index(k))
+    note('newsrec', sections=[[k, c['categories'].count(k)] for k in names])
     write('newsrec', pos, half, rgb, grp)
 
 
@@ -520,7 +544,7 @@ def reviews():
                     if not done and not edge: continue
                     if done and l < 7 and not edge: continue
                     s = 0.46 / m
-                    pos.append([cx + (i - m / 2 + 0.5) * s, 0.05 + l * 0.115, cz + (j - m / 2 + 0.5) * s]), half.append([s * 0.46, 0.034 if done else 0.004, s * 0.46]), rgb.append((RED if l == 7 else BONE if l % 2 else ROSE) if done else ICE), grp.append(r)
+                    pos.append([cx + (i - m / 2 + 0.5) * s, 0.05 + l * 0.115, cz + (j - m / 2 + 0.5) * s]), half.append([s * 0.46, 0.034 if done else 0.004, s * 0.46]), rgb.append((RED if l == 7 else BONE if l % 2 else ROSE) if done else ICE), grp.append(l if done else 8)  # group: the lens; 8 is a repository not finished
     write('agent-review-skills', pos, half, rgb, grp)
 
 
@@ -543,7 +567,7 @@ def hongkong():
     keep = sea | dry.ravel()
     v, x, z, sea = v[keep], x[keep], J.ravel()[keep], sea[keep]
     pos, half = stand((x - H.shape[1] / 2) * s, (z - H.shape[0] / 2) * s, np.where(sea, 0.012, 0.03 + v / k * s), s * 0.47)
-    write('hongkong', pos, half, np.where(sea[:, None], (0x3C, 0x8C, 0xA3), np.where((v > 9)[:, None], mix(BONE, RED, np.clip((v - 60) / 90, 0, 1)), ROSE)))
+    write('hongkong', pos, half, np.where(sea[:, None], (0x3C, 0x8C, 0xA3), np.where((v > 9)[:, None], mix(BONE, RED, np.clip((v - 60) / 90, 0, 1)), ROSE)), np.where(sea, 255, np.minimum(v // 2, 254)))  # group: the roof's height in 2 m; 255 is the sea
 
 
 if __name__ == '__main__':
