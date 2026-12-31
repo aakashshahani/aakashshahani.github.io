@@ -83,7 +83,8 @@ the code is, and stays if the browser has no WebGL.
 | `hollow.ts` | The wall shader without what is only seen from close by. It is ready in about a third of the time, so walls start with it |
 | `inside.ts`, `../InsideCard.tsx` | The view of the city as triangles and as blocks, and what the renderer is doing |
 | `splat.ts`, `table.ts` | The lorry made of points and the chess table |
-| `isle.ts`, `isle-map.ts`, `tunnel.ts`, `where.ts` | The streets on the island, their lanes and heights, the road tunnel to them, and the light that goes with the visitor |
+| `terrain.ts`, `land.ts`, `land-tile.ts`, `land-worker.ts`, `paving.ts` | The ground everywhere else, in squares that go along with him |
+| `isle.ts`, `isle-map.ts`, `quarter.ts`, `quarter-map.ts`, `tunnel.ts`, `where.ts` | The streets on the island, their lanes and heights, the road tunnel to them, and the light that goes with the visitor |
 
 ## Stages, loading and putting away
 
@@ -163,7 +164,24 @@ fetched when the taxi enters the tunnel or the helicopter comes within 700 m, so
   the big map leaves a gap in its own ground there.
 - The tunnel hangs 60 m over the harbour, clear of the boats, and is only drawn while he is in it. The streets
   load while he drives.
-- `station/city/big/isle.py` makes the maps and `more.py` adds the near squares round them.
+- Its maps were made by `isle.py`, which became `tiles.py`; `more.py` adds the near squares round them.
+
+### The ground everywhere else
+
+North of the harbour front the ground comes in squares of 256 m (`public/city/land`), and goes along with him.
+
+- `station/city/big/tiles.py` works out one field for a whole box of the map and cuts the squares from it, so that
+  neighbours fit. `land-tile.ts` says what a file holds and reads it, in a worker (`land-worker.ts`).
+- `land.ts` keeps four squares by four round him, in rolls: a new square takes the place of the one that has gone out
+  at the other side. It answers how high the ground is, where walls, kerbs and lawns are, and what is a bridge. Whoever
+  asks says how high his feet are: on a bridge he stays on it, and under it he walks through.
+- `terrain.ts` sends for the squares he will need in four seconds, lays one a frame, and draws a sheet that lies finer
+  near him and fades into the big map's ground 288 m away. The light in the streets comes from the same squares.
+- A square that is late stops nobody hard: the taxi goes only as fast as it can still brake (`Town.known` in `drive.ts`).
+- The harbour front (`LEFT_OUT`) keeps its own ground. The squares take its heights along the seam.
+- Limits: one floor above the ground, and only roads that the Transport Department calls bridges. Footbridges and
+  podiums cannot be walked on. Streets under a bridge get their height from where they come out on either side.
+- `lanes.py` writes, for every road, its way, its lanes counted from its width, and its stop lines.
 
 `station/city/big/bake.sh` makes the files, after `pull.py` (sheets in `sheets.sh`), `shape.py`, `land.py`,
 `scan.py` and `orth.py`. It takes shapes from the glTF models and colours from the scan. `names.py` paints over company names
