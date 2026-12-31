@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { profile, projects } from '../src/data/content.ts'
 import { KINDS, PAGES } from '../src/data/pages.ts'
+import { TINTS } from '../src/stage/tints.ts'
 import { placeFor } from '../src/lib/addresses.ts'
 import { read } from './kit.mts'
 
@@ -50,11 +51,30 @@ test('how many can be tried is counted, and all the code is public', () => {
 test('the first screen in index.html says what the page says, in the same place', () => {
   const html = read('index.html'), page = read('src/home/Opening.tsx')
   assert.ok(html.includes(`>${profile.headline}</p>`) && html.includes('>Aakash<br />Shahani</h1>') && page.includes('>Aakash<br />Shahani</h1>'))
-  const at = (tag: string) => html.match(new RegExp(`<${tag} class="([^"]+)">`))![1]
-  assert.ok(page.includes(`<h1 className="${at('h1')}"`), 'h1'); assert.ok(page.includes(`<p className="${at('p')}">{profile.headline}`), 'p')
+  const at = (tag: string) => html.match(new RegExp(`<${tag}(?: data-title)? class="([^"]+)">`))![1]
+  assert.ok(page.includes(`<h1 data-title className="${at('h1')}"`), 'h1'); assert.ok(page.includes(`<p className="${at('p')}">{profile.headline}`), 'p')
 })
 
 test('the credit for the city data is under every picture of it', () => {
   assert.match(read('src/home/ui.ts'), /Lands Department, HKSAR Government, CSDI Portal/)
   for (const f of ['src/home/Opening.tsx', 'src/home/Wall.tsx', 'src/views/Work.tsx', 'src/views/CaseStudy.tsx']) assert.match(read(f), /hongkong' [&?][^]*CREDIT/, f)
+})
+
+/** the contrast of two colors, as WCAG counts it */
+const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+
+test('every color of text can be read on every page, dark and light', () => {
+  const css = read('src/index.css'), sets = [css.slice(css.indexOf(':root {'), css.indexOf(":root[data-theme='light']")), css.slice(css.indexOf(":root[data-theme='light']"), css.indexOf('@theme'))]
+  sets.forEach((set, i) => {
+    const of = (n: string) => set.match(new RegExp(`--${n}: (#[0-9a-f]{6});`))![1]
+    // where the glow is strongest the ground is this much lighter
+    const glow = i ? [] : ['#480c19']
+    for (const ground of [...Object.values(TINTS).map((t) => t[i]), of('surface'), ...glow]) {
+      for (const n of ['text', 'dim', 'faint', 'title', 'accent']) assert.ok(contrast(of(n), ground) >= 4.5, `${n} on ${ground}: ${contrast(of(n), ground).toFixed(2)}`)
+      assert.ok(contrast(of('line-strong'), ground) >= 3, `the edge of a button on ${ground}: ${contrast(of('line-strong'), ground).toFixed(2)}`)
+    }
+    assert.ok(contrast(of('solid-ink'), of('solid')) >= 4.5 && contrast(of('solid-ink'), of('solid-over')) >= 4.5 && contrast(of('accent-ink'), of('accent')) >= 4.5)
+  })
+  for (const [, dark, bright] of read('src/home/Wall.tsx').matchAll(/ground: \['(#\w+)', (?:'(#\w+)'|\w+)\]/g)) { assert.ok(contrast('#E6BDB7', dark) >= 4.5, dark); if (bright) assert.ok(contrast('#E6BDB7', bright) >= 4.5, bright) }
 })

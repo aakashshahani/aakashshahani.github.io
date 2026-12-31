@@ -6,6 +6,9 @@ import { projects } from '../src/data/content.ts'
 import { bytes, files, read } from './kit.mts'
 import { alter, PLAYS } from '../src/stage/play.ts'
 import { LOOKS } from '../src/stage/shapes.ts'
+import { seen, STEPS } from '../src/stage/steps.ts'
+import { TINTS } from '../src/stage/tints.ts'
+import { PAGES } from '../src/data/pages.ts'
 import { ORDER } from '../src/stage/order.ts'
 import { read as unpack } from '../src/stage/load.ts'
 
@@ -69,4 +72,15 @@ test('what the controls say agrees with the projects\' own numbers', () => {
   assert.equal(PLAYS.tickforge.at(0), '9:30:10')
   const hours = JSON.parse(read('public/demos/urbanflow/zone_hours.json')), n = JSON.parse(read('src/stage/numbers.json'))
   assert.ok(n.urbanflow.zones.every((z: number) => !hours[z] || hours[z].wd.length === 24) && n.urbanflow.zones.length === n.urbanflow.area.length)
+})
+
+test('beside every paragraph of a project the shape shows something, within what its control can do', () => {
+  assert.deepEqual(Object.keys(STEPS).sort(), [...ORDER].sort())
+  for (const id of ORDER) {
+    assert.equal(STEPS[id].length, PAGES[id].parts.length, id)
+    const p = PLAYS[id], [from, to] = p.range ?? [0, p.picks!.length - 1]
+    for (const s of STEPS[id]) { assert.ok(s.v >= from && s.v <= to && Number.isInteger(s.v), `${id}: ${s.v}`); assert.ok(LOOKS[id].look.r / seen(id, s).r <= 1.15, `${id}: so near that it would stand behind the words`) }
+    assert.ok(new Set(STEPS[id].map((s) => JSON.stringify(s))).size === STEPS[id].length, `${id}: two paragraphs with the same picture`)
+  }
+  assert.deepEqual(Object.keys(TINTS).sort(), ['globe', ...ORDER].sort())
 })
