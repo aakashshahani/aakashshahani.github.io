@@ -179,8 +179,8 @@ export class Engine {
     return { p, u }
   }
 
-  /** Sends the bars to a shape; at once when nothing is to move. */
-  show(s: Shape, still = false) {
+  /** Sends the bars to a shape; at once when nothing is to move. `same`: it is the shape that is there, changed by its page's control. */
+  show(s: Shape, still = false, same = false) {
     const gl = this.gl, n = s.count, data = new ArrayBuffer(MOST * 32), f = new Float32Array(data), b = new Int8Array(data), c = new Uint8Array(data)
     // in the order of their place from left to right, so that few have to cross the picture; the ones too many fold into others
     for (let i = 0; i < MOST; i++) {
@@ -202,14 +202,22 @@ export class Engine {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.state[this.at]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, all)
       this.since = 99; this.empty = false; this.spun = 0
       Object.assign(this.cam, { yaw: s.look.yaw, pitch: s.look.pitch, r: s.look.r, mid: s.look.mid }); this.clock = 0
-    } else {
+    } else if (same) this.since = Math.min(this.since, 2) // no letting go: each bar goes straight to its new height
+    else {
       this.since = 0; const a = Math.random() * Math.PI * 2; this.sweep = [Math.cos(a), Math.sin(a)]
       // the short way round to where the next one is seen best
       const now = this.cam.yaw + this.spun; this.spun = 0; this.cam.yaw = s.look.yaw + ((((now - s.look.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
-    this.look = s.look
+    if (!same) this.look = s.look
   }
+  /** Goes round to another side, the short way, and stays there. */
+  face(look: Look) {
+    const now = this.cam.yaw + this.spun + this.hand.yaw; this.spun = this.hand.yaw = this.hand.vy = 0
+    this.cam.yaw = look.yaw + ((((now - look.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI; this.look = look
+  }
+  /** A wave from a place on the shape. */
+  ring(at: [number, number, number]) { this.wave = { at: [...at], t: 0 } }
 
   size(w: number, h: number, place: Place, glide = false) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.sharp, W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr))

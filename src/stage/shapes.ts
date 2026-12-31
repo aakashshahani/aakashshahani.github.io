@@ -5,7 +5,7 @@ const look = (yaw: number, pitch: number, r: number, mid: number, spin = 0): Loo
 
 /** Every shape that the bars take. The words say which real data it is. */
 export const LOOKS: Record<string, Told> = {
-  globe: { look: look(-0.35, 0.32, 1.14, 1.0, 0.07), says: 'The Earth, made of 40,000 bars. The higher a bar, the more light that place gives off at night.' },
+  globe: { look: look(-0.35, 0.32, 1.14, 1.0, 0.07), open: 0.96, says: 'The Earth, made of 40,000 bars. The higher a bar, the more light that place gives off at night.' },
   tickforge: { look: look(-1.0, 0.62, 1.34, 0.08), open: 0.84, says: 'Two minutes of AMD on Nasdaq, January 30, 2019. Every bar is shares waiting at one price: buyers in blue, sellers in red.' },
   highwater: { look: look(0.55, 0.72, 1.3, 0.08), open: 0.94, says: 'Tampa Bay in Hurricane Idalia, 2023. The height of the water is the highest it got in the model; flooded land is red.' },
   splatforge: { look: look(0.62, 0.2, 1.22, 0.42), open: 0.84, says: 'A truck learned from photos: 40,000 of the 1.9 million splats of the trained scene.' },

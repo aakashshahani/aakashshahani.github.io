@@ -37,7 +37,10 @@ export function load(id: string): Promise<Shape> {
       if (!r.ok || !r.body) throw new Error(`${id}: ${r.status}`)
       let raw = new Uint8Array(await r.arrayBuffer())
       if (raw[0] === 31 && raw[1] === 139) raw = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) // unless the host undid it
-      return inOrder(read(raw, LOOKS[id].look))
+      // in two goes, so that no picture that is running has to wait for all of it
+      const s = read(raw, LOOKS[id].look)
+      await new Promise((go) => setTimeout(go, 20))
+      return inOrder(s)
     })
     p.catch(() => had.delete(id))
     had.set(id, p)

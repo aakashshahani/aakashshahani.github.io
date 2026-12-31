@@ -1,7 +1,16 @@
 import { useSyncExternalStore } from 'react'
+import type { Look, Shape } from './load'
 
 /** What the page that is open wants of the one stage behind all pages: which shape, on which part of it, and where. */
-export interface Ask { id: string; hero: HTMLElement; box: HTMLElement }
+export interface Ask {
+  id: string; hero: HTMLElement; box: HTMLElement
+  /** the shape as the page's control has set it */
+  alter?: (s: Shape) => Shape
+  /** seen from another side than its own */
+  look?: Look
+  /** where a wave starts when this changes */
+  ring?: [number, number, number]
+}
 let ask: Ask | null = null, drawing = false
 const all = new Set<() => void>(), tell = () => all.forEach((f) => f())
 export const stage = {
