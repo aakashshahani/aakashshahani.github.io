@@ -470,3 +470,6 @@
   .st:has(.st-front) .st-go { grid-template-columns: 1fr 1fr 1.45fr; }
   .st:has(.st-front) .st-go button { font-size: 18px !important; }
 }
+/* how to steer is said once and then out of the way of the road */
+.st-dial span { animation: st-said 0.8s 15s both; }
+@keyframes st-said { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
