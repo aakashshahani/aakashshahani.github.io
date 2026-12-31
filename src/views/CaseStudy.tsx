@@ -4,12 +4,13 @@ import { profile, projects, type Project } from '../data/content'
 import { PAGES, word } from '../data/pages'
 import { PLAIN } from '../data/plain'
 import { useSeo } from '../lib/useSeo'
-import { useDrawn } from '../stage/ask'
+import { useDrawn, type Stop } from '../stage/ask'
 import Model from '../stage/Model'
 import { inOrder } from '../stage/order'
 import { alter, PLAYS } from '../stage/play'
 import { useTheme } from '../stage/settings'
 import { seen, STEPS } from '../stage/steps'
+import { useWalk } from '../stage/walk'
 import NotFound from '../components/NotFound'
 import LiveTile from '../live/LiveTile'
 import Away from '../home/Away'
@@ -31,18 +32,14 @@ export default function CaseStudy() {
 /** The project in plain words, and beside them its bars, which change with every paragraph and can be changed by hand. */
 function Story({ p }: { p: Project }) {
   const hero = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), text = useRef<HTMLDivElement>(null), play = PLAYS[p.id], drawn = useDrawn(), theme = useTheme()
-  const [at, setAt] = useState(0), [hand, setHand] = useState<number | null>(null), [ready, setReady] = useState(!play.needs)
+  const [hand, setHand] = useState<number | null>(null), letGo = useMemo(() => () => setHand(null), []), { at, where } = useWalk(text, letGo), [ready, setReady] = useState(!play.needs)
   const step = at ? STEPS[p.id][at - 1] : null, v = hand ?? step?.v ?? null
   // `theme`: what fades does so into the ground
   const change = useMemo(() => (v === null || !ready || !theme ? undefined : alter(play, v)), [play, v, ready, theme]), look = useMemo(() => (step ? seen(p.id, step) : undefined), [p.id, step])
+  // the scroll takes the bars from each paragraph's picture to the next, unless a hand is on the control
+  const path = useMemo<Stop[]>(() => [{ id: p.id }, ...STEPS[p.id].map((s) => ({ id: p.id, alter: s.v === undefined || !ready || !theme ? undefined : alter(play, s.v), look: seen(p.id, s) }))], [p.id, play, ready, theme])
   const set = useMemo(() => (n: number) => setHand(n), [])
   useEffect(() => { if (v !== null && !ready) play.needs!().then(() => setReady(true), () => {}) }, [v, ready, play])
-  // the paragraph that the middle of the window is on
-  useEffect(() => {
-    const parts = [...text.current!.querySelectorAll('[data-step]')], io = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) { setAt(parts.indexOf(e.target)); setHand(null) } }, { rootMargin: '-52% 0px -47% 0px' })
-    parts.forEach((e) => io.observe(e))
-    return () => io.disconnect()
-  }, [])
   const long = p.name.length > 12, page = PAGES[p.id], next = inOrder[(inOrder.indexOf(p) + 1) % inOrder.length]
   const facts = [['When', p.period], ['Data', page.data], ['Built with', p.stack.join(', ')]]
   return (
@@ -87,10 +84,11 @@ function Story({ p }: { p: Project }) {
             <p className="mt-2 max-w-[44ch] leading-snug text-dim">{PAGES[next.id].headline}</p>
           </Link>
         </div>
+        <i aria-hidden className="blinds" />
       </div>
       {/* on a narrow screen it stays at the top and the words go by under it */}
       <div ref={hero} className="sticky top-16 z-[1] order-1 -mx-5 h-[40svh] touch-pan-y select-none bg-[linear-gradient(var(--page)_92%,transparent)] sm:-mx-10 lg:top-0 lg:z-auto lg:col-start-2 lg:row-start-1 lg:mx-0 lg:-mt-16 lg:h-svh lg:cursor-grab lg:bg-none">
-        <Model id={p.id} alter={change} look={look} hero={hero} box={box} className="absolute inset-x-3 bottom-9 top-1 lg:inset-x-0 lg:bottom-[164px] lg:top-[76px]" />
+        <Model id={p.id} alter={change} look={look} path={hand === null ? path : undefined} where={where} hero={hero} box={box} className="absolute inset-x-3 bottom-9 top-1 lg:inset-x-0 lg:bottom-[164px] lg:top-[76px]" />
         <div className={`absolute inset-x-0 bottom-0 hidden border-t border-line pb-6 pt-4 lg:block ${drawn ? '' : 'invisible'}`}><Says p={p} v={ready ? v : null} set={set} /></div>
       </div>
       <div className={`order-3 py-6 lg:hidden ${drawn ? '' : 'hidden'}`}><Says p={p} v={ready ? v : null} set={set} /></div>

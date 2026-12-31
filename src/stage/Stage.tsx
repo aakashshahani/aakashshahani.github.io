@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { square, stage, type Ask } from './ask'
+import { square, stage, type Ask, type Stop } from './ask'
 import { Engine, laid } from './engine'
 import { fit, type Fit } from './fit'
 import { flight } from './flight'
-import { load, type Shape } from './load'
+import { load, type Look, type Shape } from './load'
 import { settings } from './settings'
 import { LOOKS } from './shapes'
 import { ground, numbers } from './tints'
@@ -23,7 +23,7 @@ export default function Stage() {
     let e: Engine, words: Words
     try { e = new Engine(c); words = new Words(e.gl, (a, b, d) => e.program(a, b, d)) } catch { return } // the still pictures do it then
     const turns = new Turns()
-    let was: Ask | null = null, raf = 0, last = 0, shown = '', wanted = '', held = false, hero: HTMLElement | null = null, box: HTMLElement | null = null, gone = false, still = settings.still()
+    let was: Ask | null = null, halt: Stop | null = null, raf = 0, last = 0, shown = '', wanted = '', held = false, hero: HTMLElement | null = null, box: HTMLElement | null = null, gone = false, still = settings.still()
     /** how far down the words are, counted on over all pages so that a new page's jump to its top does not move them */
     let down = 0, scroll = window.scrollY, top = 0, titled = false, again = 0, quick = false, jumping = false, entering: HTMLElement | null = null, alone = 0, clicked: [number, number] = [innerWidth / 2, innerHeight / 2], waiting = 0
     /** the canvas is asked to come up, and has: read off the page, because a busy start holds the fade up. Until then the page keeps its own title and still picture: nothing goes before its other half is there */
@@ -42,13 +42,34 @@ export default function Stage() {
       if (!box?.isConnected) return performance.now() - alone < 700 ? e.place : null // between two pages it stays where it is
       const b = box.getBoundingClientRect()
       if (!b.width || b.bottom < 0 || b.top > window.innerHeight) return null
-      const size = square(b.width, b.height) * (LOOKS[wanted]?.open ?? 1), look = stage.get()?.look ?? LOOKS[wanted]?.look, W = c.clientWidth, H = c.clientHeight
+      const W = c.clientWidth, H = c.clientHeight, all = square(b.width, b.height), size = all * (LOOKS[wanted]?.open ?? 1), look = stage.get()?.look ?? LOOKS[wanted]?.look
+      e.room = [((b.left - 6) / W) * 2 - 1, 1 - ((b.bottom + 6) / H) * 2, ((b.right + 6) / W) * 2 - 1, 1 - ((b.top - 6) / H) * 2]
+      const on = along(all, b.width, b.height)
+      if (on) { key = ''; return { x: b.left + b.width / 2 + on.x, y: b.top + b.height / 2 + on.y, size: on.k } }
       if (now && look && wanted === shown) {
         const k = [shown, look.yaw, look.pitch, look.r, b.width, b.height].join()
         if (k !== key) { const before = key; key = k; snug = fit(now, look, size, b.width, b.height); if (before.startsWith(shown) && !still) e.glide(e.place) }
       }
-      e.room = [((b.left - 6) / W) * 2 - 1, 1 - ((b.bottom + 6) / H) * 2, ((b.right + 6) / W) * 2 - 1, 1 - ((b.top - 6) / H) * 2]
       return { x: b.left + b.width / 2 + snug.x, y: b.top + b.height / 2 + snug.y, size: size * snug.k }
+    }
+    // what the scroll goes through: the two shapes that it is between, each seen from its own side and fitted into the box
+    const made = new WeakMap<Stop, { s: Shape; box: string; fit: Fit } | 'coming'>(), place = (a: Ask) => Math.max(0, Math.min(a.path!.length - 1, a.where!()))
+    const sight = (s: Stop) => s.look ?? LOOKS[s.id].look
+    const make = (stop?: Stop) => {
+      if (!stop) return null
+      const m = made.get(stop); if (m) return m === 'coming' ? null : m
+      made.set(stop, 'coming'); load(stop.id).then(async (s) => { await new Promise((go) => setTimeout(go, 20)); const to = stop.alter ? stop.alter(s) : s; laid(to); made.set(stop, { s: to, box: '', fit: { k: 1, x: 0, y: 0 } }); wake() }, () => made.delete(stop))
+      return null
+    }
+    const along = (all: number, w: number, h: number) => {
+      const a = stage.get(); if (!a?.path || !a.where || still || !shown) return null
+      const pos = place(a), i = Math.min(Math.floor(pos), a.path.length - 2), f = Math.max(0, Math.min(1, (pos - i - 0.16) / 0.68)), part = f * f * (3 - 2 * f), from = a.path[i], to = a.path[i + 1], one = make(from), two = make(to)
+      if (!one || !two) return null
+      make(a.path[i + 2]); make(a.path[i - 1])
+      for (const [m, s] of [[one, from], [two, to]] as const) if (m.box !== `${w} ${h}`) { m.box = `${w} ${h}`; m.fit = fit(m.s, sight(s), all * (LOOKS[s.id].open ?? 1), w, h) }
+      const mix = (p: number, q: number) => p + (q - p) * part, p = sight(from), q = sight(to), look: Look = { yaw: mix(p.yaw, q.yaw), pitch: mix(p.pitch, q.pitch), r: mix(p.r, q.r), mid: mix(p.mid, q.mid), spin: 0 }
+      e.between(one.s, two.s, part, look); shown = wanted = part < 0.5 ? from.id : to.id
+      return { x: mix(one.fit.x, two.fit.x), y: mix(one.fit.y, two.fit.y), k: mix(all * (LOOKS[from.id].open ?? 1) * one.fit.k, all * (LOOKS[to.id].open ?? 1) * two.fit.k) }
     }
     const frame = (t: number) => {
       raf = 0
@@ -77,17 +98,19 @@ export default function Stage() {
         sizes.observe(a.box); grab(a.hero)
       }
       if (!a) return
-      const same = a.id === wanted, turned = a.look !== was?.look, rung = a.ring !== was?.ring, id = (wanted = a.id), moved = a.box !== was?.box
+      const want: Stop = a.path && a.where ? a.path[Math.round(place(a))] : a, stopped = want !== halt && Boolean(a.path && (still || !was?.path)); halt = want
+      const same = want.id === wanted, turned = a.look !== was?.look || (stopped && still), rung = a.ring !== was?.ring, id = (wanted = want.id), moved = a.box !== was?.box
       if (moved) { quick = shown !== ''; if (quick) changed = performance.now() } if (moved && shown) { const p = spot(); if (p && !still) e.glide(p); wake() }
-      if (same && !turned && !rung && a.alter === was?.alter) { was = a; return }
+      if (same && !turned && !rung && !stopped && a.alter === was?.alter) { was = a; wake(); return }
       was = a
       const soon = quick // the words first: the new page, its words and the new shape in one picture would be too much
       load(id).then(async (s) => {
         if (soon) { laid(s); await new Promise((go) => setTimeout(go, 34)) }
         // the page may have asked again while this was on its way: what it asks for now counts
         const a = stage.get()
-        if (gone || e.lost || a?.id !== id) return
-        now = s; const to = a.alter ? a.alter(s) : s, side = () => { if (a.look) e.face(a.look); else if (same && turned) e.face(s.look); if (a.ring && rung && !still) e.ring(a.ring) }
+        if (gone || e.lost || !a || wanted !== id) return
+        const { alter, look } = a.path ? halt! : a
+        now = s; const to = alter ? alter(s) : s, side = () => { if (look) e.face(look); else if (same && turned) e.face(s.look); if (a.ring && rung && !still) e.ring(a.ring) }
         if (same && shown === id) { e.show(to, still, true); side(); wake(); return }
         const first = shown === ''; e.show(to, still); e.rate = quick ? 1.7 : 1; quick = false; side(); shown = id
         wake(); if (first) requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone && !e.lost) appear() }))
@@ -147,7 +170,7 @@ export default function Stage() {
       const r = (x.target as Element).getBoundingClientRect?.(), by = x.clientX || x.clientY ? [x.clientX, x.clientY] : r ? [r.left + r.width / 2, r.top + r.height / 2] : clicked
       clicked = [by[0], by[1] + down]
     }
-    const scrolled = () => { const y = window.scrollY; if (!jumping) down += y - scroll; scroll = y; wake(); prepare(260) }
+    const scrolled = () => { const y = window.scrollY; if (!jumping) down += y - scroll; scroll = y; if (still && was?.path) take(); wake(); prepare(260) }
     const resized = () => { size(); wake(); window.clearTimeout(again); again = window.setTimeout(() => { const p = document.querySelector<HTMLElement>('main'); if (p && !still && window.scrollY < 4) settle(p, false) }, 160) }
     const set = () => {
       const now = settings.still(), p = document.querySelector<HTMLElement>('main'); colors()

@@ -17,8 +17,9 @@ vec4 times(vec4 a, vec4 b) { return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz
 const MOVE = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aVel; layout(location=2) in vec3 aHalf; layout(location=3) in vec4 aTurn; layout(location=4) in vec2 aSpare;
-layout(location=5) in vec3 tPos; layout(location=6) in vec3 tHalf; layout(location=7) in vec4 tTurn; layout(location=8) in vec4 tCol;
-uniform float dt, since, push, rate; uniform vec3 rayAt, rayTo, shove; uniform vec2 sweep; uniform vec4 wave; uniform float base;
+layout(location=5) in vec3 onePos; layout(location=6) in vec3 oneHalf; layout(location=7) in vec4 oneTurn; layout(location=8) in vec4 oneCol;
+layout(location=9) in vec3 twoPos; layout(location=10) in vec3 twoHalf; layout(location=11) in vec4 twoTurn; layout(location=12) in vec4 twoCol;
+uniform float part; uniform float dt, since, push, rate; uniform vec3 rayAt, rayTo, shove; uniform vec2 sweep; uniform vec4 wave; uniform float base;
 out vec3 vPos; out vec4 vVel; out vec3 vHalf; out vec4 vTurn; out vec2 vSpare;
 ${QUAT}
 float chance(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -26,6 +27,10 @@ float pack(vec3 c) { c = floor(c * 255.0 + 0.5); return c.r * 65536.0 + c.g * 25
 vec3 unpack(float f) { return vec3(floor(f / 65536.0), floor(mod(f, 65536.0) / 256.0), mod(f, 256.0)) / 255.0; }
 void main() {
   float id = float(gl_VertexID), r1 = chance(id), r2 = chance(id + 0.37), r3 = chance(id + 0.71);
+  // between two shapes: each bar has its own moment on the way, from one side to the other, and goes in a bow if it has far to go
+  float turnOf = (clamp(dot(onePos.xz, sweep) * 0.36 + 0.5, 0.0, 1.0) * 0.7 + r1 * 0.3) * 0.5, k = smoothstep(turnOf, turnOf + 0.5, part), far = min(distance(onePos, twoPos) * 2.5, 1.0), bow = sin(k * 3.14159) * far;
+  vec3 tPos = mix(onePos, twoPos, k) + bow * vec3(r2 - 0.5, 0.12 + 0.5 * r3, r1 - 0.5) * 0.8, tHalf = mix(oneHalf, twoHalf, k);
+  vec4 tTurn = normalize(mix(oneTurn * (dot(oneTurn, twoTurn) < 0.0 ? -1.0 : 1.0), twoTurn, k) + 1e-5), tCol = mix(oneCol, twoCol, k);
   // they let go from one side to the other, and settle in the same order
   float wait = (dot(tPos.xz, sweep) * 0.36 + 0.5) * 0.55 + r1 * 0.3, go = smoothstep(wait, wait + 0.65, since);
   vec3 to = tPos - aPos, v = aVel.xyz;
@@ -41,7 +46,7 @@ void main() {
   float ring = (distance(tPos, wave.xyz) - wave.w * 1.9) * 6.5; a += normalize(tPos - vec3(0.0, base, 0.0)) * exp(-ring * ring) * exp(-wave.w * 1.1) * step(0.0, wave.w) * (base > 0.0 ? 95.0 : 46.0);
   v += a * dt; vec3 p = aPos + v * dt;
   float ease = 1.0 - exp(-dt * mix(1.2, 7.0, go)), fast = min(length(v), 3.0);
-  vec4 aim = tTurn; float lean = fast * 0.55 * (r2 - 0.3);
+  vec4 aim = tTurn; float lean = fast * 0.55 * (r2 - 0.3) + bow * 1.3 * (r3 - 0.5);
   aim = times(vec4(normalize(vec3(r1 - 0.5, r2 - 0.5, r3 - 0.5) + 1e-4) * sin(lean), cos(lean)), aim);
   vec4 turn = normalize(mix(aTurn * (dot(aTurn, aim) < 0.0 ? -1.0 : 1.0), aim, 1.0 - exp(-dt * 9.0)));
   vec3 c = mix(unpack(aSpare.x), tCol.rgb, ease); c += (vec3(chance(id + since), chance(id + since + 1.0), chance(id + since + 2.0)) - 0.5) / 255.0;
@@ -180,11 +185,10 @@ export class Engine {
     const own = (b: WebGLBuffer, each: number, which: [number, number, number][]) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); for (const [loc, size, off] of which) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, STRIDE, off); gl.vertexAttribDivisor(loc, each) } }
     this.vMove = this.state.map((b) => {
       const v = gl.createVertexArray()!; gl.bindVertexArray(v); own(b, 0, [[0, 3, 0], [1, 4, 12], [2, 3, 28], [3, 4, 40], [4, 2, 56]])
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.aim)
-      for (const [loc, size, off] of [[5, 3, 0], [6, 3, 12]] as const) { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 32, off) }
-      gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 4, gl.BYTE, true, 32, 24); gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 4, gl.UNSIGNED_BYTE, true, 32, 28)
+      for (let i = 5; i < 13; i++) gl.enableVertexAttribArray(i)
       return v
     })
+    this.aims(this.aim, this.aim)
     this.vDraw = this.state.map((b) => { const v = gl.createVertexArray()!; gl.bindVertexArray(v); own(b, 1, [[0, 3, 0], [2, 3, 28], [3, 4, 40], [4, 2, 56]]); return v })
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null)
     this.feed = this.state.map((b) => { const f = gl.createTransformFeedback()!; gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, f); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, b); return f })
@@ -193,6 +197,31 @@ export class Engine {
     for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
     this.frame = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.map, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+
+  /** the one or two shapes that the bars are pulled to */
+  private aims(one: WebGLBuffer, two: WebGLBuffer) {
+    const gl = this.gl; if (this.pulled[0] === one && this.pulled[1] === two) return
+    this.pulled = [one, two]
+    for (const v of this.vMove) {
+      gl.bindVertexArray(v)
+      for (const [b, at] of [[one, 5], [two, 9]] as const) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(at + 1, 3, gl.FLOAT, false, 32, 12); gl.vertexAttribPointer(at + 2, 4, gl.BYTE, true, 32, 24); gl.vertexAttribPointer(at + 3, 4, gl.UNSIGNED_BYTE, true, 32, 28) }
+    }
+    gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null)
+  }
+  private pulled: WebGLBuffer[] = []; private kept = new Map<Shape, WebGLBuffer>(); private part = 0
+  private keep(s: Shape) {
+    const gl = this.gl; let b = this.kept.get(s)
+    if (b) { this.kept.delete(s); this.kept.set(s, b); return b }
+    if (this.kept.size > 6) for (const [old, buffer] of this.kept) if (!this.pulled.includes(buffer)) { gl.deleteBuffer(buffer); this.kept.delete(old); break }
+    b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, laid(s), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null); this.kept.set(s, b); return b
+  }
+  /** Part of the way (0 to 1) from one shape to another, seen as `look` says. For pages where the scroll moves the bars. */
+  between(a: Shape, b: Shape, part: number, look: Look) {
+    const one = this.keep(a), two = this.keep(b), new_ = this.pulled[0] !== one || this.pulled[1] !== two
+    this.aims(one, two); if (this.spun) { this.cam.yaw += this.spun; this.spun = 0 }
+    const d = look.yaw - this.cam.yaw; if (Math.abs(d) > Math.PI) this.cam.yaw += Math.round(d / (2 * Math.PI)) * 2 * Math.PI
+    if (new_ || Math.abs(part - this.part) > 1e-4) this.calm = Math.min(this.calm, 7.1); this.part = part; this.look = look
   }
 
   program(vert: string, frag: string, back?: string[]) {
@@ -209,7 +238,7 @@ export class Engine {
   /** Sends the bars to a shape; at once when nothing is to move. `same`: it is the shape that is there, changed by its page's control. */
   show(s: Shape, still = false, same = false) {
     const gl = this.gl, data = laid(s), f = new Float32Array(data), b = new Int8Array(data), c = new Uint8Array(data)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.aim); gl.bufferSubData(gl.ARRAY_BUFFER, 0, f)
+    this.aims(this.aim, this.aim); this.part = 0; gl.bindBuffer(gl.ARRAY_BUFFER, this.aim); gl.bufferSubData(gl.ARRAY_BUFFER, 0, f)
     if (still || this.empty) {
       const all = new Float32Array(MOST * 16)
       for (let i = 0; i < MOST; i++) {
@@ -310,7 +339,7 @@ export class Engine {
       } else if (w.t >= 0) { w.t += dt; if (w.t > 2.4) w.t = -1 }
       const shove = [0, 1, 2].map((i) => (right[i] * m.dx - view.y[i] * m.dy) * 0.06)
       gl.useProgram(this.move.p); gl.enable(gl.RASTERIZER_DISCARD)
-      gl.uniform1f(this.move.u.rate, Math.sqrt(this.rate)); gl.uniform1f(this.move.u.push, m.x < 0 || held ? 0 : m.push); gl.uniform3fv(this.move.u.rayAt, eye); gl.uniform3fv(this.move.u.rayTo, to); gl.uniform3fv(this.move.u.shove, shove.map((s) => Math.max(-3, Math.min(3, s)))); gl.uniform2fv(this.move.u.sweep, this.sweep); gl.uniform4f(this.move.u.wave, w.at[0], w.at[1], w.at[2], w.t); gl.uniform1f(this.move.u.base, L.mid > 0.6 ? L.mid : -2.5)
+      gl.uniform1f(this.move.u.part, this.part); gl.uniform1f(this.move.u.rate, Math.sqrt(this.rate)); gl.uniform1f(this.move.u.push, m.x < 0 || held ? 0 : m.push); gl.uniform3fv(this.move.u.rayAt, eye); gl.uniform3fv(this.move.u.rayTo, to); gl.uniform3fv(this.move.u.shove, shove.map((s) => Math.max(-3, Math.min(3, s)))); gl.uniform2fv(this.move.u.sweep, this.sweep); gl.uniform4f(this.move.u.wave, w.at[0], w.at[1], w.at[2], w.t); gl.uniform1f(this.move.u.base, L.mid > 0.6 ? L.mid : -2.5)
       for (let i = 0; i < steps; i++) {
         this.since += (dt / steps) * this.rate; gl.uniform1f(this.move.u.dt, dt / steps); gl.uniform1f(this.move.u.since, this.since)
         gl.bindVertexArray(this.vMove[this.at]); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, this.feed[1 - this.at])
