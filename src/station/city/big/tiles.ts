@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { load } from '../../net'
+import { line } from '../../pour'
 import { orderAt, SOLID } from '../../placing'
 import { facade } from './front'
 import { away, cell, OY, parts, quarter, SY, wanted, weight, type Square } from './squares.ts'
@@ -40,11 +41,16 @@ export class Tiles {
     const { q } = it, near = q.id[0] === 'n', [b, map] = await Promise.all([load(`${this.from}/${q.id}.hk`).then((r) => r.arrayBuffer()), this.pics(`${this.from}/${q.id}.ktx2`, near ? 8 : 4)]), raw = new Uint8Array(b)
     const d = raw[0] === 0x1f && raw[1] === 0x8b ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : raw, S = q.stride, v = new Uint8Array(q.nv * S), i = new Uint8Array(q.ni * 4), from = q.v + (-q.v & 3)
     MeshoptDecoder.decodeVertexBuffer(v, q.nv, S, d.subarray(0, q.v)); MeshoptDecoder.decodeIndexBuffer(i, q.ni, 4, d.subarray(from, from + q.i))
-    const g = new THREE.BufferGeometry(), wordy = new THREE.InterleavedBuffer(new Uint16Array(v.buffer), S / 2), small = new THREE.InterleavedBuffer(new Int8Array(v.buffer), S), fine = new THREE.InterleavedBuffer(new Uint8Array(v.buffer), S)
-    g.setAttribute('position', new THREE.InterleavedBufferAttribute(wordy, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(wordy, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(wordy, 2, 4, true)); g.setAttribute('way', new THREE.InterleavedBufferAttribute(small, 4, 12, true))
-    if (near) g.setAttribute('grid', new THREE.InterleavedBufferAttribute(fine, 4, 16, true))
-    g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-    const mesh = new THREE.Mesh(g, [facade(map, near)]); mesh.scale.set(q.s, SY, q.s); mesh.position.set(q.o[0], -OY, q.o[1]); mesh.frustumCulled = false; mesh.visible = false
+    // the words, and each four bytes, in a buffer of their own: three.js sends what is mixed once for every kind of number in it. We keep them as they came (`raw`)
+    const g = new THREE.BufferGeometry(), all = new Uint16Array(v.buffer), words = new Uint16Array(q.nv * 6), four = (at: number) => { const o = new Uint16Array(q.nv * 2); for (let k = 0, a = at / 2; k < o.length; k += 2, a += S / 2) { o[k] = all[a]; o[k + 1] = all[a + 1] } return o.buffer }
+    for (let k = 0, a = 0; k < words.length; k += 6, a += S / 2) for (let c = 0; c < 6; c++) words[k + c] = all[a + c]
+    const wordy = new THREE.InterleavedBuffer(words, 6)
+    g.setAttribute('position', new THREE.InterleavedBufferAttribute(wordy, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(wordy, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(wordy, 2, 4, true)); g.setAttribute('way', new THREE.BufferAttribute(new Int8Array(four(12)), 4, true))
+    if (near) g.setAttribute('grid', new THREE.BufferAttribute(new Uint8Array(four(16)), 4, true))
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1)); const gone = function (this: { array: unknown }) { this.array = null }; wordy.onUpload(gone); for (const k of ['way', 'grid']) (g.attributes[k] as THREE.BufferAttribute | undefined)?.onUpload(gone)
+    await line.add(q.nv * S + q.ni * 4, () => {}) // no two of them in one picture
+    const mesh = new THREE.Mesh(g, [facade(map, near)]); mesh.scale.set(q.s, SY, q.s); mesh.position.set(q.o[0], -OY, q.o[1]); mesh.frustumCulled = false; mesh.visible = false; mesh.userData.raw = v
+    { const c = it.box.getCenter(new THREE.Vector3()); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((c.x - q.o[0]) / q.s, (c.y + OY) / SY, (c.z - q.o[1]) / q.s), 65535) } // three.js would go through all corners for it
     it.look = { mesh, map, state: '' }; this.root.add(mesh)
   }
   private get(it: Item) {
@@ -100,7 +106,7 @@ export class Tiles {
     const on = [...this.far, ...this.near.values()].flatMap((it) => { if (!it.look?.mesh.visible) return []; const k = it.box.containsPoint(o) ? 0 : ray.intersectBox(it.box, at)?.distanceTo(o) ?? 1e9; return k < far ? [{ it, k }] : [] }).sort((a, b) => a.k - b.k)
     for (const { it: { q, look }, k } of on) {
       if (best && k > best.far) break
-      const g = look!.mesh.geometry, v = (g.getAttribute('position') as THREE.InterleavedBufferAttribute).data.array as Uint16Array, S = q.stride / 2, I = g.index!.array, ox = (o.x - q.o[0]) / q.s, oy = (o.y + OY) / SY, oz = (o.z - q.o[1]) / q.s, dx = d.x / q.s, dy = d.y / SY, dz = d.z / q.s
+      const g = look!.mesh.geometry, v = new Uint16Array((look!.mesh.userData.raw as Uint8Array).buffer), S = q.stride / 2, I = g.index!.array, ox = (o.x - q.o[0]) / q.s, oy = (o.y + OY) / SY, oz = (o.z - q.o[1]) / q.s, dx = d.x / q.s, dy = d.y / SY, dz = d.z / q.s
       for (const { start, count } of g.groups) for (let i = start; i < start + count; i += 3) {
         const a = I[i] * S, b = I[i + 1] * S, c = I[i + 2] * S, ax = v[a], ay = v[a + 1], az = v[a + 2], ux = v[b] - ax, uy = v[b + 1] - ay, uz = v[b + 2] - az, wx = v[c] - ax, wy = v[c + 1] - ay, wz = v[c + 2] - az
         const px = dy * wz - dz * wy, py = dz * wx - dx * wz, pz = dx * wy - dy * wx, det = ux * px + uy * py + uz * pz; if (det === 0) continue

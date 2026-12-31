@@ -74,8 +74,7 @@ export class Rows {
     const near = this.tiles.near.get(id), look = near ? near.look : null; let q = near?.q, m = look?.mesh, k = -1
     if (!near) { const [x, z] = id.slice(1).split('_').map(Number), far = this.tiles.far.find((f) => f.at[0] === Math.floor(x / 2) && f.at[1] === Math.floor(z / 2)); q = far?.q; m = far?.look?.mesh; for (let i = 0; i < 4 && far; i++) if (quarter(far.at, i) === id) k = i }
     if (!q || !m) return null
-    const v = (m.geometry.getAttribute('position') as THREE.InterleavedBufferAttribute).data.array as Uint16Array
-    return { v: new Uint8Array(v.buffer, v.byteOffset, v.byteLength), stride: q.stride, index: m.geometry.index!.array as Uint32Array, groups: q.g.filter(([a, twice]) => (k < 0 || a === k) && !(twice & this.tiles.detail)).map(([, , start, n]) => ({ start, count: n })), o: q.o, s: q.s, sy: SY, oy: OY, fine: !!near }
+    return { v: m.userData.raw as Uint8Array, stride: q.stride, index: m.geometry.index!.array as Uint32Array, groups: q.g.filter(([a, twice]) => (k < 0 || a === k) && !(twice & this.tiles.detail)).map(([, , start, n]) => ({ start, count: n })), o: q.o, s: q.s, sy: SY, oy: OY, fine: !!near }
   }
   /** What the worker sent is hung up. */
   private take(q: Reply) {
