@@ -7,33 +7,39 @@ import type * as THREE from 'three'
  * its pictures: large ones are handed to the graphics card one at a time, not all in the picture they are first seen in.
  */
 interface Program { isReady(): boolean }
-interface Ask { what: THREE.Object3D; mat: THREE.Material; since: number; begun: boolean; program?: Program }
+interface Ask { what: THREE.Object3D; mat: THREE.Material; since: number; begun: boolean; program?: Program; ready?: number }
 type Direct = THREE.WebGLRenderer['renderBufferDirect']
 
 /** after this long it is drawn all the same, and the page waits if it has to */
 const LONGEST = 20000
+/** The card's own driver goes on working on a shader after the browser calls it ready. Whoever draws with it at once waits for that, too. */
+const SETTLE = 1200
 
 export class Patience {
   /** only while somebody is looking: behind a black screen everything is to be there at once */
   on = false
   private r: THREE.WebGLRenderer
-  private fine = new Map<string, number>()
+  private fine = new Set<string>()
   private asks = new Map<string, Ask>()
-  private known = new WeakSet<THREE.Material>()
+  /** shaders something has been drawn with */
+  private drawn = new WeakSet<Program>()
   constructor(r: THREE.WebGLRenderer) {
     this.r = r
     const draw: Direct = r.renderBufferDirect.bind(r)
-    r.renderBufferDirect = (camera, scene, geometry, material, object, group) => { if (!this.on || !scene || this.may(material, object)) draw(camera, scene, geometry, material, object, group) }
+    r.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+      if (this.on && scene && !this.may(material, object)) return
+      draw(camera, scene, geometry, material, object, group)
+      if (!this.on) { const p = this.its(material); if (p) this.drawn.add(p) }
+    }
   }
+  private its(m: THREE.Material) { return (this.r.properties.get(m) as { currentProgram?: Program }).currentProgram }
+  private keep(k: string, m: THREE.Material) { this.fine.add(k); m.addEventListener('dispose', () => this.fine.delete(k)) }
   /** one material makes a shader of its own for each way of being drawn */
   private key(m: THREE.Material, o: THREE.Object3D) { const q = o as THREE.InstancedMesh & THREE.SkinnedMesh; return `${m.uuid}${q.isInstancedMesh ? (q.instanceColor ? 'c' : 'i') : ''}${q.isSkinnedMesh ? 's' : ''}` }
   private may(m: THREE.Material, o: THREE.Object3D) {
     const k = this.key(m, o)
-    if (this.fine.get(k) === m.version) return true
-    // drawn before, behind the black screen or in another place: nothing to wait for
-    const had = this.r.properties.get(m) as { currentProgram?: Program }
-    if (!this.known.has(m) && had.currentProgram?.isReady()) { this.known.add(m); this.fine.set(k, m.version); m.addEventListener('dispose', () => this.fine.delete(k)); return true }
-    this.known.add(m)
+    if (this.fine.has(k)) return true // one that is changed while it is on show (blocks.ts) sees to it by itself that its new shader is ready
+    const p = this.its(m); if (p && this.drawn.has(p)) { this.keep(k, m); return true } // somebody else wears the same one already
     if (!this.asks.has(k)) this.asks.set(k, { what: o, mat: m, since: performance.now(), begun: false })
     return false
   }
@@ -41,11 +47,10 @@ export class Patience {
   step(camera: THREE.Camera, scene: THREE.Scene) {
     const now = performance.now(); this.turn++
     for (const [k, q] of this.asks) {
-      const its = () => (this.r.properties.get(q.mat) as { currentProgram?: Program }).currentProgram
-      if (!q.begun) { q.begun = true; q.mat.addEventListener('dispose', () => { this.fine.delete(k); this.asks.delete(k) }); this.r.compile(alone(q.what), camera, scene); q.program = its(); continue }
+      if (!q.begun) { q.begun = true; q.mat.addEventListener('dispose', () => { this.fine.delete(k); this.asks.delete(k) }); this.r.compile(alone(q.what), camera, scene); q.program = this.its(q.mat); continue }
       const p = q.program
-      if (now - q.since < LONGEST) { if (p && !p.isReady()) continue; if (this.hand(q.mat)) continue }
-      { this.fine.set(k, q.mat.version); this.asks.delete(k) }
+      if (now - q.since < LONGEST) { if (p && !p.isReady()) continue; if (this.hand(q.mat)) continue; q.ready ??= now; if (now - q.ready < SETTLE || now - this.let < 40) continue }
+      { this.fine.add(k); this.let = now; if (p) this.drawn.add(p); this.asks.delete(k) }
     }
   }
   private handed = 0
@@ -61,6 +66,7 @@ export class Patience {
     return false
   }
   private turn = 0
+  private let = 0
   get waiting() { return this.asks.size }
 }
 /** compile() goes through all that hangs on a thing. Only the thing itself is wanted. */
