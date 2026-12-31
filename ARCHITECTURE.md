@@ -70,6 +70,7 @@ the code is, and stays if the browser has no WebGL.
 | File | Job |
 |---|---|
 | `blocks.ts`, `walls.ts`, `shops.ts`, `ground.ts`, `light.ts` | The streets, shop fronts, ground and daylight |
+| `windows.ts`, `big/strings.ts` | Who has a light on at night (offices by the floor, homes by the flat, stairs in lines), and the street lamps of the whole map seen from the air. Tested in `test/lights.test.mts` |
 | `cars.ts`, `rules.ts`, `drive.ts`, `fares.ts`, `meter.ts`, `tyres.ts`, `crash.ts`, `impact.ts`, `crunch.ts` | Traffic, the taxi, collisions, dents and their sound |
 | `heli.ts`, `pads.ts`, `boats.ts`, `gate.ts`, `chart.ts` | Helicopter, boats, ways out, corner map |
 | `swe.ts`, `proof.ts` (exact answers to hold it against), `wave.ts`, `bed.ts`, `storm.ts`, `gale.ts`, `rain.ts`, `route.ts` | Water and weather |
