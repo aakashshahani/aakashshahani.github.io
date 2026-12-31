@@ -42,7 +42,7 @@ export default function Stage() {
       if (!box?.isConnected) return performance.now() - alone < 700 ? e.place : null // between two pages it stays where it is
       const b = box.getBoundingClientRect()
       if (!b.width || b.bottom < 0 || b.top > window.innerHeight) return null
-      const W = c.clientWidth, H = c.clientHeight, all = square(b.width, b.height), size = all * (LOOKS[wanted]?.open ?? 1), look = stage.get()?.look ?? LOOKS[wanted]?.look
+      const W = c.clientWidth, H = c.clientHeight, all = square(b.width, b.height), size = all * (LOOKS[wanted]?.open ?? 1), ask = stage.get(), look = (ask?.path ? halt?.look : ask?.look) ?? LOOKS[wanted]?.look
       e.room = [((b.left - 6) / W) * 2 - 1, 1 - ((b.bottom + 6) / H) * 2, ((b.right + 6) / W) * 2 - 1, 1 - ((b.top - 6) / H) * 2]
       const on = along(all, b.width, b.height)
       if (on) { key = ''; return { x: b.left + b.width / 2 + on.x, y: b.top + b.height / 2 + on.y, size: on.k } }

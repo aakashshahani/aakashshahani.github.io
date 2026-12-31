@@ -74,7 +74,7 @@ export default function Through() {
         </section>
         <i aria-hidden className="blinds" />
       </div>
-      <div ref={hero} className="sticky top-16 z-[1] order-1 -mx-5 h-[42svh] touch-pan-y select-none bg-[linear-gradient(var(--page)_92%,transparent)] sm:-mx-10 lg:top-0 lg:z-auto lg:col-start-2 lg:row-start-1 lg:mx-0 lg:-mt-16 lg:h-svh lg:cursor-grab lg:bg-none">
+      <div ref={hero} className="sticky top-16 z-[1] overflow-x-clip order-1 -mx-5 h-[42svh] touch-pan-y select-none bg-[linear-gradient(var(--page)_92%,transparent)] sm:-mx-10 lg:top-0 lg:z-auto lg:col-start-2 lg:row-start-1 lg:mx-0 lg:-mt-16 lg:h-svh lg:cursor-grab lg:bg-none">
         <Model id={id} alter={change} path={picked || change ? undefined : PATH} where={where} hero={hero} box={box} className="absolute inset-x-3 bottom-9 top-1 lg:inset-x-0 lg:bottom-[150px] lg:top-[76px]" />
         <div className="absolute inset-x-0 bottom-0 hidden min-h-[128px] border-t border-line pb-6 pt-4 lg:block">
           <div key={id} className="come-in flex items-baseline justify-between gap-6">

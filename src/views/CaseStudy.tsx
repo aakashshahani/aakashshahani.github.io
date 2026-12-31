@@ -87,7 +87,7 @@ function Story({ p }: { p: Project }) {
         <i aria-hidden className="blinds" />
       </div>
       {/* on a narrow screen it stays at the top and the words go by under it */}
-      <div ref={hero} className="sticky top-16 z-[1] order-1 -mx-5 h-[40svh] touch-pan-y select-none bg-[linear-gradient(var(--page)_92%,transparent)] sm:-mx-10 lg:top-0 lg:z-auto lg:col-start-2 lg:row-start-1 lg:mx-0 lg:-mt-16 lg:h-svh lg:cursor-grab lg:bg-none">
+      <div ref={hero} className="sticky top-16 z-[1] overflow-x-clip order-1 -mx-5 h-[40svh] touch-pan-y select-none bg-[linear-gradient(var(--page)_92%,transparent)] sm:-mx-10 lg:top-0 lg:z-auto lg:col-start-2 lg:row-start-1 lg:mx-0 lg:-mt-16 lg:h-svh lg:cursor-grab lg:bg-none">
         <Model id={p.id} alter={change} look={look} path={hand === null ? path : undefined} where={where} hero={hero} box={box} className="absolute inset-x-3 bottom-9 top-1 lg:inset-x-0 lg:bottom-[164px] lg:top-[76px]" />
         <div className={`absolute inset-x-0 bottom-0 hidden border-t border-line pb-6 pt-4 lg:block ${drawn ? '' : 'invisible'}`}><Says p={p} v={ready ? v : null} set={set} /></div>
       </div>
