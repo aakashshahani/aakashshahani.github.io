@@ -1,9 +1,7 @@
 import * as THREE from 'three'
 import { FAMOUS, TOWERS } from '../famous'
 import { NOISE } from '../light'
-import { SHOP_GLSL } from '../shops'
 import { CHAMBER, HOUSE, WINDOWS } from '../windows.ts'
-import { touched } from '../touch'
 import { corners, dots, lights, swap, WIDE } from './wide'
 
 /** How the houses of the wide city are painted. The colours are photographed; the windows are drawn, at the step from floor to floor and
@@ -16,26 +14,22 @@ const NEAR_V = owned(corners(`${HOUSE} attribute float what; attribute vec4 way,
   // from floor to floor, from bay to bay, and where both begin
   `here = position.xz * vec2( length( modelMatrix[0].xyz ), length( modelMatrix[2].xyz ) ); u = uv; N = way.xyz; G = vec4( 2.5 + way.w * 2.54, grid.x * 255.0 / 32.0, grid.y, grid.z ); float c_ = floor( grid.w * 255.0 + 0.5 ); S = vec2( floor( c_ / 16.0 ), mod( c_, 16.0 ) ) / 15.0; kind = mod( what, 256.0 ); dice = floor( what / 256.0 );`))
 
-const SHOPS = swap(SHOP_GLSL.replace(/float ground_\( vec3 p, vec3 n \)[^\n]*/, 'float ground_( vec3 p, vec3 n ) { return land( p.xz + n.xz * 2.5 ); }'),
-  ['if ( w.x > -186.0 && w.x < -106.0 && w.z > -96.0 && w.z < -28.0 ) {', 'if ( false ) {'], ['w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || ', ''])
-
-const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; flat varying vec4 H; flat varying float known; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice; ${NOISE} ${WIDE} ${SHOPS} ${WINDOWS} ${CHAMBER} ${FAMOUS}
+const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; flat varying vec4 H; flat varying float known; flat varying vec3 N; flat varying vec4 G; flat varying vec2 S; flat varying float kind, dice; ${NOISE} ${WIDE} ${WINDOWS} ${CHAMBER} ${FAMOUS}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 n0 = normalize( N ), n = dot( n0, E ) < 0.0 && kind != 0.0 ? -n0 : n0;
     vec3 a = texture2D( map, u ).rgb, soft = textureLod( map, u, 3.0 ).rgb; float lum = dot( a, vec3( 0.3, 0.59, 0.11 ) ), ar = dot( soft, vec3( 0.3, 0.59, 0.11 ) );
     // the photographs hold what the glass threw back that day, in patches of brown and green: on walls some of that colour goes. A roof is drawn sharper than it was seen
-    a = abs( n0.y ) < 0.35 ? mix( vec3( lum ), a, 0.84 ) : n0.y > 0.8 && kind < 0.5 ? max( a + ( a - textureLod( map, u, 2.0 ).rgb ) * 0.9, a * 0.4 ) : mix( vec3( lum ), a, 1.12 ); vec3 glow = vec3( 0.0 ), shine = vec3( 0.0 ); float mirrors = 0.0, glassy = -1.0, night = smoothstep( 0.12, 0.6, uDusk );
+    a = abs( n0.y ) < 0.35 ? mix( vec3( lum ), a, 0.84 ) : n0.y > 0.8 && kind < 0.5 ? max( a + ( a - textureLod( map, u, 2.0 ).rgb ) * 0.9, a * 0.4 ) : mix( vec3( lum ), a, 1.12 ); vec3 glow = vec3( 0.0 ), shine = vec3( 0.0 ); float mirrors = 0.0, night = smoothstep( 0.12, 0.6, uDusk );
     float near = smoothstep( 40.0, 8.0, dist ); vec2 side = normalize( vec2( n0.z, -n0.x ) + 1e-6 );
     if ( near > 0.0 ) { vec2 m = mod( abs( n.y ) > 0.6 ? w.xz : vec2( dot( here, side ), w.y ), 16.0 ); a = mix( a, mix( a, soft, 0.4 ) * ( 1.0 + ( grit( m * 48.0 ) - 0.5 ) * 0.18 + ( grit( m * 150.0 ) - 0.5 ) * 0.2 ), near ); }
     bool wall = kind < 0.5 && abs( n0.y ) < 0.35;
     if ( wall ) {
-      float ground = land( w.xz + n.xz * 3.0 ), up = w.y - ground; vec2 k = ways( w.xz + n.xz * 5.0 );
-      // along a street the ground floor is shops; elsewhere it is a wall with a door
-      if ( dist < 62.0 && up < 4.6 && k.x > -5.5 && ground < 45.0 ) shopfront( w, E, side, dist, dice, n, a, shine, glassy );
-      if ( glassy < 0.0 ) {
+      float ground = land( w.xz + n.xz * 3.0 ), up = w.y - ground;
+      // the shops along the streets stand before the walls (../rows)
+      {
         vec2 c = vec2( dot( here, side ) / G.y - G.z, w.y / G.x - G.w ), id = floor( c ), q = fract( c ), px = fwidth( c ); float size = max( px.x, px.y ), blur = smoothstep( 0.28, 0.85, size );
         // a wall of glass, or a wall with windows in it
-        float curtain = smoothstep( 0.115, 0.055, ar ), home = 1.0 - curtain; vec2 half_ = mix( vec2( 0.29 + 0.08 * h2( vec2( dice, 5.0 ) ), 0.25 ), vec2( 0.475, 0.385 ), curtain ), d = half_ - abs( q - vec2( 0.5, 0.52 ) ), e = px * 0.75 + 0.004;
+        float curtain = smoothstep( 0.115, 0.055, ar ), home = 1.0 - curtain; vec2 half_ = mix( vec2( 0.29 + 0.08 * H.y, 0.25 ), vec2( 0.475, 0.385 ), curtain ), d = half_ - abs( q - vec2( 0.5, 0.52 ) ), e = px * 0.75 + 0.004;
         float pane = smoothstep( -e.x, e.x, d.x ) * smoothstep( -e.y, e.y, d.y ) * ( up > 3.6 ? 1.0 : 0.0 ), sharp = ( 1.0 - blur ) * mix( 0.75, 1.0, max( S.x, 0.4 ) );
         // the photograph has the windows as a blur: on the wall between them it is lighter, in them darker
         vec3 skin = mix( a, max( a, soft * mix( 1.22, 1.05, curtain ) ), 0.7 * sharp ), glass_ = mix( soft * 0.28, vec3( 0.020, 0.028, 0.034 ), 0.5 + 0.3 * h2( id + dice ) );
@@ -44,7 +38,8 @@ const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; fla
           float inner = pane; vec2 m = abs( vec2( q.x - 0.5, q.y - 0.70 ) ); float bar = 1.0 - smoothstep( 0.012, 0.020 + px.x * 1.4, min( m.x, home > 0.5 ? 9.0 : m.y ) ); skin *= 1.0 - 0.22 * home * smoothstep( 0.10, 0.0, abs( d.y + 0.05 ) ) * step( q.y, 0.3 ) * step( 0.0, d.x );
           a = mix( a, mix( skin, mix( glass_, skin * 0.55, bar * 0.7 ), inner ), sharp );
           // on many a sill an air conditioner
-          vec2 b = abs( q - vec2( 0.5 + 0.14 * ( h2( id + 3.0 ) - 0.5 ), 0.185 ) ) - vec2( 0.55, 0.36 ) / vec2( G.y, G.x ) * 0.62; float box = smoothstep( 0.012 + size, 0.0, max( b.x, b.y ) ) * step( h2( id + dice + 13.0 ), 0.42 ) * home * step( 6.0, up ) * smoothstep( 260.0, 160.0, dist );
+          vec2 b = abs( q - vec2( 0.5 + 0.14 * ( h2( id + 3.0 ) - 0.5 ), 0.185 ) ) - vec2( 0.55, 0.36 ) / vec2( G.y, G.x ) * 0.62; // close by they are real ones (../rows)
+          float box = smoothstep( 0.012 + size, 0.0, max( b.x, b.y ) ) * smoothstep( 55.0, 80.0, dist ) * step( h2( id + dice + 13.0 ), 0.42 ) * home * step( 6.0, up ) * smoothstep( 260.0, 160.0, dist );
           a = mix( a, vec3( 0.36, 0.355, 0.34 ) * ( 0.65 + 0.35 * step( 0.45, fract( q.y * G.x * 11.0 ) ) ), box * 0.85 * sharp ); a *= 1.0 - 0.35 * sharp * box * smoothstep( 0.0, -0.03, b.y + 0.01 ) * step( q.y, 0.12 ); glass *= 1.0 - box;
           a *= 1.0 - 0.14 * sharp * curtain * smoothstep( 0.03 + px.y, 0.0, min( q.y, 1.0 - q.y ) );
         }
@@ -59,7 +54,7 @@ const NEAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u, here; fla
     } else if ( kind == 2.0 && n0.y > 0.8 ) a = mix( a, vec3( 0.085, 0.082, 0.080 ) * ( 0.8 + 0.4 * grit( mod( w.xz, 16.0 ) * 55.0 ) ), 0.45 );
     // the towers everybody knows wear their own lights
     if ( known > 0.0 && w.y > 18.0 && abs( n0.y ) < 0.35 && uDusk > 0.15 ) glow += famous( w, n, normalize( vec2( -n.z, n.x ) ) ) * smoothstep( 0.15, 0.55, uDusk );
-    vec3 c = a * light( w, n ) + shine; if ( mirrors > 0.0 || glassy > 0.0 ) { vec3 r = reflect( -E, n ); if ( glassy > 0.0 ) mirrors = glassy * ( 0.04 + 0.96 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ) ) * 0.5; c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * mirrors; }
+    vec3 c = a * light( w, n ) + shine; if ( mirrors > 0.0 ) { vec3 r = reflect( -E, n ); c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * mirrors; }
     if ( uRain > 0.01 && n.y > 0.8 ) c = c * ( 1.0 - 0.35 * uRain ) + heaven( reflect( -E, n ) ) * 0.10 * uRain;
     gl_FragColor = vec4( air( c + glow, w ), 1.0 );
   }`
@@ -85,9 +80,7 @@ const FAR_F = `uniform sampler2D map; varying vec3 w; varying vec2 u; flat varyi
     gl_FragColor = vec4( air( c + glow, w ), 1.0 );
   }`
 
-let boards = { value: null as THREE.Texture | null }
-export const setBoards = (t: { value: THREE.Texture | null }) => { boards = t }
-export function facade(map: THREE.Texture | null, near: boolean, rooms: { value: THREE.Texture | null }) {
-  return near ? new THREE.ShaderMaterial({ uniforms: { ...lights(), ...touched, map: { value: map }, uBoards: boards, uRooms: rooms }, vertexShader: NEAR_V, fragmentShader: dots(NEAR_F), side: THREE.DoubleSide })
+export function facade(map: THREE.Texture | null, near: boolean) {
+  return near ? new THREE.ShaderMaterial({ uniforms: { ...lights(), map: { value: map } }, vertexShader: NEAR_V, fragmentShader: dots(NEAR_F), side: THREE.DoubleSide })
     : new THREE.ShaderMaterial({ uniforms: { ...lights(), map: { value: map } }, vertexShader: FAR_V, fragmentShader: dots(FAR_F), side: THREE.DoubleSide })
 }

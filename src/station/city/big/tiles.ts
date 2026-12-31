@@ -27,11 +27,10 @@ export class Tiles {
   room = 70e6
   private from: string
   private pics: Pics
-  private rooms: { value: THREE.Texture | null }
   private going = 0
   /** false while the shader of the near walls is not ready yet */
   close = false
-  constructor(from: string, pics: Pics, rooms: { value: THREE.Texture | null }) { this.from = from; this.pics = pics; this.rooms = rooms }
+  constructor(from: string, pics: Pics) { this.from = from; this.pics = pics }
   async open() {
     const [far, near] = await Promise.all(['far', 'near'].map((k) => load(`${this.from}/${k}.json`).then((r) => r.json() as Promise<Square[]>))), item = (q: Square): Item => ({ q, at: cell(q.id), look: null, due: null, wait: 0, far: 1e9, box: new THREE.Box3(new THREE.Vector3(...q.lo), new THREE.Vector3(...q.hi)), size: weight(q) })
     this.far = far.map(item); for (const q of near) this.near.set(q.id, item(q))
@@ -45,7 +44,7 @@ export class Tiles {
     g.setAttribute('position', new THREE.InterleavedBufferAttribute(wordy, 3, 0)); g.setAttribute('what', new THREE.InterleavedBufferAttribute(wordy, 1, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(wordy, 2, 4, true)); g.setAttribute('way', new THREE.InterleavedBufferAttribute(small, 4, 12, true))
     if (near) g.setAttribute('grid', new THREE.InterleavedBufferAttribute(fine, 4, 16, true))
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(i.buffer), 1))
-    const mesh = new THREE.Mesh(g, [facade(map, near, this.rooms)]); mesh.scale.set(q.s, SY, q.s); mesh.position.set(q.o[0], -OY, q.o[1]); mesh.frustumCulled = false; mesh.visible = false
+    const mesh = new THREE.Mesh(g, [facade(map, near)]); mesh.scale.set(q.s, SY, q.s); mesh.position.set(q.o[0], -OY, q.o[1]); mesh.frustumCulled = false; mesh.visible = false
     it.look = { mesh, map, state: '' }; this.root.add(mesh)
   }
   private get(it: Item) {

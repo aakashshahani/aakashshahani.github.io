@@ -5,10 +5,10 @@ import { load } from '../../net'
 import { SOLID } from '../../placing'
 import { Blocks } from '../blocks'
 import { sky } from '../light'
-import { shopSigns, stock } from '../shops'
+import { stock } from '../shops'
 import { beside } from './approach'
 import { Earth } from './earth'
-import { facade, setBoards } from './front'
+import { facade } from './front'
 import { Groves } from './groves'
 import { BIG, deep, FINE, HIGH, Plan, thin, trees, ways } from './plan'
 import { Tiles } from './tiles'
@@ -40,7 +40,7 @@ export class Big {
   static of(e: Engine) { return this.one ??= new Big(e) }
   private constructor(e: Engine) {
     const b = new Blocks(e.renderer, FROM, true)
-    this.e = e; this.pics = (url, sharp) => b.picture(url, sharp); setBoards({ value: shopSigns() }); this.tiles = new Tiles(FROM, this.pics, stock(this.pics)); this.root.name = 'big'
+    this.e = e; this.pics = (url, sharp) => b.picture(url, sharp); this.tiles = new Tiles(FROM, this.pics); stock(this.pics); this.root.name = 'big'
   }
   private made: Promise<void> | null = null
   build() { return this.made ??= this.make() }
@@ -54,7 +54,7 @@ export class Big {
     await Promise.all([this.earth.open(), this.tiles.open()])
     const { front, all } = this.tiles.outline((x, z) => Math.min(Math.hypot(x + 60, z + 200), beside(x, z) * 1.15), 900); this.front = front; this.all = all
     // the walls from close by have the longest shader of all: they stay as they look from afar until it is ready
-    void all.then(() => { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), m = new THREE.Mesh(g, facade(null, true, stock(this.pics))); return this.e.ahead('city', m) }).then(() => { this.tiles.close = true }).catch(() => { this.tiles.close = true })
+    void all.then(() => { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), m = new THREE.Mesh(g, facade(null, true)); return this.e.ahead('city', m) }).then(() => { this.tiles.close = true }).catch(() => { this.tiles.close = true })
   }
   /** Another part of the city draws this piece in detail from now on: its houses here go, and the ground under it sinks out of sight.
    * `box` says which square metres are its own, by this `bit` if not all marks count. */

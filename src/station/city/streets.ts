@@ -49,7 +49,7 @@ const thin = (head: string) => `${head}
     if ( ${on('bars')} ) { float x = u.x * 21.0, px = fwidth( x ); o = mix( smoothstep( 0.13 + px * 0.6, 0.13 - px * 0.6, abs( fract( x ) - 0.5 ) ), 0.27, smoothstep( 0.45, 0.9, px ) ); a *= 0.9; }
     else if ( ${on('net')} ) { vec2 g = u * vec2( 60.0, 72.0 ), px = fwidth( g ); g = abs( fract( g ) - 0.5 ); o = mix( 0.40 + 0.5 * step( 0.36, max( g.x, g.y ) ), 0.62, smoothstep( 0.25, 0.6, max( px.x, px.y ) ) ) * ( 0.80 + 0.3 * ns( u * 5.0 + w.xz ) ); a *= 0.8 + 0.4 * ns( u * vec2( 3.0, 9.0 ) + w.y ); }
     else if ( ${on('glass')} ) { vec3 r = reflect( -E, N ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( N, E ), 0.0 ), 5.0 ); c = heaven( vec3( r.x, abs( r.y ), r.z ) ) * f / max( f + 0.10, 0.1 ); o = f + 0.10; a *= 0.2; }
-    else if ( ${on('pool')} ) { vec2 q = vec2( ( u.x - 0.5 ) * 2.0, u.y ); o = pow( max( 0.0, 1.0 - q.x * q.x ), 1.5 ) * pow( 1.0 - q.y, 1.6 ) * 0.5 * smoothstep( 0.1, 0.6, uDusk ); gl_FragColor = vec4( air( a * ( 0.55 + 0.25 * ns( w.xz * 1.7 ) ), w ), o ); return; }
+    else if ( ${on('pool')} ) { vec2 q = vec2( ( u.x - 0.5 ) * 2.0, u.y ); o = pow( max( 1e-4, 1.0 - q.x * q.x ), 2.0 ) * pow( max( 1e-4, 1.0 - q.y ), 2.0 ) * 0.42 * smoothstep( 0.1, 0.6, uDusk ); gl_FragColor = vec4( air( a * ( 0.55 + 0.25 * ns( w.xz * 1.7 ) ), w ), o ); return; }
     else if ( ${on('floor')} ) { o = texture2D( uSheet, u ).a * ( 1.0 - 0.75 * smoothstep( 0.50, 0.72, ns( w.xz * 2.3 ) * 0.5 + ns( w.xz * 11.0 ) * 0.5 ) ) * 0.95; a = vec3( 0.66, 0.64, 0.59 ); }
     else { vec2 q = u * 4.0, m = u - ( h.a > 0.5 ? vec2( 0.25 ) : vec2( 0.0 ) ); float e, px = fwidth( u.y ) * 1.5; // an iron lid
       if ( h.a > 0.5 ) { e = 0.25 - length( m ); } else e = min( min( u.x, u.y ), min( 1.0 - u.x, 0.5 - u.y ) ); o = smoothstep( -px, px, e );
@@ -113,6 +113,8 @@ export class Streets {
     this.u.uSheet.value = sheet; roads.uRoad.value = road; roads.uRoads.value = 1
     await ready(this.root); this.root.visible = true
   }
+  /** the sheet of signs, once it is here */
+  get sheet() { return this.u.uSheet.value }
   private green = 0
   /** `walk`: may people cross? The green man starts to blink after nine seconds. */
   step(cam: THREE.Vector3, sight: Sight, walk: boolean, dt: number) {

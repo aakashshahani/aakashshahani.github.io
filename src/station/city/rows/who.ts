@@ -11,7 +11,7 @@ export type Sort = 'wide' | 'middle' | 'narrow' | 'office' | 'hill'
 export const KIND = { shop: 0, stairs: 1, hall: 2, lorry: 3, plain: 4 } as const
 export interface Front {
   x: number; y: number; z: number; turn: number; wide: number; /** bays in it */ bays: number; kind: number; trade: number; /** which of the eight names */ name: number; shut: boolean; seed: number; sort: Sort
-  /** how high the wall goes up over the pavement; to the kerb; across the road */ up: number; walk: number; road: number; flags: number; /** last or first of its wall */ first: boolean; last: boolean; dice: number
+  /** how high the wall goes up over the pavement; to the kerb; across the road */ up: number; walk: number; road: number; flags: number; eave: number; over: number; /** last or first of its wall */ first: boolean; last: boolean; dice: number
 }
 /** Each trade: the room one sees (the rows of TRADES in shops.ts), and the small sign that goes with it, from the first sheet (under 8) or the second. */
 export const TRADES: { room: number; small: number }[] = [
@@ -35,8 +35,8 @@ const pick = (seed: number, i: number) => bit((seed & 0xffff) + i * 13, (seed >>
 export function sortOf(b: Bay, run: Run, land: City): { sort: Sort; high: number } | null {
   const nx = Math.sin(b.turn), nz = Math.cos(b.turn); let high = run.up
   for (const d of [3, 7, 11]) high = Math.max(high, land.top(b.x - nx * d, b.z - nz * d) - b.y)
-  // a wall round a garden, a shed, a kiosk; and whatever keeps well away from the road is a school or stands in a park
-  if (high < 5.2 || run.up < 4 || b.walk > 9.5) return null
+  // a wall round a garden, a shed, a kiosk
+  if (high < 5.2 || run.up < 4) return null
   let full = 0; for (let k = 0; k < 12; k++) { const a = (k * Math.PI) / 6, r = k & 1 ? 62 : 34; if (land.top(b.x + Math.cos(a) * r, b.z + Math.sin(a) * r) - land.level(b.x + Math.cos(a) * r, b.z + Math.sin(a) * r) > 9) full++ }
   if (full < 4 || (high < 7.5 && run.long < 18)) return null
   if (b.y > 52) return { sort: 'hill', high }
@@ -51,13 +51,15 @@ export function* rent(f: Found, land: City): Generator<void, Front[]> {
   let n = 0
   for (const [r, bays] of walls) {
     const run = f.runs[r]; bays.sort((a, b) => a.i - b.i); let was = -1, door = false
+    // a house that keeps well away from the road is a school or stands in a park
+    if (bays.map((b) => b.walk).sort((a, b) => a - b)[bays.length >> 1] > 12) continue
     for (let k = 0; k < bays.length; k++) {
-      if (++n % 24 === 0) yield
+      if (++n % 6 === 0) yield
       const b = bays[k], s = sortOf(b, run, land); if (!s) { was = -1; continue }
       const seed = seedOf(b.x, b.z), first = k === 0 || bays[k - 1].i !== b.i - 1, last = (q: number) => q === bays.length - 1 || bays[q + 1].i !== bays[q].i + 1, { sort, high } = s, up = Math.max(run.up, high * 0.6)
       if (first) door = false
       const make = (kind: number, many: number, trade = -1, shut = false): Front => {
-        const c = bays[k + many - 1], q: Front = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2, z: (b.z + c.z) / 2, turn: b.turn, wide: b.wide * many, bays: many, kind, trade, name: Math.floor(pick(seed, 5) * 8), shut, seed, sort, up, walk: b.walk, road: b.road, flags: bays.slice(k, k + many).reduce((a, o) => a | o.flags, 0), first, last: last(k + many - 1), dice: run.dice }
+        const c = bays[k + many - 1], q: Front = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2, z: (b.z + c.z) / 2, turn: b.turn, wide: b.wide * many, bays: many, kind, trade, name: Math.floor(pick(seed, 5) * 8), shut, seed, sort, up, walk: b.walk, road: b.road, flags: bays.slice(k, k + many).reduce((a, o) => a | o.flags, 0), eave: Math.max(...bays.slice(k, k + many).map((o) => o.eave)), over: Math.max(...bays.slice(k, k + many).map((o) => o.over)), first, last: last(k + many - 1), dice: run.dice }
         for (const o of out) if (o.kind === kind && o.trade === trade && trade >= 0 && o.name === q.name && Math.hypot(o.x - q.x, o.z - q.z) < 60) q.name = (q.name + 3) & 7
         k += many - 1; out.push(q); return q
       }
