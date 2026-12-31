@@ -174,7 +174,7 @@ fetched when the taxi enters the tunnel or the helicopter comes within 700 m, so
   the big map leaves a gap in its own ground there.
 - The tunnel hangs 60 m over the harbour, clear of the boats, and is only drawn while he is in it. The streets
   load while he drives.
-- Its maps were made by `isle.py`, which became `tiles.py`; `more.py` adds the near squares round them.
+- Its maps were made by `isle.py`, which became `tiles.py`; `more.py` adds near squares to a finished map.
 
 ### The ground everywhere else
 
@@ -191,7 +191,17 @@ North of the harbour front the ground comes in squares of 256 m (`public/city/la
 - The harbour front (`LEFT_OUT`) keeps its own ground. The squares take its heights along the seam.
 - Limits: one floor above the ground, and only roads that the Transport Department calls bridges. Footbridges and
   podiums cannot be walked on. Streets under a bridge get their height from where they come out on either side.
-- `lanes.py` writes, for every road, its way, its lanes counted from its width, and its stop lines.
+- `net.py` makes `ways.gz`, the one map of roads that cars, people and paint all go by: which way each road goes, its
+  width and middle, where it opens into the junction, where there are lights, bus lanes and bus stops. Which way,
+  bridges, lights, bus lanes and stops are the Transport Department's; widths, middles and openings come from the
+  road surface in the squares.
+- `crossing` and `lanes` in `plan.ts` say where people cross, where cars stop and where the lanes lie. `flow.ts`,
+  `pavement.ts` and `marks.ts` all ask there, so what is painted, driven and walked agrees.
+- `marks.ts` works out the paint of a road from that when he comes near (nothing of it is fetched): lane lines, stop
+  lines, crossings at lights, boxes, arrows, bus stops. `paint.ts` draws it, in the light of the ground under it.
+- The Department's lists have no zebra crossings, so there are none. At a light every arm with a pavement on both
+  sides gets a crossing; in the real street some have none.
+- The road on a bridge is a sheet of its own over the model of the bridge (`DECK` in `terrain.ts`).
 
 `station/city/big/bake.sh` makes the files, after `pull.py` (sheets in `sheets.sh`), `shape.py`, `land.py`,
 `scan.py` and `orth.py`. It takes shapes from the glTF models and colours from the scan. `names.py` paints over company names

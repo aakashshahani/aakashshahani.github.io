@@ -20,6 +20,7 @@ On 30 December 2026 there were 311 tests and all of them passed, in about half a
 | Content | unique project ids, images exist, counts agree with the text | `content.test.mts` |
 | Taxi, crashes, helicopter | collisions, springs, dents, loose objects, getting free, nobody on foot is touched | `crash.test.mts` |
 | Big map | unpacking, which squares are had, traffic lanes, heights at known spots, the way in clears every roof, every file named is there, sizes | `big.test.mts` |
+| Paint on the roads | roads go the way they really do, no line where a car drives, everything on the road, people cross on the yellow bars and cars stop before them, words and arrows face the driver | `marks.test.mts` |
 | The ground in squares | neighbours know the same of their border, the road from the harbour to Jordan is open and has no step, every street can be walked to, a bridge and the street under it, a square that comes late | `land.test.mts` |
 | Lanes at the harbour front | on the road, on the left, the right way, and each knows where it meets another | `lanes.test.mts` |
 | Streets on the island | maps unpack, every lane lies on a road and goes through no wall, crossings end on pavements, room at the taxi stand and for the helicopter, the free lane in the tunnel | `isle.test.mts` |
