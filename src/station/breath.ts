@@ -7,6 +7,13 @@ export const pace = {
   hurry() { let on = true; waiting++; return () => { if (on) { on = false; waiting-- } } },
 }
 
+/** How long somebody has been at it since the last picture: a few milliseconds fit beside one, no more. */
+export class Spell {
+  private from = performance.now()
+  get over() { return performance.now() - this.from > (pace.haste ? 30 : 4) }
+  start() { this.from = performance.now() }
+}
+
 /** Let the page breathe: one piece of work per picture, or straight on when there is nothing to disturb. */
 export const breath = () => new Promise<void>((ok) => {
   if (pace.haste) { setTimeout(ok); return }

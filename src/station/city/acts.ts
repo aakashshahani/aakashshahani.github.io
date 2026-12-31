@@ -1,3 +1,4 @@
+import { Spell } from '../breath.ts'
 import * as THREE from 'three'
 import { GRIP, Hand, HELD } from '../hands.ts'
 import type { Person } from '../people'
@@ -106,15 +107,16 @@ export function* perform(p: Person, to: Record<Act, Part>, write: (row: number) 
   // whatever is laid over a recording comes off again, because the recording does not touch a bone that holds still
   const bones: THREE.Object3D[] = []; p.body.traverse((o) => { if (o instanceof THREE.Bone) bones.push(o) })
   const was = bones.map(() => [new THREE.Quaternion(), new THREE.Vector3()] as const)
-  const each = (q: Part, name: string, more?: (i: number) => void) => { still(name); for (let i = 0; i < q.n; i++) { here(); if (more) { bones.forEach((b, j) => { was[j][0].copy(b.quaternion); was[j][1].copy(b.position) }); more(i) } write(q.at + i); if (more) bones.forEach((b, j) => { b.quaternion.copy(was[j][0]); b.position.copy(was[j][1]) }); m.animate(q.secs / (q.round ? q.n : q.n - 1)) } }
-  each(to.stand, idle); yield
-  each(to.talk, way.talk); yield
+  const spell = new Spell()
+  const each = function* (q: Part, name: string, more?: (i: number) => void) { still(name); for (let i = 0; i < q.n; i++) { if (spell.over) { yield; spell.start() } here(); if (more) { bones.forEach((b, j) => { was[j][0].copy(b.quaternion); was[j][1].copy(b.position) }); more(i) } write(q.at + i); if (more) bones.forEach((b, j) => { b.quaternion.copy(was[j][0]); b.position.copy(was[j][1]) }); m.animate(q.secs / (q.round ? q.n : q.n - 1)) } }
+  yield* each(to.stand, idle); yield
+  yield* each(to.talk, way.talk); yield
   const grips = [Hand.of(p.body, 0), Hand.of(p.body, 1)]
-  each(to.photo, idle, () => { for (const i of [0, 1]) { const k = i ? -1 : 1; limb(...arm(i), X.set(k * HELD.out, HELD.up, HELD.ahead), Y.set(k * 0.75, -1, 0)); grips[i]?.close(X.set(-k * HELD.in, HELD.over, HELD.on), Y.set(-k, 0, 0), GRIP.phone) } })
-  for (const [q, what] of [[to.read, 'phone'], [to.cup, 'cup']] as const) each(q, idle, () => raise(p, grips[1], what, SPOT))
+  yield* each(to.photo, idle, () => { for (const i of [0, 1]) { const k = i ? -1 : 1; limb(...arm(i), X.set(k * HELD.out, HELD.up, HELD.ahead), Y.set(k * 0.75, -1, 0)); grips[i]?.close(X.set(-k * HELD.in, HELD.over, HELD.on), Y.set(-k, 0, 0), GRIP.phone) } })
+  for (const [q, what] of [[to.read, 'phone'], [to.cup, 'cup']] as const) yield* each(q, idle, () => raise(p, grips[1], what, SPOT))
   m.face.smile = 1.15
   // two fingers up beside the face, as everybody here does the moment a lens comes up
-  each(to.pose, idle, () => {
+  yield* each(to.pose, idle, () => {
     const i = p.woman ? 0 : 1, k = i ? -1 : 1, s = i ? 'R' : 'L'; limb(...arm(i), X.set(k * 0.25, 1.38, 0.16), Y.set(k * 0.6, -1, -0.15))
     // the palm to the front: fingers up, the index on the side of the face
     const f = (n: string) => bone(`${s}_Finger${n}`), hand = bone(`${s}_Hand`), [q, w, up] = Q, turn = (o: THREE.Object3D, by: THREE.Quaternion) => { o.getWorldQuaternion(w); o.parent!.getWorldQuaternion(up); o.quaternion.copy(up.invert().multiply(w.premultiply(by))); o.updateMatrixWorld(true) }
@@ -129,7 +131,7 @@ export function* perform(p: Person, to: Record<Act, Part>, write: (row: number) 
   const tilt = (o: THREE.Object3D, by: number) => { const [q, w, up] = Q; q.setFromAxisAngle(Y.set(1, 0, 0), by); o.getWorldQuaternion(w); o.parent!.getWorldQuaternion(up); o.quaternion.copy(up.invert().multiply(w.premultiply(q))); o.updateMatrixWorld(true) }
   for (const [name, smile] of [['wave', 1.15], ['hail', 1.3], ['nod', 0.9], ['point', 0], ['gasp', 0], ['flinch', 0]] as const) {
     const q = to[name]; m.face.smile = smile
-    each(q, idle, (i) => {
+    yield* each(q, idle, (i) => {
       const f = Math.min(1, name === 'nod' ? i : (i + 0.3) / (q.up + 0.3)), swing = i > q.up ? (i - q.up) / (q.n - 1 - q.up) : 0
       if (name === 'flinch') { tilt(bone('Spine1'), 0.13 * f); tilt(bone('Head'), 0.16 * f) }
       if (name === 'nod') tilt(bone('Head'), 0.3 * f)
@@ -142,7 +144,7 @@ export function* perform(p: Person, to: Record<Act, Part>, write: (row: number) 
   m.face.smile = 0; yield
   // tai chi, the cloud hands: the weight goes slowly from leg to leg, and the hands circle past the face one after the other
   const feet = (['L', 'R'] as const).map((s) => bone(`${s}_Foot`)), hips = bone('Pelvis'), sole = [new THREE.Quaternion(), new THREE.Quaternion()], at = [new THREE.Vector3(), new THREE.Vector3()]
-  each(to.taichi, idle, (i) => {
+  yield* each(to.taichi, idle, (i) => {
     const a = (i / to.taichi.n) * Math.PI * 2, sway = Math.sin(a), [, , , , , , , v] = V, spine = bone('Spine1')
     feet.forEach((f, j) => { f.getWorldQuaternion(sole[j]); f.getWorldPosition(at[j]); at[j].x = j ? -0.25 : 0.25 })
     hips.getWorldPosition(v); v.x += sway * 0.105; v.y -= 0.115 + 0.02 * Math.cos(a * 2); hips.position.copy(hips.parent!.worldToLocal(v)); hips.updateMatrixWorld(true)
@@ -152,17 +154,17 @@ export function* perform(p: Person, to: Record<Act, Part>, write: (row: number) 
   })
   yield
   // and two more ways to walk: in no hurry at all, and late for the ferry
-  const gait = (q: Part, pace: number) => {
+  const gait = function* (q: Part, pace: number) {
     m.speed = pace; for (let i = 0; i < 90; i++) m.animate(1 / 60)
     let was = m.stride, k = 0, time = 0
-    for (let i = 0; i < 2000 && m.stride >= was - 0.5; i++) { was = m.stride; m.animate(0.002) }
+    for (let i = 0; i < 2000 && m.stride >= was - 0.5; i++) { was = m.stride; m.animate(0.002); if (spell.over) { yield; spell.start() } }
     was = m.stride
-    while (k < q.n && time < 4) { if (m.stride >= k / q.n || m.stride < was - 0.5) { here(); write(q.at + k++) } was = m.stride; m.animate(0.002); time += 0.002 }
-    const from = m.stride; for (let i = 0; i < 2000 && m.stride >= from - 0.5; i++) { m.animate(0.002); time += 0.002 }
+    while (k < q.n && time < 4) { if (m.stride >= k / q.n || m.stride < was - 0.5) { here(); write(q.at + k++) } was = m.stride; m.animate(0.002); time += 0.002; if (spell.over) { yield; spell.start() } }
+    const from = m.stride; for (let i = 0; i < 2000 && m.stride >= from - 0.5; i++) { m.animate(0.002); time += 0.002; if (spell.over) { yield; spell.start() } }
     return pace * time
   }
-  const slow = gait(to.slow, way.slow); yield
-  const run = gait(to.run, p.woman ? 1.6 : 2.5)
+  const slow = yield* gait(to.slow, way.slow); yield
+  const run = yield* gait(to.run, p.woman ? 1.6 : 2.5)
   still(idle)
   return { slow, run }
 }

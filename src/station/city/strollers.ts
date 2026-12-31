@@ -12,6 +12,7 @@ import { between, kept, MOMENTS, parts, perform, PHONE, POSTS, raise, RISE, sudd
 import { answers, stir, type News } from './stir'
 import { bumps, recoil, shove } from '../bump'
 import { turnTo } from '../moves'
+import { Spell } from '../breath'
 import { graft, web, type Over, type Web } from './pavement'
 import type { Ways } from './big/plan'
 import { BERTH } from './flow'
@@ -62,14 +63,16 @@ function* steps(p: Person, pace: number) {
   const up = new Umbrella({ value: 1 }, '#fff'), held: THREE.Matrix4[] = [], seat = { phone: new THREE.Matrix4(), cup: new THREE.Matrix4() }, grip = Hand.of(p.body, 1), palm = p.body.getObjectByName('Bip01_R_Hand')!, at = new THREE.Matrix4(); p.root.add(up.root)
   m.face.still = true; m.gaze = new THREE.Vector3(0, 1.1, 5) // eyes on the way ahead, and open
   m.pos.set(0, 0, 0); m.heading = 0; m.speed = pace; p.size = 1; p.root.scale.setScalar(1)
+  const spell = new Spell()
   for (let i = 0; i < 90; i++) m.animate(1 / 60)
   let was = m.stride
-  for (let i = 0; i < 2000 && m.stride >= was - 0.5; i++) { was = m.stride; m.animate(0.002) } // to the start of a pair
+  for (let i = 0; i < 2000 && m.stride >= was - 0.5; i++) { was = m.stride; m.animate(0.002); if (spell.over) { yield; spell.start() } } // to the start of a pair
   let time = 0, k = 0
   was = m.stride
   const B = new THREE.Matrix4()
   const write = (row: number) => sk.bones.forEach((b, j) => { const e = B.multiplyMatrices(b.matrixWorld, sk.boneInverses[j]).elements, o = (row * n + j) * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[o + r * 4 + c] = half(e[c * 4 + r]) })
   while (k < FRAMES && time < 4) {
+    if (spell.over) { yield; spell.start() }
     if (m.stride >= k / FRAMES || m.stride < was - 0.5) {
       p.place(); p.root.updateMatrixWorld(true); nape += N.setFromMatrixPosition(neck.matrixWorld).z / FRAMES
       write(k); const back = kept(p)
