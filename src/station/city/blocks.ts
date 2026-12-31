@@ -2,6 +2,7 @@ import { SHOP_GLSL, shopSigns, stock, shelves } from './shops'
 import * as THREE from 'three'
 import { ease } from '../engine'
 import { load } from '../net'
+import { pour } from '../pour'
 import { breath } from '../breath'
 import { hollow } from './hollow'
 import { HOUSE, WINDOWS } from './windows.ts'
@@ -203,12 +204,13 @@ export class Blocks {
   private walls = new Walls()
   constructor(renderer: THREE.WebGLRenderer, from: string, single = false, aloft?: Record<string, THREE.IUniform>) {
     if (aloft) { this.aloft = true; this.shared = { ...this.shared, ...aloft } }
-    this.from = from
+    this.from = from; this.card = renderer
     this.settle()
     this.single = single
     this.ktx = Blocks.ktx ??= new KTX2Loader().setTranscoderPath('/station/basis/').setWorkerLimit(Math.min(6, Math.max(3, (navigator.hardwareConcurrency || 4) >> 1))).detectSupport(renderer)
   }
-  async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; t.userData.size = (t.mipmaps ?? []).reduce((n, m) => n + ((m as { data: { byteLength: number } | null }).data?.byteLength ?? 0), 0); t.onUpdate = () => { for (const m of t.mipmaps ?? []) (m as { data: unknown }).data = null }; return t } // once the graphics card has it, our copy goes: together they were 450 MB
+  private card: THREE.WebGLRenderer
+  async picture(url: string, sharp: number) { const t = await this.ktx.loadAsync(url); t.anisotropy = sharp; t.userData.size = (t.mipmaps ?? []).reduce((n, m) => n + ((m as { data: { byteLength: number } | null }).data?.byteLength ?? 0), 0); t.onUpdate = () => { for (const m of t.mipmaps ?? []) (m as { data: unknown }).data = null }; return pour(this.card, t) } // once the graphics card has it, our copy goes: together they were 450 MB
   async open(only = /./) {
     const all = ((await (await load(`${this.from}/index.json`)).json()) as Entry[]).filter((e) => only.test(e.id))
     for (const e of all) { const box = new THREE.Box3(new THREE.Vector3(...e.lo), new THREE.Vector3(...e.hi)); this.list.push({ e, box, at: box.getCenter(new THREE.Vector3()), have: [null, null], due: [null, null], wait: 0, busy: false, shown: -1, seen: 0 }) }
