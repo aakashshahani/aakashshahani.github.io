@@ -200,7 +200,7 @@ main { position: relative; z-index: 1; }
 [data-title] { color: var(--title); }
 .bars [data-title], .arriving [data-title] { color: transparent; }
 /* from page to page: the bars bring the words, then the page's own text takes their place */
-.arriving main { animation: arrive 0.18s 0.38s both ease-out; }
+.arriving main { animation: arrive 0.16s 0.32s both ease-out; }
 @keyframes arrive { from { opacity: 0; } }
 @media (forced-colors: active) { .stage-canvas { display: none; } }
 

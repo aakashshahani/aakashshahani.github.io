@@ -19,17 +19,17 @@ vec3 unpack(float f) { return vec3(floor(f / 65536.0), floor(mod(f, 65536.0) / 2
 void main() {
   float id = float(gl_VertexID), r1 = chance(id), r2 = chance(id + 0.37), r3 = chance(id + 0.71);
   // they let go where the page was clicked first, rise, go round that place and land upright
-  vec2 d = tPos - click; float wait = min(length(d) / 9000.0, 0.08) + r1 * 0.05, go = smoothstep(wait, wait + 0.21, since), way = go * (1.0 - go) * 4.0;
-  float w = mix(1.5, 19.0, go * go);
+  vec2 d = tPos - click; float wait = min(length(d) / 12000.0, 0.06) + r1 * 0.04, go = smoothstep(wait, wait + 0.17, since), way = go * (1.0 - go) * 4.0;
+  float w = mix(1.5, 24.0, go * go);
   vec3 to = vec3(tPos, 0.0) - aPos, a = to * w * w - aVel * 2.0 * w;
-  a += vec3(vec2(-d.y, d.x) / (length(d) + 90.0) * 8600.0 + (vec2(r2, r3) - 0.5) * 5200.0, 6500.0 * (0.3 + r2)) * way * step(since, 1.0);
+  a += vec3(vec2(-d.y, d.x) / (length(d) + 90.0) * 13000.0 + (vec2(r2, r3) - 0.5) * 7600.0, 9500.0 * (0.3 + r2)) * way * step(since, 1.0);
   vec2 off = aPos.xy - hand; float e = length(off), near = exp(-e * e / 3400.0) * push;
-  a.xy += (off / max(e, 6.0) * 4200.0 + shove * 420.0) * near; a.z += near * (6100.0 + 8300.0 * r3);
+  a.xy += (off / max(e, 6.0) * 6600.0 + shove * 660.0) * near; a.z += near * (9700.0 + 13200.0 * r3);
   // a wave through the title when it is first there
-  float ring = (tPos.x - wave * 1900.0 + tPos.y * 0.25) / 90.0; a.z += exp(-ring * ring) * step(0.0, wave) * 30000.0 * (0.4 + r3);
+  float ring = (tPos.x - wave * 1900.0 + tPos.y * 0.25) / 90.0; a.z += exp(-ring * ring) * step(0.0, wave) * 44000.0 * (0.4 + r3);
   vec3 v = aVel + a * dt; float ease = 1.0 - exp(-dt * mix(9.0, 16.0, go));
   vPos = aPos + v * dt; vVel = v;
-  vHalf = vec3(mix(aHalf.xy, tHalf * mix(1.0 - smoothstep(0.33, 0.48, since), 1.0, tInk.y), ease), mix(aHalf.z, near, 1.0 - exp(-dt * 9.0)));
+  vHalf = vec3(mix(aHalf.xy, tHalf * mix(1.0 - smoothstep(0.25, 0.37, since), 1.0, tInk.y), ease), mix(aHalf.z, near, 1.0 - exp(-dt * 9.0)));
   vInk = pack(clamp(since > 1.5 ? unpack(tInk.x) : mix(unpack(aInk), unpack(tInk.x), 1.0 - exp(-dt * 8.0)) + (vec3(r1, r2, r3) - 0.5) / 255.0, 0.0, 1.0));
 }`
 const DRAW_V = `#version 300 es
@@ -125,7 +125,7 @@ export class Words {
     const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.aim); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.target(k)); gl.bindBuffer(gl.ARRAY_BUFFER, null)
     this.click = from; this.since = 0; this.whole = false
   }
-  get moving() { return this.since < 1.8 || this.wave >= 0 || this.hand.push > 0.01 || this.hand.want > 0 }
+  get moving() { return this.since < 2.4 || this.wave >= 0 || this.hand.push > 0.01 || this.hand.want > 0 }
 
   step(dt: number, down: number) {
     const gl = this.gl, h = this.hand, u = this.move.u
@@ -152,7 +152,7 @@ export class Words {
   }
   /** Before everything. `title`: its bars are to be seen even when nothing flies. */
   write(w: number, h: number, down: number, title: boolean) {
-    const n = this.since < 0.8 || this.whole ? MOST : title ? TITLE : 0
+    const n = this.since < 0.6 || this.whole ? MOST : title ? TITLE : 0
     if (this.empty || !n) return
     const gl = this.gl, u = this.pen.u; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pen.p); gl.bindVertexArray(this.vDraw[this.at])
     gl.uniform2f(u.view, w, h); gl.uniform1f(u.down, down); gl.uniform3fv(u.glow, this.colors.glow); gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, n); gl.bindVertexArray(null)

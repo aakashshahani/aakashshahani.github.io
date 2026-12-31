@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { square, stage, type Ask } from './ask'
-import { Engine } from './engine'
+import { Engine, laid } from './engine'
+import { fit, type Fit } from './fit'
 import { flight } from './flight'
-import { load } from './load'
+import { load, type Shape } from './load'
 import { settings } from './settings'
 import { LOOKS } from './shapes'
 import { ground, numbers } from './tints'
-import { ink } from './type'
+import { Turns } from './steady'
+import { finish, ink, reading, type Ink } from './type'
 import { Words } from './words'
 
 /**
@@ -20,6 +22,7 @@ export default function Stage() {
     const c = ref.current!, root = document.documentElement
     let e: Engine, words: Words
     try { e = new Engine(c); words = new Words(e.gl, (a, b, d) => e.program(a, b, d)) } catch { return } // the still pictures do it then
+    const turns = new Turns()
     let was: Ask | null = null, raf = 0, last = 0, shown = '', wanted = '', held = false, hero: HTMLElement | null = null, box: HTMLElement | null = null, gone = false, still = settings.still()
     /** how far down the words are, counted on over all pages so that a new page's jump to its top does not move them */
     let down = 0, scroll = window.scrollY, top = 0, titled = false, again = 0, quick = false, jumping = false, entering: HTMLElement | null = null, alone = 0, clicked: [number, number] = [innerWidth / 2, innerHeight / 2], waiting = 0
@@ -32,24 +35,35 @@ export default function Stage() {
       words.colors = { line: line(of('--text')), glow: line(of('--flame')), faint: window.innerWidth < 1024 ? 0 : Number(s.getPropertyValue('--faintest')) || 0.1 }
     }
     const size = () => { const w = c.clientWidth, h = c.clientHeight; e.size(w, h, e.place) }
+    /** the shape that is on, and how it fits into its box: worked out again only when one of them changes */
+    let now: Shape | null = null, snug: Fit = { k: 1, x: 0, y: 0 }, key = '', changed = 0
     /** where the shape is to be, or nothing if its page has no room for it or it is not in the window */
     const spot = () => {
       if (!box?.isConnected) return performance.now() - alone < 700 ? e.place : null // between two pages it stays where it is
       const b = box.getBoundingClientRect()
-      return b.width && b.bottom > -b.height * 0.25 && b.top < window.innerHeight * 1.1 ? { x: b.left + b.width / 2, y: b.top + b.height / 2, size: square(b.width, b.height) * (LOOKS[wanted]?.open ?? 1) } : null
+      if (!b.width || b.bottom < 0 || b.top > window.innerHeight) return null
+      const size = square(b.width, b.height) * (LOOKS[wanted]?.open ?? 1), look = stage.get()?.look ?? LOOKS[wanted]?.look, W = c.clientWidth, H = c.clientHeight
+      if (now && look && wanted === shown) {
+        const k = [shown, look.yaw, look.pitch, look.r, b.width, b.height].join()
+        if (k !== key) { const before = key; key = k; snug = fit(now, look, size, b.width, b.height); if (before.startsWith(shown) && !still) e.glide(e.place) }
+      }
+      e.room = [((b.left - 6) / W) * 2 - 1, 1 - ((b.bottom + 6) / H) * 2, ((b.right + 6) / W) * 2 - 1, 1 - ((b.top - 6) / H) * 2]
+      return { x: b.left + b.width / 2 + snug.x, y: b.top + b.height / 2 + snug.y, size: size * snug.k }
     }
     const frame = (t: number) => {
       raf = 0
       if (document.hidden || gone) { last = 0; return }
-      const at = shown ? spot() : null, up = (whole ||= asked && Number(getComputedStyle(c).opacity) > 0.98), title = titled && up && Math.abs(down - top) < 3
+      if (!turns.next(t) && last) { raf = requestAnimationFrame(frame); return }
+      const at = shown ? spot() : null, up = (whole ||= asked && Number(getComputedStyle(c).opacity) > 0.98), title = (titled || words.since < 0.62) && up && Math.abs(down - top) < 3
       if (up && shown && !pictured) { pictured = true; stage.drawn(true) }
       if (title && greet) { greet = false; words.wave = 0 }
       if (at) { e.place = at; if (box?.isConnected) alone = t }
       root.classList.toggle('bars', title && !still)
+      { const s = (t - changed) / 1000; e.strict = Math.max(0, Math.min(1, (s - 0.12) / 0.24)); e.loose = Math.max(0, Math.min(1, (1.7 - s) / 0.8)) }
       const dt = last ? (t - last) / 1000 : 1 / 60, w = c.clientWidth, h = c.clientHeight
       e.tick(dt, held, still, still ? { shape: Boolean(at), under: () => {}, over: () => {} } : { shape: Boolean(at), under: () => { words.step(Math.min(dt, 1 / 24), down); words.ground(w, h, down) }, over: () => words.write(w, h, down, title) }); last = t
       if (e.lost) { lose(); return }
-      if ((asked && !up) || (!still && (at || words.moving))) raf = requestAnimationFrame(frame); else last = 0
+      if ((asked && !up) || (!still && ((at && !e.resting) || words.moving))) raf = requestAnimationFrame(frame); else { last = 0; e.pause() }
     }
     const wake = () => { if (!raf) raf = requestAnimationFrame(frame) }
     const lose = () => { e.lost = true; c.style.opacity = '0'; asked = whole = pictured = false; stage.drawn(false); root.classList.remove('bars', 'arriving'); flight.leave = flight.enter = undefined }
@@ -63,14 +77,16 @@ export default function Stage() {
       }
       if (!a) return
       const same = a.id === wanted, turned = a.look !== was?.look, rung = a.ring !== was?.ring, id = (wanted = a.id), moved = a.box !== was?.box
-      if (moved) quick = shown !== ''; if (moved && shown) { const p = spot(); if (p && !still) e.glide(p); wake() }
+      if (moved) { quick = shown !== ''; if (quick) changed = performance.now() } if (moved && shown) { const p = spot(); if (p && !still) e.glide(p); wake() }
       if (same && !turned && !rung && a.alter === was?.alter) { was = a; return }
       was = a
-      load(id).then((s) => {
+      const soon = quick // the words first: the new page, its words and the new shape in one picture would be too much
+      load(id).then(async (s) => {
+        if (soon) { laid(s); await new Promise((go) => setTimeout(go, 34)) }
         // the page may have asked again while this was on its way: what it asks for now counts
         const a = stage.get()
         if (gone || e.lost || a?.id !== id) return
-        const to = a.alter ? a.alter(s) : s, side = () => { if (a.look) e.face(a.look); else if (same && turned) e.face(s.look); if (a.ring && rung && !still) e.ring(a.ring) }
+        now = s; const to = a.alter ? a.alter(s) : s, side = () => { if (a.look) e.face(a.look); else if (same && turned) e.face(s.look); if (a.ring && rung && !still) e.ring(a.ring) }
         if (same && shown === id) { e.show(to, still, true); side(); wake(); return }
         const first = shown === ''; e.show(to, still); e.rate = quick ? 1.7 : 1; quick = false; side(); shown = id
         wake(); if (first) requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone && !e.lost) appear() }))
@@ -79,11 +95,11 @@ export default function Stage() {
     const sizes = new ResizeObserver(wake)
 
     // from page to page
-    const settle = (page: HTMLElement, wave: boolean) => { const k = ink(page, down, true); titled = k.count > 0; top = down - window.scrollY; if (titled) { words.put(k); greet = wave; if (!stage.get()) appear() /* a page without a shape */ } wake() }
+    const settle = (page: HTMLElement, wave: boolean) => { const k = ink(page, down, true); titled = k.stays; top = down - window.scrollY; if (titled) { words.put(k); greet = wave } if (!stage.get()) appear() /* a page without a shape */; wake(); prepare(900) }
     flight.leave = (page) => {
       if (still || entering === page) return // React's strict mode puts every page up twice
       window.clearTimeout(waiting); root.classList.add('arriving'); jumping = true
-      if (words.since > 0.9) words.put(ink(page, down)) // otherwise they are on their way already, and go on from where they are
+      if (words.since > 0.7) words.put(fits(ready, page) ? ready!.ink! : fits(busy, page) ? finish(busy!.work) : ink(page, down)) // otherwise they are on their way already, and go on from where they are
     }
     flight.enter = (page) => {
       if (still) { root.classList.remove('arriving'); return }
@@ -94,15 +110,43 @@ export default function Stage() {
         if (gone || !page.isConnected) return
         colors()
         if (!came) { document.fonts.ready.then(() => { if (page.isConnected) settle(page, true) }); return }
-        const k = ink(page, down); titled = k.title > 0; top = down - scroll; words.send(k, clicked); wake()
-        waiting = window.setTimeout(() => root.classList.remove('arriving'), 560)
+        const work = reading(page, down), from = down, more = () => {
+          if (gone || still || !page.isConnected) return
+          const k = part(work, 8); if (!k) { requestAnimationFrame(more); return }
+          titled = k.stays; top = from - scroll; words.send(k, clicked); wake()
+          waiting = window.setTimeout(() => { root.classList.remove('arriving'); prepare(500) }, 500)
+        }
+        more()
       })
+    }
+    // What would have to leave is read while nothing happens, and the shape behind a link is fetched when somebody points at it,
+    // so that nothing is left to do at the click.
+    interface Read { page: HTMLElement; down: number; at: number; work: Generator<void, Ink>; ink?: Ink }
+    let ready: Read | null = null, busy: Read | null = null, later = 0
+    const fits = (r: Read | null, page: HTMLElement) => r?.page === page && r.down === down
+    /** a few milliseconds of it, and what was read once it is done */
+    const part = (work: Read['work'], ms: number) => { const t = performance.now(); do { const n = work.next(); if (n.done) return n.value } while (performance.now() - t < ms); return null }
+    const prepare = (wait: number) => {
+      window.clearTimeout(later)
+      later = window.setTimeout(() => {
+        const page = document.querySelector<HTMLElement>('main'); if (!page || still || gone || document.hidden || words.since < 0.7) return
+        const mine: Read = (busy = { page, down, at: performance.now(), work: reading(page, down) }), more = () => {
+          if (busy !== mine || !fits(mine, page) || !page.isConnected) return
+          const k = part(mine.work, 3); if (k) { mine.ink = k; ready = mine; busy = null } else later = window.setTimeout(more, 18)
+        }
+        more()
+      }, wait)
+    }
+    const near = (x: Event) => {
+      const a = (x.target as Element).closest?.('a[href^="/"]'), page = document.querySelector<HTMLElement>('main'); if (!a || !page || still || a.getAttribute('href')!.startsWith('/hk')) return
+      const id = a.getAttribute('href')!.split('/work/')[1] ?? 'globe'; if (id in LOOKS) load(id).then(laid, () => {})
+      if (!fits(busy, page) && !(fits(ready, page) && performance.now() - ready!.at < 1500)) prepare(0)
     }
     const press = (x: MouseEvent) => {
       const r = (x.target as Element).getBoundingClientRect?.(), by = x.clientX || x.clientY ? [x.clientX, x.clientY] : r ? [r.left + r.width / 2, r.top + r.height / 2] : clicked
       clicked = [by[0], by[1] + down]
     }
-    const scrolled = () => { const y = window.scrollY; if (!jumping) down += y - scroll; scroll = y; wake() }
+    const scrolled = () => { const y = window.scrollY; if (!jumping) down += y - scroll; scroll = y; wake(); prepare(260) }
     const resized = () => { size(); wake(); window.clearTimeout(again); again = window.setTimeout(() => { const p = document.querySelector<HTMLElement>('main'); if (p && !still && window.scrollY < 4) settle(p, false) }, 160) }
     const set = () => {
       const now = settings.still(), p = document.querySelector<HTMLElement>('main'); colors()
@@ -122,12 +166,12 @@ export default function Stage() {
     const grab = (h: HTMLElement) => h.addEventListener('pointerdown', down_), drop = () => hero?.removeEventListener('pointerdown', down_)
     const lost = (x: Event) => { x.preventDefault(); lose() }, stop = new AbortController(), on = { signal: stop.signal }
     window.addEventListener('pointerup', up, on); window.addEventListener('pointercancel', up, on); window.addEventListener('pointermove', move, { ...on, passive: true }); root.addEventListener('pointerleave', leave, on); window.addEventListener('blur', leave, on)
-    window.addEventListener('scroll', scrolled, { ...on, passive: true }); window.addEventListener('resize', resized, on); window.addEventListener('click', press, { ...on, capture: true }); document.addEventListener('visibilitychange', wake, on); c.addEventListener('webglcontextlost', lost, on)
+    window.addEventListener('scroll', scrolled, { ...on, passive: true }); window.addEventListener('resize', resized, on); for (const what of ['pointerover', 'pointerdown', 'focusin']) window.addEventListener(what, near, { ...on, passive: true }); window.addEventListener('click', press, { ...on, capture: true }); document.addEventListener('visibilitychange', wake, on); c.addEventListener('webglcontextlost', lost, on)
     const off = [stage.listen(take), settings.listen(set)]
     size(); colors(); take()
     const first = document.querySelector<HTMLElement>('main'); if (first) flight.enter(first)
     if (import.meta.env.DEV) Object.assign(window, { STAGE: e, WORDS: words })
-    return () => { gone = true; stop.abort(); off.forEach((f) => f()); drop(); cancelAnimationFrame(raf); sizes.disconnect(); stage.drawn(false); root.classList.remove('bars', 'arriving'); flight.leave = flight.enter = undefined }
+    return () => { gone = true; window.clearTimeout(later); stop.abort(); off.forEach((f) => f()); drop(); cancelAnimationFrame(raf); sizes.disconnect(); stage.drawn(false); root.classList.remove('bars', 'arriving'); flight.leave = flight.enter = undefined }
   }, [])
   return <canvas ref={ref} aria-hidden className="stage-canvas" />
 }
