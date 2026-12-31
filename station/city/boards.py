@@ -58,9 +58,25 @@ class Board:
         if tubes: g = g * (0.72 + 0.28 * np.abs(np.sin(np.linspace(0.3, 5.98, w)))[None, :]) # one sees the tubes behind the plastic
         SHEET.paste(Image.fromarray((np.clip(np.concatenate([c, g[..., None]], -1), 0, 1) * 255).astype(np.uint8), 'RGBA'), (x, y))
 
+P, L, G = 'plastic', 'letters', 'gold' # a lit box; lit letters on a dark board; painted or gilt, lit from above
+def over(t, v, name, x, y):
+    """the board over a shop: which trade, which of its names, and where on the sheet"""
+    zh, en, back, ink, two, k, how = name
+    dark = sum(hx(back)[:3]) < 330; b = Board(512, 128, back, {P: 0.72 if not dark else 0.42, L: 0.0, G: 0.10}[how]); wt = {'serif': 900, 'sans': 900, 'round': 800}.get(k); lit = {P: 1.0, L: 1.0, G: 0.22}[how]
+    w_en = 'playfair' if k == 'cactus' else 'oswald' if k in ('lubri', 'round') else 'latin'
+    lay = (t + v * 2 + v // 4) % 4 if how == P else 1 if how == L else 2
+    if how == G: b.box(5, 5, 507, 123, None, None, 4, 3, two); b.box(11, 11, 501, 117, None, None, 2, 1, two)
+    if lay == 0: # a stripe below, English in it
+        b.box(0, 100, 512, 128, two if two != ink else ink, 0.8); b.text(zh, 256, 50, k, 88, ink, lit, wt, 1.12, 8, fit=480); b.text(en, 256, 113, w_en, 22, back if two != back else ink, lit, 600, 1, 3, fit=440)
+    elif lay == 1 and len(zh) <= 3: b.text(zh, 140, 62, k, 82, ink, lit, wt, 1.0, 14, fit=216); b.text(en, 385, 66, w_en, 34, ink, lit, 600, 1, 3, fit=212)
+    elif lay == 1: b.text(zh, 256, 47, k, 74, ink, lit, wt, 1.05, 12, fit=480); b.text(en, 256, 104, w_en, 25, two, lit, 600, 1, 5, fit=440)
+    elif lay == 2: b.text(zh, 256, 50, k, 84, ink, lit, wt, 1.1, 10, fit=470, shade=None if how != G else '#1a0f08'); b.text(en, 256, 106, w_en, 22, two, lit, 600, 1, 3, fit=440)
+    else: # a mark at the left, the name beside it
+        b.box(0, 0, 118, 128, two if two != ink else ink, 0.85); b.text(zh[0], 59, 62, 'kai' if k != 'kai' else 'serif', 92, back, lit, 900); b.text(zh, 315, 48, k, 76, ink, lit, wt, 1.05, 6, fit=370); b.text(en, 315, 104, w_en, 24, ink, lit, 600, 1, 2, fit=370)
+    b.done(x, y, 0.9 if how != L else 0.45, how == P)
+
 # ---- over the shops: twice four for each of the sixteen trades, in the order of TRADES in src/station/city/shops.ts
 # name, English, board, ink, second colour, letters, how it is made
-P, L, G = 'plastic', 'letters', 'gold' # a lit box; lit letters on a dark board; painted or gilt, lit from above
 ROWS = [
  [('安泰來大藥房', 'ON TAI LOI DISPENSARY', '#f4f6f0', '#0a7a3c', '#d8232a', 'sans', P), ('榮生藥行', 'WING SANG MEDICINE CO.', '#0a6a37', '#ffffff', '#ffe14a', 'lubri', P), ('福澤堂', 'FOOK CHAK TONG', '#4a1512', '#e9c46a', '#e9c46a', 'kai', G), ('恆昌隆藥房', 'HANG CHEONG LUNG', '#ffffff', '#c8161d', '#0a7a3c', 'serif', P)],
  [('街坊便利店', 'KAI FONG STORE', '#e8f3ee', '#0c6b4e', '#f0a020', 'round', P), ('快點', 'QUICK STOP 24', '#1c4fa3', '#ffffff', '#ffd23a', 'round', P), ('轉角士多', 'CORNER STORE', '#f3e7c9', '#b0201c', '#1f5f4a', 'lubri', G), ('日日夜夜', 'DAY & NIGHT', '#e4572e', '#fff6e0', '#fff6e0', 'sans', P)],
@@ -99,19 +115,7 @@ MORE = [
 ]
 ROWS = [a + b for a, b in zip(ROWS, MORE)]
 for t, row in enumerate(ROWS):
-    for v, (zh, en, back, ink, two, k, how) in enumerate(row):
-        dark = sum(hx(back)[:3]) < 330; b = Board(512, 128, back, {P: 0.72 if not dark else 0.42, L: 0.0, G: 0.10}[how]); wt = {'serif': 900, 'sans': 900, 'round': 800}.get(k); lit = {P: 1.0, L: 1.0, G: 0.22}[how]
-        w_en = 'playfair' if k == 'cactus' else 'oswald' if k in ('lubri', 'round') else 'latin'
-        lay = (t + v * 2 + v // 4) % 4 if how == P else 1 if how == L else 2
-        if how == G: b.box(5, 5, 507, 123, None, None, 4, 3, two); b.box(11, 11, 501, 117, None, None, 2, 1, two)
-        if lay == 0: # a stripe below, English in it
-            b.box(0, 100, 512, 128, two if two != ink else ink, 0.8); b.text(zh, 256, 50, k, 88, ink, lit, wt, 1.12, 8, fit=480); b.text(en, 256, 113, w_en, 22, back if two != back else ink, lit, 600, 1, 3, fit=440)
-        elif lay == 1 and len(zh) <= 3: b.text(zh, 140, 62, k, 82, ink, lit, wt, 1.0, 14, fit=216); b.text(en, 385, 66, w_en, 34, ink, lit, 600, 1, 3, fit=212)
-        elif lay == 1: b.text(zh, 256, 47, k, 74, ink, lit, wt, 1.05, 12, fit=480); b.text(en, 256, 104, w_en, 25, two, lit, 600, 1, 5, fit=440)
-        elif lay == 2: b.text(zh, 256, 50, k, 84, ink, lit, wt, 1.1, 10, fit=470, shade=None if how != G else '#1a0f08'); b.text(en, 256, 106, w_en, 22, two, lit, 600, 1, 3, fit=440)
-        else: # a mark at the left, the name beside it
-            b.box(0, 0, 118, 128, two if two != ink else ink, 0.85); b.text(zh[0], 59, 62, 'kai' if k != 'kai' else 'serif', 92, back, lit, 900); b.text(zh, 315, 48, k, 76, ink, lit, wt, 1.05, 6, fit=370); b.text(en, 315, 104, w_en, 24, ink, lit, 600, 1, 2, fit=370)
-        b.done(v * 512 if v < 4 else 2048 + (v - 4) * 512, t * 128, 0.9 if how != L else 0.45, how == P)
+    for v, name in enumerate(row): over(t, v, name, v * 512, t * 128)
 
 # ---- sixteen that hang down the walls, 128 by 768
 TALL = [('麻雀耍樂', '#c4161c', '#ffe14a', 'serif'), ('桌球會', '#0a6a37', '#ffffff', 'lubri'), ('海角冰室', '#f6efd8', '#b0201c', 'lubri'), ('跌打醫館', '#f4f4ee', '#c8161d', 'kai'), ('恆福金行', '#7a0d14', '#f6d27c', 'serif'), ('雲海旅館', '#12264a', '#ffffff', 'sans'), ('中醫針灸', '#f3f6ee', '#0a7a3c', 'sans'), ('火鍋海鮮', '#e23a14', '#fff3c0', 'lubri'),

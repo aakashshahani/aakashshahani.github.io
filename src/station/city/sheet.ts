@@ -19,3 +19,14 @@ export const bills = (i: number): Place => [512 + (i % 3) * 256, 3840, 256, 256]
 export const MADE = ['PPGPPGPG', 'PPGPPLGP', 'LLPPLPLL', 'LLGLLLLG', 'GPPPPGPP', 'PLPLPPLG', 'GLGLLPPL', 'LLLPLLLP', 'LPPLLPGL', 'LLLPLPLL', 'LLLLLLLL', 'PPLPPLPL', 'LLGPPLPL', 'PPPPPPPP', 'LLPGLPLP', 'PPGPGGPP']
 /** which of the round ones goes with a trade, or -1 */
 export const SMALL = [0, -1, -1, -1, 1, -1, -1, -1, -1, -1, 4, -1, 2, 5, 7, -1]
+
+/** The second sheet (station/city/boards2.py), for the streets away from the harbour front: trades 16 to 31 and the rest of it. */
+export const MORE = {
+  TALL: 32, WIDE: 16, ROUND: 16, HOUSES: 16,
+  board: (trade: number, v: number): Place => [v * 512, (trade - 16) * 128, 512, 128],
+  tall: (i: number): Place => [i * 128, 2048, 128, 768], wide: (i: number): Place => [(i % 8) * 512, 2816 + (i >> 3) * 256, 512, 256], round: (i: number): Place => [i * 256, 3328, 256, 256],
+  house: (i: number): Place => [(i % 8) * 512, 3584 + (i >> 3) * 128, 512, 128], menu: (i: number): Place => [i * 256, 3840, 256, 256], number: (i: number): Place => [2048 + (i % 8) * 128, 3840 + (i >> 3) * 128, 128, 128],
+  LETTERS: [1024, 3840, 256, 256] as Place, KEEP: [1280, 3840, 256, 256] as Place, DANGER: [1536, 3840, 256, 256] as Place, PARK: [1792, 3840, 256, 256] as Place,
+  /** as MADE, trades 16 to 31 */
+  MADE: ['PGPPGPLP', 'PPGGPLPG', 'PPPPPPLG', 'PPLPLPPP', 'PPPGPPGP', 'LPPGPGGP', 'GGPGLPLL', 'PLPPLPGP', 'PGPGPGPG', 'LPPPPLLG', 'PPLLLPPG', 'PPPPPPPP', 'PPPGPPPL', 'GPGGPLPG', 'LPLPLLLL', 'LLLPGLPL'],
+}
