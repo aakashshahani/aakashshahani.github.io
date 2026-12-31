@@ -347,7 +347,7 @@ export class Cars {
     const { net, eye, own, P, X, Y, Z, M } = this; if (!net || !eye) return
     if (this.above > ROAM.high) { net.riders.length = 0; this.guests.clear(); return }
     if ((this.since -= dt) <= 0 && dt > 0) {
-      const mine = (x: number, z: number) => x > own[0] && x < own[2] && z > own[1] && z < own[3], new_ = net.riders.length < 8; this.since = new_ ? 0 : 0.5
+      const mine = (x: number, z: number) => x > own[0] && x < own[2] && z > own[1] && z < own[3], new_ = net.riders.length < 8; this.since = new_ ? 0.25 : 0.5
       const pick = () => { let q = Math.random(), i = 0; while (i < ROAMING.length - 1 && (q -= GUESTS[ROAMING[i]][1]) > 0) i++; return this.body[ROAMING[i]] ? i : 0 }
       net.thin(eye.x, eye.z, ROAM.far + 40)
       // far down the road, or where he is not looking; and the first ones anywhere, for there was nobody to be seen yet

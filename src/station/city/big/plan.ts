@@ -43,10 +43,12 @@ export function ways(b: Uint8Array): Ways {
 }
 
 /** Lanes of a road: how many each way, and how far each lies to the left of the middle line as one drives. */
-export function lanes(half: number, way: number) {
+export function lanes(half: number, way: number): readonly number[] {
+  const key = half * 8 + way + 1, had = LANES.get(key); if (had) return had // every car asks for them in every picture
   const n = Math.max(1, Math.min(4, Math.floor((way ? half * 2 : half) / 3.1))), wide = ((way ? half * 2 : half) - 0.4) / n
-  return Array.from({ length: n }, (_, i) => (way ? half - 0.2 - wide * (i + 0.5) : 0.2 + wide * (i + 0.5)))
+  const all = Array.from({ length: n }, (_, i) => (way ? half - 0.2 - wide * (i + 0.5) : 0.2 + wide * (i + 0.5))); LANES.set(key, all); return all
 }
+const LANES = new Map<number, readonly number[]>()
 /** Where one may go on from the end of a road: not back, and not against a one way street. */
 export function onward(w: Ways, road: number, forth: boolean) {
   const r = w.roads[road], node = forth ? r.b : r.a
