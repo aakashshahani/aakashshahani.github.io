@@ -33,7 +33,7 @@ export function ink(root: HTMLElement, down: number, only = false): Ink {
       span.setStart(n, word.index); span.setEnd(n, word.index + word[0].length); const r = span.getBoundingClientRect()
       if (r.bottom < 0 || r.top > H || r.right < 0 || r.left > W || !r.width) continue
       // large letters one by one, as the page has them closer together than a canvas would
-      if (size > 40) for (let i = 0; i < word[0].length; i++) { span.setStart(n, word.index + i); span.setEnd(n, word.index + i + 1); const q = span.getBoundingClientRect(); c.fillText(word[0][i], q.left, q.top + up) }
+      if (title || size > 40) for (let i = 0; i < word[0].length; i++) { span.setStart(n, word.index + i); span.setEnd(n, word.index + i + 1); const q = span.getBoundingClientRect(); c.fillText(word[0][i], q.left, q.top + up) }
       else c.fillText(word[0], r.left, r.top + up)
       const over = size * 0.06; found.push({ x: r.left - over, y: r.top, w: r.width + over * 2, h: r.height, size, color, title: Boolean(title) })
     }
@@ -41,7 +41,7 @@ export function ink(root: HTMLElement, down: number, only = false): Ink {
   if (!found.length) return { bars: new Float32Array(0), title: 0, count: 0 }
   const px = c.getImageData(0, 0, W * S, H * S).data, at = (x: number, y: number) => px[(y * W * S + x) * 4 + 3] / 255
   for (const f of found) {
-    const large = f.size > 40, step = large ? Math.max(2, Math.round((f.size * S) / 56)) : S + 1, long = large ? f.size * S * 0.13 : 99, out = f.title ? big : small
+    const large = f.title || f.size > 40, step = large ? Math.max(2, Math.round((f.size * S) / 56)) : S + 1, long = large ? f.size * S * 0.13 : 99, out = f.title ? big : small
     const x0 = Math.max(0, Math.floor(f.x * S)), x1 = Math.min(W * S - step, Math.ceil((f.x + f.w) * S)), y0 = Math.max(0, Math.floor(f.y * S)), y1 = Math.min(H * S, Math.ceil((f.y + f.h) * S))
     for (let x = x0; x < x1; x += step) {
       let from = -1, cut = long * (0.55 + ((x * 0.618) % 1) * 0.9)
