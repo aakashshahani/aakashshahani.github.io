@@ -10,6 +10,7 @@ import { SHOPS, STATIONS, WALLS } from '../src/station/data.ts'
 import { card } from '../src/station/guide.ts'
 import { LESSONS } from '../src/station/lessons.ts'
 import { PLACES } from '../src/station/places.ts'
+import { ORDER } from '../src/stage/order.ts'
 import { bytes, constant, files, glb, read, sources, texts } from './kit.mts'
 
 const S = 'src/station/'
@@ -40,6 +41,7 @@ const cityLooks = () => towns.flatMap(({ dir, single }) => index(dir).flatMap(({
 const tiles: [number, number][] = JSON.parse(read('public/city/tiles.json'))
 const big = (f: string) => JSON.parse(read(`public/city/big/${f}.json`)), squares: string[] = [...big('far'), ...big('near')].map((q: { id: string }) => q.id)
 const FILMED = ['tickforge', 'highwater', 'splatforge', 'scholarlens', 'pokersim', 'urbanflow', 'tradepulse', 'fraudguard', 'newsrec', 'jobhunt'] // for the front page
+const SHAPES = ['globe', ...ORDER]
 const MADE: Record<string, () => string[]> = {
   '/station/live/*.mp4': () => FILMED.map((id) => `/station/live/${id}.mp4`),
   '/station/live/*.webp': () => FILMED.map((id) => `/station/live/${id}.webp`),
@@ -50,7 +52,9 @@ const MADE: Record<string, () => string[]> = {
   '/station/fonts/*.woff2': () => ['/station/fonts/song.woff2', '/station/fonts/sans.woff2'],
   '/station/voice/*.mp3': () => [...said, ...announced].map((n) => `/station/voice/${n}.mp3`),
   '/station/wait/*.webp': () => places.map((p) => `/station/wait/${p}.webp`),
-  '/world/map-*.webp': () => [2048, 4096].map((n) => `/world/map-${n}.webp`),
+  '/og/*.jpg': () => ORDER.map((id) => `/og/${id}.jpg`),
+  '/stage/*.webp': () => SHAPES.map((id) => `/stage/${id}.webp`),
+  '/stage/*.bin.gz': () => SHAPES.map((id) => `/stage/${id}.bin.gz`),
   '/station/cards/*.webp': () => PLACES.map((p) => p.pic).map((p) => `/station/cards/${p}.webp`),
   '*/index.json': () => [...towns.map((t) => `${t.dir}/index.json`)],
   '*/**.hk': cityLooks,
@@ -78,7 +82,7 @@ function wanted() {
   const need = new Map<string, string>(), add = (f: string, by: string) => { if (!need.has(f)) need.set(f, by) }
   for (const p of sources) for (const { text, line } of texts(p)) {
     const by = `${p}:${line}`
-    if (!FILE.test(text) || text === 'hong-kong.jpg') continue // the name a visitor's own photo is saved under
+    if (!FILE.test(text) || text === 'hong-kong.jpg' || text === './numbers.json') continue // the name a visitor's own photo is saved under; numbers that are built into the code
     if (text.includes('*')) { assert.ok(MADE[text], `${by} puts together names like ${text}: add that kind to MADE in this test`); for (const f of MADE[text]()) add(f, by) }
     else if (text.startsWith('/')) add(text, by)
     else { assert.ok(FOLDER[p], `${by} asks for ${text}: say in this test which folder it is in`); add(FOLDER[p] + text, by) }

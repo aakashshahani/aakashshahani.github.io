@@ -38,7 +38,7 @@ const PAGES = [
   { name: 'harbour', undrawn: true, at: '/hk', up: stage('harbour'), most: 120 },
   { name: 'city', undrawn: true, at: '/hk#city', up: stage('city'), most: 180, then: about },
   { name: 'ferry, old link', undrawn: true, at: '/#ferry', up: stage('ferry'), most: 180 },
-  { name: 'project page', at: '/work/tickforge', up: 'main h1:text("Nasdaq")', most: 30 },
+  { name: 'project page', at: '/work/tickforge', up: 'main h1:text("tickforge")', canvas: true, most: 60 },
   { name: 'wrong address', at: '/no-such-page', up: 'main h1:text("Nothing here.")', status: 404, most: 20 },
   { name: 'no WebGL', at: '/', up: 'main h1', blind: true, most: 30 },
   { name: 'city, no WebGL', at: '/hk', up: 'main.st-flat h1', blind: true, most: 30 },

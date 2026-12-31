@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { profile, projects } from '../src/data/content.ts'
 import { KINDS, PAGES } from '../src/data/pages.ts'
-import { FILM } from '../src/home/stops.ts'
+import { TINTS } from '../src/stage/tints.ts'
 import { placeFor } from '../src/lib/addresses.ts'
-import { files, read } from './kit.mts'
+import { read } from './kit.mts'
 
 const views = ['Home', 'Work', 'About', 'Contact', 'CaseStudy'].map((f) => `src/views/${f}.tsx`)
-const pages = [...views, 'src/home/Page.tsx', 'src/home/Film.tsx', 'src/components/CommandPalette.tsx'].map(read).join('\n')
+const pages = [...views, 'src/home/Page.tsx', 'src/home/Opening.tsx', 'src/home/Wall.tsx', 'src/components/CommandPalette.tsx'].map(read).join('\n')
 
 test('every address the pages link to is one the app answers and one with a file of its own', () => {
   const app = read('src/App.tsx'), routes = read('scripts/spa-routes.mjs')
@@ -33,7 +33,7 @@ test('every project has its plain page, of a kind that the list knows', () => {
 test('every number in the plain text is also in the detailed text', () => {
   const words: Record<string, string> = { three: '3', four: '4', five: '5', eight: '8', ten: '10' }
   // said in another unit or form there
-  const same: Record<string, string[]> = { tickforge: ['12', '1.8'], highwater: ['9'], proteinbind: ['2'], urbanflow: ['3'], fraudguard: ['15'], newsrec: ['99', '100'], splatforge: ['2', '3'], jobhunt: [] }
+  const same: Record<string, string[]> = { tickforge: ['12', '1.8'], highwater: ['9'], 'agent-review-skills': [], hongkong: [], proteinbind: ['2'], urbanflow: ['3'], fraudguard: ['15'], newsrec: ['99', '100'], splatforge: ['2', '3'], jobhunt: [] }
   const numbers = (t: string) => t.replace(/(?<=\d),(?=\d{3})/g, '').match(/\d+(?:\.\d+)?/g) ?? []
   for (const p of projects) {
     const detail = [p.tagline, p.blurb, ...p.highlights, ...p.metrics.flatMap((m) => [m.value, m.label])].join(' ')
@@ -43,28 +43,38 @@ test('every number in the plain text is also in the detailed text', () => {
   }
 })
 
-test('how many can be tried, and that all the code is public', () => {
-  assert.match(read('src/views/Work.tsx'), /Ten have a live site/); assert.equal(projects.filter((p) => p.demo).length, 10)
+test('how many can be tried is counted, and all the code is public', () => {
+  assert.match(read('src/views/Work.tsx'), /Word\(projects\.filter\(\(p\) => p\.demo\)\.length\)/)
   assert.ok(projects.every((p) => p.repo))
 })
 
-test('the film is about real projects, and every place in it is where it says', () => {
-  assert.equal(FILM.length, 4)
-  for (const s of FILM) {
-    if (s.id !== 'hongkong') { assert.ok(projects.some((p) => p.id === s.id && p.name === s.name), s.id); assert.ok(files.has(`/station/live/${s.id}.mp4`), s.id) }
-    const near = { 'Tampa Bay': [27.7, -82.6], 'Nasdaq, New York': [40.76, -73.99], 'New York': [40.71, -74.0], 'Hong Kong': [22.3, 114.17] }[s.place]!
-    assert.ok(Math.hypot(s.lat - near[0], s.lng - near[1]) < 0.12, s.place)
-  }
-})
-
 test('the first screen in index.html says what the page says, in the same place', () => {
-  const html = read('index.html'), home = read('src/views/Home.tsx'), ui = read('src/home/ui.ts')
-  assert.ok(html.includes(`>${profile.headline}</h1>`) && html.includes(`>${profile.intro}</p>`))
-  const at = (tag: string) => html.match(new RegExp(`<${tag} class="([^"]+)">`))![1]
-  assert.ok(ui.includes(`h1 = '${at('h1')}'`)); assert.ok(home.includes(`<p className="${at('p')}">{profile.intro}`))
+  const html = read('index.html'), page = read('src/home/Opening.tsx')
+  assert.ok(html.includes(`>${profile.headline}</p>`) && html.includes('>Aakash<br />Shahani</h1>') && page.includes('>Aakash<br />Shahani</h1>'))
+  const at = (tag: string) => html.match(new RegExp(`<${tag}(?: data-title)? class="([^"]+)">`))![1]
+  assert.ok(page.includes(`<h1 data-title className="${at('h1')}"`), 'h1'); assert.ok(page.includes(`<p className="${at('p')}">{profile.headline}`), 'p')
 })
 
 test('the credit for the city data is under every picture of it', () => {
   assert.match(read('src/home/ui.ts'), /Lands Department, HKSAR Government, CSDI Portal/)
-  const film = read('src/home/Film.tsx'); assert.ok(film.includes('/world/hongkong.mp4') && /\bCREDIT\}/.test(film))
+  for (const f of ['src/home/Opening.tsx', 'src/home/Wall.tsx', 'src/views/Work.tsx', 'src/views/CaseStudy.tsx']) assert.match(read(f), /hongkong' [&?][^]*CREDIT/, f)
+})
+
+/** the contrast of two colors, as WCAG counts it */
+const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+
+test('every color of text can be read on every page, dark and light', () => {
+  const css = read('src/index.css'), sets = [css.slice(css.indexOf(':root {'), css.indexOf(":root[data-theme='light']")), css.slice(css.indexOf(":root[data-theme='light']"), css.indexOf('@theme'))]
+  sets.forEach((set, i) => {
+    const of = (n: string) => set.match(new RegExp(`--${n}: (#[0-9a-f]{6});`))![1]
+    // where the glow is strongest the ground is this much lighter
+    const glow = i ? [] : ['#480c19']
+    for (const ground of [...Object.values(TINTS).map((t) => t[i]), of('surface'), ...glow]) {
+      for (const n of ['text', 'dim', 'faint', 'title', 'accent']) assert.ok(contrast(of(n), ground) >= 4.5, `${n} on ${ground}: ${contrast(of(n), ground).toFixed(2)}`)
+      assert.ok(contrast(of('line-strong'), ground) >= 3, `the edge of a button on ${ground}: ${contrast(of('line-strong'), ground).toFixed(2)}`)
+    }
+    assert.ok(contrast(of('solid-ink'), of('solid')) >= 4.5 && contrast(of('solid-ink'), of('solid-over')) >= 4.5 && contrast(of('accent-ink'), of('accent')) >= 4.5)
+  })
+  for (const [, dark, bright] of read('src/home/Wall.tsx').matchAll(/ground: \['(#\w+)', (?:'(#\w+)'|\w+)\]/g)) { assert.ok(contrast('#E6BDB7', dark) >= 4.5, dark); if (bright) assert.ok(contrast('#E6BDB7', bright) >= 4.5, bright) }
 })

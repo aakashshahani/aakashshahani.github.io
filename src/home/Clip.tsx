@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useInView } from '../live/useInView'
-import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
+import { useStill } from '../stage/settings'
 
 /** A silent film that runs only while it is on the screen. With reduced motion it is a still with a play button. */
 export default function Clip({ src, poster, label, className = '', eager = false }: { src: string; poster: string; label: string; className?: string; eager?: boolean }) {
-  const reduced = usePrefersReducedMotion()
+  const reduced = useStill()
   const { ref: box, inView, seen } = useInView<HTMLDivElement>('80px')
   const video = useRef<HTMLVideoElement>(null)
   const [want, setWant] = useState<boolean | null>(null) // what the visitor asked for, if anything

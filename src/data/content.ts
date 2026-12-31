@@ -12,6 +12,7 @@ export interface Project {
   stack: string[]
   period: string
   repo?: string
+  /** a site of its own, or an address here */
   demo?: string
   /** one part of the live site worth opening on its own */
   feature?: { label: string; href: string }
@@ -89,6 +90,17 @@ export const publications = [
     venue: 'Computers in Human Behavior (Elsevier)',
     status: 'Under review',
     year: '2026',
+  },
+]
+
+/** Changes to other people's projects that their maintainers have merged. */
+export const contributions = [
+  {
+    project: 'JobSpy',
+    what: 'a Python library that collects job postings, with about 5,200 stars on GitHub',
+    did: 'I found and fixed salaries that it could not read on JobsDB, the Hong Kong job board. On six live searches with 87 salary labels, the unread ones went from 16 to 3, and those three do not state a salary.',
+    when: 'Merged in December 2026',
+    href: 'https://github.com/speedyapply/JobSpy/pull/491',
   },
 ]
 
@@ -395,6 +407,53 @@ export const projects: Project[] = [
     image: '/projects/newsrec.webp',
     featured: false,
   },
+  {
+    id: 'agent-review-skills',
+    name: 'agent-review-skills',
+    tagline: 'Teams of AI reviewers for Claude Code: one audits a repository, the other checks a resume.',
+    blurb:
+      'Two Claude Code skills that run teams of reviewer agents. In both, the agent that made something never signs it off, and a second one tries to disprove each finding before anything is changed.',
+    highlights: [
+      'project-audit reads one repository per run: four reviewers go through every file with eight lenses, a separate verifier tries to disprove each finding, and only confirmed findings are fixed, with a test, and committed once everything passes.',
+      'First pass over my own repositories, December 2026: 9 of 12 audited and 125 commits pushed, with CI green after each audit. One repository went from 108 to 196 tests, and README numbers that the code did not support were corrected.',
+      'resume-panel has six reviewers (recruiter, AI engineer, two engineering managers, ATS parser, fact checker) who must all approve. The fact checker can veto anything it cannot trace to the library of checked facts.',
+      'Findings are written to disk as they happen, so a run that hits a usage limit goes on from where it stopped. The installer shows what it would copy first and never overwrites a file without being told to.',
+      'Not measured: how many real defects an audit misses. The reviewers are language models, so a person still reads the result.',
+    ],
+    metrics: [
+      { value: '125', label: 'commits from the first pass, CI green after each audit' },
+      { value: '9 of 12', label: 'repositories audited in the first pass' },
+      { value: '8', label: 'lenses that every file is read through' },
+    ],
+    stack: ['Claude Code skills', 'Markdown agents', 'Python', 'pytest', 'GitHub Actions'],
+    period: 'Dec 2026',
+    repo: 'https://github.com/aakashshahani/agent-review-skills',
+    featured: false,
+  },
+  {
+    id: 'hongkong',
+    name: 'Hong Kong',
+    tagline: 'A 3D Hong Kong in the browser, built on the government\u2019s own map of the city.',
+    blurb:
+      'Walk along the real harbour front, fly a helicopter, drive a taxi or sit out a typhoon. The buildings and the ground come from the Hong Kong government\u2019s 3D map, and everything runs in the browser without a server.',
+    highlights: [
+      'Turned the Lands Department\u2019s 3D map into blocks of 125 m that are fetched as you come near; all detailed blocks together share 320 MB of graphics memory, or 150 MB on phones, and the one out of view for longest goes first.',
+      'The map beyond the harbour front is 7 by 6 km. The ground is lifted by a map of heights, and roads and shore are kept as distances to their edge, so kerbs stay sharp from close by.',
+      'The wave and the typhoon solve the shallow water equations on the graphics card. The same shader is checked on two dam breaks whose answers are known exactly. The depth of the harbour is assumed, so they are demonstrations and not forecasts.',
+      'The tide on the big wall follows the Hong Kong Observatory\u2019s tables for Quarry Bay to within 0.14 m, and the taxi charges the Transport Department\u2019s fares.',
+      'Weak machines get a coarser picture and fewer people by themselves. On 30 December 2026 there were 272 tests, which run on every change.',
+    ],
+    metrics: [
+      { value: '7 by 6 km', label: 'of the real city beyond the harbour front' },
+      { value: '0.14 m', label: 'largest difference of its tide from the Observatory\u2019s tables' },
+      { value: '272', label: 'tests, run on every change' },
+    ],
+    stack: ['TypeScript', 'three.js', 'WebGL 2 / GLSL', 'React', 'Python', 'Blender'],
+    period: 'Dec 2026',
+    repo: 'https://github.com/aakashshahani/aakashshahani.github.io',
+    demo: '/hk',
+    featured: true,
+  },
 ]
 
 // The person behind the projects: journey and languages.
@@ -404,16 +463,19 @@ export const story = {
   stops: [
     {
       place: 'Hong Kong',
+      at: [22.3, 114.17] as const,
       label: 'Grew up',
       note: 'Spent most of my life here, switching between Cantonese, Mandarin, and English every day.',
     },
     {
       place: 'Hyderabad, India',
+      at: [17.39, 78.49] as const,
       label: 'Grade 9 → high school',
       note: 'Moved across the world at 14 and finished high school in a new country.',
     },
     {
       place: 'Tampa, FL',
+      at: [27.95, -82.46] as const,
       label: 'College → now',
       note: 'B.S. in Computer Science at USF, graduated Dec 2025. Now an AI/ML engineer at USF.',
     },

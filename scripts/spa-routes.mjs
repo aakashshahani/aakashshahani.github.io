@@ -3,8 +3,9 @@
 // 404.html is the app for anything else.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { projects } from '../src/data/content.ts'
+import { Word } from '../src/data/pages.ts'
 
-const index = readFileSync('dist/index.html', 'utf8'), HOST = 'https://aakashshahani.github.io'
+const index = readFileSync('dist/index.html', 'utf8').replaceAll('\r\n', '\n'), HOST = 'https://aakashshahani.github.io'
 const once = (text, find, put) => { if (text.split(find).length !== 2) throw new Error(`index.html should have this once: ${find}`); return text.replace(find, () => put) }
 const FRONT = index.slice(index.indexOf("    <!-- the opening's words"), index.indexOf('    <script>\n      if (location.pathname'))
 if (FRONT.length < 500 || FRONT.length > 5000) throw new Error('the opening in index.html was not found')
@@ -22,9 +23,9 @@ function page({ at, title, what, picture = '/og.jpg', front = '', head = '', fon
 }
 
 mkdirSync('dist/work', { recursive: true })
-for (const p of projects) writeFileSync(`dist/work/${p.id}.html`, page({ at: `/work/${p.id}`, title: `${p.name}: ${p.tagline.replace(/\.$/, "")}`, what: p.blurb }))
+for (const p of projects) writeFileSync(`dist/work/${p.id}.html`, page({ at: `/work/${p.id}`, title: `${p.name}: ${p.tagline.replace(/\.$/, "")}`, what: p.blurb, picture: `/og/${p.id}.jpg` }))
 for (const [at, title, what] of [
-  ['/work', 'Work: Aakash Shahani', 'Eleven projects in systems, machine learning, AI applications and data engineering, with what was measured in each.'],
+  ['/work', 'Work: Aakash Shahani', `${Word(projects.length)} projects in systems, machine learning, AI applications and data engineering, with what was measured in each.`],
   ['/about', 'About: Aakash Shahani', 'Experience, education, paper and tools of Aakash Shahani, software and ML engineer.'],
   ['/contact', 'Contact: Aakash Shahani', 'Email, LinkedIn, GitHub and resume of Aakash Shahani, software and ML engineer.'],
 ]) writeFileSync(`dist${at}.html`, page({ at, title, what }))

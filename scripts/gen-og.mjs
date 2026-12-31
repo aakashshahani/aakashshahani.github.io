@@ -1,46 +1,27 @@
-// Generates public/og.png (1200x630) — the social share image.
-// Run: node scripts/gen-og.mjs
-import { Resvg } from '@resvg/resvg-js'
-import { writeFileSync, mkdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+// The pictures that go with a shared link: public/og.jpg for the site and public/og/<project>.jpg for each project's page.
+// npm run dev, then PLAYWRIGHT=<a package.json near playwright-core> CHROME=<chrome> node scripts/gen-og.mjs [address of the server]
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import sharp from 'sharp'
+import { CREDIT } from '../src/home/ui.ts'
+import { ORDER } from '../src/stage/order.ts'
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const out = resolve(__dirname, '../public/og.png')
-
-const svg = `
-<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <radialGradient id="glow" cx="50%" cy="-10%" r="90%">
-      <stop offset="0%" stop-color="#e8c37a" stop-opacity="0.12"/>
-      <stop offset="60%" stop-color="#0a0a0b" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f4dca6"/>
-      <stop offset="55%" stop-color="#e8c37a"/>
-      <stop offset="100%" stop-color="#b8862f"/>
-    </linearGradient>
-  </defs>
-
-  <rect width="1200" height="630" fill="#0a0a0b"/>
-  <rect width="1200" height="630" fill="url(#glow)"/>
-  <rect x="24" y="24" width="1152" height="582" rx="28" fill="none" stroke="#e8c37a" stroke-opacity="0.18"/>
-
-  <circle cx="98" cy="118" r="6" fill="#e8c37a"/>
-  <text x="118" y="126" font-family="Segoe UI, Arial" font-size="24" letter-spacing="6" fill="#8f9094">OPEN TO SOFTWARE, ML &amp; DATA ROLES</text>
-
-  <text x="88" y="280" font-family="Segoe UI, Arial" font-weight="800" font-size="100" letter-spacing="-2" fill="#ececec">AAKASH</text>
-  <text x="88" y="382" font-family="Segoe UI, Arial" font-weight="800" font-size="100" letter-spacing="-2" fill="url(#gold)">SHAHANI</text>
-
-  <text x="92" y="455" font-family="Segoe UI, Arial" font-weight="600" font-size="33" fill="#ececec">AI/ML researcher and engineer. Systems that ship and hold up.</text>
-
-  <text x="92" y="530" font-family="Segoe UI, Arial" font-size="24" letter-spacing="2" fill="#e8c37a">aakashshahani.vercel.app</text>
-</svg>`
-
-const resvg = new Resvg(svg, {
-  fitTo: { mode: 'width', value: 1200 },
-  font: { loadSystemFonts: true },
-})
-mkdirSync(dirname(out), { recursive: true })
-writeFileSync(out, resvg.render().asPng())
-console.log('Wrote', out)
+const { chromium } = createRequire(process.env.PLAYWRIGHT ?? import.meta.url)('playwright-core')
+const at = process.argv[2] ?? 'http://localhost:5173', browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--disable-gpu'] })
+// the still pictures do it, so no graphics card is needed
+const page = await (await browser.newContext({ viewport: { width: 1200, height: 630 }, reducedMotion: 'reduce' })).newPage()
+await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
+mkdirSync('public/og', { recursive: true })
+for (const id of ['', ...ORDER]) {
+  await page.goto(at + (id ? `/work/${id}` : '/')); await page.waitForSelector('.stage h1'); await page.evaluate(() => document.fonts.ready)
+  // no menu, no buttons: only what can be read in a small picture
+  await page.addStyleTag({ content: `header, .stage a, .stage nav, .stage button { display: none !important } .stage { height: 630px; margin-top: 0 !important } .stage .border-t { visibility: hidden }
+    .stage h1 { font-size: ${id ? (id.length > 12 ? 84 : 108) : 158}px !important; margin-top: ${id ? 40 : 28}px !important } .stage h1 + div { max-width: 45% !important } .stage h1 + div p { font-size: 29px !important; max-width: none !important }
+    .come-in { visibility: hidden } .stage [class*="container-type"] { top: 20px !important; bottom: 10px !important; left: 47% !important }` })
+  // the open licence of the city's data asks for its credit beside every picture of it
+  if (id === 'hongkong') await page.evaluate((t) => { const p = document.createElement('p'); p.textContent = t; p.style.cssText = 'position:absolute;left:40px;bottom:28px;font-size:20px'; document.querySelector('.stage').append(p) }, CREDIT)
+  await page.waitForFunction(() => [...document.querySelectorAll('.stage .still')].every((i) => i.complete && i.naturalWidth)); await page.waitForTimeout(150)
+  const out = await sharp(await page.screenshot()).jpeg({ quality: 84, mozjpeg: true }).toBuffer()
+  writeFileSync(id ? `public/og/${id}.jpg` : 'public/og.jpg', out); console.log(id || 'og', Math.round(out.length / 1024), 'KB')
+}
+await browser.close()

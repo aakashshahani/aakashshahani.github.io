@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { projects } from '../src/data/content.ts'
+import { word } from '../src/data/pages.ts'
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const exists = (p: string) => existsSync(new URL(`../${p}`, import.meta.url))
@@ -25,11 +26,12 @@ test('files the tiles load exist', () => {
   for (const [, path] of source.matchAll(/['"](\/demos\/[\w./-]+\.\w+)['"]/g)) assert.ok(exists(`public${path}`), `${path} is missing`)
 })
 
-test('the written project count is right', () => {
-  const word = WORDS[projects.length]
-  for (const f of ['src/components/CommandPalette.tsx', 'src/views/CaseStudy.tsx', 'src/views/Home.tsx', 'src/views/Work.tsx']) {
-    assert.match(read(f), new RegExp(`\\b${word} projects`, 'i'), `${f} should say "${word} projects"`)
+test('how many projects there are is counted, never written', () => {
+  for (const f of ['src/components/CommandPalette.tsx', 'src/views/CaseStudy.tsx', 'src/views/Home.tsx', 'src/views/Work.tsx', 'scripts/spa-routes.mjs']) {
+    assert.match(read(f), /[wW]ord\(projects\.length\)/, f)
+    assert.doesNotMatch(read(f), new RegExp(`\\b(${WORDS.slice(8).join('|')}) projects`, 'i'), f)
   }
+  assert.equal(word(projects.length), WORDS[projects.length])
 })
 
 test('a test count in the metrics matches the one in the text', () => {

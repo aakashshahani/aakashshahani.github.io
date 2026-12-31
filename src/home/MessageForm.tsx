@@ -61,7 +61,7 @@ export default function MessageForm() {
           {/* bots fill every field; people never see this one */}
           <input name="_honey" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={state === 'sending'} className="rounded-md bg-accent px-6 py-3 font-semibold text-accent-ink hover:bg-accent-deep disabled:opacity-60">
+            <button type="submit" disabled={state === 'sending'} className="rounded-md bg-solid px-6 py-3 font-semibold text-solid-ink hover:bg-solid-over disabled:opacity-60">
               {state === 'sending' ? 'Sending' : 'Send message'}
             </button>
             {state === 'error' && (
