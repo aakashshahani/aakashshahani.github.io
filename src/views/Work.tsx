@@ -23,7 +23,7 @@ export default function Work() {
   return (
     <Page foot={false} flush>
       <div className="grid lg:min-h-[calc(100svh-65px)] lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)]">
-        <div className="px-5 pb-6 pt-6 sm:px-10 min-[1560px]:pl-[calc((100vw-1560px)/2+40px)]">
+        <div className="px-5 pb-6 pt-6 sm:px-10 2xl:pl-[max(40px,calc((100vw-1560px)/2+40px))]">
           <h1 className="font-title text-[clamp(44px,4.4vw,64px)] leading-none tracking-[-0.025em]">Work</h1>
           <p className="mt-3 text-[17px] leading-snug text-dim">{Word(projects.length)} projects. {Word(projects.filter((p) => p.demo).length)} have a live site you can try, and the code for all of them is public.</p>
           <div role="group" aria-label="Show" className="mt-4 flex flex-wrap gap-2">
@@ -59,7 +59,7 @@ function Panel({ id }: { id: string }) {
   if (!large) return null
   return (
     <section ref={hero} aria-label={p.name} className="stage relative flex cursor-grab touch-pan-y select-none flex-col overflow-clip p-10">
-      <Model id={id} hero={hero} box={box} className="absolute inset-x-0 bottom-[190px] top-4" />
+      <Model id={id} hero={hero} box={box} className="absolute inset-x-8 bottom-[215px] top-4" />
       <div key={id} className="come-in relative z-[3] mt-auto min-h-[150px]">
         <p className="tnum text-[17px] leading-snug"><b className="mr-1 font-title text-[44px] font-normal leading-none">{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
         <p className="mt-3 max-w-[60ch] text-[16px] leading-snug text-rose">{LOOKS[id].says}{id === 'hongkong' && ` ${CREDIT}.`}</p>

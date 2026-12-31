@@ -16,7 +16,7 @@ export default function Contact() {
   return (
     <Page foot={false} flush>
       <div className="grid lg:min-h-[calc(100svh-65px)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <section ref={hero} aria-label="Contact" className="stage relative cursor-grab touch-pan-y select-none overflow-clip px-5 pb-10 pt-10 sm:px-10 min-[1560px]:pl-[calc((100vw-1560px)/2+40px)]">
+        <section ref={hero} aria-label="Contact" className="stage relative cursor-grab touch-pan-y select-none overflow-clip px-5 pb-10 pt-10 sm:px-10 2xl:pl-[max(40px,calc((100vw-1560px)/2+40px))]">
           <Model id="globe" look={tampa.look} ring={tampa.ring} alter={tampa.alter} hero={hero} box={box} className="absolute -bottom-[52%] -right-[34%] left-[30%] top-[36%] hidden lg:block" />
           <h1 className="relative z-[1] w-fit cursor-text select-text font-title text-[clamp(54px,7vw,112px)] leading-[0.95] tracking-[-0.03em]">Contact</h1>
           <p className="relative z-[3] mt-5 max-w-[40ch] cursor-text select-text font-display text-[clamp(20px,1.6vw,25px)] leading-[1.34]">{profile.availability}</p>

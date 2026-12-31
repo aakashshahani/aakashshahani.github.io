@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { profile, resumes } from '../data/content'
 import Away from './Away'
 import { CITY, h2, link, wide } from './ui'
@@ -19,7 +19,7 @@ export default function Page({ children, foot = true, stage = false, named = fal
 }
 
 function Nav({ stage, named }: { stage: boolean; named: boolean }) {
-  const [over, setOver] = useState(stage), [down, setDown] = useState(false)
+  const { pathname } = useLocation(), [over, setOver] = useState(stage), [down, setDown] = useState(false)
   useEffect(() => {
     if (!stage) { setOver(false); return }
     const top = document.querySelector('.stage')
@@ -28,7 +28,7 @@ function Nav({ stage, named }: { stage: boolean; named: boolean }) {
     const moved = () => setDown(window.scrollY > 6)
     io.observe(top); addEventListener('scroll', moved, { passive: true }); moved()
     return () => { io.disconnect(); removeEventListener('scroll', moved) }
-  }, [stage])
+  }, [stage, pathname])
   const menu = MENU.map(([to, name]) => (
     <NavLink key={to} to={to} className={({ isActive }) => `py-2 ${isActive ? (over ? 'font-semibold underline decoration-flame decoration-2 underline-offset-[7px]' : 'font-semibold text-accent') : over ? 'hover:text-white' : 'hover:text-accent'}`}>{name}</NavLink>
   ))

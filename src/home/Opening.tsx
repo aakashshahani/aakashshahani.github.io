@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { profile, resumes } from '../data/content'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion'
+import { useDrawn } from '../stage/ask'
 import { load } from '../stage/load'
 import Model from '../stage/Model'
 import { inOrder, ORDER } from '../stage/order'
@@ -15,7 +16,7 @@ const light = 'underline decoration-rose/50 decoration-1 underline-offset-[5px] 
 /** The front page's first screen: who, what, and the bars, which go from project to project until somebody picks one. */
 export default function Opening() {
   const hero = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null), reduced = usePrefersReducedMotion()
-  const [at, setAt] = useState(0), [going, setGoing] = useState(true), [rest, setRest] = useState(false), [seen, setSeen] = useState(true)
+  const drawn = useDrawn(), [at, setAt] = useState(0), [going, setGoing] = useState(true), [rest, setRest] = useState(false), [seen, setSeen] = useState(true)
   const run = going && !rest && seen && !reduced, id = FILM[at], p = inOrder[at - 1], wait = useRef(0)
   useEffect(() => {
     if (!run) return
@@ -47,7 +48,7 @@ export default function Opening() {
         <div className="relative z-[3] mt-auto md:pt-6">
           <div className="min-h-[122px] md:w-[320px] md:min-h-[118px]">
             <div key={id} className="come-in">
-              <p className="font-display text-[22px] leading-tight">{p ? p.name : 'Drag to turn it, click to shake it'}</p>
+              <p className="font-display text-[22px] leading-tight">{p ? p.name : !drawn ? 'The Earth at night' : reduced ? 'Drag to turn it' : 'Drag to turn it, click to shake it'}</p>
               <p className="mt-1.5 text-[16px] leading-snug text-rose">{LOOKS[id].says}{id === 'hongkong' && ` ${CREDIT}.`}</p>
             </div>
           </div>

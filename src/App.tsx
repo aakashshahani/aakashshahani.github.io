@@ -23,6 +23,8 @@ export default function App() {
   // the bars come after the words; the city needs the graphics card for itself
   const [ready, setReady] = useState(false)
   useEffect(() => { const t = window.setTimeout(() => setReady(true), 60); return () => window.clearTimeout(t) }, [])
+  // a project's page is there before somebody asks for it
+  useEffect(() => { const t = window.setTimeout(() => { if (location.pathname !== '/hk') import('./views/CaseStudy').catch(() => {}) }, 3000); return () => window.clearTimeout(t) }, [])
   return (
     <>
       <CommandPalette />
