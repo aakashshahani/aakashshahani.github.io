@@ -63,7 +63,7 @@ const FRAG = `uniform mat4 uLook; uniform sampler2D map, uMask, uGround, uMirror
     // the kerb: a pale stone edge along every road, and the gutter's shade beside it
     float kerb = smoothstep( -0.26, -0.22, k.r ) * smoothstep( 0.03, -0.01, k.r ) * step( abs( k.r ), 3.0 ); c = mix( c, vec3( 0.30, 0.28, 0.26 ) * ( 0.85 + 0.3 * g1 ), kerb * 0.8 ); c *= 1.0 - 0.45 * smoothstep( 0.0, 0.05, k.r ) * smoothstep( 0.4, 0.05, k.r );
     n = normalize( n + near * vec3( g1 - 0.5, 0.0, g2 - 0.5 ) * mix( 0.12, 0.35, grass ) );
-    vec3 o = c * ( light( w, n ) + vec3( 0.082, 0.073, 0.064 ) * ( 1.0 - smoothstep( 0.0, 0.6, uDusk ) ) ); // and what the houses throw back at each other down to the pavement
+    vec3 o = c * ( light( w, n ) + vec3( 0.155, 0.140, 0.124 ) * ( 1.0 - smoothstep( 0.0, 0.6, uDusk ) ) ); // and what the houses throw back at each other down to the pavement
     // after rain: a thin film everywhere and puddles where the ground dips, with the street upside down in them
     float dip = dips( w.xz ), soak = soaked( w.xz, dip, near );
     float damp = mix( min( uWet, 0.6 * smoothstep( 0.25, 0.8, uDusk ) ), 1.0, soak ), pud = damp * ( 1.0 - grass ) * pool( dip + road * 0.06, soak ), film = damp * mix( 0.42, 0.6, soak ) * ( 1.0 - grass );
