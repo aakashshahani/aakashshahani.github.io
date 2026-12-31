@@ -64,6 +64,12 @@ export class Flow {
     const reach = g === undefined ? 45 : 16, r = this.w.roads[road]
     return !this.riders.some((c) => { if (c.road === road) { const to = this.end(c) === node ? r.long - c.s : c.s; return c.over ? true : to < reach && (c.v > 0.4 || to < 3) } return c.next?.road === road && this.end(c) === node && (c.over > 0 || (this.w.roads[c.road].long - c.s < 32 && c.v > 0.4)) })
   }
+  /** Somebody on the way over the road, heading along ux, uz: is a vehicle on the next step, or about to be? Then they wait for it. */
+  wary(x: number, z: number, ux: number, uz: number) {
+    return this.riders.some((c) => { const m = this.makes[c.make].long / 2, u = x - c.x, v = z - c.z; if (Math.abs(u) > 16 || Math.abs(v) > 16) return false
+      const on = (e: number) => { const p = u + ux * e, q = v + uz * e, by = Math.abs(p * c.dz - q * c.dx), a = p * c.dx + q * c.dz; return by < 1.35 && a > -m - 0.4 && a < m + 0.4 + c.v * 0.9 }
+      return !on(0) && (on(0.6) || on(1.2)) })
+  }
   end(r: { road: number; forth: boolean }) { const q = this.w.roads[r.road]; return r.forth ? q.b : q.a }
   /** A place on a lane, `s` metres along the way they go there. Keeping left. */
   spot(road: number, forth: boolean, lane: number, s: number): Spot {
@@ -132,7 +138,8 @@ export class Flow {
           if (c.next && !ok && to > -2.5) gap = Math.min(gap, Math.max(0, to))
         }
       }
-      for (const b of blocks) { const x = b.x - c.x, z = b.z - c.z, ahead = x * c.dx + z * c.dz; if (ahead > 0 && ahead < 34 && Math.abs(x * c.dz - z * c.dx) < b.r + 0.95) gap = Math.min(gap, ahead - M.long / 2 - b.r - 1) }
+      // whoever stands still waits for people who are yet to pass in front, too
+      for (const b of blocks) { const x = b.x - c.x, z = b.z - c.z, ahead = x * c.dx + z * c.dz; const by = Math.abs(x * c.dz - z * c.dx); if (ahead > 0 && ahead < 34 && (by < b.r + 0.95 || (c.v < 1.6 && b.r === BERTH && by < 6 && ahead < M.long / 2 + 5))) gap = Math.min(gap, ahead - M.long / 2 - b.r - 1) }
       let want = gap > 70 ? M.v : Math.min(M.v, Math.sqrt(Math.max(0, gap) * 2 * 2.2)); if (r.half < 3) want = Math.min(want, 7.5)
       if (c.sign && (c.over || left < 22)) want = Math.min(want, 5.5)
       const a = Math.max(-7, Math.min(M.acc, (want - c.v) * 2.2)); c.v = Math.max(0, c.v + a * dt); c.brake += ((a < -0.4 || c.v < 0.3 ? 1 : 0) - c.brake) * Math.min(1, dt * 9); c.still = c.v < 0.1 ? c.still + dt : 0

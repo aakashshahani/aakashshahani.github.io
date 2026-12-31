@@ -173,6 +173,8 @@ export class Strollers {
     }
   }
   private may: (o: Over) => boolean = () => false
+  /** is a car on the next step of somebody who walks over the road, or about to be? */
+  wary: ((x: number, z: number, ux: number, uz: number) => boolean) | null = null
   /** those on the road just now, for the traffic to wait for */
   onRoad: { x: number; z: number; r: number }[] = []
   /** somebody has just jumped out of the way of his taxi; whoever says what they think of that takes it */
@@ -593,6 +595,7 @@ export class Strollers {
         w.shy += (shy - w.shy) * Math.min(1, dt * 4)
         const off = (trip ? trip.side : Math.min(Math.abs(w.side), 0.5)) + w.shy, t = Math.min(l, on + 1.6), gx = a[0] + ux * t + uz * off, gz = a[1] + uz * t - ux * off
         let want = Math.atan2(gx - w.x, gz - w.z), go = road ? Math.max(w.pace, 1.4) + 0.5 : w.pace, dodge = false, mind = false
+        if (trip?.zebra && this.wary?.(w.x, w.z, ux, uz)) go = 0
         const pal = w.pal && !w.lost && !w.pal.lost ? w.pal : null
         if (pal && w.led) { // beside the other one, or behind where there is no room for two
           const s = Math.sin(pal.heading), c = Math.cos(pal.heading), k = Math.sign(w.side) * (up_ > 0.02 ? 1.05 : 0.72); let px = pal.x + c * k, pz = pal.z - s * k
