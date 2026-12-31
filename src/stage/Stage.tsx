@@ -26,7 +26,7 @@ export default function Stage() {
     const colors = () => {
       const s = getComputedStyle(root), of = (n: string) => numbers(s.getPropertyValue(n).trim()), line = (v: number[]) => v.map((x) => x / 255)
       e.ground(`#${ground.now.map((v) => v.toString(16).padStart(2, '0')).join('')}`); e.glow = line(of('--flame')).map((x) => x ** 2.2); e.depth = Number(s.getPropertyValue('--shade')) || 0.6
-      words.colors = { line: line(of('--text')), glow: line(of('--flame')), faint: Number(s.getPropertyValue('--faintest')) || 0.1 }
+      words.colors = { line: line(of('--text')), glow: line(of('--flame')), faint: window.innerWidth < 1024 ? 0 : Number(s.getPropertyValue('--faintest')) || 0.1 }
     }
     const size = () => { const w = c.clientWidth, h = c.clientHeight; e.size(w, h, e.place) }
     /** where the shape is to be, or nothing if its page has no room for it or it is not in the window */

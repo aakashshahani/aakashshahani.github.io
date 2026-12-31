@@ -15,9 +15,9 @@ function packed(css: string) {
 
 /** `down` is added to every height, see Stage. With `only` the title is all that is read. */
 export function ink(root: HTMLElement, down: number, only = false): Ink {
-  const W = window.innerWidth, H = window.innerHeight, big: number[] = [], small: number[] = []
+  const W = window.innerWidth, H = window.innerHeight, S = Math.min(2, Math.max(1, Math.round(window.devicePixelRatio))), big: number[] = [], small: number[] = []
   page ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-  const c = page!; c.canvas.width = W; c.canvas.height = H; c.fillStyle = '#fff'; c.textBaseline = 'alphabetic'
+  const c = page!; c.canvas.width = W * S; c.canvas.height = H * S; c.scale(S, S); c.fillStyle = '#fff'; c.textBaseline = 'alphabetic'
   const found: { x: number; y: number; w: number; h: number; size: number; color: number; title: boolean }[] = [], span = document.createRange()
   const walk = document.createTreeWalker(only ? root.querySelector('[data-title]') ?? root : root, NodeFilter.SHOW_TEXT)
   for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
@@ -39,10 +39,10 @@ export function ink(root: HTMLElement, down: number, only = false): Ink {
     }
   }
   if (!found.length) return { bars: new Float32Array(0), title: 0, count: 0 }
-  const px = c.getImageData(0, 0, W, H).data, at = (x: number, y: number) => px[(y * W + x) * 4 + 3] / 255
+  const px = c.getImageData(0, 0, W * S, H * S).data, at = (x: number, y: number) => px[(y * W * S + x) * 4 + 3] / 255
   for (const f of found) {
-    const large = f.size > 40, step = large ? Math.max(2, Math.round(f.size / 56)) : 2, long = large ? f.size * 0.13 : 99, out = f.title ? big : small
-    const x0 = Math.max(0, Math.floor(f.x)), x1 = Math.min(W - step, Math.ceil(f.x + f.w)), y0 = Math.max(0, Math.floor(f.y)), y1 = Math.min(H, Math.ceil(f.y + f.h))
+    const large = f.size > 40, step = large ? Math.max(2, Math.round((f.size * S) / 56)) : S + 1, long = large ? f.size * S * 0.13 : 99, out = f.title ? big : small
+    const x0 = Math.max(0, Math.floor(f.x * S)), x1 = Math.min(W * S - step, Math.ceil((f.x + f.w) * S)), y0 = Math.max(0, Math.floor(f.y * S)), y1 = Math.min(H * S, Math.ceil((f.y + f.h) * S))
     for (let x = x0; x < x1; x += step) {
       let from = -1, cut = long * (0.55 + ((x * 0.618) % 1) * 0.9)
       for (let y = y0; y <= y1; y++) {
@@ -52,7 +52,7 @@ export function ink(root: HTMLElement, down: number, only = false): Ink {
         if (on && from < 0) from = y
         if (from >= 0 && (!on || y - from >= cut)) {
           const end = y, gap = large && on ? 0.3 : 0
-          out.push(x + step / 2, (from + end) / 2 + down, large ? step * (step > 2 ? 0.41 : 0.47) : 0.8, Math.max(0.5, (end - from) / 2 - gap), f.color, f.title ? 1 : 0)
+          out.push((x + step / 2) / S, (from + end) / 2 / S + down, large ? (step / S) * (step > 2 ? 0.41 : 0.47) : 0.8, Math.max(0.5, ((end - from) / 2 - gap) / S), f.color, f.title ? 1 : 0)
           from = on ? y : -1; cut = long * (0.7 + (((x + y) * 0.618) % 1) * 0.6)
         }
       }

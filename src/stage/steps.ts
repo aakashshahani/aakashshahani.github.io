@@ -9,7 +9,7 @@ const end = (id: string) => PLAYS[id].range![1], part = (id: string, k: number) 
 /** One for each paragraph in PAGES, in the same order. */
 export const STEPS: Record<string, Step[]> = {
   tickforge: [{ v: end('tickforge'), yaw: 0.35, near: 1.12 }, { v: part('tickforge', 0.35), yaw: 0.9 }, { v: part('tickforge', 0.75), yaw: 0.6, pitch: -0.3, near: 1.1 }, { v: end('tickforge'), yaw: -0.5, pitch: 0.25 }],
-  highwater: [{ v: 1 }, { v: 0, yaw: -0.5, pitch: 0.3 }, { v: 0, yaw: -0.2, pitch: -0.3, near: 1.12 }, { v: 0, yaw: 0.45, pitch: 0.35, near: 1.12 }],
+  highwater: [{ v: 1 }, { v: 0, yaw: -0.5, pitch: 0.3 }, { v: 0, yaw: -0.2, pitch: -0.3, near: 1.12 }, { v: 0, yaw: 0.5, pitch: 0.35, near: 0.96 }],
   splatforge: [{ v: 6 }, { v: 25, yaw: 0.9 }, { v: 100, yaw: -1.1 }, { v: 55, yaw: -0.2, near: 1.1 }],
   scholarlens: [{ v: 0, pitch: 0.35 }, { v: 1, yaw: 0.5, near: 1.1 }, { v: 2, yaw: -0.5, pitch: -0.15 }],
   proteinbind: [{ v: 36, yaw: 0.5 }, { v: 15 }, { v: 70, yaw: -0.5, near: 1.1 }],
