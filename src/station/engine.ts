@@ -2,6 +2,8 @@ import * as THREE from 'three'
 
 import { compiled } from './compiled.ts'
 import { pace } from './breath'
+import { Patience } from './patience'
+import { felt } from './steady'
 import { fetched } from './people'
 import { now, place, Sight, SOLID } from './placing'
 import { Lens } from './lens'
@@ -50,7 +52,7 @@ class Effort {
   private place = ''
   private known = new Map<string, { level: number; first: number; quick: number; tries: number; up: number; shut: boolean }>()
   /** Told of every picture; says whether something has changed. `light`: the card has time to spare; `timed`: that is measured, not guessed. */
-  next(place: Place, busy: boolean, light: boolean, timed: boolean) {
+  next(place: Place, busy: boolean, light: boolean, timed: boolean, held: boolean) {
     const now = performance.now(), ms = now - this.last, was = ease.level
     this.last = now
     if (!open(place)) { ease.level = 0; return was > 0 }
@@ -59,11 +61,12 @@ class Effort {
     if (place !== this.place) { this.place = place; this.took = [] }
     ease.level = q.level
     const pause = ms > 250 && !this.late; this.late = ms > 250 // one long gap is a pause, two in a row are a very slow card
-    if (busy || pause) this.took = [] // being built, or a pause: that says nothing about the card
+    if (busy || pause || held) this.took = [] // being built, or a pause: that says nothing about the card
     else if (!q.shut && this.took.push(ms) >= 24) {
-      const mid = this.took.sort((a, b) => a - b)[12]
+      const mid = felt(this.took) // two in five late is a picture that shakes, even with a good middle one
       this.took = []; q.up--
-      if (mid > 26 && light) q.quick = 0 // slow, but not because of the card: a coarser picture would not help
+      // slow, but not because of the card: fewer people and things help there, a coarser picture would not
+      if (mid > 26 && light && q.level > 0) q.quick = 0
       else if (mid > 26) {
         q.quick = 0
         if (q.up > 0) { q.tries++; q.up = 0 } // going back up did not work
@@ -157,6 +160,11 @@ export class Engine {
   room: Room = { probe: new THREE.Vector3(0, 1.6, 2.4), min: new THREE.Vector3(-200, 0, 0), max: new THREE.Vector3(200, 3.06, 5.16) }
   carRoom: Room = { probe: new THREE.Vector3(0, 1.4, -1.6), min: new THREE.Vector3(-200, 0, -2.95), max: new THREE.Vector3(200, 2.29, -0.3) }
   mirrorTex = { value: null as THREE.Texture | null }
+  private patience: Patience
+  /** an even, lower rate has been settled on (steady.ts): how long pictures take says nothing then */
+  held = false
+  /** nothing more can be left out for the sake of speed */
+  get spent() { return ease.level === 3 || (ease.level > 0 && !!this.finer?.light) }
   mirrorSize = { value: new THREE.Vector2(1, 1) }
   private mirror = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   private blank = new THREE.DataTexture(new Uint8Array(4), 1, 1)
@@ -167,6 +175,7 @@ export class Engine {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+    this.patience = new Patience(this.renderer)
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV // asking after every shader holds up a frame each time
     this.pm = new THREE.PMREMGenerator(this.renderer)
     this.renderer.toneMapping = THREE.NeutralToneMapping
@@ -670,11 +679,12 @@ export class Engine {
   render() {
     if (this.window_[0] && !this.exact) {
       this.finer ??= new Finer(this.renderer.getContext() as WebGL2RenderingContext)
-      const [w, h, dpr] = this.window_, eased = this.effort.next(this.room_, pace.haste, this.finer.light, this.finer.timed), most = this.finer.next(this.room_, w * h * dpr * dpr, pace.haste)
+      const [w, h, dpr] = this.window_, eased = this.effort.next(this.room_, pace.haste, this.finer.light, this.finer.timed, this.held), most = this.finer.next(this.room_, w * h * dpr * dpr, pace.haste)
       if (eased || most !== this.most) { this.most = most; this.film.dispose(); this.resize(w, h, dpr); this.odd = 0 }
       this.finer.begin()
     }
     lit.on = this.room_ === 'city'
+    this.patience.on = this.room_ === 'city' && !pace.haste && !this.exact
     // the floor's mirror: the scene seen from under the floor, flipped back in the shader
     const c = this.camera, m = this.mirrorCam
     c.updateMatrixWorld()
@@ -722,6 +732,7 @@ export class Engine {
     this.mirrorTex.value = this.mirror.texture
     this.eyes?.(c)
     this.renderer.setRenderTarget(this.film)
+    if (this.patience.on) this.patience.step(c, this.scene)
     this.renderer.render(this.scene, c)
     this.scene.matrixWorldAutoUpdate = true
     this.renderer.setRenderTarget(null)
