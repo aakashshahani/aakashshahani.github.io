@@ -36,12 +36,13 @@ export default function Through() {
   const id = picked ?? PATH[Math.min(at, PATH.length - 1)].id, p = projects.find((x) => x.id === id)!, m = p.metrics[LEAD[id] ?? 0]
   return (
     <div className={`${wide} flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-x-10`}>
+      <div aria-hidden className="fixed inset-0 -z-[1] bg-page lg:hidden" />
       <div ref={text} className="contents lg:col-start-1 lg:row-start-1 lg:block">
         <section data-step aria-label={profile.name} className="flex flex-col pb-6 lg:min-h-[calc(100svh-64px)] lg:pb-10">
           <h1 data-title className="mt-[clamp(12px,5svh,56px)] w-fit font-title text-[clamp(76px,21vw,132px)] leading-[0.84] tracking-[-0.035em] lg:text-[min(10.6vw,24svh,190px)]">Aakash<br />Shahani</h1>
           <p className="mt-7 max-w-[30ch] font-display text-[clamp(21px,1.9vw,30px)] leading-[1.26]">{profile.headline}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-[17px]">
-            <Link to="/work" className="inline-flex items-center rounded-md bg-solid px-5 py-3 font-semibold text-solid-ink hover:bg-solid-over">See my work</Link>
+          <div className="mt-6 flex flex-wrap items-center gap-x-[18px] gap-y-3 text-[16px] sm:gap-x-6 sm:text-[17px]">
+            <Link to="/work" className="inline-flex items-center rounded-md bg-solid px-4 py-3 sm:px-5 font-semibold text-solid-ink hover:bg-solid-over">See my work</Link>
             <Away href={resumes[0].file} className={link}>Resume</Away><Away href={profile.linkedin} className={link}>LinkedIn</Away><Away href={profile.github} className={link}>GitHub</Away>
           </div>
           <p className="mt-auto hidden max-w-[44ch] pt-8 text-[16px] leading-snug text-dim lg:block">{Word(projects.length)} projects. Scroll, and the bars go from one to the next: each shape is made of that project’s own data.</p>
