@@ -2,7 +2,7 @@ import { bit, type Hue, type Parts, type Place, type Stuff, type V3 } from '../p
 import { bills, board, goods, MADE, MORE, PAPERS, POSTER, round, SMALL, TALL, tall, WIDE, wide } from '../sheet.ts'
 import { highOf } from './high.ts'
 import { JUT, type Pane } from './cut.ts'
-import { KIND, TRADES, type Front } from './who.ts'
+import { KIND, TRADES, SIGNS, signOf, type Front } from './who.ts'
 
 /** What sticks out of the houses away from the harbour front: boards and signs that can be told from far off, and, for close by, what stands on the
  * pavement and hangs under the windows. Everything is drawn by lot from the number of the spot, so that it is there again the next time. */
@@ -15,8 +15,8 @@ type Sheet = [Place, Stuff]
 const pick = (f: { seed: number }, i: number) => bit((f.seed & 0xffff) + i * 17 + 3, ((f.seed >>> 16) & 0xffff) + i * 11 + 5)
 const of = <T,>(l: readonly T[], k: number) => l[Math.min(l.length - 1, Math.floor(k * l.length))]
 /** the ones that hang from either sheet, by one number */
-const long = (k: number): Sheet => { const i = Math.floor(k * (TALL + MORE.TALL)); return i < TALL ? [tall(i), 'sheet'] : [MORE.tall(i - TALL), 'more'] }
-const broad = (k: number): Sheet => { const i = Math.floor(k * (WIDE + MORE.WIDE)); return i < WIDE ? [wide(i), 'sheet'] : [MORE.wide(i - WIDE), 'more'] }
+const long = (i: number): Sheet => { return i < TALL ? [tall(i), 'sheet'] : [MORE.tall(i - TALL), 'more'] }
+const broad = (i: number): Sheet => { return i < WIDE ? [wide(i), 'sheet'] : [MORE.wide(i - WIDE), 'more'] }
 const little = (i: number): Sheet => (i < 8 ? [round(i), 'sheet'] : [MORE.round(i - 8), 'more'])
 
 /** a flat sign that stands out from the wall, seen from both sides */
@@ -55,14 +55,14 @@ export function boards(p: Parts, f: Front) {
   // upstairs has something to say too: a second board on the wall over the first
   // where the floors above stand out over the shops, everything hangs from them
   const base = slab ? 4.75 : 4.55, a = k(7), r = half - 0.35, o_ = over ? over - 0.1 : 0; let from = 0.28
-  if (f.kind === KIND.shop && f.up > 12 && k(16) < (f.sort === 'wide' ? 0.30 : 0.20)) { const h = 1.1 + 0.7 * k(17), l = Math.min(w, h); flat(p, -l, l, base + 0.1, base + 0.1 + l, o_ + 0.22, broad(k(18)), 0.9, o_ - 0.4) }
+  if (f.kind === KIND.shop && f.up > 12 && k(16) < (f.sort === 'wide' ? 0.30 : 0.20)) { const h = 1.1 + 0.7 * k(17), l = Math.min(w, h); flat(p, -l, l, base + 0.1, base + 0.1 + l, o_ + 0.22, broad(Math.floor(k(18) * SIGNS.broad)), 0.9, o_ - 0.4) }
   if (f.kind === KIND.shop && a < 0.34 && f.walk > 1.4) { const i = f.trade < 16 ? SMALL[f.trade] : TRADES[f.trade].small, y = base + 0.4 * k(9); blade(p, r, o_ + 0.28, o_ + 1.14, y, y + 0.86, 0.17, little(i >= 0 && k(8) < 0.8 ? i : Math.floor(k(8) * 24)), 1); p.tube([r, y + 0.98, o_ - 0.4], [r, y + 0.98, o_ + 1.0], 0.025, DARK, 'metal', 4); from = 1.0 }
   // the long ones, one house's under the other's
-  if ((f.kind === KIND.stairs ? a < 0.70 : a > 0.24 && a < 0.54) && f.up > 12) { const h = 3.8 + 2.2 * k(12), y = base + 0.7 + from + 2.2 * k(11), d = h / 6, x = r - 0.2; if (y + h < f.up) { blade(p, x, o_ + 0.42, o_ + 0.42 + d, y, y + h, 0.2, long(k(10)), 1); for (const t of [0.1, 0.9]) p.tube([x, y + h * t, o_ - 0.4], [x, y + h * t, o_ + 0.44], 0.03, DARK, 'metal', 4) } }
+  if (signOf(f) === 'long') { const h = 3.8 + 2.2 * k(12), y = base + 0.7 + from + 2.2 * k(11), d = h / 6, x = r - 0.2; if (y + h < f.up) { blade(p, x, o_ + 0.42, o_ + 0.42 + d, y, y + h, 0.2, long(f.sign), 1); for (const t of [0.1, 0.9]) p.tube([x, y + h * t, o_ - 0.4], [x, y + h * t, o_ + 0.44], 0.03, DARK, 'metal', 4) } }
   // and the broad ones that reach out over the road
-  if (a > 0.56 && a < (f.sort === 'narrow' ? 0.74 : 0.84) && f.up > 13) {
+  if (signOf(f) === 'broad') {
     const d = Math.min(3.2 + 2.0 * k(12), f.walk + f.road * 0.45 - o_), h = d / 2, y = base + 1.4 + 4.6 * k(11), x = r - 0.6, o = o_ + 0.5; if (d > 1.8 && y + h + 1.5 < f.up) {
-      blade(p, x, o, o + d, y, y + h, 0.3, broad(k(10)), 1); for (const t of [-0.05, h + 0.05]) p.tube([x, y + t, o_ - 0.4], [x, y + t, o + d], 0.045, DARK, 'metal', 4); for (const e of [-1.5, 1.5]) p.tube([x, y + h, o + d * 0.8], [x + e, y + h + 1.6, o_], 0.012, DARK, 'metal', 3)
+      blade(p, x, o, o + d, y, y + h, 0.3, broad(f.sign), 1); for (const t of [-0.05, h + 0.05]) p.tube([x, y + t, o_ - 0.4], [x, y + t, o + d], 0.045, DARK, 'metal', 4); for (const e of [-1.5, 1.5]) p.tube([x, y + h, o + d * 0.8], [x + e, y + h + 1.6, o_], 0.012, DARK, 'metal', 3)
     }
   }
 }

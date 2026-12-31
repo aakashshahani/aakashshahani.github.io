@@ -1,4 +1,5 @@
 import { bit } from '../parts.ts'
+import { MORE, TALL, WIDE } from '../sheet.ts'
 import type { Bay, Found, Land, Run } from './cut.ts'
 
 /** Who has the ground floors: read off the map, from how wide the road is, how high the house goes up, how close the houses stand and how far
@@ -11,7 +12,7 @@ export type Sort = 'wide' | 'middle' | 'narrow' | 'office' | 'hill'
 export const KIND = { shop: 0, stairs: 1, hall: 2, lorry: 3, plain: 4 } as const
 export interface Front {
   x: number; y: number; z: number; turn: number; wide: number; /** bays in it */ bays: number; kind: number; trade: number; /** which of the eight names */ name: number; shut: boolean; seed: number; sort: Sort
-  /** how high the wall goes up over the pavement; to the kerb; across the road */ up: number; walk: number; road: number; flags: number; eave: number; over: number; /** last or first of its wall */ first: boolean; last: boolean; dice: number
+  /** how high the wall goes up over the pavement; to the kerb; across the road */ up: number; walk: number; road: number; flags: number; eave: number; over: number; /** last or first of its wall */ /** which of the big signs hangs here, broad or long: none like it within sight, as far as there are enough */ sign: number; first: boolean; last: boolean; dice: number
 }
 /** Each trade: the room one sees (the rows of TRADES in shops.ts), and the small sign that goes with it, from the first sheet (under 8) or the second. */
 export const TRADES: { room: number; small: number }[] = [
@@ -65,7 +66,7 @@ export function* rent(f: Found, land: City): Generator<void, Front[]> {
       const seed = seedOf(b.x, b.z), first = k === 0 || bays[k - 1].i !== b.i - 1, last = (q: number) => q === bays.length - 1 || bays[q + 1].i !== bays[q].i + 1, { sort, high } = s, up = Math.max(run.up, high * 0.6)
       if (first) door = false
       const make = (kind: number, many: number, trade = -1, shut = false): Front => {
-        const c = bays[k + many - 1], q: Front = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2, z: (b.z + c.z) / 2, turn: b.turn, wide: b.wide * many, bays: many, kind, trade, name: Math.floor(pick(seed, 5) * 8), shut, seed, sort, up, walk: b.walk, road: b.road, flags: bays.slice(k, k + many).reduce((a, o) => a | o.flags, 0), eave: Math.max(...bays.slice(k, k + many).map((o) => o.eave)), over: Math.max(...bays.slice(k, k + many).map((o) => o.over)), first, last: last(k + many - 1), dice: run.dice }
+        const c = bays[k + many - 1], q: Front = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2, z: (b.z + c.z) / 2, turn: b.turn, wide: b.wide * many, bays: many, kind, trade, name: Math.floor(pick(seed, 5) * 8), shut, seed, sort, up, walk: b.walk, road: b.road, flags: bays.slice(k, k + many).reduce((a, o) => a | o.flags, 0), eave: Math.max(...bays.slice(k, k + many).map((o) => o.eave)), over: Math.max(...bays.slice(k, k + many).map((o) => o.over)), sign: 0, first, last: last(k + many - 1), dice: run.dice }
         for (const o of out) if (o.kind === kind && o.trade === trade && trade >= 0 && o.name === q.name && Math.hypot(o.x - q.x, o.z - q.z) < 60) q.name = (q.name + 3) & 7
         k += many - 1; out.push(q); return q
       }
@@ -85,5 +86,22 @@ export function* rent(f: Found, land: City): Generator<void, Front[]> {
       make(KIND.shop, free(m), trade, pick(seed, 4) < (sort === 'wide' ? 0.04 : sort === 'middle' ? 0.10 : 0.18)); was = trade
     }
   }
+  // the same tea house twice in one picture gives the game away
+  const up: Record<'broad' | 'long', Front[]> = { broad: [], long: [] }
+  for (const q of out) {
+    const sort = signOf(q); if (++n % 12 === 0) yield; if (!sort) continue; const m = SIGNS[sort], last = new Array<number>(m).fill(170), from = Math.floor(pick(q.seed, 10) * m); let best = -1
+    for (const o of up[sort]) last[o.sign] = Math.min(last[o.sign], Math.hypot(o.x - q.x, o.z - q.z))
+    for (let k = 0; k < m; k++) { const i = (from + k * 5) % m; if (last[i] > best) { best = last[i]; q.sign = i } }
+    up[sort].push(q)
+  }
   return out
+}
+
+/** how many big signs there are of either sort, on both sheets */
+export const SIGNS = { broad: WIDE + MORE.WIDE, long: TALL + MORE.TALL }
+/** Does a big sign hang here: one of the broad ones that reach out over the road, or a long one down the wall? */
+export function signOf(f: Front): 'broad' | 'long' | null {
+  const a = pick(f.seed, 7); if (f.kind !== KIND.shop && f.kind !== KIND.stairs && f.kind !== KIND.hall) return null
+  if (f.kind === KIND.stairs ? a < 0.70 : a > 0.24 && a < 0.54) return f.up > 12 ? 'long' : null
+  return a > 0.56 && a < (f.sort === 'narrow' ? 0.74 : 0.84) && f.up > 13 ? 'broad' : null
 }

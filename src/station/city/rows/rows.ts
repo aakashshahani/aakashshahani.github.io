@@ -47,7 +47,7 @@ export class Rows {
   }
   /** Fetches the two sheets of signs and has the shaders made. `sheet` is the first one, which the harbour front has too. */
   async open(sheet: Promise<THREE.Texture>, more: Promise<THREE.Texture>, made: (o: THREE.Object3D) => Promise<unknown>) {
-    const p = new Parts(new Parts()); p.box([0, 0, 0], [0, 0, 0], [0, 0, 0]).quad([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], [0, 0, 0], 'bars'); const g = new THREE.Group(); g.add(heap(p, this.solid), heap(p.clear!, this.thin), panel([{ x: 0, y: 0, z: 0, turn: 0, wide: 1, bays: 1, kind: 0, trade: 0, name: 0, shut: false, seed: 0, sort: 'wide', up: 9, walk: 3, road: 9, flags: 0, eave: 0, over: 0, first: true, last: true, dice: 0 }], this.glass))
+    const p = new Parts(new Parts()); p.box([0, 0, 0], [0, 0, 0], [0, 0, 0]).quad([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], [0, 0, 0], 'bars'); const g = new THREE.Group(); g.add(heap(p, this.solid), heap(p.clear!, this.thin), panel([{ x: 0, y: 0, z: 0, turn: 0, wide: 1, bays: 1, kind: 0, trade: 0, name: 0, shut: false, seed: 0, sort: 'wide', up: 9, walk: 3, road: 9, flags: 0, eave: 0, over: 0, sign: 0, first: true, last: true, dice: 0 }], this.glass))
     const [a, b] = await Promise.all([sheet, more, made(g)]); this.u.uSheet.value = a; this.u.uMore.value = b; this.ready = true
   }
   private raw(id: string): Raw | null {
