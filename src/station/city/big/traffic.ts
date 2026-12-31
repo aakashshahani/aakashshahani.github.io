@@ -13,7 +13,8 @@ const KINDS = [
   { c: '#9d1218', n: 0.34, l: 4.7, w: 1.78, h: 1.5, v: 11.5 }, { c: '#c9ccd0', n: 0.18, l: 4.6, w: 1.8, h: 1.55, v: 12 }, { c: '#15171b', n: 0.16, l: 4.8, w: 1.85, h: 1.5, v: 12 }, { c: '#5b6068', n: 0.08, l: 4.6, w: 1.8, h: 1.6, v: 12 },
   { c: '#d8d6cd', n: 0.09, l: 6.2, w: 2.0, h: 2.6, v: 10 }, { c: '#b99a2c', n: 0.05, l: 12, w: 2.5, h: 4.4, v: 9 }, { c: '#a31a1a', n: 0.05, l: 12, w: 2.5, h: 4.4, v: 9 }, { c: '#cfc79d', n: 0.05, l: 7, w: 2.1, h: 2.7, v: 11 },
 ]
-interface Car { road: number; forth: boolean; s: number; lane: number; side: number; v: number; kind: number; x: number; y: number; z: number; dx: number; dz: number; slope: number; on: boolean }
+const PAINT = KINDS.map((k) => new THREE.Color(k.c))
+interface Car { road: number; forth: boolean; s: number; lane: number; side: number; v: number; kind: number; x: number; y: number; z: number; dx: number; dz: number; slope: number; on: boolean; /** how far off, and the time it has not driven yet */ d: number; owes: number }
 
 function box() { // a body, a cabin with sloping glass, one metre each way
   const p: number[] = [], id: number[] = [], part: number[] = []
@@ -36,6 +37,9 @@ export class Streams {
   private dir = new THREE.BufferAttribute(new Float32Array(MOST * 3), 3)
   private tint: THREE.InstancedBufferAttribute
   private clock = 0
+  private turn = 0
+  private rest = 0
+  private near: Car[] = []
   private mids: Float32Array
   /** where better cars drive just now: x0, z0, x1, z1 */
   own: readonly [number, number, number, number] = LEFT_OUT
@@ -81,7 +85,7 @@ export class Streams {
     for (let k = 0; k < 900 && this.cars.length < most; k++) {
       let q = Math.random() * long, i = 0; for (; i < near.length - 1; i++) { const r = this.w.roads[near[i]]; q -= r.long * Math.min(4, r.half / 2.5); if (q <= 0) break }
       const road = near[i], r = this.w.roads[road], forth = r.way ? r.way === 1 : Math.random() < 0.5, kind = this.roll(), l = lanes(r.half, r.way), lane = Math.floor(Math.random() * l.length)
-      const c: Car = { road, forth, s: Math.random() * r.long, lane, side: l[lane], v: 0, kind, x: 0, y: 0, z: 0, dx: 0, dz: 0, slope: 0, on: true }; if (r.half < 3 && KINDS[kind].l > 8) c.kind = 0
+      const c: Car = { road, forth, s: Math.random() * r.long, lane, side: l[lane], v: 0, kind, x: 0, y: 0, z: 0, dx: 0, dz: 0, slope: 0, on: true, d: 0, owes: 0 }; if (r.half < 3 && KINDS[kind].l > 8) c.kind = 0
       for (let n = 0; n < 40; n++) this.put(c); c.v = KINDS[c.kind].v * 0.8; this.cars.push(c)
     }
   }
@@ -90,24 +94,26 @@ export class Streams {
   step(dt: number, x: number, y: number, z: number) {
     this.strings.visible = tone.uDusk.value > 0.1 // by day nobody sees them
     if ((this.clock -= dt) < 0) { this.clock = 0.7; this.cars = this.cars.filter((c) => c.on && Math.hypot(c.x - x, c.z - z) < REACH * 1.25); this.fill(x, z) }
-    // who is ahead of whom on each road
-    const by = new Map<number, Car[]>(); for (const c of this.cars) { const k = c.road * 16 + (c.forth ? 8 : 0) + c.lane, l = by.get(k); if (l) l.push(c); else by.set(k, [c]) }
-    for (const l of by.values()) { l.sort((a, b) => b.s - a.s); for (let i = 0; i < l.length; i++) { const c = l[i], K = KINDS[c.kind], gap = i ? l[i - 1].s - c.s - (KINDS[l[i - 1].kind].l + K.l) / 2 - 2 : 1e9, want = Math.min(K.v, Math.max(0, gap) * 0.7); c.v += THREE.MathUtils.clamp(want - c.v, -6 * dt, 1.6 * dt) } }
-    const S = this.shapes, M = S.instanceMatrix.array, near: Car[] = []; let n = 0
+    // who is ahead of whom on each road: fifteen times a second is enough to brake in time
+    this.turn++; this.rest += dt; if (this.turn % 4 === 0) { const dt = this.rest; this.rest = 0; const by = new Map<number, Car[]>(); for (const c of this.cars) { const k = c.road * 16 + (c.forth ? 8 : 0) + c.lane, l = by.get(k); if (l) l.push(c); else by.set(k, [c]) }
+    for (const l of by.values()) { l.sort((a, b) => b.s - a.s); for (let i = 0; i < l.length; i++) { const c = l[i], K = KINDS[c.kind], gap = i ? l[i - 1].s - c.s - (KINDS[l[i - 1].kind].l + K.l) / 2 - 2 : 1e9, want = Math.min(K.v, Math.max(0, gap) * 0.7); c.v += THREE.MathUtils.clamp(want - c.v, -6 * dt, 1.6 * dt) } } }
+    const S = this.shapes, M = S.instanceMatrix.array, near = this.near; near.length = 0; let n = 0, i = 0
     for (const c of this.cars) {
-      c.s += c.v * dt; const r = this.w.roads[c.road]
+      // four hundred metres off a third of a metre is less than a dot: there each drives one time in three, three times as far
+      if (c.d > 400 && (i++ + this.turn) % 3) { c.owes += dt; const q = this.own; if (c.x > q[0] && c.x < q[2] && c.z > q[1] && c.z < q[3]) continue; if (c.d < 700) near.push(c); this.pos.setXYZ(n, c.x, c.y + 0.9, c.z); this.dir.setXYZ(n++, c.dx, 0, c.dz); continue }
+      const dt_ = dt + c.owes; c.owes = 0; c.s += c.v * dt_; const r = this.w.roads[c.road]
       if (c.s > r.long) { const on = onward(this.w, c.road, c.forth); if (!on.length) { c.on = false; c.s = r.long } else { const big = on.filter((q) => this.w.roads[q.road].half > r.half * 0.7), l = big.length && Math.random() < 0.8 ? big : on, q = l[Math.floor(Math.random() * l.length)]; c.s -= r.long; c.road = q.road; c.forth = q.forth } }
       this.lane(c); this.put(c); if (!c.on) continue
       const q = this.own; if (c.x > q[0] && c.x < q[2] && c.z > q[1] && c.z < q[3]) continue
-      const d = Math.hypot(c.x - x, c.y - y, c.z - z); if (d < this.bare) continue; if (d < 700) near.push(c)
+      const d = c.d = Math.hypot(c.x - x, c.y - y, c.z - z); if (d < this.bare) continue; if (d < 700) near.push(c)
       this.pos.setXYZ(n, c.x, c.y + 0.9, c.z); this.dir.setXYZ(n++, c.dx, 0, c.dz)
     }
     this.lamps.geometry.setDrawRange(0, n); this.pos.needsUpdate = this.dir.needsUpdate = true
-    if (near.length > SHAPES) near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
-    const col = new THREE.Color(); let m = 0
+    if (near.length > SHAPES) near.sort((a, b) => a.d - b.d)
+    let m = 0
     for (const c of near) {
       if (m >= SHAPES) break
-      const K = KINDS[c.kind]; M.set([c.dx * K.l, c.slope * K.l, c.dz * K.l, 0, 0, K.h, 0, 0, -c.dz * K.w, 0, c.dx * K.w, 0, c.x, c.y + 0.05, c.z, 1], m * 16); col.set(K.c); this.tint.setXYZ(m++, col.r, col.g, col.b)
+      const K = KINDS[c.kind], o = m * 16, col = PAINT[c.kind]; M[o] = c.dx * K.l; M[o + 1] = c.slope * K.l; M[o + 2] = c.dz * K.l; M[o + 3] = M[o + 4] = 0; M[o + 5] = K.h; M[o + 6] = M[o + 7] = 0; M[o + 8] = -c.dz * K.w; M[o + 9] = 0; M[o + 10] = c.dx * K.w; M[o + 11] = 0; M[o + 12] = c.x; M[o + 13] = c.y + 0.05; M[o + 14] = c.z; M[o + 15] = 1; this.tint.setXYZ(m++, col.r, col.g, col.b)
     }
     S.count = m; S.instanceMatrix.needsUpdate = this.tint.needsUpdate = true
   }
