@@ -452,16 +452,19 @@ export const story = {
   stops: [
     {
       place: 'Hong Kong',
+      at: [22.3, 114.17] as const,
       label: 'Grew up',
       note: 'Spent most of my life here, switching between Cantonese, Mandarin, and English every day.',
     },
     {
       place: 'Hyderabad, India',
+      at: [17.39, 78.49] as const,
       label: 'Grade 9 → high school',
       note: 'Moved across the world at 14 and finished high school in a new country.',
     },
     {
       place: 'Tampa, FL',
+      at: [27.95, -82.46] as const,
       label: 'College → now',
       note: 'B.S. in Computer Science at USF, graduated Dec 2025. Now an AI/ML engineer at USF.',
     },

@@ -141,7 +141,7 @@ export const PAGES: Record<string, Page> = {
     ],
   },
   hongkong: {
-    headline: 'The real Hong Kong harbour front, to walk, drive and fly through in a browser',
+    headline: 'Hong Kong in 3D on the government’s own map, to walk, drive and fly through in a browser',
     kind: ['Systems'],
     data: '3D map of the Lands Department, HKSAR Government',
     parts: [
