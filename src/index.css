@@ -1,36 +1,36 @@
 @import 'tailwindcss';
 
 /* -----------------------------------------------------------------------------
-   Lacquer red for the stage that the bars stand on, white paper for everything that is read. A formal serif, in its
-   cut for large sizes in titles, over a plain sans. One look, light. The running projects are dark screens on it.
+   Two sets of colors, dark first: a red so deep that it is nearly black, bone for the words, flame for what matters.
+   The light one is paper with the words in lacquer red. A formal serif, in its cut for large sizes in titles, over a
+   plain sans. Each page adds a little of its project's color to the ground (src/stage/tints.ts).
 ----------------------------------------------------------------------------- */
 @font-face { font-family: 'Source Serif 4'; src: url(/fonts/serif.woff2) format('woff2'); font-weight: 400 600; font-display: swap; }
 @font-face { font-family: 'Source Serif Display'; src: url(/fonts/display.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Source Sans 3'; src: url(/fonts/sans.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
 
 :root {
-  --page: #ffffff;
-  --surface: #faf1ee;
-  --text: #1c0e12;
-  --dim: #5b474c;
-  --faint: #6d595e;
-  --line: #eadbd8;
-  --line-strong: #c8abaa;
-  --accent: #8a1a30;
-  --accent-deep: #5a0b1c;
-  --accent-ink: #ffffff;
-  --mark: #d0342c;
-  /* the stage */
-  --lacquer: #5a0b1c;
-  --bone: #f4ece6;
-  --rose: #e6bdb7;
+  --page: #15060a;
+  --surface: #230d13;
+  --text: #f4ece6;
+  --dim: #cfaeaa;
+  --faint: #b39390;
+  --line: #452028;
+  --line-strong: #95656a;
+  --title: #f4ece6;
+  --accent: #ff9b7e;
+  --accent-deep: #ffb9a4;
+  --accent-ink: #1c0e12;
+  --solid: #f4ece6;
+  --solid-over: #ffffff;
+  --solid-ink: #5a0b1c;
   --flame: #f0512f;
-  --ice: #d3e9ee;
-  --shell: #f3e6e0;
-  --night: #1c0e12;
-  --heat: #c98a00;
-  --live: #0b9f6c;
-  --warn: #b3261e;
+  --glow: rgb(142 20 46 / 0.42);
+  --faintest: 0.1;
+  --shade: 0.7;
+  --heat: #e0a83a;
+  --live: #2bd48f;
+  --warn: #ff9b8a;
   --screen: #07090c;
   --screen-2: #10141a;
   --screen-text: #e9ecf0;
@@ -38,6 +38,29 @@
   --screen-line: #1d232b;
   --up: #2bd48f;
   --down: #ff6b5b;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --page: #f9f0eb;
+  --surface: #ffffff;
+  --text: #1c0e12;
+  --dim: #5b474c;
+  --faint: #6d595e;
+  --line: #e2cdc8;
+  --line-strong: #a27d7d;
+  --title: #5a0b1c;
+  --accent: #8a1a30;
+  --accent-deep: #5a0b1c;
+  --accent-ink: #ffffff;
+  --solid: #5a0b1c;
+  --solid-over: #8a1a30;
+  --solid-ink: #f9f0eb;
+  --glow: rgb(255 255 255 / 0.85);
+  --faintest: 0.09;
+  --shade: 0.3;
+  --heat: #9a6a00;
+  --live: #0b9f6c;
+  --warn: #b3261e;
   color-scheme: light;
 }
 
@@ -57,14 +80,11 @@
   --color-accent: var(--accent);
   --color-accent-deep: var(--accent-deep);
   --color-accent-ink: var(--accent-ink);
-  --color-mark: var(--mark);
-  --color-lacquer: var(--lacquer);
-  --color-bone: var(--bone);
-  --color-rose: var(--rose);
   --color-flame: var(--flame);
-  --color-ice: var(--ice);
-  --color-shell: var(--shell);
-  --color-night: var(--night);
+  --color-title: var(--title);
+  --color-solid: var(--solid);
+  --color-solid-over: var(--solid-over);
+  --color-solid-ink: var(--solid-ink);
   --color-heat: var(--heat);
   --color-live: var(--live);
   --color-warn: var(--warn);
@@ -86,9 +106,9 @@
   --color-fg: var(--text);
 }
 
+html { background: var(--page); transition: background-color 0.7s; }
 body {
   margin: 0;
-  background: var(--page);
   color: var(--text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -100,8 +120,8 @@ body {
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--flame);
+  color: #1c0e12;
 }
 
 :focus-visible {
@@ -166,12 +186,23 @@ h1, h2, h3 { text-wrap: balance; }
   }
 }
 
-/* the ground that the bars stand on: a little more light where they are */
-.stage {
-  background: radial-gradient(70% 75% at 66% 52%, #74152b 0%, #651022 45%, var(--lacquer) 100%) var(--lacquer);
-  color: var(--bone);
+/* the bars: behind the words, or on a narrow screen over them, where the shape has a place of its own */
+.stage-canvas { position: fixed; left: 0; top: 0; z-index: 0; width: 100%; height: 100vh; height: 100lvh; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+main { position: relative; z-index: 1; }
+/* a little more light where the shape stands */
+.glow { position: fixed; inset: 0; z-index: -1; background: radial-gradient(56% 70% at 70% 50%, var(--glow), transparent); }
+@media (max-width: 1023px) {
+  .stage-canvas { z-index: 2; }
+  main { z-index: auto; }
+  .glow { background: radial-gradient(95% 46% at 50% 56%, var(--glow), transparent); }
 }
-.stage :focus-visible { outline-color: var(--bone); }
+/* while the title is built of bars its letters are there to be read out, selected and found, but not drawn twice */
+[data-title] { color: var(--title); }
+.bars [data-title], .arriving [data-title] { color: transparent; }
+/* from page to page: the bars bring the words, then the page's own text takes their place */
+.arriving main { animation: arrive 0.18s 0.38s both ease-out; }
+@keyframes arrive { from { opacity: 0; } }
+@media (forced-colors: active) { .stage-canvas { display: none; } }
 
 /* a still picture of a shape, exactly where the bars will be: see square() in src/stage/ask.ts.
    The pictures have a margin of 15% on each side, so that no shadow is cut off */
@@ -187,11 +218,11 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* the slider on a project's page */
 .slider { appearance: none; width: 100%; height: 40px; margin: 0; background: transparent; cursor: pointer; }
-.slider::-webkit-slider-runnable-track { height: 2px; background: color-mix(in srgb, var(--rose) 55%, transparent); }
-.slider::-moz-range-track { height: 2px; background: color-mix(in srgb, var(--rose) 55%, transparent); }
-.slider::-webkit-slider-thumb { appearance: none; width: 12px; height: 28px; margin-top: -13px; border-radius: 2px; background: var(--bone); }
-.slider::-moz-range-thumb { width: 12px; height: 28px; border: 0; border-radius: 2px; background: var(--bone); }
-.slider:hover::-webkit-slider-thumb { background: #fff; }
+.slider::-webkit-slider-runnable-track { height: 2px; background: var(--line-strong); }
+.slider::-moz-range-track { height: 2px; background: var(--line-strong); }
+.slider::-webkit-slider-thumb { appearance: none; width: 12px; height: 28px; margin-top: -13px; border-radius: 2px; background: var(--solid); }
+.slider::-moz-range-thumb { width: 12px; height: 28px; border: 0; border-radius: 2px; background: var(--solid); }
+.slider:hover::-webkit-slider-thumb { background: var(--solid-over); }
 
 /* how long the shape that is on has left */
 @keyframes stage-bar {
@@ -202,6 +233,4 @@ h1, h2, h3 { text-wrap: balance; }
   from { opacity: 0; }
 }
 .come-in { animation: come-in 0.5s ease-out; }
-@media (prefers-reduced-motion: reduce) {
-  .come-in { animation: none; }
-}
+[data-motion='still'] .come-in { animation: none; }

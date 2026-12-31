@@ -1,8 +1,9 @@
 import type { Shape } from './load'
+import { ground } from './tints.ts'
 import N from './numbers.json' with { type: 'json' }
 
 type Color = readonly [number, number, number]
-const RED: Color = [240, 81, 47], BONE: Color = [237, 217, 210], ROSE: Color = [217, 160, 152], SEA: Color = [47, 126, 150], GROUND: Color = [90, 11, 28]
+const RED: Color = [240, 81, 47], BONE: Color = [237, 217, 210], ROSE: Color = [217, 160, 152], SEA: Color = [47, 126, 150]
 
 /** The one control on a project's page. It changes the bars by what each of them stands for (its group, see scripts/shapes.py). */
 export interface Play {
@@ -30,7 +31,7 @@ class Bars {
   tall(i: number, h: number) { this.s.half[i * 3 + 1] = h / 2; this.s.pos[i * 3 + 1] = h / 2 }
   paint(i: number, c: Color, share = 1) { for (let k = 0; k < 3; k++) this.s.rgb[i * 3 + k] = Math.round(this.s.rgb[i * 3 + k] * (1 - share) + c[k] * share) }
   /** still there, but nearly the colour of the ground */
-  dim(i: number) { this.paint(i, GROUND, 0.74) }
+  dim(i: number) { this.paint(i, ground.now, 0.74) }
 }
 export const alter = (p: Play, v: number) => (s: Shape) => { const b = new Bars(s); p.bars(v, b); return b.s }
 
