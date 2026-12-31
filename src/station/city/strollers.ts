@@ -12,7 +12,8 @@ import { between, kept, MOMENTS, parts, perform, PHONE, POSTS, raise, RISE, sudd
 import { answers, stir, type News } from './stir'
 import { bumps, recoil, shove } from '../bump'
 import { turnTo } from '../moves'
-import type { Over, Web } from './pavement'
+import { graft, web, type Over, type Web } from './pavement'
+import type { Ways } from './big/plan'
 import { BERTH } from './flow'
 import { among, aside, APART, blocks, pass, WIDE, type Body, type View } from '../aside'
 
@@ -156,11 +157,15 @@ export class Strollers {
     }
     this.busy = false; this.last.set(1e6, 0, 0)
   }
+  /** Out along the streets round this spot, `r` metres each way; inside `box` (x0, x1, z0, z1) the harbour front's own corners stay. */
+  roam(ways: Ways, x: number, z: number, r: number, box: readonly [number, number, number, number], may: (o: Over, a: readonly [number, number], b: readonly [number, number]) => boolean) {
+    const n = graft(web(ways, x, z, r, this.town.free), this.home, box, this.town.free); this.follow(n, (o) => may(o, n.nodes[o.a], n.nodes[o.b]), ([u, v]) => Math.hypot(u - x, v - z) < 130)
+  }
   /** The pavements round the spot where he is now. Whoever is between two corners that both nets know walks on as if nothing had happened; the others come in
    * again out of sight. `may`: is the road free to cross there just now? */
-  follow(web: Web, may: (o: Over) => boolean) {
+  follow(web: Web, may: (o: Over) => boolean, near: (p: [number, number]) => boolean = () => true) {
     const at = new Map(web.keys.map((k, i) => [k, i])), old = this.net.keys, pool: number[] = [], over = new Map<number, { to: number; o: Over }[]>(); this.may = may
-    web.ways.forEach((w, i) => { if (w.length) pool.push(i) }); if (!pool.length) return
+    web.ways.forEach((w, i) => { if (w.length && near(web.nodes[i])) pool.push(i) }); if (!pool.length) return // they come in where he is, not at the other end of the web
     for (const o of web.over) for (const [a, b] of [[o.a, o.b], [o.b, o.a]]) { const l = over.get(a) ?? []; l.push({ to: b, o }); over.set(a, l) }
     const same = (i: number) => (i < 0 ? -1 : at.get(old?.[i] ?? `own:${i}`) ?? -1)
     this.net = { nodes: web.nodes, ways: web.ways, pool, corners: this.home.corners, front: true, keys: web.keys, over }
