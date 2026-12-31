@@ -741,6 +741,7 @@ export class Engine {
     this.renderer.setRenderTarget(this.film)
     if (this.patience.on) this.patience.step(c, this.scene)
     this.renderer.render(this.scene, c)
+    this.patience.on = false // pictures made for something else, between two of these, have to be whole
     this.scene.matrixWorldAutoUpdate = true
     this.renderer.setRenderTarget(null)
     this.lens.draw(this.renderer, this.film.texture, this.time, this.room_, c, !!this.exact || pace.haste)
