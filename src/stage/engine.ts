@@ -36,7 +36,7 @@ void main() {
   float d = length(off), near = exp(-d * d * 34.0) * push;
   a += (off / max(d, 0.02) * 26.0 + shove * 5.0 + vec3(0.0, 9.0 * r3, 0.0)) * near;
   // a wave runs out from where it was touched: up on a map, outward on a ball
-  float ring = (distance(tPos, wave.xyz) - wave.w * 1.9) * 6.5; a += normalize(tPos - vec3(0.0, base, 0.0)) * exp(-ring * ring) * exp(-wave.w * 1.1) * step(0.0, wave.w) * 46.0;
+  float ring = (distance(tPos, wave.xyz) - wave.w * 1.9) * 6.5; a += normalize(tPos - vec3(0.0, base, 0.0)) * exp(-ring * ring) * exp(-wave.w * 1.1) * step(0.0, wave.w) * (base > 0.0 ? 95.0 : 46.0);
   v += a * dt; vec3 p = aPos + v * dt;
   float ease = 1.0 - exp(-dt * mix(1.2, 7.0, go)), fast = min(length(v), 3.0);
   vec4 aim = tTurn; float lean = fast * 0.55 * (r2 - 0.3);

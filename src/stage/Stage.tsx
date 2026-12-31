@@ -46,7 +46,9 @@ export default function Stage() {
       if (same && !turned && !rung && a.alter === was?.alter) { was = a; return }
       was = a
       load(id).then((s) => {
-        if (gone || stage.get() !== a) return
+        // the page may have asked again while this was on its way: what it asks for now counts
+        const a = stage.get()
+        if (gone || a?.id !== id) return
         const to = a.alter ? a.alter(s) : s, side = () => { if (a.look) e.face(a.look); else if (same && turned) e.face(s.look); if (a.ring && rung && !still.current) e.ring(a.ring) }
         if (same && shown === id) { e.show(to, still.current, true); side(); wake(); return }
         const first = shown === ''; e.show(to, still.current); side(); shown = id
