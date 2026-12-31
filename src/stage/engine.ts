@@ -16,7 +16,7 @@ const MOVE = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aVel; layout(location=2) in vec3 aHalf; layout(location=3) in vec4 aTurn; layout(location=4) in vec2 aSpare;
 layout(location=5) in vec3 tPos; layout(location=6) in vec3 tHalf; layout(location=7) in vec4 tTurn; layout(location=8) in vec4 tCol;
-uniform float dt, since, push; uniform vec3 rayAt, rayTo, shove; uniform vec2 sweep; uniform vec4 wave; uniform float base;
+uniform float dt, since, push, rate; uniform vec3 rayAt, rayTo, shove; uniform vec2 sweep; uniform vec4 wave; uniform float base;
 out vec3 vPos; out vec4 vVel; out vec3 vHalf; out vec4 vTurn; out vec2 vSpare;
 ${QUAT}
 float chance(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -27,10 +27,10 @@ void main() {
   // they let go from one side to the other, and settle in the same order
   float wait = (dot(tPos.xz, sweep) * 0.36 + 0.5) * 0.55 + r1 * 0.3, go = smoothstep(wait, wait + 0.65, since);
   vec3 to = tPos - aPos, v = aVel.xyz;
-  float w = mix(1.6, 9.5, go * go);
+  float w = mix(1.6, 9.5 * rate, go * go);
   vec3 q = aPos * 1.7 + vec3(0.0, since * 0.6, r2);
   vec3 drift = vec3(sin(q.y * 1.9 + q.z), 0.55 + cos(q.x * 1.6 - q.z), sin(q.x * 1.3 + q.y * 1.1)) * 2.6 + (vec3(r1, r2, r3) - 0.5) * 3.4;
-  vec3 a = to * w * w - v * 2.0 * w + drift * (1.0 - go) * step(0.0001, since) * smoothstep(0.0, 0.12, since);
+  vec3 a = to * w * w - v * 2.0 * w + drift * (1.0 - go) * (rate > 1.0 ? 0.8 * rate : 1.0) * step(0.0001, since) * smoothstep(0.0, 0.12, since);
   // the pointer: away from the line of sight through it
   vec3 off = aPos - rayAt; off -= rayTo * dot(off, rayTo);
   float d = length(off), near = exp(-d * d * 34.0) * push;
@@ -60,10 +60,10 @@ void corner(vec3 eye, bool sun, out vec3 local, out vec3 n, out vec2 uv, out int
 
 const DRAW_V = `#version 300 es
 precision highp float; precision highp int;
-uniform mat4 see, light; uniform vec3 eye; out vec3 vN, vAt; out vec2 vUv, vWide; out vec4 vCol; out vec4 vSun;
+uniform mat4 see, light; uniform vec3 eye; out vec3 vN, vAt; out vec2 vUv, vWide; out vec4 vCol; out vec4 vSun; out float vNear;
 ${BOX}
 void main() {
-  vec3 local, n; vec2 uv; int axis; corner(eye, false, local, n, uv, axis);
+  vNear = aSpare.y; vec3 local, n; vec2 uv; int axis; corner(eye, false, local, n, uv, axis);
   vec3 at = aPos + turned(aTurn, local); vN = turned(aTurn, n); vAt = at; vUv = uv; vWide = vec2(aHalf[(axis + 1) % 3], aHalf[(axis + 2) % 3]);
   // the foot of a tall bar stands in its neighbours' shade
   float tall = step(aHalf.x * 1.6, aHalf.y), up = (local.y + aHalf.y) / 0.16; float f = aSpare.x;
@@ -78,7 +78,7 @@ float lit(vec4 s, float wide, int many) {
   return sum / float(many);
 }`
 const DRAW_F = `#version 300 es
-precision highp float; in vec3 vN, vAt; in vec2 vUv, vWide; in vec4 vCol; in vec4 vSun; uniform vec3 eye, sun, side; uniform vec4 haze; out vec4 color;
+precision highp float; in vec3 vN, vAt; in vec2 vUv, vWide; in vec4 vCol; in vec4 vSun; in float vNear; uniform vec3 eye, sun, side, glow; uniform vec4 haze; out vec4 color;
 ${SHADE}
 void main() {
   vec3 base = pow(vCol.rgb, vec3(2.2)), n = normalize(vN), v = normalize(eye - vAt);
@@ -88,6 +88,7 @@ void main() {
   vec2 e = (1.0 - abs(vUv)) * vWide, px = fwidth(vUv) * vWide; float edge = 1.0 - smoothstep(0.0, 1.0, min(e.x / max(px.x, 1e-5), e.y / max(px.y, 1e-5)) / 1.4);
   c += base * edge * smoothstep(5.0, 14.0, min(vWide.x / max(px.x, 1e-5), vWide.y / max(px.y, 1e-5)) * 2.0) * 0.35;
   c += pow(max(dot(n, normalize(sun + v)), 0.0), 40.0) * key * 0.16;
+  c = mix(c, glow * (0.35 + 0.65 * key + 0.3 * sky), clamp(vNear, 0.0, 0.6)); // the pointer's light
   float far = clamp((length(eye - vAt) - haze.w) * 0.42, 0.0, 0.62); c = mix(c, haze.rgb, far * far);
   color = vec4(pow(min(c, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`
@@ -123,6 +124,8 @@ export class Engine {
   /** the bars it draws: fewer where the card is slow */
   count: number
   lost = false
+  /** how fast they let go and settle, against the calm change of the opening */
+  rate = 1
   onSlow?: () => void
   private canvas: HTMLCanvasElement
   private move; private draw; private shade; private floor
@@ -133,12 +136,14 @@ export class Engine {
   private cam = { yaw: 0, pitch: 0.4, r: 1.4, mid: 0.5 }
   private hand = { yaw: 0, pitch: 0, vy: 0 }
   private spun = 0; private clock = 0
-  private place: Place = { x: 0, y: 0, size: 100 }; private from: Place | null = null; private eased = 1
+  place: Place = { x: 0, y: 0, size: 100 }; private from: Place | null = null; private eased = 1
   private lean = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0 }
   private wave = { at: [0, 0, 0], t: -1 }; private due: [number, number] | null = null
   private mouse = { x: -1, y: -1, dx: 0, dy: 0, push: 0 }
   private sharp = 1; private slow = 0; private fine = 0; private sun = true; private frames = 0
   private haze = [0.102, 0.0033, 0.0116]
+  /** the color of the pointer's light, and how dark the shadow on the ground is */
+  glow = [0.87, 0.08, 0.03]; depth = 0.62
   private sweep = [1, 0]
 
   constructor(canvas: HTMLCanvasElement, count = MOST) {
@@ -168,7 +173,7 @@ export class Engine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
 
-  private program(vert: string, frag: string, back?: string[]) {
+  program(vert: string, frag: string, back?: string[]) {
     const gl = this.gl, p = gl.createProgram()!
     for (const [kind, text] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]] as const) { const s = gl.createShader(kind)!; gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? 'shader') }
     if (back) gl.transformFeedbackVaryings(p, back, gl.INTERLEAVED_ATTRIBS)
@@ -225,6 +230,8 @@ export class Engine {
     if (glide && (place.x !== this.place.x || place.y !== this.place.y || place.size !== this.place.size)) { this.from = this.where(); this.eased = 0 } else if (!glide) this.from = null
     this.place = place; this.css = [w, h]
   }
+  /** From where it is to a new place, in about a second. After this the place may go on changing. */
+  glide(place: Place) { this.from = this.where(); this.eased = 0; this.place = place }
   private css = [1, 1]
   private where(): Place { const k = this.eased ** 2 * (3 - 2 * this.eased), a = this.from, b = this.place; return a ? { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, size: a.size + (b.size - a.size) * k } : b }
 
@@ -239,10 +246,14 @@ export class Engine {
   letGo() { /* it runs on by itself, see tick */ }
 
   /** One step and one picture. `dt` in seconds. */
-  tick(dt: number, held: boolean, still = false) {
+  tick(dt: number, held: boolean, still = false, around?: { shape: boolean; under: () => void; over: () => void }) {
     const gl = this.gl; if (gl.isContextLost()) { this.lost = true; return }
     this.pace(dt)
     dt = Math.min(dt, 1 / 24); this.clock += dt
+    if (around) { gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); around.under(); if (around.shape) this.shape(dt, held, still, true); around.over() } else this.shape(dt, held, still, false)
+  }
+  private shape(dt: number, held: boolean, still: boolean, cleared: boolean) {
+    const gl = this.gl
     const L = this.look, c = this.cam, k = still ? 1 : 1 - Math.exp(-dt * 3.2)
     if (this.from) { this.eased = still ? 1 : Math.min(1, this.eased + dt / 1.1); if (this.eased >= 1) this.from = null }
     c.yaw += (L.yaw - c.yaw) * k; c.pitch += (L.pitch - c.pitch) * k; c.r += (L.r - c.r) * k; c.mid += (L.mid - c.mid) * k
@@ -273,9 +284,9 @@ export class Engine {
       } else if (w.t >= 0) { w.t += dt; if (w.t > 2.4) w.t = -1 }
       const shove = [0, 1, 2].map((i) => (right[i] * m.dx - view.y[i] * m.dy) * 0.06)
       gl.useProgram(this.move.p); gl.enable(gl.RASTERIZER_DISCARD)
-      gl.uniform1f(this.move.u.push, m.x < 0 || held ? 0 : m.push); gl.uniform3fv(this.move.u.rayAt, eye); gl.uniform3fv(this.move.u.rayTo, to); gl.uniform3fv(this.move.u.shove, shove.map((s) => Math.max(-3, Math.min(3, s)))); gl.uniform2fv(this.move.u.sweep, this.sweep); gl.uniform4f(this.move.u.wave, w.at[0], w.at[1], w.at[2], w.t); gl.uniform1f(this.move.u.base, L.mid > 0.6 ? L.mid : -2.5)
+      gl.uniform1f(this.move.u.rate, Math.sqrt(this.rate)); gl.uniform1f(this.move.u.push, m.x < 0 || held ? 0 : m.push); gl.uniform3fv(this.move.u.rayAt, eye); gl.uniform3fv(this.move.u.rayTo, to); gl.uniform3fv(this.move.u.shove, shove.map((s) => Math.max(-3, Math.min(3, s)))); gl.uniform2fv(this.move.u.sweep, this.sweep); gl.uniform4f(this.move.u.wave, w.at[0], w.at[1], w.at[2], w.t); gl.uniform1f(this.move.u.base, L.mid > 0.6 ? L.mid : -2.5)
       for (let i = 0; i < steps; i++) {
-        this.since += dt / steps; gl.uniform1f(this.move.u.dt, dt / steps); gl.uniform1f(this.move.u.since, this.since)
+        this.since += (dt / steps) * this.rate; gl.uniform1f(this.move.u.dt, dt / steps); gl.uniform1f(this.move.u.since, this.since)
         gl.bindVertexArray(this.vMove[this.at]); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, this.feed[1 - this.at])
         gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, this.count); gl.endTransformFeedback(); this.at = 1 - this.at
       }
@@ -289,13 +300,13 @@ export class Engine {
       gl.useProgram(this.shade.p); gl.uniformMatrix4fv(this.shade.u.light, false, light); gl.uniform3fv(this.shade.u.sun, sun); gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, this.count)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     }
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height); if (!cleared) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT) }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.map)
     const d = this.draw; gl.useProgram(d.p); gl.uniformMatrix4fv(d.u.see, false, see); gl.uniformMatrix4fv(d.u.light, false, light); gl.uniform3fv(d.u.eye, eye); gl.uniform3fv(d.u.sun, sun); gl.uniform3fv(d.u.side, side)
-    gl.uniform4f(d.u.haze, this.haze[0], this.haze[1], this.haze[2], dist); gl.uniform1i(d.u.dark, 0); gl.uniform1f(d.u.hasSun, this.sun ? 1 : 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, this.count)
+    gl.uniform4f(d.u.haze, this.haze[0], this.haze[1], this.haze[2], dist); gl.uniform1i(d.u.dark, 0); gl.uniform1f(d.u.hasSun, this.sun ? 1 : 0); gl.uniform3fv(d.u.glow, this.glow); gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, this.count)
     if (this.sun) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.useProgram(this.floor.p); gl.bindVertexArray(null)
-      gl.uniformMatrix4fv(this.floor.u.see, false, see); gl.uniformMatrix4fv(this.floor.u.light, false, light); gl.uniform1i(this.floor.u.dark, 0); gl.uniform1f(this.floor.u.hasSun, 1); gl.uniform1f(this.floor.u.depth, 0.62); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.depthMask(true)
+      gl.uniformMatrix4fv(this.floor.u.see, false, see); gl.uniformMatrix4fv(this.floor.u.light, false, light); gl.uniform1i(this.floor.u.dark, 0); gl.uniform1f(this.floor.u.hasSun, 1); gl.uniform1f(this.floor.u.depth, this.depth); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.depthMask(true)
     }
     gl.bindVertexArray(null)
   }
