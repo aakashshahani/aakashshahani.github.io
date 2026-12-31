@@ -9,6 +9,7 @@ import type { Abroad, Far } from './abroad'
 import { COLOURS, RUNNERS } from './runners'
 import { after, bound, byId, LINES, REELS, SHOPS, START, STATIONS, WALLS, type ReelId, type Station } from './data'
 import { Hall, Platform } from './dress'
+import { Turns } from './steady'
 import { ease, Engine, open as outdoors, POSES, type Pose } from './engine'
 import { Harbour } from './harbour'
 import { christmas } from './neon'
@@ -1157,7 +1158,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     if (!e) { to('flat'); return }
     if (read('station-sound') !== 'off') sound.ready()
     let alive = true, raf = 0, last = 0, frames = 0, humming = 0, tock = 0
-    const sharp = new Sharpness()
+    const sharp = new Sharpness(), turns = new Turns()
     const dpr = Math.min(devicePixelRatio, 2)
     const size = () => {
       e.resize(innerWidth, innerHeight, dpr)
@@ -1168,6 +1169,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
     const loop = (t: number) => {
       if (stageNow.current === 'flat') return
       raf = requestAnimationFrame(loop)
+      if (e.room_ === 'city') { if (!turns.next(t) && !e.haste) return; if (!e.haste) turns.picture(t, e.spent); e.held = turns.held } else e.held = false
       // one bad frame is let go; when none comes out right any more, the list takes over from a frozen picture
       try { frame(t) } catch (err) { if (!bad++) reportError(err); if (bad > 90) { setGone(true); to('flat') } }
     }
@@ -1200,7 +1202,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       if (e.room_ === 'hall' && w.in_) w.extras?.gates(step, w.in_, gate.current, (x) => { if (stageNow.current === 'hall') sound.tap(0.34 / (1 + Math.hypot(w.man.pos.x - x, w.man.pos.z - 3.6) * 0.18)) })
       // before the picture is drawn, never after: a canvas that changes its size is black until it is drawn again
       if (!still && !quiet) {
-        const k = sharp.next(e.light ? Math.min(real, 20) : real, e.scale)
+        const k = e.held ? e.scale : sharp.next(e.light ? Math.min(real, 20) : real, e.scale)
         if (k !== e.scale) { e.scale = k; size() }
       }
       e.render()

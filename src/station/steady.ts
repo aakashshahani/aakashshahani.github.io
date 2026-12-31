@@ -15,18 +15,43 @@ export function felt(gaps: number[]) {
 export class Turns {
   private gaps: number[] = []
   private last = 0
-  private left = 0
+  private at = -1e9
   /** draw in one of so many */
   every = 1
+  /** the screen's own turn, in milliseconds; 0 until it is known */
+  own = 0
+  /** Pictures are held back to an even, lower rate: this computer has nothing left to give, and even is better than quick and shaky. */
+  held = false
+  private drawn: number[] = []
+  private before = 0
+  private late = 0
+  private kept = 0
+  private tries = 0
   /** Told of every turn the screen offers, with its time; says whether to draw in this one. */
   next(t: number) {
     const gap = t - this.last; this.last = t
     if (gap > 2 && gap < 60 && this.gaps.push(gap) >= 60) {
       // the shortest usual gap is the screen's own: late pictures only make gaps longer
       const own = at(this.gaps.sort((a, b) => a - b), 0.2); this.gaps = []
-      const n = Math.max(1, Math.floor(17.5 / own)); this.every = n
+      this.own = own; if (!this.held) this.every = this.even
     }
-    if (--this.left > 0) return false
-    this.left = this.every; return true
+    // by the clock and not by counting: a turn missed while the last picture was still being made is gone all the same
+    if (this.every > 1 && t - this.at < (this.every - 0.5) * this.own) return false
+    this.at = t; return true
+  }
+  private get even() { return this.own ? Math.max(1, Math.floor(17.5 / this.own)) : 1 }
+  /** Told of every picture drawn. `spent`: everything that can be left out has been left out. */
+  picture(t: number, spent: boolean) {
+    const gap = t - this.before; this.before = t
+    if (!this.own || gap > 250 || gap <= 0) return
+    if (this.held) { // once in a while it may try again; it may only have been busy
+      if (this.tries < 3 && (this.kept += gap) > 30000) { this.held = false; this.every = this.even; this.kept = this.late = 0; this.drawn = [] }
+      return
+    }
+    if (this.drawn.push(gap) < 60) return
+    const slow = felt(this.drawn) > this.even * this.own * 1.4; this.drawn = []
+    this.late = slow && spent ? this.late + 1 : 0
+    if (this.late < 3) return
+    this.held = true; this.tries++; this.late = this.kept = 0; this.every = Math.max(this.even + 1, Math.floor(34.5 / this.own))
   }
 }

@@ -11,3 +11,10 @@ test('a screen of 120 gets an even sixty', () => { for (const g of drawn(1000 / 
 test('a screen of 144 gets an even 72', () => { for (const g of drawn(1000 / 144)) assert.ok(Math.abs(g - 1000 / 72) < 0.01) })
 test('screens of 50, 56, 60 and 75 are drawn at every turn', () => { for (const hz of [50, 56, 60, 75]) for (const g of drawn(1000 / hz)) assert.ok(Math.abs(g - 1000 / hz) < 0.01, `${hz}`) })
 test('a slow computer on a screen of 60 is not halved again', () => { const q = new Turns(); let t = 0, n = 0; for (let i = 0; i < 400; i++) { t += i % 3 ? 33.3 : 16.7; if (q.next(t)) n++ } assert.equal(n, 400) })
+
+/** a computer that takes `ms` for a picture, on a screen with turns `own` apart */
+const run = (own: number, ms: number, secs: number, spent = true) => { const q = new Turns(), out: number[] = []; let free = 0; for (let i = 1; i * own < secs * 1000; i++) { const t = i * own; if (t < free) continue; if (q.next(t)) { q.picture(t, spent); out.push(t); free = t + ms * (out.length % 3 ? 0.9 : 1.3) } } return { q, gaps: out.map((t, i) => (i ? t - out[i - 1] : 0)).slice(1) } }
+test('who cannot keep up with sixty gets an even thirty, not a shaky forty', () => { const { q, gaps } = run(1000 / 60, 17, 20); assert.ok(q.held); for (const g of gaps.slice(-100)) assert.ok(Math.abs(g - 1000 / 30) < 0.01, `${g}`) })
+test('nobody is held back while something can still be left out', () => { assert.equal(run(1000 / 60, 17, 20, false).q.held, false) })
+test('nor who keeps up', () => { assert.equal(run(1000 / 60, 9, 20).q.held, false); assert.equal(run(1000 / 120, 9, 20).q.held, false) })
+test('after half a minute it may try again, three times and no more', () => { const { q } = run(1000 / 60, 17, 200); assert.ok(q.held) })
