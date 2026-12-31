@@ -119,3 +119,9 @@ test('the opening that goes through the projects has a part of the page for ever
   assert.match(stops, /^\{ id: FIRST\[0\]\.id \}, \{ id: FIRST\[0\]\.id, look: .*\}, \.\.\.FIRST\.slice\(1\)\.map.*, \{ id: inOrder\[4\]\.id \}$/)
   assert.equal(t.match(/data-step/g)!.length, 3) // the name, one for each of FIRST, the list
 })
+
+test('the bars are drawn by one loop: two would draw every picture twice', () => {
+  const t = read('src/stage/Stage.tsx')
+  assert.equal(t.split('requestAnimationFrame(frame)').length - 1, 1)
+  assert.match(t, /const wake = \(\) => \{ if \(!raf\) raf = requestAnimationFrame\(frame\) \}/)
+})

@@ -70,7 +70,8 @@ It is the job `pages` in `ci.yml`.
   water" is used there: most of `StationHome.tsx`, `engine.ts`, `abroad.ts` and `people.ts` can break unseen.
 - The live tiles, and how the bars look and move. `test/stage.test.mts` checks their data: every shape unpacks, stands on the
   ground and has its picture, every control says something true at both ends, and at every step of every project's page the
-  whole shape stays inside its own part, on a laptop and on a phone. How a change of pages looks was filmed and looked at by hand.
+  whole shape stays inside its own part, on a laptop and on a phone. How a change of pages looks was filmed and looked at by hand,
+  and so was the scroll from one shape to the next.
 - The contact form.
 - Behaviour when the graphics context is lost. Asking again for a dropped download is tested (`net.test.mts`), the message shown
   when it fails for good is not.

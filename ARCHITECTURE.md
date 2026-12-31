@@ -36,7 +36,9 @@ It draws only while something moves and can be seen.
   in words what is seen. The numbers for that are in `numbers.json`, also written by `shapes.py`.
 - `live.ts` is a second canvas that moves into the tile that is pointed at in the list of projects.
 - `public/stage/*.webp` are pictures of the shapes (`scripts/stills.mjs`): they are there before the code is, and stay if the
-  browser has no WebGL 2. With reduced motion the boxes are drawn once and stand still.
+  browser has no WebGL 2. With reduced motion the boxes are drawn once and stand still. The same happens where a computer
+  manages less than eight pictures a second, unless the visitor asks for motion in the menu.
+- `src/home/Through.tsx` is a second front page, at `/?opening=work`: no globe, the scroll goes through the projects.
 
 `scripts/gen-og.mjs` makes the pictures that go with shared links.
 
