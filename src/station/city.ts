@@ -74,7 +74,7 @@ float a_ = atan( v.x, v.z ), r_ = fbm( vec2( a_ * 4.0 + v.y * 3.0 + t * 0.05, v.
     }
     gl_FragColor = vec4( c, 1.0 );
   }`
-const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; uniform float uUp; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
+const SEA_F = `varying vec3 w; uniform mat4 uLook; uniform sampler2D uMirror, uGround, uWays; uniform float uUp; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
   #ifdef WAVE
   ${RISE}
   #else
@@ -95,7 +95,7 @@ const SEA_F = `varying vec3 w; uniform sampler2D uMirror, uGround, uWays; unifor
     #endif
     float calm = 1.0 / ( 1.0 + dist * 0.006 ); vec3 n = normalize( vec3( -g.x * calm, 1.0, -g.y * calm ) );
     float f = 0.02 + 0.98 * pow( 1.0 - max( dot( n, E ), 0.0 ), 5.0 ); f = min( f, 0.72 );
-    vec3 r = reflect( -E, n ); r.y = abs( r.y ); vec4 s = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = s.xy / s.w * 0.5 + 0.5; v.x = 1.0 - v.x;
+    vec3 r = reflect( -E, n ); r.y = abs( r.y ); vec4 s = uLook * vec4( w, 1.0 ); vec2 v = s.xy / s.w * 0.5 + 0.5; v.x = 1.0 - v.x;
     // the city upside down, pulled into long broken streaks
     vec3 m = vec3( 0.0 ); float sum = 0.0; for ( int i = -3; i <= 3; i++ ) { float k = 1.0 - abs( float( i ) ) * 0.2; vec2 o = v + vec2( -n.x * 0.10, n.z * 0.16 + float( i ) * 0.010 * ( 0.4 + min( dist / 300.0, 1.0 ) ) ); m += min( textureLod( uMirror, clamp( o, 0.003, 0.997 ), 1.0 + min( dist / 350.0, 1.6 ) ).rgb, vec3( 6.0 ) ) * k; sum += k; }
     vec3 deep = mix( vec3( 0.022, 0.052, 0.063 ), vec3( 0.0028, 0.0046, 0.0098 ), smoothstep( 0.0, 0.6, uDusk ) ) + heaven( vec3( 0.0, 1.0, 0.0 ) ) * 0.05;
@@ -224,7 +224,7 @@ export class City {
     this.blocks = new Blocks(e.renderer, '/city')
     this.big = Big.of(e)
     this.floor = new Pavement(this.blocks, '/city')
-    shine.uMirror = e.mirrorTex
+    shine.uMirror = e.mirrorTex; shine.uLook = e.mirrorLook
     this.ground = { edges: [...EDGES], camera: [-9e3, 9e3, -9e3, 9e3], back: 3.0, roof: 400, side: 0.55, blocks: [], height: (x, z) => this.level(x, z, this.who?.y),
       tread: (x, z) => (inStairs(x, z) ? this.level(STAIRS.x, STAIRS.z + 0.6) - stairStep(z) : this.level(x, z, this.who?.y)), out: (x, z) => this.inside(x, z, this.who?.y), lens: (cx, cz, x, z) => this.lens(cx, cz, x, z), under: (cx, cz, x, z) => (inStairs(x, z) ? this.level(cx, cz) + 1.35 : 0.35) }
     homes(!matchMedia('(hover: none) and (pointer: coarse)').matches); this.weather = new Rain(matchMedia('(hover: none) and (pointer: coarse)').matches ? 2200 : 6500); this.weather.on = (p) => this.tall(p.x, p.z) < p.y + 2.4
@@ -409,7 +409,7 @@ export class City {
     const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), new THREE.ShaderMaterial({ uniforms: { ...sky, uGale: gale.uGale, uScud: gale.uScud, uEye: gale.uEye, uBlow: gale.uBlow }, vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }))
     dome.frustumCulled = false; dome.renderOrder = LAST // the sky fills what is left, so it is painted last
     await this.big.build(); this.root.add(beyond(this.big.plan))
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.wet, uMirror: this.e.mirrorTex, uWays: wide.uWays }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.wet, uMirror: this.e.mirrorTex, uLook: this.e.mirrorLook, uWays: wide.uWays }, vertexShader: 'varying vec3 w; void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }', fragmentShader: SEA_F }))
     sea.position.y = SEA; sea.renderOrder = BEYOND; this.e.floor.push(sea); this.sea = sea
     this.root.add(dome, sea, this.blocks.root, this.floor.root, this.plants.root, this.spill.root)
     this.shows.build((x, z) => this.near(x, z))
@@ -478,7 +478,7 @@ export class City {
   surge(high: number) {
     if (high >= 0) this.storm.shown = false
     if (high < 0) { this.wave?.stop(); this.wet.uWave.value = 0; this.up = this.wet.uUp.value = 0; this.sea.position.y = this.boats.sea = SEA; return }
-    this.wave ??= new Wave(this.e.renderer, SEA, SEA_F, { ...this.wet, uMirror: this.e.mirrorTex }, { y: this.low, tall: this.high, walk: this.walk }, ease.level < 2)
+    this.wave ??= new Wave(this.e.renderer, SEA, SEA_F, { ...this.wet, uMirror: this.e.mirrorTex, uLook: this.e.mirrorLook }, { y: this.low, tall: this.high, walk: this.walk }, ease.level < 2)
     if (!this.wave.root.parent) { this.root.add(this.wave.root); this.e.floor.push(...this.wave.root.children) }
     this.wave.hold(high); this.wet.uWave.value = 1; void this.storm.warm(this.e.renderer, this.e.camera, this.e.scene)
   }
@@ -648,6 +648,8 @@ export class City {
   private damp(p: THREE.Vector3) {
     this.e.level = shine.uLevel.value = this.heli.driven ? SEA : this.wet.uWave.value ? SEA : Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
     shine.uWet.value = THREE.MathUtils.lerp(0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8), 1, Math.max(sky.uRain.value, this.storm.wet))
+    // on a dry day, in the streets behind the front, nothing shines: the harbour is out of sight from there
+    const at = this.e.camera.position; this.e.shines = !(shine.uWet.value < 0.02 && shine.uSoak.value.x < 0.001 && at.z < -200 && at.y < 24 && !this.wet.uWave.value)
   }
   /** the order book on the towers across the water */
   ledger = new Ledger()

@@ -160,6 +160,10 @@ export class Engine {
   room: Room = { probe: new THREE.Vector3(0, 1.6, 2.4), min: new THREE.Vector3(-200, 0, 0), max: new THREE.Vector3(200, 3.06, 5.16) }
   carRoom: Room = { probe: new THREE.Vector3(0, 1.4, -1.6), min: new THREE.Vector3(-200, 0, -2.95), max: new THREE.Vector3(200, 2.29, -0.3) }
   mirrorTex = { value: null as THREE.Texture | null }
+  /** the view the mirror's picture was painted for */
+  mirrorLook = { value: new THREE.Matrix4() }
+  /** false where nothing that is seen shines: then there is no picture of it to paint */
+  shines = true
   private patience: Patience
   /** an even, lower rate has been settled on (steady.ts): how long pictures take says nothing then */
   held = false
@@ -690,9 +694,12 @@ export class Engine {
     c.updateMatrixWorld()
     // on a slow card every other time, but only while the view stands still: with the view moving, a mirror one picture old would shake
     const calm = ease.level > 0 && (this.room_ === 'city' || this.room_ === 'peak') && c.matrixWorld.elements.every((v, i) => Math.abs(v - this.before[i]) < 0.0015)
-    this.before = c.matrixWorld.toArray()
-    const mirrored = !calm || this.odd-- <= 0
-    if (mirrored) this.odd = ease.level === 3 ? 3 : 1
+    const was = this.before.length ? this.before : c.matrixWorld.toArray(); this.before = c.matrixWorld.toArray()
+    // the city's ground and water look the picture up by the view it was painted for, so there it may always be one picture old
+    const e_ = c.matrixWorld.elements, leapt = Math.abs(e_[12] - was[12]) + Math.abs(e_[13] - was[13]) + Math.abs(e_[14] - was[14]) > 3 || e_[8] * was[8] + e_[9] * was[9] + e_[10] * was[10] < 0.98
+    const old = this.room_ === 'city' ? !this.exact && !leapt : calm
+    const mirrored = (!old || this.odd-- <= 0) && (this.shines || this.room_ !== 'city')
+    if (mirrored) this.odd = ease.level === 3 ? 3 : 1; else if (!this.shines) this.odd = 0
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion)
     m.position.set(c.position.x, 2 * this.level - c.position.y, c.position.z)
     m.up.set(0, -1, 0)
@@ -722,7 +729,7 @@ export class Engine {
       // what is in the mirror cannot look into it: no picture may be read while it is being painted
       this.blank.needsUpdate = this.blank.version === 0; this.mirrorTex.value = this.blank
       this.renderer.setRenderTarget(this.mirror)
-      now.mirror = true
+      now.mirror = true; this.mirrorLook.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)
       this.renderer.render(this.scene, m)
       now.mirror = false
     }

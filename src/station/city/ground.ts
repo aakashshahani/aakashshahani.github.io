@@ -13,7 +13,7 @@ import { ROAD_GLSL, roads } from './road'
 export const MASK = { x: -560, z: -160, w: 1152, d: 376 }
 const SIZE = 125
 
-export const shine = { uMirror: { value: null as THREE.Texture | null }, uWet: { value: 0.0 }, uLevel: { value: 0 },
+export const shine = { uMirror: { value: null as THREE.Texture | null }, /** the view the mirror was painted for: it may be a picture or two old */ uLook: { value: new THREE.Matrix4() }, uWet: { value: 0.0 }, uLevel: { value: 0 },
   /** how far the rain has soaked in, 0 to 1, and whether it is still coming down: the first drops leave spots, and afterwards the dips dry last */
   uSoak: { value: new THREE.Vector2(0, 1) }, uTread: { value: treads.at } }
 
@@ -29,7 +29,7 @@ export function soak(dt: number, r: number, to: number) {
 
 const VERT = `uniform sampler2D uGround; varying vec3 w; varying vec2 u; uniform vec2 at;
   void main() { vec3 p = position; w = vec3( at.x + p.x * ${SIZE}.0, 0.0, at.y + p.z * ${SIZE}.0 ); u = p.xz; w.y = textureLod( uGround, ( w.xz - vec2( ${FIELD.x}.0, ${FIELD.z}.0 ) ) / vec2( ${FIELD.w}.0, ${FIELD.d}.0 ), 0.0 ).r; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet, uLevel, uFar; uniform mat4 projectionMatrix; varying vec3 w; varying vec2 u; ${NOISE} ${DAYLIGHT} ${WETTING} ${ROAD_GLSL}
+const FRAG = `uniform mat4 uLook; uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet, uLevel, uFar; uniform mat4 projectionMatrix; varying vec3 w; varying vec2 u; ${NOISE} ${DAYLIGHT} ${WETTING} ${ROAD_GLSL}
   void main() {
     vec4 k = ( texture2D( uMask, ( w.xz - vec2( ${MASK.x}.0, ${MASK.z}.0 ) ) / vec2( ${MASK.w}.0, ${MASK.d}.0 ) ) * 255.0 - 128.0 ) / 127.0 * 4.0; // metres inside road, land, grass
     if ( k.g < 0.0 ) discard;
@@ -69,7 +69,7 @@ const FRAG = `uniform sampler2D map, uMask, uGround, uMirror; uniform float uWet
     float damp = mix( min( uWet, 0.6 * smoothstep( 0.25, 0.8, uDusk ) ), 1.0, soak ), pud = damp * ( 1.0 - grass ) * pool( dip + road * 0.06, soak ), film = damp * mix( 0.42, 0.6, soak ) * ( 1.0 - grass );
     if ( damp > 0.01 ) {
       o *= 1.0 - ( 0.42 + 0.16 * soak ) * max( film, pud ); float fr = 0.03 + 0.97 * pow( 1.0 - max( dot( vec3( 0.0, 1.0, 0.0 ), E ), 0.0 ), 5.0 );
-      vec4 q = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = q.xy / q.w * 0.5 + 0.5; v.x = 1.0 - v.x; vec2 jig = ( vec2( g1, g2 ) - 0.5 ) * mix( 0.05, 0.006, pud ) / ( 1.0 + dist * 0.03 ); v += jig;
+      vec4 q = uLook * vec4( w, 1.0 ); vec2 v = q.xy / q.w * 0.5 + 0.5; v.x = 1.0 - v.x; vec2 jig = ( vec2( g1, g2 ) - 0.5 ) * mix( 0.05, 0.006, pud ) / ( 1.0 + dist * 0.03 ); v += jig;
       float wake; v += ripples( w.xz, dist, pud, soak, wake );
       float lod = mix( 3.2, 0.4, pud ); vec3 m = ( textureLod( uMirror, clamp( v, 0.002, 0.998 ), lod ).rgb * 0.4 + textureLod( uMirror, clamp( v + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 );
       o += min( m, vec3( 5.0 ) ) * fr * mix( film * 0.9, 0.95, pud ) * smoothstep( 1.6, 0.4, abs( w.y - uLevel ) ); o *= 1.0 + 0.5 * wake;

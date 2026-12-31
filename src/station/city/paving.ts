@@ -4,7 +4,7 @@ import { DAYLIGHT, NOISE, WETTING } from './where'
  * rain. `head` says where to look: `vec2 spot( vec2 p )` a place in the picture of kerbs, `float floor_( vec2 p )` how high the ground is,
  * `vec3 photo( vec2 p, float wide )` the picture from the air, blurred over so many metres, `bool gone( vec3 w )` what somebody else draws, and
  * LAWN, how much green in the picture of kerbs is all grass. */
-export const paving = (head: string) => `uniform sampler2D uKerb, uGround, uMirror; uniform float uWet, uLevel; uniform vec2 uTurn; uniform mat4 projectionMatrix; varying vec3 w; ${NOISE} ${DAYLIGHT} ${WETTING} ${head}
+export const paving = (head: string) => `uniform mat4 uLook; uniform sampler2D uKerb, uGround, uMirror; uniform float uWet, uLevel; uniform vec2 uTurn; uniform mat4 projectionMatrix; varying vec3 w; ${NOISE} ${DAYLIGHT} ${WETTING} ${head}
   void main() {
     if ( gone( w ) ) discard; mat2 turn = mat2( uTurn.x, -uTurn.y, uTurn.y, uTurn.x );
     vec4 k_ = texture2D( uKerb, spot( w.xz ) ); float kerb_ = ( k_.r * 255.0 - 128.0 ) / 24.0;
@@ -31,7 +31,7 @@ export const paving = (head: string) => `uniform sampler2D uKerb, uGround, uMirr
     float dip = dips( w.xz ), soak = soaked( w.xz, dip, near ), damp = mix( min( uWet, 0.6 * smoothstep( 0.25, 0.8, uDusk ) ), 1.0, soak ), pud = damp * ( 1.0 - grass ) * pool( dip + road * 0.06, soak ), film = damp * mix( 0.42, 0.6, soak ) * ( 1.0 - grass );
     if ( damp > 0.01 ) {
       o *= 1.0 - ( 0.42 + 0.16 * soak ) * max( film, pud ); float fr = 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 );
-      vec4 c4 = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v = c4.xy / c4.w * 0.5 + 0.5; v.x = 1.0 - v.x; v += ( vec2( g1, g2 ) - 0.5 ) * mix( 0.05, 0.006, pud ) / ( 1.0 + dist * 0.03 );
+      vec4 c4 = uLook * vec4( w, 1.0 ); vec2 v = c4.xy / c4.w * 0.5 + 0.5; v.x = 1.0 - v.x; v += ( vec2( g1, g2 ) - 0.5 ) * mix( 0.05, 0.006, pud ) / ( 1.0 + dist * 0.03 );
       float wake; v += ripples( w.xz, dist, pud, soak, wake ); float lod = mix( 3.2, 0.4, pud );
       vec3 m = textureLod( uMirror, clamp( v, 0.002, 0.998 ), lod ).rgb * 0.4 + textureLod( uMirror, clamp( v + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod + 1.0 ).rgb * 0.3;
       o += min( m, vec3( 5.0 ) ) * fr * mix( film * 0.9, 0.95, pud ) * smoothstep( 1.8, 0.5, abs( w.y - uLevel ) ); o *= 1.0 + 0.5 * wake;

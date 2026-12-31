@@ -31,7 +31,7 @@ const SY = 560 / 65535, OY = 40
 
 const VERT = `attribute float what, wall; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces;
   void main() { w = ( modelMatrix * vec4( position, 1.0 ) ).xyz; rel = w - cameraPosition; u = uv; faces = wall; kind = mod( what, 256.0 ); dice = floor( what / 256.0 ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
-const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${HOUSE} ${WINDOWS} ${DAYLIGHT} ${WETTING} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
+const FRAG = `uniform mat4 uLook; uniform sampler2D map, uMirror; uniform float uLevel, uPlain; uniform mat4 projectionMatrix; varying vec3 w, rel; varying vec2 u; flat varying float kind; flat varying float dice; flat varying float faces; ${NOISE} ${HOUSE} ${WINDOWS} ${DAYLIGHT} ${WETTING} ${SHOW_GLSL} ${BULB_GLSL} ${FAMOUS} ${SHOP_GLSL} ${TOUCH_GLSL}
   void main() {
     vec3 E = normalize( cameraPosition - w ), n = normalize( cross( dFdx( rel ), dFdy( rel ) ) ); if ( dot( n, E ) < 0.0 ) n = -n;
     // the way along a wall, in steps of about a degree, so that the pieces of one wall agree on it
@@ -71,7 +71,7 @@ const FRAG = `uniform sampler2D map, uMirror; uniform float uLevel, uPlain; unif
     if ( uSoak.x > 0.01 && n.y > 0.9 && kind != 8.0 && tall( w.xz, 0.0 ) < w.y + 1.5 ) {
       float dip_ = dips( w.xz ), soak_ = soaked( w.xz, dip_, smoothstep( 38.0, 6.0, dist ) ), pud = soak_ * smoothstep( 0.30, 0.62, dip_ ), wake_; float fr = min( 0.03 + 0.97 * pow( 1.0 - max( E.y, 0.0 ), 5.0 ), 0.6 ), here = smoothstep( 1.6, 0.4, abs( w.y - uLevel ) );
       c *= 1.0 - soak_ * mix( 0.42, 0.66, pud ); c = mix( c, c / ( 1.0 + 1.5 * max( c.r, max( c.g, c.b ) ) ), soak_ );
-      vec4 s_ = projectionMatrix * viewMatrix * vec4( w, 1.0 ); vec2 v_ = s_.xy / s_.w * 0.5 + 0.5; v_.x = 1.0 - v_.x; v_ += ( vec2( ns( w.xz * 9.0 + t * 2.0 ), ns( w.zx * 9.0 - t * 2.0 ) ) - 0.5 ) * mix( 0.03, 0.008, pud ) / ( 1.0 + dist * 0.05 ); v_ += ripples( w.xz, dist, pud, soak_, wake_ ); c *= 1.0 + 0.5 * wake_;
+      vec4 s_ = uLook * vec4( w, 1.0 ); vec2 v_ = s_.xy / s_.w * 0.5 + 0.5; v_.x = 1.0 - v_.x; v_ += ( vec2( ns( w.xz * 9.0 + t * 2.0 ), ns( w.zx * 9.0 - t * 2.0 ) ) - 0.5 ) * mix( 0.03, 0.008, pud ) / ( 1.0 + dist * 0.05 ); v_ += ripples( w.xz, dist, pud, soak_, wake_ ); c *= 1.0 + 0.5 * wake_;
       float lod_ = mix( 3.2, 0.8, pud ); vec3 m_ = textureLod( uMirror, clamp( v_, 0.002, 0.998 ), lod_ ).rgb * 0.4 + textureLod( uMirror, clamp( v_ + vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod_ + 1.0 ).rgb * 0.3 + textureLod( uMirror, clamp( v_ - vec2( 0.0, 0.03 ), 0.002, 0.998 ), lod_ + 1.0 ).rgb * 0.3;
       flat_ = true; mirrors = soak_ * mix( 0.5, 0.95, pud ) * fr; c += mirrors * here * min( m_, vec3( 5.0 ) ); mirrors *= 1.0 - here;
     }
@@ -215,7 +215,7 @@ export class Blocks {
     if (!this.single && !this.aloft) Blocks.all.add(this)
     await MeshoptDecoder.ready
   }
-  private paint(map: THREE.Texture | null, short = this.aloft ? null : Blocks.short) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLevel: shine.uLevel, uSoak: shine.uSoak, uTread: shine.uTread, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() }, uRooms: map && !this.aloft ? stock((url, sharp) => this.picture(url, sharp)) : shelves.uRooms }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: short ?? `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
+  private paint(map: THREE.Texture | null, short = this.aloft ? null : Blocks.short) { return new THREE.ShaderMaterial({ uniforms: { ...this.shared, uMirror: shine.uMirror, uLook: shine.uLook, uLevel: shine.uLevel, uSoak: shine.uSoak, uTread: shine.uTread, map: { value: map }, uBoards: { value: this.aloft ? null : shopSigns() }, uRooms: map && !this.aloft ? stock((url, sharp) => this.picture(url, sharp)) : shelves.uRooms }, vertexShader: `${this.aloft ? ALOFT.vertex : VERT}`, fragmentShader: short ?? `${this.aloft ? ALOFT.fragment : STREET}`, side: THREE.DoubleSide }) }
   private moved = false
   /** There are hundreds and they stand still: each is put in its place only when new ones have come or all of them move. */
   private settle() {
