@@ -54,10 +54,11 @@ export function things(f: Frame) {
   const g = f.body.geometry, p = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), arms = new Set(['LUpperArm', 'RUpperArm', 'LForearm', 'RForearm', 'LHand', 'RHand'].map(f.index))
   // a sleeve goes where the arm goes, and a strap must not go with it
   const sleeve = Uint8Array.from({ length: p.count }, (_, i) => { let k = 0; for (let j = 0; j < 4; j++) if (arms.has(si.getComponent(i, j))) k += sw.getComponent(i, j); return k > 0.25 ? 1 : 0 })
-  const ix = g.index!, near = (x: number, y: number, side: number) => {
+  const ix = Uint32Array.from({ length: g.index!.count }, (_, i) => g.index!.getX(i)), P = Float32Array.from({ length: p.count * 3 }, (_, i) => p.getComponent(i / 3 | 0, i % 3)), near = (x: number, y: number, side: number) => {
     let z = -Infinity, at = -1
-    for (let i = 0; i < ix.count; i += 3) {
-      const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); if (sleeve[a] && sleeve[b] && sleeve[c]) continue
+    for (let i = 0; i < ix.length; i += 3) {
+      const a = ix[i], b = ix[i + 1], c = ix[i + 2], A = P[a * 3 + 1], B = P[b * 3 + 1], C = P[c * 3 + 1]; if ((A > y && B > y && C > y) || (A < y && B < y && C < y)) continue // all of it above or below
+      if (sleeve[a] && sleeve[b] && sleeve[c]) continue
       const ax = p.getX(a) - x, ay = p.getY(a) - y, bx = p.getX(b) - x, by = p.getY(b) - y, cx = p.getX(c) - x, cy = p.getY(c) - y, u = bx * cy - cx * by, v = cx * ay - ax * cy, w = ax * by - bx * ay, all = u + v + w
       if (Math.abs(all) < 1e-9 || u / all < 0 || v / all < 0 || w / all < 0) continue
       const q = ((u * p.getZ(a) + v * p.getZ(b) + w * p.getZ(c)) / all) * side; if (q > z) { z = q; at = u / all > 0.4 ? a : v > w === all > 0 ? b : c }

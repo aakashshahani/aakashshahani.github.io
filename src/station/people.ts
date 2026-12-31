@@ -1342,6 +1342,9 @@ export class Passers {
     return Passers.at.set(by.x, m.pos.y + 1.45 + high, by.z)
   }
 
+  private lost: boolean[] = []
+  private owed: number[] = []
+  private beat = 0
   step(dt: number, man: Walker) {
     const all = this.all, street = among.street; this.t += dt
     if (stir.asking) for (const p of all) stir.hear({ body: p.body, x: p.body.x, z: p.body.z, bold: p.body.bold, open: p.who.serving || p.treat || p.lens || p.who.indoors || p.hit < 3 ? 0 : p.sits || p.friend || p.meal ? 1 : 2 })
@@ -1349,6 +1352,9 @@ export class Passers {
     for (const [n, p] of all.entries()) {
       const m = p.who.move, away = Math.hypot(man.pos.x - m.pos.x, man.pos.z - m.pos.z)
       this.feet[n].visible = away < 36 // from further off nobody sees it
+      // a hundred and fifty metres off they are a few dots high: they stand still there, unseen, until he comes nearer
+      const gone = away > (this.lost[n] ? 140 : 150); if (gone !== !!this.lost[n]) { this.lost[n] = gone && p.who.root.visible; if (!gone || this.lost[n]) p.who.root.visible = !gone }
+      if (this.lost[n]) continue
       let want = 0, aim = m.heading
       if (!p.still) {
         const [x, z, act, secs, face] = p.stops[p.i]
@@ -1440,7 +1446,9 @@ export class Passers {
       if (this.height) { const y = this.height(m.pos.x, m.pos.z); m.pos.y = Math.abs(y - m.pos.y) > 1.5 ? y : m.pos.y + (y - m.pos.y) * Math.min(1, dt * 12) }
       if (p.friend) m.face.smile = p.lens || away < 4.5 ? 1 : 0.3
       m.gaze = p.lens ?? (p.who.serving || p.hit < 2.4 ? man.head : p.friend && away < 3.4 ? man.head : heed && stir.live ? this.at_(m, heed, man) : this.eyes(p, dt, man, away))
-      m.animate(dt || 0.01)
+      // and from forty metres on every third picture is enough for their arms and legs
+      this.owed[n] = (this.owed[n] ?? 0) + (dt || 0.01)
+      if (away < 40 || (n + (this.beat = n ? this.beat : this.beat + 1)) % 3 === 0) { m.animate(Math.min(0.1, this.owed[n])); this.owed[n] = 0 }
       p.who.place()
       if (!p.sits) p.who.treads(dt, away < 12 && ease.level < 2 && p.who.root.visible, this.height)
       p.who.brolly?.hold(p.who)

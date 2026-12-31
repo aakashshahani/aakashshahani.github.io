@@ -12,7 +12,7 @@ import { between, kept, MOMENTS, parts, perform, PHONE, POSTS, raise, RISE, sudd
 import { answers, stir, type News } from './stir'
 import { bumps, recoil, shove } from '../bump'
 import { turnTo } from '../moves'
-import { Spell } from '../breath'
+import { pace, Spell } from '../breath'
 import { graft, web, type Over, type Web } from './pavement'
 import type { Ways } from './big/plan'
 import { BERTH } from './flow'
@@ -431,7 +431,7 @@ export class Strollers {
   /** Corners a few metres apart on open pavement, joined wherever the way between two is clear. */
   private async map([x0, x1, z0, z1]: [number, number, number, number], zebra: [number, number][][], front: boolean, rest: () => Promise<unknown>): Promise<Net> {
     const nodes: [number, number][] = [], pool: number[] = []
-    let from = performance.now(); const pause = async () => { if (performance.now() - from > 7) { await rest(); from = performance.now() } }
+    let from = performance.now(); const pause = async () => { if (performance.now() - from > (pace.haste ? 12 : 4)) { await rest(); from = performance.now() } }
     const { free, level } = this.town, S = 7, at = new Map<string, number>()
     const room = (x: number, z: number, by = 0.6) => { if (!free(x, z) || level(x, z) < 2.6) return false; for (let a = 0; a < 6.28; a += 0.785) if (!free(x + Math.cos(a) * by, z + Math.sin(a) * by)) return false; return true }
     for (let i = 0; x0 + i * S < x1; i++) { await pause(); for (let j = 0; z0 + j * S < z1; j++) for (let k = 0; k < 12; k++) {
