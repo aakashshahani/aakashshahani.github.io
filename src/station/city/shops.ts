@@ -27,7 +27,7 @@ export const shopSigns = () => (boards ??= sign(1024, 1024, (c) => {
     c.textAlign = 'left'; c.fillText(en, l + a + 26, y + 70); c.font = '700 74px "StationSong", serif'; c.fillText(zh, l, y + 66)
   })
 }))
-const KINDS = TRADES.map((t) => t[4])
+export const KINDS = TRADES.map((t) => t[4])
 
 /** The sheet of what is inside, rendered from models (station/city/shops.py): for each trade the back wall with one side wall, what
  * stands in the window, the counter; and people. Sizes in dots and metres. */
@@ -126,3 +126,5 @@ export const SHOP_GLSL = `
     }
     a = mix( a, c, k ); glow = mix( glow, g, k ); glassy = mix( max( glassy, 0.0 ), gl, k );
   }`
+/** Only the rooms, for the fronts that are put up as panes of their own (rows/front.ts). */
+export const ROOM_GLSL = SHOP_GLSL.slice(0, SHOP_GLSL.indexOf('  // two bays in some places')).replace(/  float ground_\( vec3 p, vec3 n \)[^\n]*\n/, '').replace('uniform sampler2D uBoards, uRooms;', 'uniform sampler2D uRooms;')

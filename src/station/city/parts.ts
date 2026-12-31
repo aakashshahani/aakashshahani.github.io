@@ -2,7 +2,7 @@
  * street of them is a single call. Everything is said in metres from a point on the wall: to the right along it, up, and out from it. */
 
 /** what a surface is made of, for the shader in streets.ts */
-export const STUFF = { plain: 0, sheet: 1, metal: 2, cooler: 3, canvas: 4, bamboo: 5, lamp: 6, man: 7, pane: 8, floor: 9, cover: 10, net: 11, glass: 12, bars: 13 } as const
+export const STUFF = { plain: 0, sheet: 1, metal: 2, cooler: 3, canvas: 4, bamboo: 5, lamp: 6, man: 7, pane: 8, more: 9, floor: 10, cover: 11, net: 12, glass: 13, bars: 14, pool: 15 } as const
 /** from this one on one sees through it, so it is painted last */
 const CLEAR = STUFF.floor
 export type Stuff = keyof typeof STUFF

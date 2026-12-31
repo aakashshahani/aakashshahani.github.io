@@ -14,14 +14,15 @@ import { roads } from './road'
 const CELL = 64, FAR = 200, FINE = 80
 const VERT = `attribute vec4 way; attribute vec4 hue; varying vec3 w, n; varying vec2 u; varying vec4 h; flat varying float k;
   void main() { w = position; n = way.xyz; k = floor( way.w * 127.0 + 0.5 ); u = uv; h = hue; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }`
-const HEAD = `uniform sampler2D uSheet; uniform float uWalk; varying vec3 w, n; varying vec2 u; varying vec4 h; flat varying float k; ${NOISE} ${DAYLIGHT}`
+const VARY = 'uniform sampler2D uSheet, uMore; uniform float uWalk; varying vec3 w, n; varying vec2 u; varying vec4 h; flat varying float k;', HEAD = `${VARY} ${NOISE} ${DAYLIGHT}`
 const on = (s: keyof typeof STUFF) => `k == ${STUFF[s]}.0`
-const FRAG = `${HEAD}
+/** `more`: with the second sheet, which only the streets further away have */
+const solid = (head: string, more: boolean) => `${head}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 N = normalize( n ); if ( dot( N, E ) < 0.0 ) N = -N;
     vec3 a = h.rgb * h.rgb, glow = vec3( 0.0 ); float night = smoothstep( 0.05, 0.6, uDusk ), gloss = 0.0, near = smoothstep( 40.0, 8.0, dist );
     vec2 p = abs( N.y ) > 0.6 ? w.xz : vec2( w.x * N.z - w.z * N.x, w.y );
-    if ( ${on('sheet')} ) { vec4 t_ = texture2D( uSheet, u, -0.4 ); a = t_.rgb * h.r * 0.85; glow = t_.rgb * ( 0.3 + 0.7 * t_.rgb ) * t_.a * h.a * mix( 0.10, 1.25, night ); gloss = 0.05; }
+    if ( ${on('sheet')}${more ? ` || ${on('more')}` : ''} ) { vec4 t_ = ${more ? `${on('more')} ? texture2D( uMore, u, -0.4 ) : ` : ''}texture2D( uSheet, u, -0.4 ); a = t_.rgb * h.r * 0.85; glow = t_.rgb * ( 0.3 + 0.7 * t_.rgb ) * t_.a * h.a * mix( 0.10, 1.25, night ); gloss = 0.05; }
     else if ( ${on('metal')} ) { gloss = 0.22; a *= 0.8 + 0.3 * ns( p * 3.0 ); }
     else if ( ${on('cooler')} ) { // the fan behind its rings at the left, the slats beside it
       vec2 q = vec2( ( u.x - 0.36 ) * 1.6, u.y - 0.5 ); float r = length( q ), px = fwidth( u.y ) * 1.5, ring = smoothstep( 0.44 + px, 0.44 - px, r ), wire = mix( 0.45, smoothstep( 0.35, 0.65, abs( fract( r * 15.0 ) - 0.5 ) * 2.0 ), smoothstep( 0.06, 0.02, px ) ); a = mix( a, a * 0.16 + a * 0.55 * wire, ring );
@@ -42,18 +43,28 @@ const FRAG = `${HEAD}
     vec3 r = reflect( -E, N ), c = a * light( w, N ) + glow; c += heaven( vec3( r.x, abs( r.y ), r.z ) ) * gloss * ( 0.12 + 0.88 * pow( 1.0 - max( dot( N, E ), 0.0 ), 4.0 ) );
     gl_FragColor = vec4( air( c, w ), 1.0 );
   }`
-const THIN = `${HEAD}
+const thin = (head: string) => `${head}
   void main() {
     vec3 E = cameraPosition - w; float dist = length( E ); E /= dist; vec3 N = normalize( n ); if ( dot( N, E ) < 0.0 ) N = -N; vec3 a = h.rgb * h.rgb, c = vec3( 0.0 ); float o = 1.0;
     if ( ${on('bars')} ) { float x = u.x * 21.0, px = fwidth( x ); o = mix( smoothstep( 0.13 + px * 0.6, 0.13 - px * 0.6, abs( fract( x ) - 0.5 ) ), 0.27, smoothstep( 0.45, 0.9, px ) ); a *= 0.9; }
     else if ( ${on('net')} ) { vec2 g = u * vec2( 60.0, 72.0 ), px = fwidth( g ); g = abs( fract( g ) - 0.5 ); o = mix( 0.40 + 0.5 * step( 0.36, max( g.x, g.y ) ), 0.62, smoothstep( 0.25, 0.6, max( px.x, px.y ) ) ) * ( 0.80 + 0.3 * ns( u * 5.0 + w.xz ) ); a *= 0.8 + 0.4 * ns( u * vec2( 3.0, 9.0 ) + w.y ); }
     else if ( ${on('glass')} ) { vec3 r = reflect( -E, N ); float f = 0.05 + 0.95 * pow( 1.0 - max( dot( N, E ), 0.0 ), 5.0 ); c = heaven( vec3( r.x, abs( r.y ), r.z ) ) * f / max( f + 0.10, 0.1 ); o = f + 0.10; a *= 0.2; }
+    else if ( ${on('pool')} ) { vec2 q = vec2( ( u.x - 0.5 ) * 2.0, u.y ); o = pow( max( 0.0, 1.0 - q.x * q.x ), 1.5 ) * pow( 1.0 - q.y, 1.6 ) * 0.5 * smoothstep( 0.1, 0.6, uDusk ); gl_FragColor = vec4( air( a * ( 0.55 + 0.25 * ns( w.xz * 1.7 ) ), w ), o ); return; }
     else if ( ${on('floor')} ) { o = texture2D( uSheet, u ).a * ( 1.0 - 0.75 * smoothstep( 0.50, 0.72, ns( w.xz * 2.3 ) * 0.5 + ns( w.xz * 11.0 ) * 0.5 ) ) * 0.95; a = vec3( 0.66, 0.64, 0.59 ); }
     else { vec2 q = u * 4.0, m = u - ( h.a > 0.5 ? vec2( 0.25 ) : vec2( 0.0 ) ); float e, px = fwidth( u.y ) * 1.5; // an iron lid
       if ( h.a > 0.5 ) { e = 0.25 - length( m ); } else e = min( min( u.x, u.y ), min( 1.0 - u.x, 0.5 - u.y ) ); o = smoothstep( -px, px, e );
       vec2 g = fract( u * 30.0 ); float bump = step( 0.25, g.x ) * step( 0.25, g.y ), rim = smoothstep( 0.022, 0.012, abs( e - 0.03 ) ); a *= mix( 0.62 + 0.6 * bump * smoothstep( 0.02, 0.005, px ), 0.25, rim ); a *= 0.8 + 0.5 * ns( w.xz * 6.0 ); }
     c += a * light( w, N ); gl_FragColor = vec4( air( c, w ), clamp( o, 0.0, 1.0 ) );
   }`
+
+/** One heap of triangles as something to draw. */
+export function heap(q: Parts, m: THREE.Material) {
+  const g = new THREE.BufferGeometry(), b = q.bytes, f32 = new THREE.InterleavedBuffer(new Float32Array(b), CORNER / 4), i8 = new THREE.InterleavedBuffer(new Int8Array(b), CORNER), u16 = new THREE.InterleavedBuffer(new Uint16Array(b), CORNER / 2), u8 = new THREE.InterleavedBuffer(new Uint8Array(b), CORNER)
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(f32, 3, 0)); g.setAttribute('way', new THREE.InterleavedBufferAttribute(i8, 4, 12, true)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(u16, 2, 8, true)); g.setAttribute('hue', new THREE.InterleavedBufferAttribute(u8, 4, 20, true)); g.setIndex(q.index)
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; return o
+}
+/** The same surfaces in another light: `day` is what NOISE and DAYLIGHT are here, `dots` sees to where the map stands. */
+export const surfaces = (day: string, dots: (s: string) => string) => ({ solid: dots(solid(`${VARY} ${day}`, true)), thin: dots(thin(`${VARY} ${day}`)) })
 
 interface Plan { bays: Bay[]; walls: Spot[]; kerbs: Line[] }
 interface Square { solid: THREE.Mesh; thin: THREE.Mesh; box: THREE.Box3 }
@@ -89,11 +100,10 @@ export class Streets {
     const k = kerbs(at, plan.kerbs, town); this.queues = k.queues; lids(at, town, [-235, -96, 300, 28], 150)
     // the house that is being mended: the west side of the big hotel by the wide road
     plates(at); const x = 113.9, z = -76; scaffold(at(x, z).at(x, town.level(x - 1, z), z, -Math.PI / 2 - 0.055), 21, 4.9, 24)
-    const solid = new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.u }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide }), thin = new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.u }, vertexShader: VERT, fragmentShader: THIN, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
+    const hard = new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.u }, vertexShader: VERT, fragmentShader: solid(HEAD, false), side: THREE.DoubleSide }), sheer = new THREE.ShaderMaterial({ uniforms: { ...sky, ...this.u }, vertexShader: VERT, fragmentShader: thin(HEAD), side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
     for (const p of cells.values()) {
-      const make = (q: Parts, m: THREE.Material) => { const g = new THREE.BufferGeometry(), b = q.bytes, f32 = new THREE.InterleavedBuffer(new Float32Array(b), CORNER / 4), i8 = new THREE.InterleavedBuffer(new Int8Array(b), CORNER), u16 = new THREE.InterleavedBuffer(new Uint16Array(b), CORNER / 2), u8 = new THREE.InterleavedBuffer(new Uint8Array(b), CORNER)
-        g.setAttribute('position', new THREE.InterleavedBufferAttribute(f32, 3, 0)); g.setAttribute('way', new THREE.InterleavedBufferAttribute(i8, 4, 12, true)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(u16, 2, 8, true)); g.setAttribute('hue', new THREE.InterleavedBufferAttribute(u8, 4, 20, true)); g.setIndex(q.index); const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; this.root.add(o); return o }
-      const s = make(p, solid), t = make(p.clear!, thin); t.renderOrder = 4; s.geometry.computeBoundingBox(); const box = s.geometry.boundingBox!.clone(); if (p.clear!.count) { t.geometry.computeBoundingBox(); box.union(t.geometry.boundingBox!) } this.squares.push({ solid: s, thin: t, box })
+      const make = (q: Parts, m: THREE.Material) => { const o = heap(q, m); this.root.add(o); return o }
+      const s = make(p, hard), t = make(p.clear!, sheer); t.renderOrder = 4; s.geometry.computeBoundingBox(); const box = s.geometry.boundingBox!.clone(); if (p.clear!.count) { t.geometry.computeBoundingBox(); box.union(t.geometry.boundingBox!) } this.squares.push({ solid: s, thin: t, box })
     }
     return [...f.solid, ...k.solid]
   }
