@@ -16,6 +16,8 @@ import { rent, type City, type Front } from './who.ts'
  * 80 what is small. All of it in slices of a few milliseconds a picture, with a fixed most of triangles and calls. */
 
 const CELL = 48
+/** painted before the walls that stand behind them, by so many metres: on Nathan Road that saves more than the shops cost */
+const AHEAD = 40
 /** how far, in metres, and the most that is ever drawn */
 export const REACH = { far: 165, fine: 78, triangles: 260000, calls: 64, slice: 3 } as const
 interface Cell { x: number; z: number; fronts: Front[]; panes: Pane[]; walls: [number, number, number, number, number, number][]; box: THREE.Box3; coarse: THREE.Mesh[] | null; fine: THREE.Mesh[] | null; weight: [number, number]; far: number }
@@ -106,7 +108,7 @@ export class Rows {
     seen.sort((a, b) => a.far - b.far); let calls = 0, triangles = 0, cells = 0
     for (const c of seen) for (const [k, l] of [c.coarse, c.fine].entries()) {
       if (!l) continue; const show = (k === 0 || c.far < fine) && calls + l.length <= REACH.calls && triangles + c.weight[k] <= REACH.triangles; if (show) { calls += l.length; triangles += c.weight[k]; cells += k ? 0 : 1 }
-      for (const m of l) { m.visible = show; if (m.material !== this.thin) m.renderOrder = orderAt(c.far) }
+      for (const m of l) { m.visible = show; if (m.material !== this.thin) m.renderOrder = Math.max(0.5, orderAt(c.far) - AHEAD) }
     }
     this.drawn = { cells, calls, triangles }
   }

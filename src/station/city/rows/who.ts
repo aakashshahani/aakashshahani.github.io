@@ -47,8 +47,14 @@ export function sortOf(b: Bay, run: Run, land: City): { sort: Sort; high: number
 
 /** Lets the bays of one square. */
 export function* rent(f: Found, land: City): Generator<void, Front[]> {
-  const out: Front[] = [], walls = new Map<number, Bay[]>(); for (const b of f.bays) { const l = walls.get(b.run); if (l) l.push(b); else walls.set(b.run, [b]) }
-  let n = 0
+  const out: Front[] = [], walls = new Map<number, Bay[]>(), at = new Map<string, Bay[]>(); let n = 0
+  for (const b of f.bays) {
+    // where two walls of the scan lap over each other only one of them gets the shop
+    const i = Math.floor(b.x / 12), j = Math.floor(b.z / 12), c = Math.cos(b.turn), s = Math.sin(b.turn); let free = true
+    for (let k = 0; k < 9 && free; k++) for (const o of at.get(`${i + (k % 3) - 1} ${j + Math.floor(k / 3) - 1}`) ?? []) { const x = o.x - b.x, z = o.z - b.z; if (o.run !== b.run && Math.cos(o.turn - b.turn) > 0.9 && Math.abs(x * s + z * c) < 1.5 && Math.abs(x * c - z * s) < (o.wide + b.wide) / 2 - 0.5) { free = false; break } }
+    if (++n % 60 === 0) yield
+    if (!free) continue; const id = `${i} ${j}`, near = at.get(id), l = walls.get(b.run); if (near) near.push(b); else at.set(id, [b]); if (l) l.push(b); else walls.set(b.run, [b])
+  }
   for (const [r, bays] of walls) {
     const run = f.runs[r]; bays.sort((a, b) => a.i - b.i); let was = -1, door = false
     // a house that keeps well away from the road is a school or stands in a park
