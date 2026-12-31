@@ -1,24 +1,20 @@
-import type { ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { education, experience, profile, publications, resumes, skills, story } from '../data/content'
 import { useSeo } from '../lib/useSeo'
 import Away from '../home/Away'
 import Page from '../home/Page'
-import { h1, h2, plain, solid, wrap } from '../home/ui'
+import { h2, wide } from '../home/ui'
+import Model from '../stage/Model'
+import { face } from '../stage/places'
 
 export default function About() {
   useSeo(`About: ${profile.name}`, `Experience, education, paper and tools. ${profile.intro}`)
   const paper = publications[0]
   return (
-    <Page>
-      <div className={`${wrap} pt-14`}>
-        <h1 className={h1}>About</h1>
-        <p className="mt-5 max-w-[60ch] text-[20px] leading-relaxed text-dim">{story.narrative}</p>
-        <div className="mt-8 flex flex-wrap gap-4">
-          <Away href={resumes[0].file} className={solid}>Resume (PDF, one page)</Away>
-          <Link to="/work" className={plain}>See my work</Link>
-        </div>
-
+    <Page stage>
+      <Top />
+      <div className={wide}>
         <Part title="Experience">
           {experience.map((e) => (
             <div key={e.role} className="border-t border-line py-7 first:border-0 first:pt-0">
@@ -56,9 +52,36 @@ export default function About() {
   )
 }
 
+/** The Earth of the front page, turned to the three places I have lived in. */
+function Top() {
+  const hero = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null), [at, setAt] = useState(story.stops.length - 1)
+  const { look, ring, alter } = useMemo(() => face(story.stops[at].at), [at])
+  return (
+    <section ref={hero} className="stage relative -mt-[108px] cursor-grab touch-pan-y select-none overflow-clip pt-[108px] md:-mt-16 md:pt-16">
+      <div className={`${wide} flex flex-col pb-7 md:min-h-[calc(min(100svh,900px)-150px)]`}>
+        <h1 className="relative z-[1] mt-[clamp(16px,6svh,64px)] w-fit cursor-text select-text font-title text-[clamp(54px,7.6vw,128px)] leading-[0.95] tracking-[-0.03em]">About</h1>
+        <div className="relative z-[3] mt-6 md:max-w-[42%]">
+          <p className="cursor-text select-text font-display text-[clamp(20px,1.6vw,25px)] leading-[1.34]">{story.narrative}</p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Away href={resumes[0].file} className="inline-flex items-center rounded-md bg-bone px-5 py-3 font-semibold text-lacquer hover:bg-white">Resume (PDF, one page)</Away>
+            <Link to="/work" className="inline-flex items-center rounded-md border border-rose/50 px-5 py-3 font-semibold hover:border-bone">See my work</Link>
+          </div>
+        </div>
+        <Model id="globe" look={look} ring={ring} alter={alter} hero={hero} box={box} className="relative -mx-5 mt-4 h-[84vw] max-h-[520px] md:absolute md:bottom-[20px] md:left-[46%] md:right-0 md:top-[56px] md:mx-0 md:mt-0 md:h-auto md:max-h-none" />
+        <div className="relative z-[3] mt-auto grid gap-x-8 gap-y-3 pt-8 md:max-w-[46%]">
+          <div role="group" aria-label="Places" className="flex flex-wrap gap-2">
+            {story.stops.map((s, i) => <button key={s.place} type="button" aria-pressed={i === at} onClick={() => setAt(i)} className={`rounded-md border px-3.5 py-2 text-[16px] ${i === at ? 'border-bone bg-bone font-semibold text-lacquer' : 'border-rose/60 hover:border-bone'}`}>{s.place}</button>)}
+          </div>
+          <p key={at} className="come-in min-h-[2.8em] max-w-[52ch] text-[17px] leading-snug text-rose">{story.stops[at].note}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-14 grid gap-x-16 gap-y-5 border-t border-line pt-9 lg:grid-cols-[1fr_2.4fr]">
+    <section className="mt-10 grid gap-x-16 gap-y-5 border-t border-line pt-8 first:border-0 lg:grid-cols-[1fr_2.4fr]">
       <h2 className={h2}>{title}</h2>
       <div>{children}</div>
     </section>
