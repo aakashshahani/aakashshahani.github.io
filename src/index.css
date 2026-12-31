@@ -185,6 +185,14 @@ h1, h2, h3 { text-wrap: balance; }
   transform: translate(-50%, -50%);
 }
 
+/* the slider on a project's page */
+.slider { appearance: none; width: 100%; height: 40px; margin: 0; background: transparent; cursor: pointer; }
+.slider::-webkit-slider-runnable-track { height: 2px; background: color-mix(in srgb, var(--rose) 55%, transparent); }
+.slider::-moz-range-track { height: 2px; background: color-mix(in srgb, var(--rose) 55%, transparent); }
+.slider::-webkit-slider-thumb { appearance: none; width: 12px; height: 28px; margin-top: -13px; border-radius: 2px; background: var(--bone); }
+.slider::-moz-range-thumb { width: 12px; height: 28px; border: 0; border-radius: 2px; background: var(--bone); }
+.slider:hover::-webkit-slider-thumb { background: #fff; }
+
 /* how long the shape that is on has left */
 @keyframes stage-bar {
   from { transform: scaleX(0); }
