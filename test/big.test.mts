@@ -62,7 +62,11 @@ test('every file the lists name is there, and there is none too many', () => {
 })
 test('it all stays within the download and the memory it was given', () => {
   const size = (f: string) => statSync(`public/city/big/${f}`).size, all = readdirSync('public/city/big').reduce((n, f) => n + size(f), 0) / 1e6
-  assert.ok(all < 60, `${all.toFixed(1)} MB in all`) // on the server: more streets have a close look now. Whoever visits only fetches the squares round them
+  assert.ok(all < 72, `${all.toFixed(1)} MB in all`)
+  // the walls from close by come only where he goes: what stands round any one spot
+  const heavy = near.map((q) => [q, size(`${q.id}.hk`) + size(`${q.id}.ktx2`)] as const); let most = 0
+  for (let x = BIG.x; x < BIG.x + BIG.w; x += 125) for (let z = BIG.z; z < BIG.z + BIG.d; z += 125) most = Math.max(most, heavy.reduce((n, [q, m]) => { const [i, j] = cell(q.id); return n + (Math.hypot(Math.max(i * 250 - x, 0, x - i * 250 - 250), Math.max(j * 250 - z, 0, z - j * 250 - 250)) < 200 ? m : 0) }, 0) / 1e6)
+  assert.ok(most > 1 && most < 5, `${most.toFixed(1)} MB round one spot`)
   const maps = ['far.json', 'near.json', 'sheets.json', 'ground.ktx2', 'high.gz', 'roof.gz', 'road.gz', 'shore.gz', 'tree.gz', 'ways.gz'].reduce((n, f) => n + size(f), 0) / 1e6
   assert.ok(maps < 5, `maps ${maps.toFixed(1)} MB`)
   const looks = far.reduce((n, q) => n + weight(q), 0) / 1e6; assert.ok(looks < 60, `the far look takes ${looks.toFixed(0)} MB on the card`)

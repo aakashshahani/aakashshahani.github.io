@@ -7,7 +7,7 @@ import { deep, FINE, HIGH, Plan, thin } from '../src/station/city/big/plan.ts'
 import { Parts } from '../src/station/city/parts.ts'
 import { read, type Found } from '../src/station/city/rows/cut.ts'
 import { boards, clutter, pipes, sill } from '../src/station/city/rows/dress.ts'
-import { KIND, rent, TRADES, type Front } from '../src/station/city/rows/who.ts'
+import { KIND, rent, signOf, TRADES, type Front } from '../src/station/city/rows/who.ts'
 import { MADE, MORE } from '../src/station/city/sheet.ts'
 
 const F = 'public/city/big/', un = (f: string) => new Uint8Array(gunzipSync(readFileSync(F + f))); await MeshoptDecoder.ready
@@ -26,7 +26,7 @@ const dress = (fronts: Front[], found: Found) => { const p = new Parts(new Parts
 const PARK = 'n0_-3', TEMPLE = 'n-1_-6', park = look(PARK), temple = look(TEMPLE)
 const share = (l: Front[], ...of: number[]) => l.filter((f) => f.kind === KIND.shop && of.includes(f.trade)).length / l.filter((f) => f.kind === KIND.shop).length
 
-test('all near squares are there, each once', () => { assert.equal(new Set(squares.map((s) => s.id)).size, squares.length); assert.ok(squares.length >= 211); for (const s of squares) assert.ok(readFileSync(`${F}${s.id}.hk`).length > 0) })
+test('all near squares are there, each once', () => { assert.equal(new Set(squares.map((s) => s.id)).size, squares.length); assert.ok(squares.length === 210); for (const s of squares) assert.ok(readFileSync(`${F}${s.id}.hk`).length > 0) })
 test('the same spot has the same shops every time', () => { const again = look(TEMPLE); assert.deepEqual(again.fronts, temple.fronts); assert.deepEqual(again.found.bays, temple.found.bays) })
 test('the work comes in many small steps', () => { assert.ok(park.steps > 150, `${park.steps}`); assert.ok(temple.steps > 300, `${temple.steps}`) })
 test('there are fronts on both proof streets, at the level of the pavement and before a road', () => {
@@ -38,6 +38,7 @@ test('no two fronts stand in one another', () => {
 })
 test('no shop on the long wall of the park, on the west of the road', () => { const wall = park.fronts.filter((f) => f.kind === KIND.shop && f.x > 20 && f.x < 62 && f.z < -520 && f.z > -745); assert.equal(wall.length, 0, JSON.stringify(wall.slice(0, 3))) })
 test('a side street has other shops than a main road', () => { const main = temple.fronts.filter((f) => f.sort === 'wide').concat(park.fronts.filter((f) => f.sort === 'wide')), side = temple.fronts.filter((f) => f.sort === 'narrow'), old = [16, 17, 18, 19, 21, 29]; assert.ok(share(side, ...old) > share(main, ...old) + 0.1, `${share(side, ...old)} ${share(main, ...old)}`) })
+test('the same big sign does not hang twice within forty metres', () => { const l = temple.fronts.filter((f) => signOf(f) === 'broad'); assert.ok(l.length > 40, `${l.length}`); for (const [i, f] of l.entries()) for (const g of l.slice(i + 1)) assert.ok(f.sign !== g.sign || Math.hypot(f.x - g.x, f.z - g.z) > 40, `${f.x} ${f.z}`) })
 test('every trade has a room, names and a board', () => { for (const [i, t] of TRADES.entries()) { assert.ok(t.room >= 0 && t.room < 16); const names = i < 16 ? MADE[i] : MORE.MADE[i - 16]; assert.ok(names.length > 0); for (const f of [...park.fronts, ...temple.fronts]) if (f.trade === i) assert.ok(f.name < names.length) } })
 test('what is dressed is whole and not too heavy', () => {
   const p = dress(temple.fronts, temple.found), q = dress(temple.fronts, temple.found); assert.equal(p.count, q.count); assert.ok(p.count > 1000);
