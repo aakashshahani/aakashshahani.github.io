@@ -1482,6 +1482,10 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           given()
           if (direct) { const ease = e.hurry(); await w.far.raise(direct).catch(() => {}); ease(); if (direct === 'city') await w.far.city?.painted; await wait(0.4); for (let i = 0; i < 90 && alive && !e.haste; i++) await wait(0.1) } // the station once he has landed, or as soon as he asks for it. Whoever is on the way there is in a hurry too, until the curtain opens
           if (!alive) return
+          // nobody walking about the city needs the rooms of the station, and putting them up holds up every step he takes: they wait until he goes, or asks for them
+          const free = async () => { while (alive && !e.haste && e.room_ === 'city') await wait(0.25) }
+          await free()
+          if (!alive) return
           w.out = new Passers(w.crowd, [
             { who: 6, stops: [[5.6, -2.05, 'stand', 0, Math.PI - 0.1]], rest: 'flisten', does: ['flaugh', 'ftalk'] },
             { who: 7, stops: [[6.45, -1.75, 'stand', 0, Math.PI + 0.75]], rest: 'talk', does: ['excited'] },
@@ -1507,6 +1511,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
             { who: 2, stops: [[3.9, 11.6, 'stand', 0, -0.7]], rest: 'ftalk', does: ['flaugh'] },
             { who: 3, stops: [[4.5, 12.5, 'stand', 0, Math.PI - 0.55]], rest: 'listen', does: ['talk'] },
           ])
+          await free()
           w.extras = new Extras(e, w.crowd)
           e.wear(w.out.mats, water)
           for (const m of w.out.mats) m.envMapIntensity = 2.3 // shop windows and lamps on their faces
@@ -1515,8 +1520,11 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
           e.hall.add(w.in_.root)
           await e.warm('harbour')
           w.out.root.visible = true
+          await free()
           await e.warm('hall', man.root)
+          await free()
           await e.warm('platform', man.root)
+          await free()
           if (!alive) return
           const room = e.room_
           e.shy = [man.root, w.in_.root, w.extras.people.root]
