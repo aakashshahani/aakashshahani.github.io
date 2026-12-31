@@ -1,59 +1,31 @@
 import { useLayoutEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { currentWork, experience, profile, projects, publications, resumes } from '../data/content'
-import { PAGES } from '../data/pages'
-import { PLAIN } from '../data/plain'
+import { currentWork, experience, profile, projects, publications } from '../data/content'
+import { Word } from '../data/pages'
 import { useSeo } from '../lib/useSeo'
-import Away from '../home/Away'
-import Clip from '../home/Clip'
-import Film from '../home/Film'
+import Opening from '../home/Opening'
 import Page from '../home/Page'
-import { h1, h2, LEAD, link, plain, solid, wrap } from '../home/ui'
-
-/** The four on the front page, strongest first. */
-const CHOSEN = ['tickforge', 'highwater', 'splatforge', 'scholarlens']
+import Wall from '../home/Wall'
+import { h2, link, wide } from '../home/ui'
 
 export default function Home() {
   useSeo(`${profile.name}: software and ML engineer`, profile.intro)
   useLayoutEffect(() => { document.getElementById('front')?.remove() }, []) // index.html's own copy of the opening
   const now = experience.find((e) => e.current)!, paper = publications[0]
   return (
-    <Page>
-      <section className={`${wrap} grid items-center gap-x-12 gap-y-10 pb-16 pt-10 lg:min-h-[calc(100svh-64px)] lg:grid-cols-[1fr_minmax(0,min(560px,64svh))] lg:py-10`}>
-        <div>
-          <h1 className={h1}>{profile.headline}</h1>
-          <p className="mt-6 max-w-[46ch] text-[20px] leading-relaxed text-dim">{profile.intro}</p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <Link to="/work" className={solid}>See my work</Link>
-            <Away href={resumes[0].file} className={plain}>Resume</Away>
-            <span className="flex gap-6"><Away href={profile.linkedin} className={link}>LinkedIn</Away><Away href={profile.github} className={link}>GitHub</Away></span>
-          </div>
+    <Page stage named>
+      <Opening />
+
+      <section id="projects" className="scroll-mt-16">
+        <div className={`${wide} flex flex-wrap items-end justify-between gap-x-10 gap-y-3 pb-10 pt-16`}>
+          <h2 className="font-title text-[clamp(38px,5vw,72px)] leading-[1] tracking-[-0.025em]">{Word(projects.length)} projects</h2>
+          <p className="max-w-[46ch] text-[18px] leading-relaxed text-dim">Every picture is made of that project’s own data. Open one for the story, the live site and the code.</p>
         </div>
-        <Film />
+        <Wall />
       </section>
 
-      <section className={wrap}>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t border-line pt-14">
-          <h2 className={h2}>Selected work</h2>
-          <Link to="/work" className={`text-[17px] font-semibold ${link}`}>All eleven projects</Link>
-        </div>
-        <ul className="mt-9 grid gap-x-10 gap-y-14 md:grid-cols-2">
-          {CHOSEN.map((id) => {
-            const p = projects.find((x) => x.id === id)!, m = p.metrics[LEAD[id] ?? 0]
-            return (
-              <li key={id}>
-                <Clip src={`/station/live/${id}.mp4`} poster={`/station/live/${id}.webp`} label={`${p.name}, recorded from the live site`} className="aspect-video rounded-lg" />
-                <h3 className="mt-5 max-w-[34ch] font-display text-[25px] leading-[1.2] tracking-[-0.01em]"><Link to={`/work/${id}`} className="hover:text-accent">{PAGES[id].headline}</Link></h3>
-                <p className="mt-2.5 max-w-[56ch] leading-relaxed text-dim"><b className="font-semibold text-text">{p.name}.</b> {p.tagline}</p>
-                <p className="tnum mt-3 text-[16px] text-dim"><b className="font-semibold text-accent">{m.value}</b> {PLAIN[m.label] ?? m.label}</p>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-
-      <section className={`${wrap} mt-20`}>
-        <div className="grid gap-x-16 gap-y-6 border-t border-line pt-14 lg:grid-cols-[1fr_1.5fr]">
+      <section className={`${wide} mt-20`}>
+        <div className="grid gap-x-16 gap-y-6 pt-4 lg:grid-cols-[1fr_1.5fr]">
           <h2 className={h2}>What I do now</h2>
           <div>
             <p className="font-display text-[23px] leading-snug">{now.role}, {now.org}</p>
