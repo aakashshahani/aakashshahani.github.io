@@ -54,8 +54,8 @@ export const PLAYS: Record<string, Play> = {
     bars: (v, b) => { for (let i = 0; i < b.n; i++) if (b.g[i] > v) b.gone(i) },
   },
   highwater: {
-    ask: 'Tampa Bay', picks: ['In the storm', 'Without the storm', 'Flooded land'], start: 0,
-    at: (v) => ['In the storm', 'Without the storm', 'Flooded land'][v],
+    ask: 'Tampa Bay', picks: ['Storm', 'No storm', 'Flooded land'], start: 0,
+    at: (v) => ['Storm', 'No storm', 'Flooded land'][v],
     says: (v) => [`The highest water of the storm in each place, up to ${N.highwater.top.toFixed(1)} m in the model. Flooded land is red.`, 'The sea at rest, and the land that the storm flooded is dry again.', 'Only the land that the storm put under water in the model.'][v],
     bars: (v, b) => { if (v === 2) { for (let i = 0; i < b.n; i++) if (b.g[i] !== 2) b.dim(i); return } if (v) for (let i = 0; i < b.n; i++) if (b.g[i]) { b.tall(i, b.g[i] === 1 ? 0.05 : 0.105); b.paint(i, b.g[i] === 1 ? SEA : BONE) } },
   },
