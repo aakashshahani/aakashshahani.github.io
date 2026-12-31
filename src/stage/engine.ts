@@ -372,16 +372,21 @@ export class Engine {
 
   /** Pictures that come late for a while: first fewer dots, then no shadow. A rare late one does not count, see felt(). */
   private pace(dt: number) {
+    // four in a row at less than eight a second, for two and a half seconds: no graphics to speak of
+    if (dt > 0.12) { this.crawl++; this.dragged += dt } else this.crawl = this.dragged = 0
+    if (this.crawl > 3 && this.dragged > 2.5) { this.crawl = this.dragged = 0; this.onHopeless?.(); return }
     if (++this.frames < 12 || dt > 0.25) return
     this.gaps.push(dt * 1000); if (this.gaps.length < 45) return
-    const late = felt(this.gaps) > 25; this.gaps = []
-    if (!late) return
+    const slow = felt(this.gaps); this.gaps = []
+    if (slow <= 25) return
     this.frames = 0
-    if (this.sharp > 0.9) this.sharp = 0.8; else if (this.sun) this.sun = false; else if (this.sharp > 0.7) this.sharp = 0.6; else return
+    if (this.sharp > 0.9) this.sharp = 0.8; else if (this.sun) this.sun = false; else if (this.sharp > 0.7) this.sharp = 0.6; else { if (slow > 50) this.onHopeless?.(); return }
     this.size(this.css[0], this.css[1], this.place)
     this.onSlow?.()
   }
-  private gaps: number[] = []; private low = 0
+  private gaps: number[] = []; private low = 0; private crawl = 0; private dragged = 0
+  /** Even the least it can draw comes too slowly. */
+  onHopeless?: () => void
   /** A picture that stands still can be as sharp as the screen, however slow the card is. Says whether that is a change. */
   crisp(on: boolean) {
     if (on ? this.sharp > 0.9 : !this.low) return false
@@ -389,7 +394,7 @@ export class Engine {
     this.size(this.css[0], this.css[1], this.place); return true
   }
   /** It was not drawing for a while: what is counted for pace() starts again. */
-  pause() { this.gaps = []; this.frames = 0 }
+  pause() { this.gaps = []; this.frames = 0; this.crawl = this.dragged = 0 }
   get quality() { return { sharp: this.sharp, sun: this.sun, count: this.count, since: this.since } }
 
   end() { this.gl.getExtension('WEBGL_lose_context')?.loseContext() }

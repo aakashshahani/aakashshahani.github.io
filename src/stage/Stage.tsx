@@ -84,7 +84,7 @@ export default function Stage() {
     const frame = (t: number) => {
       raf = 0
       if (document.hidden || gone) { last = 0; return }
-      if (!turns.next(t) && last) { raf = requestAnimationFrame(frame); return }
+      if (!turns.next(t) && last) { wake(); return }
       if (!last && !still) e.crisp(false)
       const at = shown ? spot() : null, up = (whole ||= asked && Number(getComputedStyle(c).opacity) > 0.98), title = (titled || words.since < 0.62) && up && Math.abs(down - top) < 3
       if (up && shown && !pictured) { pictured = true; stage.drawn(true) }
@@ -95,8 +95,9 @@ export default function Stage() {
       const dt = last ? (t - last) / 1000 : 1 / 60, w = c.clientWidth, h = c.clientHeight, draw = (dt: number) => e.tick(dt, held, still, still ? { shape: Boolean(at), under: () => {}, over: () => {} } : { shape: Boolean(at), under: () => { words.step(Math.min(dt, 1 / 24), down); words.ground(w, h, down) }, over: () => words.write(w, h, down, title) })
       draw(dt); last = t
       if (e.lost) { lose(); return }
-      if ((asked && !up) || (!still && ((at && !e.resting) || words.moving))) raf = requestAnimationFrame(frame); else { last = 0; e.pause(); if (at && !still && e.crisp(true)) draw(0) }
+      if ((asked && !up) || (!still && ((at && !e.resting) || words.moving))) wake(); else { last = 0; e.pause(); if (at && !still && e.crisp(true)) draw(0) }
     }
+    // never two at once: what is asked for while a picture is being drawn is that picture's own next turn
     const wake = () => { if (!raf) raf = requestAnimationFrame(frame) }
     const lose = () => { e.lost = true; c.style.opacity = '0'; asked = whole = pictured = false; stage.drawn(false); root.classList.remove('bars', 'arriving'); flight.leave = flight.enter = undefined }
 
@@ -202,6 +203,7 @@ export default function Stage() {
     window.addEventListener('pointerup', up, on); window.addEventListener('pointercancel', up, on); window.addEventListener('pointermove', move, { ...on, passive: true }); root.addEventListener('pointerleave', leave, on); window.addEventListener('blur', leave, on)
     window.addEventListener('scroll', scrolled, { ...on, passive: true }); window.addEventListener('resize', resized, on); for (const what of ['pointerover', 'pointerdown', 'focusin']) window.addEventListener(what, near, { ...on, passive: true }); window.addEventListener('click', press, { ...on, capture: true }); document.addEventListener('visibilitychange', wake, on); c.addEventListener('webglcontextlost', lost, on)
     const off = [stage.listen(take), settings.listen(set)]
+    e.onHopeless = settings.tooSlow
     size(); colors(); take()
     const first = document.querySelector<HTMLElement>('main'); if (first) flight.enter(first)
     if (import.meta.env.DEV) Object.assign(window, { STAGE: e, WORDS: words })
