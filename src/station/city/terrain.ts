@@ -24,13 +24,15 @@ const HEAD = `uniform sampler2D uLand, uAir; uniform vec4 uRect;
   vec2 roll( vec2 p ) { return p / ${SPAN}.0; }
   float coarse( vec2 p ) { return textureLod( uLand, ( p - vec2( ${BIG.x}.0, ${BIG.z}.0 ) ) / vec2( ${BIG.w}.0, ${BIG.d}.0 ), 0.0 ).r; }
   // towards the rim of the sheet it takes on the heights of the map round it
-  float rim( vec2 p ) { vec2 a = min( p - uRect.xy, uRect.zw - p ); return smoothstep( ${FADE}.0, 2.0, min( a.x, a.y ) ); }`
+  float rim( vec2 p ) { vec2 a = min( p - uRect.xy, uRect.zw - p ); return smoothstep( ${FADE}.0, 2.0, min( a.x, a.y ) ); }
+  // how far inside what the harbour front draws: the sheet runs a little way under its edge, a few centimetres lower, so that no gap shows
+  uniform float uFront; float inner( vec2 p ) { vec2 a = min( p - vec2( ${LEFT_OUT[0]}.0, ${LEFT_OUT[1]}.0 ), vec2( ${LEFT_OUT[2]}.0, ${LEFT_OUT[3]}.0 ) - p ); return uFront > 0.5 ? min( a.x, a.y ) : -99.0; }`
 const VERT = `uniform sampler2D uGround; varying vec3 w; ${HEAD}
-  void main() { vec2 p = position.xz + instanceMatrix[3].xz; float k = rim( p ), y = textureLod( uGround, roll( p ), 0.0 ).r; if ( k > 0.0 ) y = mix( y, coarse( p ), k ); w = vec3( p.x, y - position.y * 0.6, p.y ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
+  void main() { vec2 p = position.xz + instanceMatrix[3].xz; float k = rim( p ), y = textureLod( uGround, roll( p ), 0.0 ).r; if ( k > 0.0 ) y = mix( y, coarse( p ), k ); y -= 0.05 * smoothstep( -1.0, 1.0, inner( p ) ); w = vec3( p.x, y - position.y * 0.6, p.y ); gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`
 const FRAG = `#define WOODS
-${paving(`${HEAD} uniform float uFront; const float LAWN = 0.7; vec2 spot( vec2 p ) { return roll( p ); } float floor_( vec2 p ) { return textureLod( uGround, roll( p ), 0.0 ).r; }
+${paving(`${HEAD} const float LAWN = 0.7; vec2 spot( vec2 p ) { return roll( p ); } float floor_( vec2 p ) { return textureLod( uGround, roll( p ), 0.0 ).r; }
   vec3 photo( vec2 p, float wide ) { vec2 u = ( p - vec2( ${BIG.x}.0, ${BIG.z}.0 ) ) / vec2( ${BIG.w}.0, ${BIG.d}.0 ); return wide > 0.0 ? textureLod( uAir, u, 2.5 ).rgb : texture2D( uAir, u ).rgb; }
-  bool gone( vec3 p ) { return p.y < 1.3 || ( uFront > 0.5 && p.x > ${LEFT_OUT[0]}.0 && p.x < ${LEFT_OUT[2]}.0 && p.z > ${LEFT_OUT[1]}.0 && p.z < ${LEFT_OUT[3]}.0 ); }`)}`
+  bool gone( vec3 p ) { return p.y < 1.3 || inner( p.xz ) > 2.0; }`)}`
 
 /** a piece of the sheet in `n` steps, its edge turned down so that no gap shows beside a coarser one */
 function sheet(n: number) {
