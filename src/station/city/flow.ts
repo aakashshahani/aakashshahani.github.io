@@ -1,4 +1,4 @@
-import { lanes, onward, type Ways } from './big/plan.ts'
+import { crossing, lanes, onward, type Ways } from './big/plan.ts'
 
 /** Traffic on the whole network of roads, round whoever looks. No three.js here, so it can be tested. A vehicle is on one lane of one road, or on the bend
  * from a road to the next; at a crossing one road at a time has right of way, and nobody drives into what is ahead. */
@@ -31,11 +31,11 @@ export class Flow {
     this.w = w; this.makes = makes; this.rnd = rnd; this.count = w.roads.map((r) => lanes(r.half, r.way).length)
     w.roads.forEach((r, i) => { const seen = new Set<number>(); for (let k = 0; k < r.p.length; k += 3) seen.add(this.key(r.p[k], r.p[k + 2])); for (const q of seen) { const l = this.grid.get(q); if (l) l.push(i); else this.grid.set(q, [i]) } })
     w.at.forEach((all, node) => {
-      const comes = all.filter((k) => this.enters(k, node)); if (comes.length < 3 || !comes.some((k) => w.roads[k].half > 4)) return
+      const comes = all.filter((k) => this.enters(k, node)); if (!w.lit[node] || !comes.length) return
       // those that run nearly in line with the widest go together, all others when it is their turn
       const lead = comes.reduce((a, b) => (w.roads[b].half > w.roads[a].half ? b : a)), [ax, az] = this.leaves(lead, node), g = new Map<number, 0 | 1>()
       for (const k of comes) { const [x, z] = this.leaves(k, node); g.set(k, Math.abs(ax * x + az * z) > 0.75 ? 0 : 1) }
-      if ([...g.values()].includes(1)) this.lit.set(node, g)
+      this.lit.set(node, g)
     })
   }
   private key(x: number, z: number) { return (Math.floor(x / 100) + 500) * 1000 + Math.floor(z / 100) + 500 }
@@ -90,7 +90,9 @@ export class Flow {
     return [l[i * 2], l[i * 2 + 1]]
   }
   /** how much of its end a road leaves to the crossing */
-  private rim(road: number, node: number) { const long = this.w.roads[road].long, all = this.w.at[node]; if (all.length < 3) return Math.min(1, long * 0.2); let wide = 0; for (const k of all) if (k !== road) wide = Math.max(wide, this.w.roads[k].half); return Math.min(wide + 1.5, 15, long * 0.35) }
+  private rim(road: number, node: number) { const long = this.w.roads[road].long, all = this.w.at[node]; if (all.length < 3) return Math.min(1, long * 0.2); return Math.min(this.w.roads[road].open[this.w.roads[road].a === node ? 0 : 1], long * 0.45) }
+  /** how far before the crossing they stop: at the line, where there is a light */
+  private back(road: number, node: number) { const c = crossing(this.w, road, node); return c ? Math.max(0.5, c.stop - this.rim(road, node) + 0.4) : this.w.at[node].length > 2 ? 2 : 0 }
   private choose(c: Rider) {
     const node = this.end(c), on = onward(this.w, c.road, c.forth); if (!on.length) return null
     const make = this.makes[c.make], here = this.w.roads[c.road], [bx, bz] = this.leaves(c.road, node)
@@ -134,7 +136,7 @@ export class Flow {
       if (!c.over) {
         if (!c.next && left < 55) c.next = this.choose(c)
         if (left < 45) {
-          const to = left - M.long / 2 - (this.w.at[node].length > 2 ? 2 : 0), busy = (over.get(node) ?? []).some((o) => o !== c && this.crosses(o, c, this.w.at[node].length)), ok = this.green(c.road, node) && !busy && this.room(c, by, over, way) && !this.walked(c, node, blocks)
+          const to = left - M.long / 2 - this.back(c.road, node), busy = (over.get(node) ?? []).some((o) => o !== c && this.crosses(o, c, this.w.at[node].length)), ok = this.green(c.road, node) && !busy && this.room(c, by, over, way) && !this.walked(c, node, blocks)
           if (c.next && !ok && to > -2.5) gap = Math.min(gap, Math.max(0, to))
         }
       }
@@ -149,7 +151,10 @@ export class Flow {
         const a_ = this.spot(c.road, c.forth, c.lane, r.long - rim), b = this.spot(c.next.road, c.next.forth, c.next.lane, this.rim(c.next.road, node)); c.way = this.curve(a_, b); c.over = Math.max(0.5, c.way[8]); c.bend = Math.max(0, c.s - (r.long - rim)); const l = over.get(node); if (l) l.push(c); else over.set(node, [c])
       }
       if (c.over && c.next && c.bend >= c.over) { const s = this.rim(c.next.road, node) + c.bend - c.over; c.road = c.next.road; c.forth = c.next.forth; c.lane = c.next.lane; c.s = s; c.next = null; c.over = c.bend = 0; c.sign = 0 }
-      Object.assign(c, this.place(c))
+      let p = this.place(c)
+      // on the outside of a bend the way is longer than along the middle of the road
+      for (let k = 0, on = go; k < 3 && !c.over && on > 0; k++) { const l = Math.hypot(p.x - c.x, p.z - c.z); if (l < go * 1.2 || c.s < on) break; c.s -= on * (1 - go / l); on *= go / l; p = this.place(c) }
+      Object.assign(c, p)
     }
   }
   /** Is somebody who is on the crossing in the way of this one? */

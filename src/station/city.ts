@@ -610,7 +610,7 @@ export class City {
     if (this.away || this.below) { w.x = 1e9; return } // there they have corners of their own
     if (!o || !p || !t?.ready || !f || !big || (Math.hypot(p.x - w.x, p.z - w.z) < 50 && w.n === t.land.tiles.size)) return
     w.x = p.x; w.z = p.z; w.n = t.land.tiles.size; o.wary = (x, z, u, v) => f.wary(x, z, u, v); this.cars.crossers = o.onRoad; this.cars.floor = (x, z, y) => this.land(x, z)?.level(x, z, y + 0.6) ?? null
-    o.roam(big.w, p.x, p.z, 150, [FIELD.x, FIELD.x + FIELD.w, NORTH - 6, FIELD.z + FIELD.d], (q, a, b) => f.walk(q.road, q.node, a, b))
+    o.roam(big.w, p.x, p.z, 150, [FIELD.x, FIELD.x + FIELD.w, NORTH - 6, FIELD.z + FIELD.d], (q, a, b) => f.walk(q.road, q.node, a, b) && (q.twin === undefined || f.walk(q.twin, q.there!, a, b)))
   }
   private around(dt: number) {
     const p = this.who, q = this.ahead_; if (!p || !this.big.earth || this.below) return
@@ -618,7 +618,7 @@ export class City {
     const home = p.x > LEFT_OUT[0] && p.x < LEFT_OUT[2] && p.z > LEFT_OUT[1] && p.z < LEFT_OUT[3], near = p.z < 5
     if (!this.terrain) {
       if (this.away || (home && !near) || performance.now() < this.later) return
-      const t = this.terrain = new Terrain(this.e, this.big.earth.air); t.root.visible = false; this.root.add(t.root); this.big.earth.gap.value.set(0, 0, 0, 0)
+      const t = this.terrain = new Terrain(this.e, this.big.earth.air, this.big.streams!.w); t.root.visible = false; this.root.add(t.root); this.big.earth.gap.value.set(0, 0, 0, 0)
       t.onChange = () => { this.lots = null; if (this.away) return; this.big.earth.gap.value.set(...t.rect); this.big.groves.gap = t.rect; this.big.groves.again(); this.posts = this.own.concat(t.lamps) }
       void t.build().catch((err) => { console.warn('the ground did not load', err); t.root.removeFromParent(); this.terrain = null; this.later = performance.now() + 15000 }); this.own = this.posts
     }

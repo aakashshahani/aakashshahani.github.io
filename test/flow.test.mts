@@ -54,7 +54,7 @@ test('whoever crosses when the road is free is not run over', () => {
     const n = web(W, x, z, 150, free), r = dice(11), out: { x: number; z: number; r: number; a: [number, number]; b: [number, number]; k: number }[] = []; let over = 0, touched = 0, asked = 0
     town(x, z, 4, (f, t) => {
       if (t < 15) return
-      if (r() < 0.12) { const o = n.over[Math.floor(r() * n.over.length)]; asked++; if (f.walk(o.road, o.node, n.nodes[o.a], n.nodes[o.b])) { const [a, b] = r() < 0.5 ? [o.a, o.b] : [o.b, o.a]; out.push({ x: 0, z: 0, r: BERTH, a: n.nodes[a], b: n.nodes[b], k: 0 }); over++ } }
+      if (r() < 0.12) { const o = n.over[Math.floor(r() * n.over.length)]; asked++; if (f.walk(o.road, o.node, n.nodes[o.a], n.nodes[o.b]) && (o.twin === undefined || f.walk(o.twin, o.there!, n.nodes[o.a], n.nodes[o.b]))) { const [a, b] = r() < 0.5 ? [o.a, o.b] : [o.b, o.a]; out.push({ x: 0, z: 0, r: BERTH, a: n.nodes[a], b: n.nodes[b], k: 0 }); over++ } }
       for (let i = out.length; i--;) { const p = out[i], l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]); if (!p.x || !f.wary(p.x, p.z, (p.b[0] - p.a[0]) / l, (p.b[1] - p.a[1]) / l)) p.k += (1.9 * 0.05) / l; if (p.k >= 1) { out.splice(i, 1); continue } p.x = p.a[0] + (p.b[0] - p.a[0]) * p.k; p.z = p.a[1] + (p.b[1] - p.a[1]) * p.k
         if (f.riders.some((c) => { const u = p.x - c.x, v = p.z - c.z; return c.v > 1 && Math.abs(u * c.dx + v * c.dz) < MAKES[c.make].long / 2 + 0.2 && Math.abs(u * c.dz - v * c.dx) < 1.1 })) { touched++; out.splice(i, 1) } }
     }, out)

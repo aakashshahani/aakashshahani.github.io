@@ -1,11 +1,11 @@
-import type { Ways } from './big/plan.ts'
+import { crossing, type Ways } from './big/plan.ts'
 
 /** Where people walk, anywhere on the map: a line of corners along both sides of every road, joined round the houses at each crossing, and the
  * ways over the road. Made from the road map for the streets round one spot, so it can go along with him. No three.js here, so it can be tested. */
 
 type Spot = [number, number]
 /** One way over a road, from kerb to kerb, and at which end of which road it is, to ask the lights there. */
-export interface Over { a: number; b: number; road: number; node: number }
+export interface Over { a: number; b: number; road: number; node: number; /** the other half of a road with a strip down its middle: they go over both at once; and at which end of it */ twin?: number; there?: number }
 export interface Web { nodes: Spot[]; ways: number[][]; over: Over[]
   /** a name for each corner that stays the same when the web is made again from another spot */ keys: string[] }
 /** whether one can stand there */
@@ -22,18 +22,23 @@ export function clear(a: Spot, b: Spot, free: Free) {
   return true
 }
 
+/** Which way a road runs where people cross it, away from the junction. */
+function heading(w: Ways, road: number, node: number) {
+  const r = w.roads[road], out = r.a === node, at = crossing(w, road, node)?.at ?? 0, s = out ? at : r.long - at; let i = 1; while (i < r.s.length - 1 && r.s[i] < s) i++
+  const x = r.p[i * 3] - r.p[i * 3 - 3], z = r.p[i * 3 + 2] - r.p[i * 3 - 1], l = (Math.hypot(x, z) || 1) * (out ? 1 : -1); return { dx: x / l, dz: z / l }
+}
 /** The web for every road that comes within `r` of the spot. */
 export function web(w: Ways, x: number, z: number, r: number, free: Free): Web {
   const nodes: Spot[] = [], ways: number[][] = [], keys: string[] = [], over: Over[] = [], put = (p: Spot, key: string) => { nodes.push(p); ways.push([]); keys.push(key); return nodes.length - 1 }
   const join = (a: number, b: number) => { if (a !== b && !ways[a].includes(b)) { ways[a].push(b); ways[b].push(a) } }
   // first and last corner of each side of a road, seen from the end at `node`: on the left hand and on the right as one leaves the crossing
-  const ends = new Map<string, number>(), junctions = new Set<number>()
+  const ends = new Map<string, number>(), junctions = new Set<number>(), halves: { road: number; node: number; id: number; right: boolean; dx: number; dz: number }[] = []
   w.roads.forEach((q, n) => {
     if (q.half < 1.2 || q.bridge) return
     let near = false; for (let i = 0; i < q.p.length && !near; i += 3) near = Math.hypot(q.p[i] - x, q.p[i + 2] - z) < r; if (!near) return
     junctions.add(q.a); junctions.add(q.b)
     // clear of the roads that come in at either end
-    const rim = (node: number) => Math.min(q.long * 0.45, w.at[node].length > 2 ? 1.5 + Math.max(...w.at[node].filter((k) => k !== n).map((k) => w.roads[k].half)) : 0.5), from = rim(q.a), to = q.long - rim(q.b), many = Math.max(1, Math.round((to - from) / STEP))
+    const rim = (node: number) => Math.min(q.long * 0.45, w.at[node].length > 2 || w.lit[node] ? crossing(w, n, node)?.at ?? 1.5 + Math.max(...w.at[node].filter((k) => k !== n).map((k) => w.roads[k].half)) : 0.5), from = rim(q.a), to = q.long - rim(q.b), many = Math.max(1, Math.round((to - from) / STEP))
     for (const side of [1, -1]) {
       let last = -1, i = 1
       for (let k = 0; k <= many; k++) {
@@ -63,8 +68,16 @@ export function web(w: Ways, x: number, z: number, r: number, free: Free): Web {
         }
       }
       const u = end(a, true), v = end(a, false)
-      if (arms.length > 2 && u !== undefined && v !== undefined && Math.hypot(nodes[u][0] - nodes[v][0], nodes[u][1] - nodes[v][1]) < 26) over.push({ a: u, b: v, road: a.road, node })
+      if ((arms.length > 2 || (w.lit[node] && i === 0)) && (!w.lit[node] || crossing(w, a.road, node)) && u !== undefined && v !== undefined && Math.hypot(nodes[u][0] - nodes[v][0], nodes[u][1] - nodes[v][1]) < 26) over.push({ a: u, b: v, road: a.road, node })
+      // a road in two halves, each with its light: from the one's outer kerb to the other's, if nobody can stand between them
+      if (v !== undefined && u === undefined && w.lit[node] && crossing(w, a.road, node)) halves.push({ road: a.road, node, id: v, right: true, ...heading(w, a.road, node) })
+      if (u !== undefined && v === undefined && w.lit[node] && crossing(w, a.road, node)) halves.push({ road: a.road, node, id: u, right: false, ...heading(w, a.road, node) })
     })
+  }
+  for (const a of halves) {
+    if (!a.right) continue; let best: typeof a | undefined, d = 30
+    for (const c of halves) { if (c.right || c.road === a.road || c.dx * a.dx + c.dz * a.dz < 0.93) continue; const x = nodes[a.id][0] - nodes[c.id][0], z = nodes[a.id][1] - nodes[c.id][1], l = Math.hypot(x, z); if (l < d && Math.abs(x * a.dx + z * a.dz) < l * 0.35 && z * a.dx - x * a.dz > 0) { d = l; best = c } }
+    if (best) over.push({ a: best.id, b: a.id, road: a.road, node: a.node, twin: best.road, there: best.node })
   }
   return sweep({ nodes, ways, keys, over })
 }

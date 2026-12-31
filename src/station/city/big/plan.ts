@@ -27,8 +27,12 @@ export function trees(b: Uint8Array) {
 }
 
 /** One road between two crossings: `way` 0 is both ways, 1 from its first point to its last, 2 back. */
-export interface Road { a: number; b: number; way: number; bridge: boolean; half: number; p: Float32Array; s: Float32Array; long: number }
-export interface Ways { crossings: number; roads: Road[]; at: number[][] }
+export interface Road { a: number; b: number; way: number; bridge: boolean; half: number; p: Float32Array; s: Float32Array; long: number
+  /** how far from the middle of the crossing at its first and at its last point the road itself begins: the kerbs are where they are further along */ open: [number, number]
+  /** its left lane is for buses */ bus: boolean }
+/** A place where buses stop, `s` metres along a road, on the left of whoever drives there; and how many of them one after another. */
+export interface Bay { road: number; s: number; forth: boolean; many: number }
+export interface Ways { crossings: number; roads: Road[]; at: number[][]; /** is there a traffic light */ lit: boolean[]; bays: Bay[] }
 export function ways(b: Uint8Array): Ways {
   const v = new DataView(b.buffer, b.byteOffset), crossings = v.getUint32(0, true), n = v.getUint32(4, true), m = v.getUint32(8, true), from = 12 + n * 8, k = m * 3, all = new Float32Array(k)
   for (let r = 0; r < 3; r++) for (let i = 0, q = 0; i < m; i++) { const j = r * m + i; q = (q + (b[from + j] | (b[from + k + j] << 8))) & 0xffff; all[i * 3 + (r === 0 ? 0 : r === 1 ? 2 : 1)] = r === 0 ? q / 8 + BIG.x : r === 1 ? q / 8 + BIG.z : q / 50 - 10 }
@@ -36,10 +40,20 @@ export function ways(b: Uint8Array): Ways {
   for (let i = 0, first = 0; i < n; i++) {
     const o = 12 + i * 8, c = v.getUint8(o + 7), p = all.subarray(first * 3, (first + c) * 3), s = new Float32Array(c); first += c
     for (let j = 1; j < c; j++) s[j] = s[j - 1] + Math.hypot(p[j * 3] - p[j * 3 - 3], p[j * 3 + 2] - p[j * 3 - 1])
-    const r: Road = { a: v.getUint16(o, true), b: v.getUint16(o + 2, true), way: v.getUint8(o + 4), bridge: !!v.getUint8(o + 5), half: v.getUint8(o + 6) / 10, p, s, long: s[c - 1] }
+    const r: Road = { a: v.getUint16(o, true), b: v.getUint16(o + 2, true), way: v.getUint8(o + 4), bridge: !!v.getUint8(o + 5), half: v.getUint8(o + 6) / 10, p, s, long: s[c - 1], open: [0, 0], bus: false }
     at[r.a].push(i); at[r.b].push(i); roads.push(r)
   }
-  return { crossings, roads, at }
+  let o = from + k * 2; for (const r of roads) { r.open = [b[o] / 4, b[o + 1] / 4]; r.bus = !!b[o + 2]; o += 3 }
+  const lit = Array.from({ length: crossings }, (_, i) => !!(b[o + (i >> 3)] & (1 << (i & 7)))); o += (crossings + 7) >> 3
+  const bays: Bay[] = Array.from({ length: v.getUint16(o, true) }, (_, i) => { const q = o + 2 + i * 5; return { road: v.getUint16(q, true), s: v.getUint16(q + 2, true) / 8, forth: (b[q + 4] & 3) === 1, many: b[q + 4] >> 2 } })
+  return { crossings, roads, at, lit, bays }
+}
+/** Where people cross a road at its end at `node`, in metres from there: the middle of the way over it, and how wide that is; and, where there is a light,
+ * how far back cars stop. Paint, people and cars all ask here. Nothing if the road is too short for it. */
+export function crossing(w: Ways, road: number, node: number): { at: number; wide: number; stop: number } | null {
+  const r = w.roads[road], lit = w.lit[node], open = w.at[node].length > 2 ? r.open[r.a === node ? 0 : 1] : -2.3, wide = r.half > 4.4 || (r.way && r.half > 3.6) ? 5 : 3.4, at = open + 0.6 + wide / 2
+  if (r.bridge || at + wide / 2 > r.long * 0.48) return null
+  return { at: Math.max(0, at), wide, stop: lit ? at + wide / 2 + 1.6 : open + 0.6 }
 }
 
 /** Lanes of a road: how many each way, and how far each lies to the left of the middle line as one drives. */
