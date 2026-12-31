@@ -5,7 +5,7 @@ import { OY, quarter, SY } from '../big/squares.ts'
 import type { Tiles } from '../big/tiles'
 import { Parts, STUFF } from '../parts.ts'
 import { orderAt, type Sight } from '../../placing'
-import { heap, surfaces } from '../streets'
+import { heap, heaped, surfaces } from '../streets'
 import { read, type Pane, type Raw } from './cut.ts'
 import { boards, clutter, pipes, sill } from './dress.ts'
 import { glass, panel } from './front.ts'
@@ -19,7 +19,7 @@ const CELL = [96, 48] as const
 /** painted before the walls that stand behind them, by so many metres: on Nathan Road that saves more than the shops cost */
 const AHEAD = 40
 /** how far, in metres, and the most that is ever drawn */
-export const REACH = { far: 165, fine: 78, triangles: 260000, calls: 48, slice: 3 } as const
+export const REACH = { far: 165, fine: 78, triangles: 260000, calls: 48, slice: 2 } as const
 interface Cell { /** 0: fronts and signs, 1: what is small */ k: 0 | 1; x: number; z: number; fronts: Front[]; panes: Pane[]; walls: [number, number, number, number, number, number][]; box: THREE.Box3; made: THREE.Mesh[] | null; weight: number; far: number }
 interface Block { id: string; state: 'read' | 'here'; cells: Cell[]; far: number }
 const count = (l: THREE.Mesh[] | null) => (l ?? []).reduce((a, m) => a + m.geometry.index!.count / 3, 0)
@@ -31,7 +31,7 @@ export class Rows {
   /** half as far on a phone */
   scale = 1
   private blocks = new Map<string, Block>()
-  private job: { it: Iterator<void>; id: string } | null = null
+  private job: { it: Iterator<void>; id: string; what: string; n: number } | null = null
   private u = { uSheet: { value: null as THREE.Texture | null }, uMore: { value: null as THREE.Texture | null }, uWalk: { value: 0 } }
   private glass = glass()
   private solid: THREE.ShaderMaterial
@@ -40,6 +40,8 @@ export class Rows {
   private land: City
   /** the longest slice so far, and what is drawn */
   most = 0
+  /** the steps that took more than six milliseconds, and which they were */
+  long: string[] = []
   private drawn = { cells: 0, calls: 0, triangles: 0 }
   constructor(tiles: Tiles, land: City) {
     this.tiles = tiles; this.land = land; this.root.name = 'rows'; const s = surfaces(`${NOISE} ${WIDE}`, dots), vertexShader = corners('attribute vec4 way; attribute vec4 hue; uniform float uDusk; varying vec3 n; varying vec2 u; varying vec4 h; flat varying float k;', `n = way.xyz; k = floor( way.w * 127.0 + 0.5 ); u = uv; h = hue; if ( k == ${STUFF.pool}.0 && uDusk < 0.05 ) p = vec3( 0.0 );`), uniforms = { ...lights(), ...this.u }
@@ -73,23 +75,23 @@ export class Rows {
     b.state = 'here'
   }
   private put(list: THREE.Mesh[]) { for (const m of list) { m.visible = false; this.root.add(m) } return list }
-  private *coarse(c: Cell): Generator<void> { const p = new Parts(new Parts()); let n = 0; for (const f of c.fronts) { boards(p, f); if (++n % 5 === 0) yield } yield; const l = [panel(c.fronts, this.glass)]; if (p.count) l.push(heap(p, this.solid)); yield; c.made = this.put(l); c.weight = count(l) }
+  private *coarse(c: Cell): Generator<void> { const p = new Parts(new Parts()); let n = 0; for (const f of c.fronts) { boards(p, f); if (++n % 5 === 0) yield } yield; const l = [panel(c.fronts, this.glass)]; yield; if (p.count) l.push(yield* heaped(p, this.solid)); yield; c.made = this.put(l); c.weight = count(l) }
   private *close(c: Cell): Generator<void> {
     const p = new Parts(new Parts()); let n = 0
     for (const f of c.fronts) { clutter(p, f); if (++n % 3 === 0) yield }
-    for (const w of c.walls) pipes(p, w[0], w[1], w[2], w[3], w[4], w[5])
+    for (const w of c.walls) { pipes(p, w[0], w[1], w[2], w[3], w[4], w[5]); if (++n % 8 === 0) yield }
     for (const w of c.panes) { const high = this.land.top(w.x - Math.sin(w.turn) * 4, w.z - Math.cos(w.turn) * 4) - w.y + w.high; if (high < 62) sill(p, w, high < 34 ? 0.72 : 0.34); if (++n % 10 === 0) yield }
-    yield; const l: THREE.Mesh[] = []; if (p.count) l.push(heap(p, this.solid)); yield; if (p.clear!.count) { const t = heap(p.clear!, this.thin); t.renderOrder = 4; l.push(t) } c.made = this.put(l); c.weight = count(l)
+    yield; const l: THREE.Mesh[] = []; if (p.count) l.push(yield* heaped(p, this.solid)); yield; if (p.clear!.count) { const t = yield* heaped(p.clear!, this.thin); t.renderOrder = 4; l.push(t) } c.made = this.put(l); c.weight = count(l)
   }
   private drop(l: THREE.Mesh[] | null) { for (const m of l ?? []) { m.removeFromParent(); m.geometry.dispose() } return null }
   private next(x: number, z: number, far: number, fine: number) {
     // first what is nearest: walls to be read, then cells to be dressed
-    let best: { it: () => Iterator<void>; id: string } | null = null, gap = 1e9
+    let best: { it: () => Iterator<void>; id: string; what: string } | null = null, gap = 1e9
     for (let i = Math.floor((x - far) / 250); i <= Math.floor((x + far) / 250); i++) for (let j = Math.floor((z - far) / 250); j <= Math.floor((z + far) / 250); j++) {
       const id = `n${i}_${j}`, d = Math.hypot(Math.max(i * 250 - x, 0, x - i * 250 - 250), Math.max(j * 250 - z, 0, z - j * 250 - 250)); if (d > far || this.blocks.has(id) || d >= gap) continue
-      const raw = this.raw(id); if (raw) { gap = d; best = { id, it: () => { const b: Block = { id, state: 'read', cells: [], far: d }; this.blocks.set(id, b); return this.open_(b, raw) } } }
+      const raw = this.raw(id); if (raw) { gap = d; best = { id, what: 'read', it: () => { const b: Block = { id, state: 'read', cells: [], far: d }; this.blocks.set(id, b); return this.open_(b, raw) } } }
     }
-    for (const b of this.blocks.values()) for (const c of b.cells) { const d = c.far + c.k * 14; if (!c.made && c.far < (c.k ? fine : far) && d < gap) { gap = d; best = { id: b.id, it: () => (c.k ? this.close(c) : this.coarse(c)) } } }
+    for (const b of this.blocks.values()) for (const c of b.cells) { const d = c.far + c.k * 14; if (!c.made && c.far < (c.k ? fine : far) && d < gap) { gap = d; best = { id: b.id, what: c.k ? 'small' : 'fronts', it: () => (c.k ? this.close(c) : this.coarse(c)) } } }
     return best
   }
   step(cam: THREE.Vector3, sight: Sight) {
@@ -101,8 +103,8 @@ export class Rows {
       if (b.cells.length ? b.far > 600 : b.far > 1e8 && Math.hypot(cam.x - (Number(id.slice(1).split('_')[0]) + 0.5) * 250, cam.z - (Number(id.split('_')[1]) + 0.5) * 250) > 700) this.blocks.delete(id)
     }
     if (high * 2 < far) while (performance.now() - at < REACH.slice) {
-      if (!this.job) { const n = this.next(cam.x, cam.z, far, fine); if (!n) break; this.job = { it: n.it(), id: n.id } }
-      const t = performance.now(); if (this.job.it.next().done) this.job = null; this.most = Math.max(this.most, performance.now() - t)
+      if (!this.job) { const n = this.next(cam.x, cam.z, far, fine); if (!n) break; this.job = { it: n.it(), id: n.id, what: n.what, n: 0 } }
+      const t = performance.now(), j = this.job; j.n++; if (j.it.next().done) this.job = null; const took = performance.now() - t; this.most = Math.max(this.most, took); if (took > 6) this.long.push(`${j.what} ${j.id} step ${j.n}${this.job ? '' : ' last'} ${took.toFixed(1)}`)
     }
     // the nearest first, up to the most there may be
     const seen: Cell[] = []; for (const b of this.blocks.values()) for (const c of b.cells) { if (!c.made) continue; if (c.far < (c.k ? fine : far) && sight.box(c.box)) seen.push(c); else for (const m of c.made) m.visible = false }

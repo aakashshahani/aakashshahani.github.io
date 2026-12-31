@@ -57,14 +57,17 @@ const thin = (head: string) => `${head}
     c += a * light( w, N ); gl_FragColor = vec4( air( c, w ), clamp( o, 0.0, 1.0 ) );
   }`
 
-/** One heap of triangles as something to draw. */
-export function heap(q: Parts, m: THREE.Material) {
+/** One heap of triangles as something to draw, made in small steps. */
+export function* heaped(q: Parts, m: THREE.Material): Generator<void, THREE.Mesh<THREE.BufferGeometry, THREE.Material>> {
   // four lists of their own: as four views of one heap the graphics card would be sent the whole heap four times
-  const b = q.bytes, n = q.count, from = { f: new Float32Array(b), i: new Int32Array(b) }, f = new Float32Array(n * 3), way = new Int32Array(n), uv = new Int32Array(n), hue = new Int32Array(n)
-  for (let i = 0, k = 0; i < n; i++, k += CORNER / 4) { f[i * 3] = from.f[k]; f[i * 3 + 1] = from.f[k + 1]; f[i * 3 + 2] = from.f[k + 2]; way[i] = from.i[k + 3]; uv[i] = from.i[k + 4]; hue[i] = from.i[k + 5] }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.setAttribute('way', new THREE.BufferAttribute(new Int8Array(way.buffer), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(uv.buffer), 2, true)); g.setAttribute('hue', new THREE.BufferAttribute(new Uint8Array(hue.buffer), 4, true)); g.setIndex(q.index)
+  const b = q.bytes, n = q.count, from = { f: new Float32Array(b), i: new Int32Array(b) }, f = new Float32Array(n * 3), way = new Int32Array(n), uv = new Int32Array(n), hue = new Int32Array(n), index = n > 65535 ? new Uint32Array(q.index.length) : new Uint16Array(q.index.length)
+  for (let i = 0, k = 0; i < n; i++, k += CORNER / 4) { f[i * 3] = from.f[k]; f[i * 3 + 1] = from.f[k + 1]; f[i * 3 + 2] = from.f[k + 2]; way[i] = from.i[k + 3]; uv[i] = from.i[k + 4]; hue[i] = from.i[k + 5]; if (i % 8192 === 8191) yield }
+  for (let i = 0; i < index.length; i++) { index[i] = q.index[i]; if (i % 32768 === 32767) yield }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.setAttribute('way', new THREE.BufferAttribute(new Int8Array(way.buffer), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(uv.buffer), 2, true)); g.setAttribute('hue', new THREE.BufferAttribute(new Uint8Array(hue.buffer), 4, true)); g.setIndex(new THREE.BufferAttribute(index, 1))
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; return o
 }
+/** The same at one go. */
+export function heap(q: Parts, m: THREE.Material) { const it = heaped(q, m); for (;;) { const r = it.next(); if (r.done) return r.value } }
 /** The same surfaces in another light: `day` is what NOISE and DAYLIGHT are here, `dots` sees to where the map stands. */
 export const surfaces = (day: string, dots: (s: string) => string) => ({ solid: dots(solid(`${VARY} ${day}`, true)), thin: dots(thin(`${VARY} ${day}`)) })
 
