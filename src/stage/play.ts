@@ -31,7 +31,7 @@ class Bars {
   tall(i: number, h: number) { this.s.half[i * 3 + 1] = h / 2; this.s.pos[i * 3 + 1] = h / 2 }
   paint(i: number, c: Color, share = 1) { for (let k = 0; k < 3; k++) this.s.rgb[i * 3 + k] = Math.round(this.s.rgb[i * 3 + k] * (1 - share) + c[k] * share) }
   /** still there, but nearly the colour of the ground */
-  dim(i: number) { this.paint(i, ground.now, 0.74) }
+  dim(i: number) { this.paint(i, ground.now, 0.66) }
 }
 export const alter = (p: Play, v: number) => (s: Shape) => { const b = new Bars(s); p.bars(v, b); return b.s }
 
@@ -39,7 +39,7 @@ const clock = (ms: number) => { const s = Math.floor(ms / 1000), h = Math.floor(
 const minute = (v: number) => { const [h, m] = N.tradepulse.start.slice(11).split(':').map(Number), t = h * 60 + m + v; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
 const pct = (x: number) => (x < 0.0095 ? `${(x * 100).toFixed(2)}%` : x < 0.095 ? `${(x * 100).toFixed(1)}%` : `${Math.round(x * 100)}%`)
 const hour = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`
-const LENSES = ['correctness', 'tests', 'security and privacy', 'performance and reliability', 'claims against reality', 'code quality', 'build and packaging', 'method']
+const LENSES = ['correctness', 'tests', 'security and privacy', 'performance and reliability', 'claims against reality', 'code quality', 'build and packaging', 'its method']
 const NAMES: Record<string, string> = { news: 'News', sports: 'Sports', finance: 'Finance', foodanddrink: 'Food', lifestyle: 'Lifestyle', travel: 'Travel', health: 'Health' }
 const SECTIONS = N.newsrec.sections.slice(0, 6) as [string, number][]
 
@@ -54,10 +54,10 @@ export const PLAYS: Record<string, Play> = {
     bars: (v, b) => { for (let i = 0; i < b.n; i++) if (b.g[i] > v) b.gone(i) },
   },
   highwater: {
-    ask: 'Tampa Bay', picks: ['In the storm', 'Without the storm'], start: 0,
-    at: (v) => (v ? 'Without the storm' : 'In the storm'),
-    says: (v) => (v ? 'The sea at rest, and the land that the storm flooded is dry again.' : `The highest water of the storm in each place, up to ${N.highwater.top} m in the model. Flooded land is red.`),
-    bars: (v, b) => { if (v) for (let i = 0; i < b.n; i++) if (b.g[i]) { b.tall(i, b.g[i] === 1 ? 0.05 : 0.105); b.paint(i, b.g[i] === 1 ? SEA : BONE) } },
+    ask: 'Tampa Bay', picks: ['In the storm', 'Without the storm', 'Flooded land'], start: 0,
+    at: (v) => ['In the storm', 'Without the storm', 'Flooded land'][v],
+    says: (v) => [`The highest water of the storm in each place, up to ${N.highwater.top.toFixed(1)} m in the model. Flooded land is red.`, 'The sea at rest, and the land that the storm flooded is dry again.', 'Only the land that the storm put under water in the model.'][v],
+    bars: (v, b) => { if (v === 2) { for (let i = 0; i < b.n; i++) if (b.g[i] !== 2) b.dim(i); return } if (v) for (let i = 0; i < b.n; i++) if (b.g[i]) { b.tall(i, b.g[i] === 1 ? 0.05 : 0.105); b.paint(i, b.g[i] === 1 ? SEA : BONE) } },
   },
   splatforge: {
     ask: 'Splats', range: [1, 100, 1], start: 100, runs: true,
@@ -86,7 +86,7 @@ export const PLAYS: Record<string, Play> = {
   pokersim: {
     ask: 'Hands that win at least', range: [30, 80, 1], start: 30, runs: true,
     at: (v) => `${v}% of the time`,
-    says: (v) => { const n = N.pokersim.win.filter((w) => w >= v).length; return `${n} of the 169 starting hands ${n === 1 ? 'does' : 'do'}, against one random hand. Pairs are red.` },
+    says: (v) => { const n = N.pokersim.win.filter((w) => w >= v).length; return `${n === 169 ? 'All' : `${n} of the`} 169 starting hands ${n === 1 ? 'does' : 'do'}, against one random hand. Pairs are red.` },
     bars: (v, b) => { for (let i = 0; i < b.n; i++) if (b.g[i] < v) b.gone(i) },
   },
   hongkong: {
@@ -117,7 +117,7 @@ export const PLAYS: Record<string, Play> = {
   fraudguard: {
     ask: 'Stop a payment from a score of', range: [0, N.fraudguard.at.length - 1, 1], start: 30, runs: true,
     at: (v) => N.fraudguard.at[v].toFixed(N.fraudguard.at[v] < 0.1 ? 3 : 2),
-    says: (v) => `This catches ${pct(N.fraudguard.caught[v])} of the fraud (red) and also stops ${pct(N.fraudguard.stopped[v])} of the honest payments (blue).`,
+    says: (v) => `On the validation payments this catches ${pct(N.fraudguard.caught[v])} of the fraud (red) and also stops ${pct(N.fraudguard.stopped[v])} of the honest payments (blue).`,
     bars: (v, b) => { for (let i = 0; i < b.n; i++) if (b.g[i] !== v) b.dim(i) },
   },
   newsrec: {
