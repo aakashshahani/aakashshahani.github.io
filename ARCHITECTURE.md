@@ -58,6 +58,7 @@ the code is, and stays if the browser has no WebGL.
 | `night.ts`, `traffic.ts`, `above.ts` | Neon street |
 | `autos.ts` | Private cars and the delivery van, each shaped from a few measures |
 | `src/station/city/flow.ts` | Traffic on every road of the map: which lane, who gives way at a crossing, when to signal. Rules only, no drawing, tested in `test/flow.test.mts`. `cars.ts` draws whoever is within 220 m, `big/traffic.ts` those further off |
+| `src/station/city/pavement.ts` | Where people walk along every road of the map: corners on both sides, joined round the houses, and the ways over the road. `Strollers.follow` moves the crowd onto it, `Flow.walk` says when it is safe to cross. Tested in `test/pavement.test.mts` and `test/flow.test.mts` |
 | `market.ts`, `lion.ts`, `goddess.ts`, `stands.ts`, `cafe.ts` | Night market and tea café |
 | `court.ts`, `races.ts`, `horse.ts`, `runners.ts` | Basketball and racing |
 | `ferry.ts`, `FerryName.tsx`, `crossing.ts`, `peak.ts`, `below.ts` | Ferry and the Peak |

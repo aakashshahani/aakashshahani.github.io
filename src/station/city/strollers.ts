@@ -12,6 +12,8 @@ import { between, kept, MOMENTS, parts, perform, PHONE, POSTS, raise, RISE, sudd
 import { answers, stir, type News } from './stir'
 import { bumps, recoil, shove } from '../bump'
 import { turnTo } from '../moves'
+import type { Over, Web } from './pavement'
+import { BERTH } from './flow'
 import { among, aside, APART, blocks, pass, WIDE, type Body, type View } from '../aside'
 
 /** Everybody else in the streets. The passengers from the train again, but walking: each body's steps are written
@@ -93,9 +95,10 @@ function held() {
 /** the two crossings by the end of Nathan Road, by way of the islands in the middle */
 const ZEBRA: [number, number][][] = [[[74, -27.5], [74, -6.4], [83.2, -6.4], [83.2, 8.2]], [[134.4, -31.6], [134.4, -12], [124.6, -12], [124.6, 8]]]
 /** Where one can walk in one place: corners on open pavement, which of them are joined, and the ways over the road. */
-interface Net { nodes: [number, number][]; ways: number[][]; pool: number[]; corners: [number, number][][]; front: boolean }
+interface Net { nodes: [number, number][]; ways: number[][]; pool: number[]; corners: [number, number][][]; front: boolean
+  /** names of the corners that stay the same as the net goes along with him, and the ways over the road from each of them */ keys?: string[]; over?: Map<number, { to: number; o: Over }[]> }
 /** `stay`: not over the road but a few steps on the pavement, and `end` is nowhere: they go on where they were going */
-interface Trip { path: [number, number][]; i: number; side: number; secs: number; end: number; stay?: boolean }
+interface Trip { path: [number, number][]; i: number; side: number; secs: number; end: number; stay?: boolean; /** over a road out on the map, where only the cars of that road wait */ zebra?: boolean }
 
 export class Strollers {
   /** somebody is on the road, so the cars wait */
@@ -153,6 +156,25 @@ export class Strollers {
     }
     this.busy = false; this.last.set(1e6, 0, 0)
   }
+  /** The pavements round the spot where he is now. Whoever is between two corners that both nets know walks on as if nothing had happened; the others come in
+   * again out of sight. `may`: is the road free to cross there just now? */
+  follow(web: Web, may: (o: Over) => boolean) {
+    const at = new Map(web.keys.map((k, i) => [k, i])), old = this.net.keys, pool: number[] = [], over = new Map<number, { to: number; o: Over }[]>(); this.may = may
+    web.ways.forEach((w, i) => { if (w.length) pool.push(i) }); if (!pool.length) return
+    for (const o of web.over) for (const [a, b] of [[o.a, o.b], [o.b, o.a]]) { const l = over.get(a) ?? []; l.push({ to: b, o }); over.set(a, l) }
+    const same = (i: number) => (i < 0 ? -1 : at.get(old?.[i] ?? `own:${i}`) ?? -1)
+    this.net = { nodes: web.nodes, ways: web.ways, pool, corners: this.home.corners, front: true, keys: web.keys, over }
+    for (const w of this.all) {
+      const from = same(w.from), to = same(w.to), end = w.trip && !w.trip.stay ? same(w.trip.end) : 0
+      if (w.way) { const way = w.way.map(same); if (way.every((k) => k >= 0)) w.way = way; else { w.way = undefined; w.gait = undefined } }
+      if (from >= 0 && to >= 0 && end >= 0 && web.ways[to].length) { w.from = from; w.to = to; if (w.trip && !w.trip.stay) w.trip.end = end; continue }
+      if (w.post && !w.off) { w.from = w.to = pool[0]; continue }
+      w.trip = w.wait = undefined; w.from = pool[Math.floor(this.r() * pool.length)]; w.to = web.ways[w.from][0]; w.gone = true; w.clear = Math.min(w.clear, 0.02)
+    }
+  }
+  private may: (o: Over) => boolean = () => false
+  /** those on the road just now, for the traffic to wait for */
+  onRoad: { x: number; z: number; r: number }[] = []
   /** somebody has just jumped out of the way of his taxi; whoever says what they think of that takes it */
   yell: Stroller | null = null
   private was = new THREE.Vector3()
@@ -508,7 +530,7 @@ export class Strollers {
     this.fresh = this.last.distanceTo(cam.position) > 30; this.last.copy(cam.position)
     const most = this.all.length * [1, 0.75, 0.5, 0.3][ease.level] // fewer of them where the graphics card is slow
     const full = [7, 5, 4, 3][ease.level], half = [24, 18, 13, 10][ease.level], wet = sky.uRain.value; for (const k of this.kinds) if (k) for (const q of k.rows) q.n = 0
-    let shadows = 0, casts = 0, dry = 0, who = 0; this.busy = false
+    let shadows = 0, casts = 0, dry = 0, who = 0; this.busy = false; this.onRoad.length = 0
     // which way his taxi is going, and how fast
     let sp = 0, vx = 0, vz = 0
     if (him && wide > 1 && tick > 0) { vx = him.x - this.was.x; vz = him.z - this.was.z; const l = Math.hypot(vx, vz); sp = l < 4 ? l / tick : 0; if (l > 0) { vx /= l; vz /= l } }
@@ -548,7 +570,7 @@ export class Strollers {
       const news = stir.live ? stir.of(w) : undefined; if (news && dt > 0) this.hears(w, news, him, wet)
       const stays = dt > 0 ? this.stays(w, dt, wet, this.seen) : !!w.act
       const trip = w.trip, road = trip && !trip.stay, b = trip ? trip.path[trip.i] : this.nodes[w.to], a = trip ? trip.path[trip.i - 1] : this.nodes[w.from]
-      if (trip && trip.i > 1 && trip.secs < 32) this.busy = true
+      if (trip && trip.i > 1 && trip.secs < 32) { if (trip.zebra) this.onRoad.push({ x: w.x, z: w.z, r: BERTH }); else this.busy = true }
       if (stays) { // the last step is a short one, and they turn on the spot on small ones
         if (w.u || w.v) { const f = Math.exp(-dt * 7), x = w.x + w.u * dt, z = w.z + w.v * dt; if (!w.post && this.town.free(x, z)) { w.x = x; w.z = z } w.u *= f; w.v *= f; if (Math.abs(w.u) + Math.abs(w.v) < 0.05) w.u = w.v = 0 }
         const turn = turnTo(w.heading, w.face), by = THREE.MathUtils.clamp(turn * 4, -2.4, 2.4); if (w.act) w.heading += Math.abs(turn) < 0.01 ? 0 : by * dt
@@ -625,9 +647,12 @@ export class Strollers {
         } else if (on > l - 1.3) { // on to the next corner, sooner straight ahead than back
           // now and then somebody stops for a look at the water, or a picture of it
           if (!w.pal && away < 60 && wet < 0.05 && this.r() < 0.09) { w.rest = 4 + this.r() * 7; w.face = b[1] > 140 ? (this.r() - 0.5) * 0.8 : w.heading + (this.r() - 0.5) * 1.6; this.begin(w, b[1] > 140 && this.r() < 0.4 ? 'photo' : 'stand') }
-          const from = w.to, all = this.ways[from]; let best = w.from, most = -9
-          for (const c of all) { const m = this.nodes[c], cx = m[0] - b[0], cz = m[1] - b[1], score = (cx * ux + cz * uz) / (Math.hypot(cx, cz) || 1) + this.r() * 1.3 - (c === w.from ? 1.5 : 0); if (score > most) { most = score; best = c } }
-          w.from = from; w.to = best; w.on = -99; w.held = 0
+          const over = w.led || w.from === w.to ? undefined : this.net.over?.get(w.to), c = over && this.r() < 0.4 ? over[Math.floor(this.r() * over.length)] : undefined
+          if (c && c.to !== w.from && this.may(c.o)) { w.trip = { path: [[w.x, w.z], this.nodes[w.to], this.nodes[c.to]], i: 1, side: (this.r() - 0.5) * 2.4, secs: 0, end: c.to, zebra: true }; w.on = -99; w.held = 0 } else {
+            const from = w.to, all = this.ways[from]; let best = w.from, most = -9
+            for (const c of all) { const m = this.nodes[c], cx = m[0] - b[0], cz = m[1] - b[1], score = (cx * ux + cz * uz) / (Math.hypot(cx, cz) || 1) + this.r() * 1.3 - (c === w.from ? 1.5 : 0); if (score > most) { most = score; best = c } }
+            w.from = from; w.to = best; w.on = -99; w.held = 0
+          }
         } else if (on >= w.on + 0.4 || on <= w.on - 3) { w.on = on; w.held = 0 }
       }
       const d = Math.hypot(w.x - cam.position.x, w.z - cam.position.z, (w.y + 1.4 - cam.position.y) * 1.0)

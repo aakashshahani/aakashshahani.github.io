@@ -66,8 +66,25 @@ export function web(w: Ways, x: number, z: number, r: number, free: Free): Web {
       if (arms.length > 2 && u !== undefined && v !== undefined && Math.hypot(nodes[u][0] - nodes[v][0], nodes[u][1] - nodes[v][1]) < 26) over.push({ a: u, b: v, road: a.road, node })
     })
   }
-  // scraps of pavement nobody can get away from stay empty
+  return sweep({ nodes, ways, keys, over })
+}
+/** Scraps of pavement nobody can get away from stay empty. */
+function sweep({ nodes, ways, keys, over }: Web): Web {
   const seen = new Uint8Array(nodes.length), next: number[][] = nodes.map(() => []); for (const { a, b } of over) { next[a].push(b); next[b].push(a) }
   for (let i = 0; i < nodes.length; i++) { if (seen[i]) continue; const isle = [i]; seen[i] = 1; for (let k = 0; k < isle.length; k++) for (const b of [...ways[isle[k]], ...next[isle[k]]]) if (!seen[b]) { seen[b] = 1; isle.push(b) } if (isle.length < 6) for (const k of isle) { ways[k] = []; next[k] = [] } }
   return { nodes, ways, keys, over: over.filter((o) => next[o.a].length && next[o.b].length) }
+}
+
+/** A web with a place in it that has corners of its own (the harbour front, drawn by hand): inside its box x0, x1, z0, z1 only those count, and the two are joined along the edge. */
+export function graft(n: Web, own: { nodes: Spot[]; ways: number[][] }, [x0, x1, z0, z1]: readonly [number, number, number, number], free: Free): Web {
+  const m = own.nodes.length, inside = n.nodes.map(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1), id = new Int32Array(n.nodes.length).fill(-1)
+  const nodes: Spot[] = [...own.nodes], ways = own.ways.map((w) => [...w]), keys = own.nodes.map((_, i) => `own:${i}`)
+  n.nodes.forEach((p, i) => { if (inside[i]) return; id[i] = nodes.length; nodes.push(p); ways.push([]); keys.push(n.keys[i]) })
+  n.ways.forEach((w, i) => { if (id[i] >= 0) for (const b of w) if (id[b] >= 0) ways[id[i]].push(id[b]) })
+  for (let i = 0; i < n.nodes.length; i++) {
+    const k = id[i], [x, z] = n.nodes[i]; if (k < 0 || x < x0 - 14 || x > x1 + 14 || z < z0 - 14 || z > z1 + 14) continue
+    let best = -1, d = 15; for (let q = 0; q < m; q++) { if (!own.ways[q].length) continue; const l = Math.hypot(own.nodes[q][0] - x, own.nodes[q][1] - z); if (l < d && clear([x, z], own.nodes[q], free)) { d = l; best = q } }
+    if (best >= 0) { ways[k].push(best); ways[best].push(k) }
+  }
+  return sweep({ nodes, ways, keys, over: n.over.filter((o) => id[o.a] >= 0 && id[o.b] >= 0).map((o) => ({ ...o, a: id[o.a], b: id[o.b] })) })
 }
