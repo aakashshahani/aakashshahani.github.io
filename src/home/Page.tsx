@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { profile, resumes } from '../data/content'
 import { flight } from '../stage/flight'
 import { settings, useStill, useTheme } from '../stage/settings'
@@ -31,19 +31,16 @@ export default function Page({ children, tint: id = 'globe', foot = true, named 
 function Nav({ named }: { named: boolean }) {
   const [down, setDown] = useState(false)
   useEffect(() => {
-    const moved = () => setDown(window.scrollY > 8)
+    const moved = () => { const d = window.scrollY > 8; setDown(d); document.documentElement.classList.toggle('down', d) }
     addEventListener('scroll', moved, { passive: true }); moved()
     return () => removeEventListener('scroll', moved)
   }, [])
-  const menu = MENU.map(([to, name]) => (
-    <NavLink key={to} to={to} className={({ isActive }) => `py-2 ${isActive ? 'font-semibold underline decoration-flame decoration-2 underline-offset-[7px]' : 'hover:text-accent'}`}>{name}</NavLink>
-  ))
   return (
     <>
       <header className={`sticky top-0 z-30 border-b transition-colors duration-300 ${down ? 'border-line bg-page' : 'border-transparent bg-[linear-gradient(var(--page)_35%,transparent)]'}`}>
         <div className={`${wide} flex h-16 items-center gap-1.5 min-[375px]:gap-2 sm:gap-3`}>
           <Link to="/" className={`mr-auto whitespace-nowrap font-display text-[17px] min-[375px]:text-[18px] tracking-[-0.01em] transition-opacity duration-300 sm:text-[20px] ${named && !down ? 'opacity-0 focus-visible:opacity-100' : ''}`}>{profile.name}</Link>
-          <nav aria-label="Pages" className="mr-2 hidden items-center gap-7 text-[16px] lg:flex">{menu}</nav>
+          <nav aria-label="Pages" className="relative mr-2 hidden items-center gap-7 text-[16px] lg:flex"><Menu id="wide" /></nav>
           <div className="mr-1 hidden gap-5 border-l border-line pl-6 text-[16px] md:flex"><Switches /></div>
           <Link to={CITY} className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line-strong pl-1 pr-2 sm:gap-2 sm:pr-2.5 text-[15px] font-semibold hover:border-accent hover:text-accent">
             <img src="/world/hongkong-small.webp" alt="" width={200} height={160} className="h-8 w-8 rounded object-cover sm:w-11" />
@@ -52,9 +49,22 @@ function Nav({ named }: { named: boolean }) {
           <Away href={resumes[0].file} className="flex h-10 shrink-0 items-center rounded-md bg-solid px-2.5 text-[15px] font-semibold text-solid-ink hover:bg-solid-over sm:px-4">Resume</Away>
         </div>
       </header>
-      <nav aria-label="Pages" className={`${wide} relative z-[3] flex items-center gap-5 text-[16px] sm:gap-7 lg:hidden`}>{menu}<span className="ml-auto flex gap-4 md:hidden"><Switches /></span></nav>
+      <nav aria-label="Pages" className={`${wide} relative z-[3] flex items-center gap-5 text-[16px] sm:gap-7 lg:hidden`}><Menu id="narrow" /><span className="ml-auto flex gap-4 md:hidden"><Switches /></span></nav>
     </>
   )
+}
+
+/** The three pages, and a bar under the open one, which goes there from under the one before. */
+const mark: Record<string, [left: number, width: number]> = {}
+function Menu({ id }: { id: string }) {
+  const bar = useRef<HTMLSpanElement>(null), { pathname } = useLocation()
+  useLayoutEffect(() => {
+    const b = bar.current!, on = b.parentElement!.querySelector<HTMLElement>('[data-page].active'), put = ([left, width]: [number, number]) => { b.style.transform = `translateX(${left}px) scaleX(${width / 100})` }
+    if (!on?.offsetWidth) { b.style.opacity = '0'; delete mark[id]; return }
+    const to: [number, number] = [on.offsetLeft, on.offsetWidth], from = mark[id]; mark[id] = to; b.style.opacity = '1'
+    b.style.transition = 'none'; put(from ?? [to[0], 0]); void b.offsetWidth; b.style.transition = ''; put(to)
+  }, [id, pathname])
+  return <>{MENU.map(([to, name]) => <NavLink key={to} to={to} data-page className={({ isActive }) => `py-2 ${isActive ? 'active font-semibold' : 'hover:text-accent'}`}>{name}</NavLink>)}<span ref={bar} aria-hidden className="absolute bottom-0.5 left-0 h-[2px] w-[100px] origin-left bg-flame transition-transform duration-500 ease-out motion-reduce:transition-none" /></>
 }
 
 /** Each says what it will do. */
