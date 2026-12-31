@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { breath } from '../breath'
-import { compiled } from '../compiled'
 import type { Engine } from '../engine'
 import { load } from '../net'
 import { Sight } from '../placing'
@@ -77,7 +76,7 @@ export class Terrain {
     this.part = { uArea: { value: new THREE.Vector4(1e6, 1e6, SPAN, SPAN) }, uRoll: { value: new THREE.Vector2() }, uTall: { value: null }, uLamp: { value: null }, uGround: { value: null }, glow: (x, z) => { const i = ((Math.floor(z / 2) & (S - 1)) * S + (Math.floor(x / 2) & (S - 1))) * 4; for (let k = 0; k < 4; k++) out[k] = q[i + k]; return out } }
   }
   private making: Promise<void> | null = null
-  get ready() { return !!this.plants }
+  ready = false
   build() { return this.making ??= this.make().catch((err) => { this.making = null; throw err }) }
   private async make() {
     const names = await (await load(`${FROM}/index.json`)).json() as string[]; this.land = new Land(names); await breath()
@@ -88,7 +87,7 @@ export class Terrain {
     const m = new THREE.ShaderMaterial({ uniforms: { ...at(this.part), ...shine, uGround: this.part.uGround, uKerb: { value: this.pics.kerb }, uLand: wide.uLand, uAir: this.air, uRect: this.uRect, uFront: this.front, uTurn: { value: new THREE.Vector2(Math.cos(TURN), Math.sin(TURN)) } }, vertexShader: VERT, fragmentShader: FRAG })
     for (const n of [CELL, CELL / 4]) { const s = new THREE.InstancedMesh(sheet(n), m, 420); s.count = 0; s.frustumCulled = false; s.renderOrder = 200; this.sheets.push(s); this.root.add(s) }
     this.plants_(1); const post = new Posts([[0, -50, 0, 0], [0, -50, 0, 1]], () => 0, this.part); this.near.add(post.root); this.root.add(this.near)
-    await compiled(this.e.renderer, this.root, this.e.camera, this.e.scene); post.root.removeFromParent(); this.e.floor.push(...this.sheets, this.near)
+    await this.e.ahead('city', this.root); post.root.removeFromParent(); this.e.floor.push(...this.sheets, this.near); this.ready = true
   }
   private plants_(most: number) { this.plants?.root.removeFromParent(); this.plants = new Plants([], at(this.part), most); this.near.add(this.plants.root) }
 

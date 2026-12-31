@@ -604,11 +604,11 @@ export class City {
     const home = p.x > LEFT_OUT[0] && p.x < LEFT_OUT[2] && p.z > LEFT_OUT[1] && p.z < LEFT_OUT[3], near = p.z < 5
     if (!this.terrain) {
       if (this.away || (home && !near) || performance.now() < this.later) return
-      const t = this.terrain = new Terrain(this.e, this.big.earth.air); this.root.add(t.root); this.big.earth.gap.value.set(0, 0, 0, 0)
+      const t = this.terrain = new Terrain(this.e, this.big.earth.air); t.root.visible = false; this.root.add(t.root); this.big.earth.gap.value.set(0, 0, 0, 0)
       t.onChange = () => { this.lots = null; if (this.away) return; this.big.earth.gap.value.set(...t.rect); this.big.groves.gap = t.rect; this.big.groves.again(); this.posts = this.own.concat(t.lamps) }
       void t.build().catch((err) => { console.warn('the ground did not load', err); t.root.removeFromParent(); this.terrain = null; this.later = performance.now() + 15000 }); this.own = this.posts
     }
-    const t = this.terrain; t.root.visible = !this.away; if (!t.ready || this.away) return
+    const t = this.terrain; t.root.visible = t.ready && !this.away; if (!t.ready || this.away) return
     t.step(dt, q, home ? (near ? 260 : -1) : 1e9)
     // whoever goes about is lit by the ground he is on: both know the last street, so nobody sees the change
     const on = t.land.whole(p.x, p.z, 200) && (!home || p.z < (this.north ? 15 : 0)); if (on !== this.north) { this.north = on; light(on ? t.part : this.front) }

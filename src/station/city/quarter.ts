@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { breath } from '../breath'
-import { compiled } from '../compiled'
 import type { Engine } from '../engine'
 import { load } from '../net'
 import { Sight } from '../placing'
@@ -113,7 +112,7 @@ export abstract class Streets {
     this.plants = new Plants((trees as number[][]).map(([x, z, , h, r]) => ({ x, z, y: this.level(x, z), h, r, palm: r < 2.1 && h > 5 && h / r > 3.4 })), at(this.part)); await breath()
     const paint = this.paint(), signs = hang(this.hooks(), at(this.part)); this.flat = [...this.sheets, paint, this.stand.root, this.plants.root]
     this.near.add(paint, this.stand.root, signs); this.root.add(this.near, this.plants.root); await this.more()
-    await compiled(this.e.renderer, this.root, this.e.camera, this.e.scene); this.root.visible = true
+    await this.e.ahead('city', this.root); this.root.visible = true
     this.e.floor.push(...this.flat); this.ready = true
   }
   level(x: number, z: number) { return this.ground.level(x, z) }
