@@ -142,7 +142,7 @@ export class Terrain {
     if (t.deckPic || this.bridged.has(here)) all.push(then(SIDE * SIDE * 4, () => { put(t.deckPic ?? new Uint16Array(SIDE * SIDE * 2).fill(half(-50)), SIDE, this.pics.deck, x, z); if (t.deckPic) this.bridged.add(here); else this.bridged.delete(here) }))
     all.push(then(MOST / 2, () => this.land.put(q.name, t, 1)), then(MOST / 2, () => {
       for (let j = 0; j < G; j++) this.glow.set(t.glow.subarray(j * G * 4, (j + 1) * G * 4), ((z / 2 + j) * S + x / 2) * 4)
-      this.land.put(q.name, t, 2)
+      this.land.put(q.name, t, 2); t.high = t.lowPic = t.highPic = new Uint16Array(0); t.shut = t.kerb = t.glow = new Uint8Array(0); t.deck = t.deckPic = null // all of it lies in the rolls now: a megabyte and a half
     }), then(MOST / 2, () => {
       const lamps: Lamp[] = [], trees: Plant[] = [], y = (i: number, a: Uint8Array) => t.low[a[i + 1] * SIDE + a[i]] / 100 - 5
       for (let i = 0; i < t.lamps.length; i += 3) { const u = tx * SIDE + t.lamps[i] + 0.5, v = tz * SIDE + t.lamps[i + 1] + 0.5; if (!this.mine(u, v)) lamps.push([u, y(i, t.lamps), v, t.lamps[i + 2]]) }
