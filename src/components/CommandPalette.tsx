@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { profile, projects, resumes } from '../data/content'
+import { word } from '../data/pages'
 
 type Command = {
   id: string
@@ -24,7 +25,7 @@ export default function CommandPalette() {
     const openTab = (url: string) => () => window.open(url, '_blank', 'noopener,noreferrer')
     const nav: Command[] = [
       { id: 'top', label: 'Home', glyph: '⌂', run: () => navigate('/') },
-      { id: 'work', label: 'Work: all eleven projects', glyph: '▤', run: () => navigate('/work') },
+      { id: 'work', label: `Work: all ${word(projects.length)} projects`, glyph: '▤', run: () => navigate('/work') },
       { id: 'about', label: 'About: experience, education, tools', glyph: '≡', run: () => navigate('/about') },
       { id: 'contact', label: 'Contact', glyph: '✉', run: () => navigate('/contact') },
       { id: 'hk', label: 'Hong Kong, the 3D city', glyph: '港', run: () => navigate('/hk') },

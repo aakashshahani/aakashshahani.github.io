@@ -13,10 +13,11 @@ import { files, read, sources, texts } from './kit.mts'
 registerHooks({ resolve: (name, from, next) => { try { return next(name, from) } catch (e) { if (name.startsWith('.')) return next(`${name}.ts`, from); throw e } } })
 const S = 'src/station/', OLD = `${S}old.ts` // keeps the old addresses alive, and so has to know them
 const code = [...sources.filter((p) => p.startsWith(S)), ...['station', 'shops', 'chess', 'fold', 'hands', 'places'].map((f) => `${S}${f}.css`)]
-const own = [...new Set(projects.flatMap((p) => [p.id, p.name.toLowerCase()]))]
+// the city is one of the projects now, and may say its own name
+const own = [...new Set(projects.filter((p) => p.id !== 'hongkong').flatMap((p) => [p.id, p.name.toLowerCase()]))]
 
 test('no project is named in the city, in no file, not even in a comment', () => {
-  assert.ok(code.length > 60 && own.length >= projects.length)
+  assert.ok(code.length > 60 && own.length >= projects.length - 1)
   for (const p of code) if (p !== OLD) { const s = read(p).toLowerCase(); for (const n of own) assert.ok(!new RegExp(`(?<![\\w-])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(s), `${p} names ${n}`) }
 })
 

@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { profile, projects } from '../data/content'
-import { PAGES } from '../data/pages'
+import { PAGES, word } from '../data/pages'
 import { PLAIN } from '../data/plain'
 import { useSeo } from '../lib/useSeo'
 import NotFound from '../components/NotFound'
@@ -20,7 +20,7 @@ export default function CaseStudy() {
   return (
     <Page>
       <div className={`${wrap} pt-9`}>
-        <Link to="/work" className={`text-dim ${link}`}>All eleven projects</Link>
+        <Link to="/work" className={`text-dim ${link}`}>All {word(projects.length)} projects</Link>
         <p className="mt-8 text-[19px] font-semibold text-accent">{p.name}</p>
         <h1 className="mt-2 max-w-[24ch] font-display text-[clamp(34px,4.2vw,56px)] leading-[1.08] tracking-[-0.02em]">{page.headline}</h1>
         <p className="mt-6 max-w-[58ch] text-[20px] leading-relaxed text-dim">{p.tagline}</p>
@@ -34,7 +34,7 @@ export default function CaseStudy() {
         </dl>
       </div>
 
-      <div className="mt-12 bg-surface py-10"><div className={wrap}><LiveTile id={p.id} className="h-[480px] sm:h-[560px]" /></div></div>
+      {p.id !== 'agent-review-skills' && <div className="mt-12 bg-surface py-10"><div className={wrap}><LiveTile id={p.id} className="h-[480px] sm:h-[560px]" /></div></div>}
 
       <div className={wrap}>
         <dl className="grid gap-x-10 gap-y-6 py-12 sm:grid-cols-3">

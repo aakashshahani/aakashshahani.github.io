@@ -129,4 +129,31 @@ export const PAGES: Record<string, Page> = {
       ['Quick to answer', 'It finds candidates within 1.1 ms for 99 of 100 requests, tested with 3,000 different readers.'],
     ],
   },
+  'agent-review-skills': {
+    headline: 'Four AI reviewers read every file, and a fifth tries to prove them wrong',
+    kind: ['AI applications'],
+    data: '12 of my own repositories',
+    parts: [
+      ['What it does', 'It holds two sets of instructions for Claude Code. One audits a whole code repository, the other checks a resume.'],
+      ['How an audit works', 'Four reviewers read every file, each looking for different kinds of problems. A separate one then tries to disprove each finding. Only what survives is fixed, with a test.'],
+      ['What the first pass did', 'It went through 9 of my 12 repositories and led to 125 commits. One repository went from 108 to 196 tests.'],
+      ['What it cannot promise', 'The reviewers are language models. How many defects they miss has not been measured, so a person still reads the result.'],
+    ],
+  },
+  hongkong: {
+    headline: 'The real Hong Kong harbour front, to walk, drive and fly through in a browser',
+    kind: ['Systems'],
+    data: '3D map of the Lands Department, HKSAR Government',
+    parts: [
+      ['What it does', 'It is a 3D city that opens like any web page. You walk along the harbour, fly a helicopter, drive a red taxi, ride the ferry and the cable car, or sit out a typhoon.'],
+      ['What is real', 'Buildings and ground come from the government’s 3D map, 7 by 6 km of it beyond the harbour front. The tide stays within 0.14 m of the Observatory’s tables. Shops, traffic and people are added.'],
+      ['How it fits in a browser', 'The city is cut into blocks of 125 m, which are fetched as you come near and let go when they are far away. A slow computer gets a simpler picture by itself.'],
+      ['The water', 'The typhoon and the big wave are worked out live on your graphics chip, with the equations for shallow water. The same code is checked on two cases whose exact answer is known.'],
+    ],
+  },
 }
+
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
+/** A small number as a word, so that a count in a sentence comes from the list and not from memory. */
+export const word = (n: number) => WORDS[n] ?? String(n)
+export const Word = (n: number) => word(n).replace(/^./, (c) => c.toUpperCase())

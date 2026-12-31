@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { profile, projects } from '../data/content'
-import { KINDS, PAGES } from '../data/pages'
+import { KINDS, PAGES, Word } from '../data/pages'
 import { PLAIN } from '../data/plain'
 import { useSeo } from '../lib/useSeo'
 import Page from '../home/Page'
@@ -8,14 +8,14 @@ import { h1, LEAD, wrap } from '../home/ui'
 
 /** All the projects in one list, which can be cut down to one kind. */
 export default function Work() {
-  useSeo(`Work: ${profile.name}`, 'Eleven projects in systems, machine learning, AI applications and data engineering, with what was measured in each.')
+  useSeo(`Work: ${profile.name}`, `${Word(projects.length)} projects in systems, machine learning, AI applications and data engineering, with what was measured in each.`)
   const [ask, setAsk] = useSearchParams()
   const kind = KINDS.find((k) => k === ask.get('kind')), shown = projects.filter((p) => !kind || PAGES[p.id].kind.includes(kind))
   return (
     <Page>
       <div className={`${wrap} pt-14`}>
         <h1 className={h1}>Work</h1>
-        <p className="mt-4 max-w-[56ch] text-[19px] leading-relaxed text-dim">Eleven projects. Ten have a live site you can try, and the code for all of them is public.</p>
+        <p className="mt-4 max-w-[56ch] text-[19px] leading-relaxed text-dim">{Word(projects.length)} projects. {Word(projects.filter((p) => p.demo).length)} have a live site you can try, and the code for all of them is public.</p>
         <div role="group" aria-label="Show" className="mt-8 flex flex-wrap gap-2">
           {[undefined, ...KINDS].map((k) => (
             <button key={k ?? 'all'} type="button" aria-pressed={k === kind} onClick={() => setAsk(k ? { kind: k } : {}, { replace: true, preventScrollReset: true })}

@@ -101,6 +101,23 @@ function tile(id: string, className: string) {
           className={className}
         />
       )
+    case 'hongkong':
+      return (
+        <PosterTile
+          id="hongkong"
+          name="Hong Kong"
+          what="The harbour front in 3D"
+          poster="/world/hongkong.webp"
+          posterAlt="The harbour of Hong Kong at night in the 3D city"
+          src="/hk"
+          demo="/hk"
+          runLabel="Open Hong Kong"
+          note="3D city data: Lands Department, HKSAR Government, CSDI Portal"
+          metric={{ value: '7 by 6 km', label: 'of the real city beyond the harbour front' }}
+          className={className}
+        />
+      )
+    case 'agent-review-skills': // nothing of it runs on a page
     default:
       return null
   }
