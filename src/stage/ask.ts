@@ -1,0 +1,16 @@
+import { useSyncExternalStore } from 'react'
+
+/** What the page that is open wants of the one stage behind all pages: which shape, on which part of it, and where. */
+export interface Ask { id: string; hero: HTMLElement; box: HTMLElement }
+let ask: Ask | null = null, drawing = false
+const all = new Set<() => void>(), tell = () => all.forEach((f) => f())
+export const stage = {
+  get: () => ask,
+  set(a: Ask | null) { ask = a; tell() },
+  /** true once the bars are on the screen, so that the still picture can go */
+  drawn(v: boolean) { if (drawing !== v) { drawing = v; tell() } },
+  listen(f: () => void) { all.add(f); return () => { all.delete(f) } },
+}
+export const useDrawn = () => useSyncExternalStore(stage.listen, () => drawing)
+/** The square inside a box that a shape fills. */
+export const square = (w: number, h: number) => Math.min(w * 1.02, h * 1.1)
