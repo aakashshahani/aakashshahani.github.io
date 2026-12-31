@@ -1,4 +1,6 @@
 import type { Look, Shape } from './load'
+import { FOV, SWAY } from './fit'
+import { felt } from './steady'
 
 /**
  * Forty thousand small solid bars that take one shape after another. The graphics card moves them (transform feedback:
@@ -49,20 +51,23 @@ void main() {
 const BOX = `
 layout(location=0) in vec3 aPos; layout(location=2) in vec3 aHalf; layout(location=3) in vec4 aTurn; layout(location=4) in vec2 aSpare;
 ${QUAT}
+float whole = 1.0;
 // three faces of a box can be seen at once: which ones, the eye decides
 void corner(vec3 eye, bool sun, out vec3 local, out vec3 n, out vec2 uv, out int axis) {
   axis = gl_VertexID / 6; int k = gl_VertexID % 6;
   uv = vec2(k == 1 || k == 2 || k == 4 ? 1.0 : -1.0, k == 2 || k == 4 || k == 5 ? 1.0 : -1.0);
   if (k == 3) uv = vec2(-1.0, -1.0); if (k == 1) uv = vec2(1.0, -1.0);
   vec3 to = sun ? eye : eye - aPos; vec4 back = vec4(-aTurn.xyz, aTurn.w); to = turned(back, to);
-  float s = to[axis] < 0.0 ? -1.0 : 1.0; n = vec3(0.0); n[axis] = s; local = n; local[(axis + 1) % 3] = uv.x; local[(axis + 2) % 3] = uv.y; local *= aHalf;
+  float s = to[axis] < 0.0 ? -1.0 : 1.0; n = vec3(0.0); n[axis] = s; local = n; local[(axis + 1) % 3] = uv.x; local[(axis + 2) % 3] = uv.y; local *= aHalf * whole;
 }`
 
 const DRAW_V = `#version 300 es
 precision highp float; precision highp int;
-uniform mat4 see, light; uniform vec3 eye; out vec3 vN, vAt; out vec2 vUv, vWide; out vec4 vCol; out vec4 vSun; out float vNear;
+uniform mat4 see, light; uniform vec3 eye; uniform vec4 room; uniform float strict, loose; out vec3 vN, vAt; out vec2 vUv, vWide; out vec4 vCol; out vec4 vSun; out float vNear;
 ${BOX}
 void main() {
+  // what comes out of the shape's own part of the window folds away, so that it never stands on the words
+  vec4 m = see * vec4(aPos, 1.0); vec2 o = max(room.xy - m.xy / m.w, m.xy / m.w - room.zw); float r = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453); whole = 1.0 - strict * smoothstep(0.0, 0.1, max(o.x, o.y) + loose * r * 0.45); if (whole < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vNear = aSpare.y; vec3 local, n; vec2 uv; int axis; corner(eye, false, local, n, uv, axis);
   vec3 at = aPos + turned(aTurn, local); vN = turned(aTurn, n); vAt = at; vUv = uv; vWide = vec2(aHalf[(axis + 1) % 3], aHalf[(axis + 2) % 3]);
   // the foot of a tall bar stands in its neighbours' shade
@@ -116,6 +121,23 @@ function lookAt(eye: number[], at: number[]) {
   return { x, y, z, m: new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]) }
 }
 
+const had = new WeakMap<Shape, ArrayBuffer>()
+/** A shape as the graphics card takes it. In the order of the bars' place from left to right, so that few have to cross the picture; the ones too many fold into others. */
+export function laid(s: Shape) {
+  let data = had.get(s)
+  if (data) return data
+  data = new ArrayBuffer(MOST * 32); had.set(s, data)
+  const n = s.count, f = new Float32Array(data), b = new Int8Array(data), c = new Uint8Array(data)
+  for (let i = 0; i < MOST; i++) {
+    const j = i < n ? i : (i * 7919) % n, o = i * 8
+    for (let k = 0; k < 3; k++) { f[o + k] = s.pos[j * 3 + k]; f[o + 3 + k] = i < n ? s.half[j * 3 + k] : 0 }
+    for (let k = 0; k < 4; k++) b[i * 32 + 24 + k] = s.turn[j * 4 + k]
+    for (let k = 0; k < 3; k++) c[i * 32 + 28 + k] = s.rgb[j * 3 + k]
+    c[i * 32 + 31] = s.group[j]
+  }
+  return data
+}
+
 /** Where the picture is on the canvas, in its own px: the middle, and how wide the shape may be. */
 export interface Place { x: number; y: number; size: number }
 
@@ -140,7 +162,7 @@ export class Engine {
   private lean = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0 }
   private wave = { at: [0, 0, 0], t: -1 }; private due: [number, number] | null = null
   private mouse = { x: -1, y: -1, dx: 0, dy: 0, push: 0 }
-  private sharp = 1; private slow = 0; private fine = 0; private sun = true; private frames = 0
+  private sharp = 1; private sun = true; private frames = 0
   private haze = [0.102, 0.0033, 0.0116]
   /** the color of the pointer's light, and how dark the shadow on the ground is */
   glow = [0.87, 0.08, 0.03]; depth = 0.62
@@ -186,15 +208,7 @@ export class Engine {
 
   /** Sends the bars to a shape; at once when nothing is to move. `same`: it is the shape that is there, changed by its page's control. */
   show(s: Shape, still = false, same = false) {
-    const gl = this.gl, n = s.count, data = new ArrayBuffer(MOST * 32), f = new Float32Array(data), b = new Int8Array(data), c = new Uint8Array(data)
-    // in the order of their place from left to right, so that few have to cross the picture; the ones too many fold into others
-    for (let i = 0; i < MOST; i++) {
-      const j = i < n ? i : (i * 7919) % n, o = i * 8
-      for (let k = 0; k < 3; k++) { f[o + k] = s.pos[j * 3 + k]; f[o + 3 + k] = i < n ? s.half[j * 3 + k] : 0 }
-      for (let k = 0; k < 4; k++) b[i * 32 + 24 + k] = s.turn[j * 4 + k]
-      for (let k = 0; k < 3; k++) c[i * 32 + 28 + k] = s.rgb[j * 3 + k]
-      c[i * 32 + 31] = s.group[j]
-    }
+    const gl = this.gl, data = laid(s), f = new Float32Array(data), b = new Int8Array(data), c = new Uint8Array(data)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.aim); gl.bufferSubData(gl.ARRAY_BUFFER, 0, f)
     if (still || this.empty) {
       const all = new Float32Array(MOST * 16)
@@ -215,41 +229,52 @@ export class Engine {
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
     if (!same) this.look = s.look
+    this.calm = 0
   }
   /** Goes round to another side, the short way, and stays there. */
   face(look: Look) {
     const now = this.cam.yaw + this.spun + this.hand.yaw; this.spun = this.hand.yaw = this.hand.vy = 0
-    this.cam.yaw = look.yaw + ((((now - look.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI; this.look = look
+    this.cam.yaw = look.yaw + ((((now - look.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI; this.look = look; this.calm = 0
   }
   /** A wave from a place on the shape. */
-  ring(at: [number, number, number]) { this.wave = { at: [...at], t: 0 } }
+  ring(at: [number, number, number]) { this.calm = 0; this.wave = { at: [...at], t: 0 } }
 
   size(w: number, h: number, place: Place, glide = false) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.sharp, W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr))
+    // never more dots than a card without a memory of its own can fill sixty times a second
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(DOTS / (w * h)))) * this.sharp, W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr))
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H }
     if (glide && (place.x !== this.place.x || place.y !== this.place.y || place.size !== this.place.size)) { this.from = this.where(); this.eased = 0 } else if (!glide) this.from = null
     this.place = place; this.css = [w, h]
   }
   /** From where it is to a new place, in about a second. After this the place may go on changing. */
   glide(place: Place) { this.from = this.where(); this.eased = 0; this.place = place }
+  /** the shape's own part of the picture, from -1 to 1 both ways, and how strictly it keeps to it */
+  room = [-9, -9, 9, 9]; strict = 0
+  /** while it flies the edge of that part is a ragged one */
+  loose = 0
+  /** Nothing moves any more: the last picture can stay. */
+  get resting() {
+    const c = this.cam, L = this.look, l = this.lean, far = Math.abs(L.yaw - c.yaw) + Math.abs(L.pitch - c.pitch) + Math.abs(L.r - c.r) + Math.abs(L.mid - c.mid) + Math.abs(l.toYaw - l.yaw) + Math.abs(l.toPitch - l.pitch)
+    return !L.spin && this.calm > 9 && Math.abs(this.sway) < 0.002 && this.since > 4 && far < 0.002 && !this.from && this.wave.t < 0 && !this.due && this.mouse.push < 0.004 && Math.abs(this.hand.yaw) + Math.abs(this.hand.pitch) + Math.abs(this.hand.vy) < 0.004
+  }
+  private calm = 0; private sway = 0
   private css = [1, 1]
   private where(): Place { const k = this.eased ** 2 * (3 - 2 * this.eased), a = this.from, b = this.place; return a ? { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, size: a.size + (b.size - a.size) * k } : b }
 
   /** The pointer over the picture, in the canvas's px. */
-  point(x: number, y: number) { const m = this.mouse; if (m.x >= 0) { m.dx += x - m.x; m.dy += y - m.y; m.push = Math.min(1, m.push + Math.hypot(x - m.x, y - m.y) / 60) } m.x = x; m.y = y }
+  point(x: number, y: number) { const m = this.mouse; if (m.x >= 0) { m.dx += x - m.x; m.dy += y - m.y; m.push = Math.min(1, m.push + Math.hypot(x - m.x, y - m.y) / 60) } m.x = x; m.y = y; this.calm = Math.min(this.calm, 7) }
   leave() { this.mouse.x = -1; this.mouse.push = 0; this.follow(0, 0) }
   /** Looks a little round the shape, the way the pointer goes: both from -1 to 1. */
   follow(x: number, y: number) { this.lean.toYaw = -x * 0.75; this.lean.toPitch = y * 0.22 }
   /** A wave through the bars, from the place under this point of the canvas. */
-  touch(x: number, y: number) { this.due = [x, y] }
-  turn(dx: number, dy: number) { this.hand.yaw -= dx * 0.0075; this.hand.vy = -dx * 0.0075; this.hand.pitch = Math.max(-0.5, Math.min(0.9, this.hand.pitch + dy * 0.005)) }
-  letGo() { /* it runs on by itself, see tick */ }
+  touch(x: number, y: number) { this.calm = 0; this.due = [x, y] }
+  turn(dx: number, dy: number) { this.calm = 0; this.hand.yaw -= dx * 0.0075; this.hand.vy = -dx * 0.0075; this.hand.pitch = Math.max(-0.5, Math.min(0.9, this.hand.pitch + dy * 0.005)) }
 
   /** One step and one picture. `dt` in seconds. */
   tick(dt: number, held: boolean, still = false, around?: { shape: boolean; under: () => void; over: () => void }) {
     const gl = this.gl; if (gl.isContextLost()) { this.lost = true; return }
     this.pace(dt)
-    dt = Math.min(dt, 1 / 24); this.clock += dt
+    dt = Math.min(dt, 1 / 24); this.clock += dt; this.calm += dt
     if (around) { gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); around.under(); if (around.shape) this.shape(dt, held, still, true); around.over() } else this.shape(dt, held, still, false)
   }
   private shape(dt: number, held: boolean, still: boolean, cleared: boolean) {
@@ -259,11 +284,12 @@ export class Engine {
     c.yaw += (L.yaw - c.yaw) * k; c.pitch += (L.pitch - c.pitch) * k; c.r += (L.r - c.r) * k; c.mid += (L.mid - c.mid) * k
     if (!held) { this.hand.yaw += this.hand.vy; this.hand.vy *= Math.exp(-dt * 3); this.hand.pitch *= Math.exp(-dt * 0.6); if (!still) { if (L.spin) this.spun += L.spin * dt; else { this.hand.yaw *= Math.exp(-dt * 0.35) } } }
     const l = this.lean, q = still ? 1 : 1 - Math.exp(-dt * 4); l.yaw += (l.toYaw - l.yaw) * q; l.pitch += (l.toPitch - l.pitch) * q
-    const sway = L.spin || still ? 0 : Math.sin(this.clock * 0.32) * 0.2
+    // it sways for a while after something has happened, and then comes to rest
+    const swing = L.spin || still || this.calm > 7 ? 0 : Math.sin(this.clock * 0.32) * SWAY; this.sway += (swing - this.sway) * (still ? 1 : 1 - Math.exp(-dt * 1.3)); const sway = this.sway
     const yaw = c.yaw + this.spun + this.hand.yaw + sway + l.yaw, pitch = Math.max(0.02, Math.min(1.45, c.pitch + this.hand.pitch + l.pitch))
 
     // the eye far enough away that a ball of radius r fills the place
-    const FOV = 0.46, p = this.where(), [W, H] = this.css, dist = (c.r / Math.sin(FOV / 2)) * 1.0, at = [0, c.mid, 0]
+    const p = this.where(), [W, H] = this.css, dist = (c.r / Math.sin(FOV / 2)) * 1.0, at = [0, c.mid, 0]
     const eye = [at[0] + Math.sin(yaw) * Math.cos(pitch) * dist, at[1] + Math.sin(pitch) * dist, at[2] + Math.cos(yaw) * Math.cos(pitch) * dist], view = lookAt(eye, at)
     const f = 1 / Math.tan(FOV / 2), sx = (p.size / W) * f, sy = (p.size / H) * f, n = dist * 0.3, fr = dist * 2.4
     const see = times(new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, -((p.x / W) * 2 - 1), -(1 - (p.y / H) * 2), -(fr + n) / (fr - n), -1, 0, 0, (-2 * fr * n) / (fr - n), 0]), view.m)
@@ -302,7 +328,7 @@ export class Engine {
     }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height); if (!cleared) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT) }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.map)
-    const d = this.draw; gl.useProgram(d.p); gl.uniformMatrix4fv(d.u.see, false, see); gl.uniformMatrix4fv(d.u.light, false, light); gl.uniform3fv(d.u.eye, eye); gl.uniform3fv(d.u.sun, sun); gl.uniform3fv(d.u.side, side)
+    const d = this.draw; gl.useProgram(d.p); gl.uniformMatrix4fv(d.u.see, false, see); gl.uniformMatrix4fv(d.u.light, false, light); gl.uniform3fv(d.u.eye, eye); gl.uniform4fv(d.u.room, this.room); gl.uniform1f(d.u.strict, this.strict); gl.uniform1f(d.u.loose, this.loose); gl.uniform3fv(d.u.sun, sun); gl.uniform3fv(d.u.side, side)
     gl.uniform4f(d.u.haze, this.haze[0], this.haze[1], this.haze[2], dist); gl.uniform1i(d.u.dark, 0); gl.uniform1f(d.u.hasSun, this.sun ? 1 : 0); gl.uniform3fv(d.u.glow, this.glow); gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, this.count)
     if (this.sun) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.useProgram(this.floor.p); gl.bindVertexArray(null)
@@ -314,18 +340,22 @@ export class Engine {
   /** The colour that what is far away fades to: the ground of the picture. */
   ground(hex: string) { this.haze = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) }
 
-  /** Slower than the screen for a while: first fewer dots, then half the bars, then no shadow. */
+  /** Pictures that come late for a while: first fewer dots, then no shadow. A rare late one does not count, see felt(). */
   private pace(dt: number) {
-    if (++this.frames < 20 || dt > 0.25) return
-    if (dt > 1 / 42) this.slow++; else { this.fine++; this.slow = Math.max(0, this.slow - 0.4) }
-    if (this.slow < 24) return
-    this.slow = 0; this.frames = 0
-    if (this.sharp > 0.7) this.sharp = Math.max(0.7, this.sharp - 0.15 * (window.devicePixelRatio > 1.4 ? 1.6 : 1)); else if (this.sun) this.sun = false; else return
+    if (++this.frames < 12 || dt > 0.25) return
+    this.gaps.push(dt * 1000); if (this.gaps.length < 45) return
+    const late = felt(this.gaps) > 25; this.gaps = []
+    if (!late) return
+    this.frames = 0
+    if (this.sharp > 0.6) this.sharp = Math.max(0.6, this.sharp - 0.2); else if (this.sun) this.sun = false; else return
     this.size(this.css[0], this.css[1], this.place)
     this.onSlow?.()
   }
+  private gaps: number[] = []
+  /** It was not drawing for a while: what is counted for pace() starts again. */
+  pause() { this.gaps = []; this.frames = 0 }
   get quality() { return { sharp: this.sharp, sun: this.sun, count: this.count, since: this.since } }
 
   end() { this.gl.getExtension('WEBGL_lose_context')?.loseContext() }
 }
-const SUN = 1536
+const SUN = 1536, DOTS = 3.2e6
