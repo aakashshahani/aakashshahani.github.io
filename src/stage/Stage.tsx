@@ -23,6 +23,9 @@ export default function Stage() {
     let was: Ask | null = null, raf = 0, last = 0, shown = '', wanted = '', held = false, hero: HTMLElement | null = null, box: HTMLElement | null = null, gone = false, still = settings.still()
     /** how far down the words are, counted on over all pages so that a new page's jump to its top does not move them */
     let down = 0, scroll = window.scrollY, top = 0, titled = false, again = 0, quick = false, jumping = false, entering: HTMLElement | null = null, alone = 0, clicked: [number, number] = [innerWidth / 2, innerHeight / 2], waiting = 0
+    /** the canvas is asked to come up, and has: read off the page, because a busy start holds the fade up. Until then the page keeps its own title and still picture: nothing goes before its other half is there */
+    let asked = false, whole = false, pictured = false, greet = false
+    const appear = () => { if (asked) return; asked = true; c.style.opacity = '1'; wake() }
     const colors = () => {
       const s = getComputedStyle(root), of = (n: string) => numbers(s.getPropertyValue(n).trim()), line = (v: number[]) => v.map((x) => x / 255)
       e.ground(`#${ground.now.map((v) => v.toString(16).padStart(2, '0')).join('')}`); e.glow = line(of('--flame')).map((x) => x ** 2.2); e.depth = Number(s.getPropertyValue('--shade')) || 0.6
@@ -38,16 +41,18 @@ export default function Stage() {
     const frame = (t: number) => {
       raf = 0
       if (document.hidden || gone) { last = 0; return }
-      const at = shown ? spot() : null, title = titled && Math.abs(down - top) < 3
+      const at = shown ? spot() : null, up = (whole ||= asked && Number(getComputedStyle(c).opacity) > 0.98), title = titled && up && Math.abs(down - top) < 3
+      if (up && shown && !pictured) { pictured = true; stage.drawn(true) }
+      if (title && greet) { greet = false; words.wave = 0 }
       if (at) { e.place = at; if (box?.isConnected) alone = t }
       root.classList.toggle('bars', title && !still)
       const dt = last ? (t - last) / 1000 : 1 / 60, w = c.clientWidth, h = c.clientHeight
       e.tick(dt, held, still, still ? { shape: Boolean(at), under: () => {}, over: () => {} } : { shape: Boolean(at), under: () => { words.step(Math.min(dt, 1 / 24), down); words.ground(w, h, down) }, over: () => words.write(w, h, down, title) }); last = t
       if (e.lost) { lose(); return }
-      if (!still && (at || words.moving)) raf = requestAnimationFrame(frame); else last = 0
+      if ((asked && !up) || (!still && (at || words.moving))) raf = requestAnimationFrame(frame); else last = 0
     }
     const wake = () => { if (!raf) raf = requestAnimationFrame(frame) }
-    const lose = () => { e.lost = true; c.style.opacity = '0'; stage.drawn(false); root.classList.remove('bars', 'arriving'); flight.leave = flight.enter = undefined }
+    const lose = () => { e.lost = true; c.style.opacity = '0'; asked = whole = pictured = false; stage.drawn(false); root.classList.remove('bars', 'arriving'); flight.leave = flight.enter = undefined }
 
     const take = () => {
       const a = stage.get()
@@ -68,13 +73,13 @@ export default function Stage() {
         const to = a.alter ? a.alter(s) : s, side = () => { if (a.look) e.face(a.look); else if (same && turned) e.face(s.look); if (a.ring && rung && !still) e.ring(a.ring) }
         if (same && shown === id) { e.show(to, still, true); side(); wake(); return }
         const first = shown === ''; e.show(to, still); e.rate = quick ? 1.7 : 1; quick = false; side(); shown = id
-        wake(); if (first) requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone && !e.lost) { c.style.opacity = '1'; stage.drawn(true) } }))
+        wake(); if (first) requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone && !e.lost) appear() }))
       }, () => { if (wanted === id) wanted = '' })
     }
     const sizes = new ResizeObserver(wake)
 
     // from page to page
-    const settle = (page: HTMLElement, wave: boolean) => { const k = ink(page, down, true); titled = k.count > 0; top = down - window.scrollY; if (titled) { words.put(k); if (wave) words.wave = 0 } wake() }
+    const settle = (page: HTMLElement, wave: boolean) => { const k = ink(page, down, true); titled = k.count > 0; top = down - window.scrollY; if (titled) { words.put(k); greet = wave; if (!stage.get()) appear() /* a page without a shape */ } wake() }
     flight.leave = (page) => {
       if (still || entering === page) return // React's strict mode puts every page up twice
       window.clearTimeout(waiting); root.classList.add('arriving'); jumping = true
