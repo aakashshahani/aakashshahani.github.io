@@ -10,7 +10,7 @@ const VERT = `attribute vec4 where; attribute vec3 fall; attribute float part; v
 // a lamp on its way down flickers, and on the ground it goes out
 const FRAG = `varying vec3 w, n; varying float k, over; ${NOISE} ${DAYLIGHT}
   void main() { vec3 N = normalize( n ), a = vec3( 0.19, 0.20, 0.20 ), E = normalize( cameraPosition - w ); if ( dot( N, E ) < 0.0 ) N = -N; vec3 r = reflect( -E, N );
-    vec3 c = a * light( w, N ) + heaven( vec3( r.x, abs( r.y ), r.z ) ) * 0.10; if ( k > 0.5 ) c = mix( vec3( 0.55 ) * light( w, N ), vec3( 9.0, 6.4, 3.9 ), smoothstep( 0.12, 0.5, uDusk ) * ( over <= 0.0 ? 1.0 : over > 1.5 ? 0.0 : step( 0.45, h2( vec2( floor( t * 24.0 ), 3.0 ) ) ) ) ); gl_FragColor = vec4( air( c, w ), 1.0 ); }`
+    vec3 c = a * ( shade( w, N ) + lamps( w, N ) * 0.26 ) + heaven( vec3( r.x, abs( r.y ), r.z ) ) * 0.10; if ( k > 0.5 ) c = mix( vec3( 0.55 ) * light( w, N ), vec3( 9.0, 6.4, 3.9 ), smoothstep( 0.12, 0.5, uDusk ) * ( over <= 0.0 ? 1.0 : over > 1.5 ? 0.0 : step( 0.45, h2( vec2( floor( t * 24.0 ), 3.0 ) ) ) ) ); gl_FragColor = vec4( air( c, w ), 1.0 ); }`
 
 function build(parts: [THREE.BufferGeometry, number][]) {
   const p: number[] = [], n: number[] = [], k: number[] = [], idx: number[] = []

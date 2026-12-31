@@ -710,7 +710,7 @@ export default function StationHome() {
     await cut(() => { w.far.unboard(); if (c.hour < 0.5) { c.dusk(0.62); setHour('dusk') } w.e.show('city'); w.far.beside(id); w.e.pose(() => w.man.shot()) })
   }, [cut])
 
-  const drive = useCallback(async () => {
+  const drive = useCallback(async (north = false) => {
     const w = world.current
     if (!w?.far.city || stageNow.current !== 'city' || busy.current) return
     sound.tap()
@@ -719,7 +719,7 @@ export default function StationHome() {
     turn.current++; risen.current = false
     setTide(-1); setClose('')
     await cut(() => {
-      w.e.show('city'); w.far.unboard(); w.far.board(); w.e.pose(() => w.man.shot())
+      w.e.show('city'); w.far.unboard(); if (north) w.far.city.northward(); w.far.board(); w.e.pose(() => w.man.shot())
       const f = w.far.city.fares; if (!f || w.far.city.away) return // every fare lives on the harbour front
       f.onSay = (line, from) => order.current?.({ by: '', where: ['city'], ...line }, from); f.onDoor = () => sound.bump(0.35); f.start(w.far.city.taxi, seenNow.current)
     })
@@ -1716,6 +1716,7 @@ const eye: Pose = { p, t: [p[0] + Math.sin(a) * Math.cos(b) * 100, p[1] + Math.s
       return [
         { id: 'taxi', name: 'Drive the taxi', x: taxi.x, y: taxi.y + 0.8, z: taxi.z, r: 1.7, go: () => void drive() },
         { id: 'heli', name: 'Fly a helicopter', x: heli.x, y: heli.y + 2, z: heli.z, go: () => { if (!heli.driven) void fly() } },
+        { id: 'north', name: 'Drive up Nathan Road', go: () => { did('north'); void drive(true) } },
         { id: 'over', name: 'Drive under the harbour', go: () => void (async () => { await drive(); await tunnel() })() },
         { id: 'walls', name: 'See the big screens', go: () => { did('walls'); void beside(WALLS[0]) } },
         { id: 'wave', name: 'Send a wave through the city', go: () => { sound.tap(); raise(f.city.lively ? 4 : 0) } },

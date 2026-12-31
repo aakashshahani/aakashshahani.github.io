@@ -552,6 +552,8 @@ export class City {
     this.cars.move(await this.cars.learn(b, () => TUBE.y, () => Promise.resolve()), 11); this.cars.room(at.x, at.z); this.set_(at.x, at.z, at.a)
   }
   /** the taxi, put down on a road */
+  /** The taxi at the foot of Nathan Road, on its way north. */
+  northward() { this.cars.room(93.5, -62); this.set_(93.5, -62, Math.PI / 2) }
   private set_(x: number, z: number, a: number) { const t = this.taxi, on = t.driven; t.leave(); Object.assign(t, { x, z, a }); t.y = this.level(x, z); if (on) t.take() }
   private mouth(way: number): [number, number, number] { if (way < 0) return [-152, 21.2, Math.PI]; const q = every((this.isle?.beat ?? { lanes: [{ p: [[-1540, 1210], [-1400, 1390]] as [number, number][] }] }).lanes[0].p, 1, this.isle ? MOUTH : 0)[0]; return [q.x, q.z, Math.atan2(-q.dz, q.dx)] }
   /** the streets on the island are there */
