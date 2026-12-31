@@ -210,10 +210,11 @@ export class Engine {
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
   private pulled: WebGLBuffer[] = []; private kept = new Map<Shape, WebGLBuffer>(); private part = 0
-  private keep(s: Shape) {
+  /** Gives a shape to the graphics card, before it is needed. */
+  keep(s: Shape) {
     const gl = this.gl; let b = this.kept.get(s)
     if (b) { this.kept.delete(s); this.kept.set(s, b); return b }
-    if (this.kept.size > 6) for (const [old, buffer] of this.kept) if (!this.pulled.includes(buffer)) { gl.deleteBuffer(buffer); this.kept.delete(old); break }
+    if (this.kept.size > 8) for (const [old, buffer] of this.kept) if (!this.pulled.includes(buffer)) { gl.deleteBuffer(buffer); this.kept.delete(old); break }
     b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, laid(s), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null); this.kept.set(s, b); return b
   }
   /** Part of the way (0 to 1) from one shape to another, seen as `look` says. For pages where the scroll moves the bars. */

@@ -53,20 +53,30 @@ export default function Stage() {
       return { x: b.left + b.width / 2 + snug.x, y: b.top + b.height / 2 + snug.y, size: size * snug.k }
     }
     // what the scroll goes through: the two shapes that it is between, each seen from its own side and fitted into the box
-    const made = new WeakMap<Stop, { s: Shape; box: string; fit: Fit } | 'coming'>(), place = (a: Ask) => Math.max(0, Math.min(a.path!.length - 1, a.where!()))
+    const made = new WeakMap<Stop, Made | 'coming'>(), place = (a: Ask) => Math.max(0, Math.min(a.path!.length - 1, a.where!()))
     const sight = (s: Stop) => s.look ?? LOOKS[s.id].look
-    const make = (stop?: Stop) => {
+    type Made = { s: Shape; box: string; fit: Fit }
+    const measure = (m: Made, s: Stop, all: number, w: number, h: number) => { if (m.box !== `${w} ${h}`) { m.box = `${w} ${h}`; m.fit = fit(m.s, sight(s), all * (LOOKS[s.id].open ?? 1), w, h) } }
+    const make = (stop?: Stop, ...size: [number, number, number] | []) => {
       if (!stop) return null
       const m = made.get(stop); if (m) return m === 'coming' ? null : m
-      made.set(stop, 'coming'); load(stop.id).then(async (s) => { await new Promise((go) => setTimeout(go, 20)); const to = stop.alter ? stop.alter(s) : s; laid(to); made.set(stop, { s: to, box: '', fit: { k: 1, x: 0, y: 0 } }); wake() }, () => made.delete(stop))
+      // one thing at a time, each in a picture of its own, long before the bars are asked to go there
+      const rest = () => new Promise((go) => setTimeout(go, 24))
+      made.set(stop, 'coming'); load(stop.id).then(async (s) => {
+        await rest(); const to = stop.alter ? stop.alter(s) : s
+        await rest(); laid(to)
+        await rest(); if (gone || e.lost) return
+        const m = { s: to, box: '', fit: { k: 1, x: 0, y: 0 } }; if (size.length) measure(m, stop, ...size)
+        await rest(); e.keep(to); made.set(stop, m); wake()
+      }, () => made.delete(stop))
       return null
     }
     const along = (all: number, w: number, h: number) => {
       const a = stage.get(); if (!a?.path || !a.where || still || !shown) return null
-      const pos = place(a), i = Math.min(Math.floor(pos), a.path.length - 2), f = Math.max(0, Math.min(1, (pos - i - 0.16) / 0.68)), part = f * f * (3 - 2 * f), from = a.path[i], to = a.path[i + 1], one = make(from), two = make(to)
+      const pos = place(a), i = Math.min(Math.floor(pos), a.path.length - 2), f = Math.max(0, Math.min(1, (pos - i - 0.16) / 0.68)), part = f * f * (3 - 2 * f), from = a.path[i], to = a.path[i + 1], one = make(from, all, w, h), two = make(to, all, w, h)
       if (!one || !two) return null
-      make(a.path[i + 2]); make(a.path[i - 1])
-      for (const [m, s] of [[one, from], [two, to]] as const) if (m.box !== `${w} ${h}`) { m.box = `${w} ${h}`; m.fit = fit(m.s, sight(s), all * (LOOKS[s.id].open ?? 1), w, h) }
+      make(a.path[i + 2], all, w, h); make(a.path[i - 1], all, w, h)
+      measure(one, from, all, w, h); measure(two, to, all, w, h)
       const mix = (p: number, q: number) => p + (q - p) * part, p = sight(from), q = sight(to), look: Look = { yaw: mix(p.yaw, q.yaw), pitch: mix(p.pitch, q.pitch), r: mix(p.r, q.r), mid: mix(p.mid, q.mid), spin: 0 }
       e.between(one.s, two.s, part, look); shown = wanted = part < 0.5 ? from.id : to.id
       return { x: mix(one.fit.x, two.fit.x), y: mix(one.fit.y, two.fit.y), k: mix(all * (LOOKS[from.id].open ?? 1) * one.fit.k, all * (LOOKS[to.id].open ?? 1) * two.fit.k) }

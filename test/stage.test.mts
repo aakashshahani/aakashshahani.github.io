@@ -111,3 +111,11 @@ test('a fast screen is drawn on evenly, and late pictures count, not the average
   assert.equal(felt([...Array(42).fill(16.7), ...Array(3).fill(34)]), 16.7) // a rare one
   assert.equal(felt([...Array(39).fill(16.7), ...Array(6).fill(34)]), 34)
 })
+
+test('the opening that goes through the projects has a part of the page for every stop', () => {
+  const t = read('src/home/Through.tsx')
+  const stops = t.match(/const PATH: Stop\[\] = \[(.*)\]\n/)![1]
+  // the name, the first project once more from another side, the three after it, and the list
+  assert.match(stops, /^\{ id: FIRST\[0\]\.id \}, \{ id: FIRST\[0\]\.id, look: .*\}, \.\.\.FIRST\.slice\(1\)\.map.*, \{ id: inOrder\[4\]\.id \}$/)
+  assert.equal(t.match(/data-step/g)!.length, 3) // the name, one for each of FIRST, the list
+})

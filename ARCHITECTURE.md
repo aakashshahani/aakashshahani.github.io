@@ -25,7 +25,10 @@ It draws only while something moves and can be seen.
   to the next page's (`flight.ts`: a page says when it goes and when the next one is there). The words themselves are always
   text in the document. The reading is done in slices while nothing happens, so that a click has nothing to wait for. Large
   titles stay built of bars, smaller ones and all other text turn into the real letters once they have landed.
-- `steps.ts` says how the shape stands beside each paragraph of a project's page.
+- `steps.ts` says how the shape stands beside each paragraph of a project's page. The scroll itself takes the bars from one to
+  the next: `walk.ts` says where the reader is (1.5 is half way from the second part to the third), the page gives a path of
+  shapes (`ask.ts`), and `Engine.between()` holds the bars that far between two of them, each with its own moment on the way.
+  With motion off it goes from one to the next at once.
 - `settings.ts` keeps the two choices in the menu, dark or light and motion or still. `src/index.css` has the colors of both.
 - `scripts/shapes.py` makes the shapes from the projects' own files and packs them into `public/stage/*.bin.gz` (1 to 550 kB);
   beside each function it says where the data comes from. `shapes.ts` says it for visitors, `load.ts` unpacks them.
