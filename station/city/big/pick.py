@@ -7,5 +7,5 @@ for q in sorted(near,key=lambda q:rank(*[int(v)*250+125 for v in q['id'][1:].spl
     if n+size(q['id'])>most: break
     n+=size(q['id']); keep.append(q)
 json.dump(keep,open(b+'/near.json','w'),separators=(',',':')); json.dump(json.load(open(a+'/far.json')),open(b+'/far.json','w'),separators=(',',':'))
-for f in ['high.gz','roof.gz','road.gz','shore.gz','tree.gz','ways.gz','sheets.json','ground.ktx2']+[f'g{s}.ktx2' for s in json.load(open(a+'/sheets.json'))]+[f'{q["id"]}.{e}' for q in keep+json.load(open(a+'/far.json')) for e in ('hk','ktx2')]: shutil.copy(f'{a}/{f}',f'{b}/{f}')
+for f in ['high.gz','roof.gz','road.gz','shore.gz','tree.gz','sheets.json','ground.ktx2']+[f'g{s}.ktx2' for s in json.load(open(a+'/sheets.json'))]+[f'{q["id"]}.{e}' for q in keep+json.load(open(a+'/far.json')) for e in ('hk','ktx2')]: shutil.copy(f'{a}/{f}',f'{b}/{f}')
 print(len(keep),'near squares',round(n/1e6,1),'MB; in all',round(sum(os.path.getsize(b+'/'+f) for f in os.listdir(b))/1e6,1),'MB')
