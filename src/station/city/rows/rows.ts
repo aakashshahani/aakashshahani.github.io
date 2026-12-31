@@ -61,7 +61,9 @@ export class Rows {
     await c.big.all
     // the map is 32 MB: handed to the worker in four pieces with a picture between them
     for (const part of ['high', 'roof', 'road', 'shore'] as const) { r.ask({ part, list: c.big.plan[part] }); await breath() }
-    await r.open(Promise.resolve(c.kerbside.sheet!), c.blocks.picture('/streets/boards2.ktx2', 8), (o) => e.ahead('city', o)); c.root.add(r.root); e.floor.push(r.root); return r
+    await r.open(Promise.resolve(c.kerbside.sheet!), c.blocks.picture('/streets/boards2.ktx2', 8), (o) => e.ahead('city', o))
+    // the second sheet gets a picture to itself on its way to the graphics card
+    await breath(); e.renderer.initTexture(r.u.uMore.value!); await breath(); c.root.add(r.root); e.floor.push(r.root); return r
   }
   /** Fetches the two sheets of signs and has the shaders made. `sheet` is the first one, which the harbour front has too. */
   async open(sheet: Promise<THREE.Texture>, more: Promise<THREE.Texture>, made: (o: THREE.Object3D) => Promise<unknown>) {
