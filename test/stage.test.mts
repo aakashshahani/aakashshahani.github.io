@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { projects } from '../src/data/content.ts'
 import { bytes, files, read } from './kit.mts'
+import { alter, PLAYS } from '../src/stage/play.ts'
 import { LOOKS } from '../src/stage/shapes.ts'
 import { ORDER } from '../src/stage/order.ts'
 import { read as unpack } from '../src/stage/load.ts'
@@ -14,7 +15,7 @@ test('every project is in the opening and in the list, once', () => {
   assert.deepEqual([...ORDER].sort(), projects.map((p) => p.id).sort())
   assert.deepEqual(Object.keys(LOOKS).sort(), ['globe', ...ORDER].sort())
   const wall = read('src/home/Wall.tsx')
-  for (const id of ORDER) assert.match(wall, new RegExp(`^  '?${id}'?: \\{ span`, 'm'), id)
+  for (const id of ORDER) assert.match(wall, new RegExp(`^  '?${id}'?: \\{ ground`, 'm'), id)
 })
 
 test('every shape unpacks, stands on the ground and has its still picture', () => {
@@ -46,4 +47,26 @@ test('the first ten seconds of the front page stay light', () => {
   const sum = ['/fonts/serif.woff2', '/fonts/sans.woff2', '/fonts/display.woff2', '/stage/globe.webp', '/stage/globe.bin.gz', ...ORDER.slice(0, 2).map((id) => `/stage/${id}.bin.gz`)].reduce((n, p) => n + kb(p), 0)
   assert.ok(sum < 700, `${sum.toFixed(0)} KB`)
   for (const id of ORDER) assert.ok(kb(`/stage/${id}.bin.gz`) < 560 && kb(`/stage/${id}.webp`) < 140, id)
+})
+
+test('every project has a control that works at both ends and at every step says what is seen', () => {
+  assert.deepEqual(Object.keys(PLAYS).sort(), [...ORDER].sort())
+  for (const [id, p] of Object.entries(PLAYS)) {
+    const s = unpack(new Uint8Array(gunzipSync(bytes(`public/stage/${id}.bin.gz`))), LOOKS[id].look), [from, to, step] = p.range ?? [0, p.picks!.length - 1, 1]
+    assert.ok(p.start >= from && p.start <= to, id)
+    for (let v = from; v <= to; v += step) { assert.ok(p.at(v) && p.says(v).length > 20, `${id} at ${v}`); assert.doesNotMatch(p.at(v) + p.says(v), /NaN|undefined|Infinity/, `${id} at ${v}`) }
+    if (p.needs) continue // its numbers are fetched
+    const before = s.half.slice(), ends = [from, to].map((v) => alter(p, v)(s))
+    assert.deepEqual(s.half, before, `${id}: a control must not change the shape itself`)
+    assert.ok(ends.some((e) => e.half.some((x, i) => x !== s.half[i]) || e.rgb.some((x, i) => x !== s.rgb[i])), `${id}: the control changes nothing`)
+    for (const e of ends) { assert.ok(e.half.some((x) => x > 0), `${id}: nothing left`); assert.ok(e.pos.every(Number.isFinite), id) }
+  }
+})
+
+test('what the controls say agrees with the projects\' own numbers', () => {
+  assert.match(PLAYS.proteinbind.says(PLAYS.proteinbind.start), /marks 17 of the 261 .* finds 14 of the 24/) // site/data/proteins.json: found 14, false alarms 3
+  assert.match(PLAYS.pokersim.says(80), /^\d of the 169/)
+  assert.equal(PLAYS.tickforge.at(0), '9:30:10')
+  const hours = JSON.parse(read('public/demos/urbanflow/zone_hours.json')), n = JSON.parse(read('src/stage/numbers.json'))
+  assert.ok(n.urbanflow.zones.every((z: number) => !hours[z] || hours[z].wd.length === 24) && n.urbanflow.zones.length === n.urbanflow.area.length)
 })

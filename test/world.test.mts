@@ -52,6 +52,7 @@ const MADE: Record<string, () => string[]> = {
   '/station/fonts/*.woff2': () => ['/station/fonts/song.woff2', '/station/fonts/sans.woff2'],
   '/station/voice/*.mp3': () => [...said, ...announced].map((n) => `/station/voice/${n}.mp3`),
   '/station/wait/*.webp': () => places.map((p) => `/station/wait/${p}.webp`),
+  '/og/*.jpg': () => ORDER.map((id) => `/og/${id}.jpg`),
   '/stage/*.webp': () => SHAPES.map((id) => `/stage/${id}.webp`),
   '/stage/*.bin.gz': () => SHAPES.map((id) => `/stage/${id}.bin.gz`),
   '/station/cards/*.webp': () => PLACES.map((p) => p.pic).map((p) => `/station/cards/${p}.webp`),
@@ -76,7 +77,7 @@ function wanted() {
   const need = new Map<string, string>(), add = (f: string, by: string) => { if (!need.has(f)) need.set(f, by) }
   for (const p of sources) for (const { text, line } of texts(p)) {
     const by = `${p}:${line}`
-    if (!FILE.test(text) || text === 'hong-kong.jpg') continue // the name a visitor's own photo is saved under
+    if (!FILE.test(text) || text === 'hong-kong.jpg' || text === './numbers.json') continue // the name a visitor's own photo is saved under; numbers that are built into the code
     if (text.includes('*')) { assert.ok(MADE[text], `${by} puts together names like ${text}: add that kind to MADE in this test`); for (const f of MADE[text]()) add(f, by) }
     else if (text.startsWith('/')) add(text, by)
     else { assert.ok(FOLDER[p], `${by} asks for ${text}: say in this test which folder it is in`); add(FOLDER[p] + text, by) }

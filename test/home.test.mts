@@ -56,5 +56,5 @@ test('the first screen in index.html says what the page says, in the same place'
 
 test('the credit for the city data is under every picture of it', () => {
   assert.match(read('src/home/ui.ts'), /Lands Department, HKSAR Government, CSDI Portal/)
-  for (const f of ['src/home/Opening.tsx', 'src/home/Wall.tsx']) assert.match(read(f), /hongkong' && .*CREDIT/, f)
+  for (const f of ['src/home/Opening.tsx', 'src/home/Wall.tsx', 'src/views/Work.tsx', 'src/views/CaseStudy.tsx']) assert.match(read(f), /hongkong' [&?][^]*CREDIT/, f)
 })
