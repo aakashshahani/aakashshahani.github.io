@@ -336,6 +336,8 @@ export class Cars {
   get roams() { return !!this.net && this.above < ROAM.high }
   private guests = new Map<number, Car>()
   private since = 0
+  /** people on their way over a road somewhere on the map */
+  crossers: Block[] = []
   join(w: Ways) { this.net = new Flow(w, ROAMING.map((k) => ({ long: SPEC[k].long, v: SPEC[k].v, acc: SPEC[k].acc, big: k === 'bus' }))) }
   private roam(dt: number, about: Block[]) {
     const { net, eye, own, P, X, Y, Z, M } = this; if (!net || !eye) return
@@ -347,7 +349,7 @@ export class Cars {
       // far down the road, or where he is not looking; and the first ones anywhere, for there was nobody to be seen yet
       net.fill(eye.x, eye.z, ROAM.far, 70, pick, (x, y, z) => !mine(x, z) && (new_ || Math.hypot(x - eye.x, z - eye.z) > ROAM.far - 45 || (Math.hypot(x - eye.x, z - eye.z) > 30 && !this.sight?.sees(x, y + 1, z, 8))), new_ ? 400 : 30)
     }
-    if (dt > 0) net.step(dt, about); const live = new Set<number>()
+    if (dt > 0) net.step(dt, this.crossers.length ? [...about, ...this.crossers] : about); const live = new Set<number>()
     for (const r of net.riders) {
       if (r.x > own[0] && r.x < own[2] && r.z > own[1] && r.z < own[3]) continue
       live.add(r.id); let c = this.guests.get(r.id); if (!c) this.guests.set(r.id, (c = this.guest(r)))

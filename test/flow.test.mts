@@ -3,16 +3,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { ways } from '../src/station/city/big/plan.ts'
-import { Flow, type Make } from '../src/station/city/flow.ts'
+import { deep, FINE, HIGH, Plan, thin, ways } from '../src/station/city/big/plan.ts'
+import { web } from '../src/station/city/pavement.ts'
+import { BERTH, Flow, type Make } from '../src/station/city/flow.ts'
 
 const W = ways(gunzipSync(readFileSync('public/city/big/ways.gz')))
+const unzip = (f: string) => new Uint8Array(gunzipSync(readFileSync(`public/city/big/${f}`))), plan = new Plan(deep(unzip('high.gz'), HIGH.w, HIGH.d), deep(unzip('roof.gz'), HIGH.w, HIGH.d), thin(unzip('road.gz'), FINE.w, FINE.d), thin(unzip('shore.gz'), FINE.w, FINE.d))
+const free = (x: number, z: number) => plan.coast(x, z) > 1 && plan.kerb(x, z) < -0.2
 const MAKES: Make[] = [{ long: 4.7, v: 11, acc: 1.8 }, { long: 7.1, v: 10, acc: 1.3 }, { long: 12.1, v: 8.5, acc: 0.9, big: true }]
 const dice = (n = 7) => () => { n = (n * 16807) % 2147483647; return n / 2147483647 }
 /** a stretch of town, run for some minutes */
-function town(x: number, z: number, minutes: number, each: (f: Flow, t: number) => void) {
+function town(x: number, z: number, minutes: number, each: (f: Flow, t: number) => void, on: { x: number; z: number; r: number }[] = []) {
   const r = dice(), f = new Flow(W, MAKES, r), pick = () => (r() < 0.75 ? 0 : r() < 0.5 ? 1 : 2); f.fill(x, z, 260, 90, pick, () => true, 900)
-  for (let i = 0; i < minutes * 60 * 20; i++) { f.step(0.05); if (i % 20 === 0) { f.thin(x, z, 320); f.fill(x, z, 260, 90, pick, (u, _, v) => Math.hypot(u - x, v - z) > 180) } each(f, i / 20) }
+  for (let i = 0; i < minutes * 60 * 20; i++) { f.step(0.05, on); if (i % 20 === 0) { f.thin(x, z, 320); f.fill(x, z, 260, 90, pick, (u, _, v) => Math.hypot(u - x, v - z) > 180) } each(f, i / 20) }
   return f
 }
 const PLACES: [string, number, number][] = [['along the main road north of the harbour', 80, -520], ['in the streets round the night market', -100, -1300], ['on the island', -1400, 1300], ['further east on the island', 1200, 1900]]
@@ -44,4 +47,17 @@ test('a car stops for somebody in the road, and drives on when he has gone', () 
   const f = new Flow(W, MAKES, dice(3)), road = W.roads.findIndex((r) => r.half > 5 && r.long > 120), c = f.add(0, road, W.roads[road].way !== 2, 0, 10)!, p = f.spot(road, c.forth, 0, 70)
   for (let i = 0; i < 400; i++) f.step(0.05, [{ x: p.x, z: p.z, r: 0.5 }])
   assert.ok(c.v < 0.1 && c.s < 68, `stands at ${c.s.toFixed(1)}`); for (let i = 0; i < 100; i++) f.step(0.05); assert.ok(c.v > 3, 'and goes on')
+})
+
+test('whoever crosses when the road is free is not run over', () => {
+  for (const [x, z] of [[80, -520], [-100, -1300], [1200, 1900]] as const) {
+    const n = web(W, x, z, 150, free), r = dice(11), out: { x: number; z: number; r: number; a: [number, number]; b: [number, number]; k: number }[] = []; let over = 0, touched = 0, asked = 0
+    town(x, z, 4, (f, t) => {
+      if (t < 15) return
+      if (r() < 0.12) { const o = n.over[Math.floor(r() * n.over.length)]; asked++; if (f.walk(o.road, o.node, n.nodes[o.a], n.nodes[o.b])) { const [a, b] = r() < 0.5 ? [o.a, o.b] : [o.b, o.a]; out.push({ x: 0, z: 0, r: BERTH, a: n.nodes[a], b: n.nodes[b], k: 0 }); over++ } }
+      for (let i = out.length; i--;) { const p = out[i], l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]); p.k += (1.9 * 0.05) / l; if (p.k >= 1) { out.splice(i, 1); continue } p.x = p.a[0] + (p.b[0] - p.a[0]) * p.k; p.z = p.a[1] + (p.b[1] - p.a[1]) * p.k
+        if (f.riders.some((c) => { const u = p.x - c.x, v = p.z - c.z; return c.v > 1 && Math.abs(u * c.dx + v * c.dz) < MAKES[c.make].long / 2 + 0.2 && Math.abs(u * c.dz - v * c.dx) < 1.1 })) { touched++; out.splice(i, 1) } }
+    }, out)
+    console.log(`  ${over} crossed of ${asked} who wanted to, ${touched} touched`); assert.ok(over > 40, 'they get over'); assert.equal(touched, 0, 'somebody was hit')
+  }
 })

@@ -13,6 +13,8 @@ export interface Rider {
 }
 /** Somebody or something in the road that is no vehicle of ours. */
 export interface Block { x: number; z: number; r: number }
+/** how much room drivers leave round somebody who walks over the road */
+export const BERTH = 1.8
 
 const CYCLE = 34
 type Spot = { x: number; y: number; z: number; dx: number; dy: number; dz: number }
@@ -50,6 +52,18 @@ export class Flow {
   }
   /** may those who come along this road drive on over the crossing now? */
   green(road: number, node: number) { const g = this.lit.get(node)?.get(road); if (g === undefined) return true; const t = (this.time + ((node * 7) % CYCLE)) % CYCLE; return g === 0 ? t < CYCLE * 0.55 : t > CYCLE * 0.62 && t < CYCLE * 0.94 }
+  /** may one walk over this road at that end of it now, from `a` to `b`? Its own traffic has to have a red light for as long as it takes, or be nowhere near,
+   * nobody may stand in the way, and nobody be coming close from any side. */
+  walk(road: number, node: number, a: readonly [number, number], b: readonly [number, number]) {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, secs = l / 1.9 + 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l
+    if (this.riders.some((c) => { const x = c.x - a[0], z = c.z - a[1]; if (Math.abs(x) > 60 || Math.abs(z) > 60) return false
+      // where it is now, and where it will be in two seconds
+      for (const t of [0, 1, 2]) { const u = x + c.dx * c.v * t, v = z + c.dz * c.v * t, on = Math.max(0, Math.min(l, u * ux + v * uz)); if (Math.hypot(u - ux * on, v - uz * on) < this.makes[c.make].long / 2 + (t ? 1 : 0.6)) return true } return false })) return false
+    const g = this.lit.get(node)?.get(road)
+    if (g !== undefined) for (let t = 0; t <= secs; t += 1) { const k = (this.time + t + ((node * 7) % CYCLE)) % CYCLE; if (g === 0 ? k < CYCLE * 0.55 : k > CYCLE * 0.62 && k < CYCLE * 0.94) return false }
+    const reach = g === undefined ? 45 : 16, r = this.w.roads[road]
+    return !this.riders.some((c) => { if (c.road === road) { const to = this.end(c) === node ? r.long - c.s : c.s; return c.over ? true : to < reach && (c.v > 0.4 || to < 3) } return c.next?.road === road && this.end(c) === node && (c.over > 0 || (this.w.roads[c.road].long - c.s < 32 && c.v > 0.4)) })
+  }
   end(r: { road: number; forth: boolean }) { const q = this.w.roads[r.road]; return r.forth ? q.b : q.a }
   /** A place on a lane, `s` metres along the way they go there. Keeping left. */
   spot(road: number, forth: boolean, lane: number, s: number): Spot {
@@ -114,7 +128,7 @@ export class Flow {
       if (!c.over) {
         if (!c.next && left < 55) c.next = this.choose(c)
         if (left < 45) {
-          const to = left - M.long / 2 - (this.w.at[node].length > 2 ? 2 : 0), busy = (over.get(node) ?? []).some((o) => o !== c && this.crosses(o, c, this.w.at[node].length)), ok = this.green(c.road, node) && !busy && this.room(c, by, over, way)
+          const to = left - M.long / 2 - (this.w.at[node].length > 2 ? 2 : 0), busy = (over.get(node) ?? []).some((o) => o !== c && this.crosses(o, c, this.w.at[node].length)), ok = this.green(c.road, node) && !busy && this.room(c, by, over, way) && !this.walked(c, node, blocks)
           if (c.next && !ok && to > -2.5) gap = Math.min(gap, Math.max(0, to))
         }
       }
@@ -138,6 +152,11 @@ export class Flow {
     if (same) return a.lane === b.lane || roads > 2
     if (roads < 3) return false // no crossing at all, only a bend, and they come the other way
     const g = this.lit.get(this.end(c)); return !!o.sign || !!c.sign || !g || g.get(o.road) !== g.get(c.road)
+  }
+  /** Somebody is walking over the road this one wants to turn into: they go first. */
+  private walked(c: Rider, node: number, blocks: readonly Block[]) {
+    if (!c.next || !blocks.length) return false
+    const wide = this.w.roads[c.next.road].half * 2 + 1.5, e = this.spot(c.next.road, c.next.forth, c.next.lane, this.rim(c.next.road, node)); return blocks.some((b) => { const x = b.x - e.x, z = b.z - e.z; return Math.abs(x * e.dx + z * e.dz) < 6 && Math.abs(x * e.dz - z * e.dx) < wide })
   }
   /** nobody drives onto a crossing without room behind it */
   private room(c: Rider, by: Map<number, Rider[]>, over: Map<number, Rider[]>, way: (r: number, f: boolean, l: number) => number) {
