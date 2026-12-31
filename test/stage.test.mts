@@ -11,6 +11,8 @@ import { TINTS } from '../src/stage/tints.ts'
 import { PAGES } from '../src/data/pages.ts'
 import { ORDER } from '../src/stage/order.ts'
 import { read as unpack } from '../src/stage/load.ts'
+import { fit, FOV, SWAY } from '../src/stage/fit.ts'
+import { felt, Turns } from '../src/stage/steady.ts'
 
 const MOST = Number(read('src/stage/engine.ts').match(/MOST = (\d+)/)![1])
 
@@ -79,8 +81,33 @@ test('beside every paragraph of a project the shape shows something, within what
   for (const id of ORDER) {
     assert.equal(STEPS[id].length, PAGES[id].parts.length, id)
     const p = PLAYS[id], [from, to] = p.range ?? [0, p.picks!.length - 1]
-    for (const s of STEPS[id]) { assert.ok(s.v >= from && s.v <= to && Number.isInteger(s.v), `${id}: ${s.v}`); assert.ok(LOOKS[id].look.r / seen(id, s).r <= 1.15, `${id}: so near that it would stand behind the words`) }
+    for (const s of STEPS[id]) { if (s.v !== undefined) assert.ok(s.v >= from && s.v <= to && Number.isInteger(s.v), `${id}: ${s.v}`); assert.ok(LOOKS[id].look.r / seen(id, s).r <= 1.15, `${id}: too near`) }
     assert.ok(new Set(STEPS[id].map((s) => JSON.stringify(s))).size === STEPS[id].length, `${id}: two paragraphs with the same picture`)
   }
   assert.deepEqual(Object.keys(TINTS).sort(), ['globe', ...ORDER].sort())
+})
+
+test('at every step the whole shape stays in its own part of the page, on a laptop and on a phone', () => {
+  for (const id of ORDER) {
+    const s = unpack(new Uint8Array(gunzipSync(bytes(`public/stage/${id}.bin.gz`))), LOOKS[id].look), f = 1 / Math.tan(FOV / 2)
+    for (const [w, h] of [[730, 660], [1000, 846], [366, 298]]) for (const step of [{}, ...STEPS[id]]) {
+      const look = seen(id, step), size = Math.min(w * 1.02, h * 1.1) * (LOOKS[id].open ?? 1), { k, x, y } = fit(s, look, size, w, h), dist = look.r / Math.sin(FOV / 2)
+      assert.ok(k > 0.55 && k <= 1, `${id}: only ${k.toFixed(2)} of its size left`)
+      for (const sway of [-SWAY, -SWAY / 2, 0, SWAY / 2, SWAY]) {
+        const a = look.yaw + sway, [sa, ca, sp, cp] = [Math.sin(a), Math.cos(a), Math.sin(look.pitch), Math.cos(look.pitch)]
+        for (let i = 0; i < s.count; i++) {
+          const X = s.pos[i * 3], Y = s.pos[i * 3 + 1] - look.mid, Z = s.pos[i * 3 + 2], back = X * sa + Z * ca, near = dist - (Y * sp + back * cp)
+          const px = (((X * ca - Z * sa) * f) / near) * (size / 2) * k + x, py = ((-(Y * cp - back * sp) * f) / near) * (size / 2) * k + y
+          if (Math.abs(px) > w / 2 + 6 || Math.abs(py) > h / 2 + 6) assert.fail(`${id}, ${JSON.stringify(step)}, ${w} x ${h}: ${px.toFixed(0)}, ${py.toFixed(0)}`)
+        }
+      }
+    }
+  }
+})
+
+test('a fast screen is drawn on evenly, and late pictures count, not the average', () => {
+  const run = (hz: number) => { const t = new Turns(); let n = 0; for (let i = 0; i < 1200; i++) if (t.next((i * 1000) / hz) && i >= 600) n++; return n / 600 }
+  assert.deepEqual([run(60), run(120), run(240)], [1, 0.5, 0.25])
+  assert.equal(felt([...Array(40).fill(16.7), ...Array(5).fill(34)]), 16.7) // a rare one
+  assert.equal(felt([...Array(30).fill(16.7), ...Array(15).fill(34)]), 34)
 })
