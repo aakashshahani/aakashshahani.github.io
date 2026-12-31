@@ -13,7 +13,7 @@ type Direct = THREE.WebGLRenderer['renderBufferDirect']
 /** after this long it is drawn all the same, and the page waits if it has to */
 const LONGEST = 20000
 /** The card's own driver goes on working on a shader after the browser calls it ready. Whoever draws with it at once waits for that, too. */
-const SETTLE = 1200
+const SETTLE = 100
 
 export class Patience {
   /** only while somebody is looking: behind a black screen everything is to be there at once */
