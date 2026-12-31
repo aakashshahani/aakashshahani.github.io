@@ -167,8 +167,9 @@ export class Strollers {
   /** The pavements round the spot where he is now. Whoever is between two corners that both nets know walks on as if nothing had happened; the others come in
    * again out of sight. `may`: is the road free to cross there just now? */
   follow(web: Web, may: (o: Over) => boolean, near: (p: [number, number]) => boolean = () => true) {
-    const at = new Map(web.keys.map((k, i) => [k, i])), old = this.net.keys, pool: number[] = [], over = new Map<number, { to: number; o: Over }[]>(); this.may = may
-    web.ways.forEach((w, i) => { if (w.length && near(web.nodes[i])) pool.push(i) }); if (!pool.length) return // they come in where he is, not at the other end of the web
+    const at = new Map(web.keys.map((k, i) => [k, i])), old = this.net.keys, pool: number[] = [], over = new Map<number, { to: number; o: Over }[]>();
+    web.ways.forEach((w, i) => { if (w.length && near(web.nodes[i])) pool.push(i) }); if (!pool.length) return // they come in where he is, not at the other end of the web; and where there is no pavement at all, all stays as it was
+    this.may = may
     for (const o of web.over) for (const [a, b] of [[o.a, o.b], [o.b, o.a]]) { const l = over.get(a) ?? []; l.push({ to: b, o }); over.set(a, l) }
     const same = (i: number) => (i < 0 ? -1 : at.get(old?.[i] ?? `own:${i}`) ?? -1)
     this.net = { nodes: web.nodes, ways: web.ways, pool, corners: this.home.corners, front: true, keys: web.keys, over }
