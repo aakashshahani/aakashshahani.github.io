@@ -4,6 +4,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { approach, beside, KEYS, LONG } from '../src/station/city/big/approach.ts'
+import { nearWater } from '../src/station/city/shore.ts'
 import { BIG, brink, deep, FINE, HIGH, lanes, onward, Plan, thin, trees, ways } from '../src/station/city/big/plan.ts'
 import { away, cell, parts, quarter, wanted, weight, type Square } from '../src/station/city/big/squares.ts'
 import { bytes, read } from './kit.mts'
@@ -97,4 +98,9 @@ test('wherever he walks freely it says how, until his first step', () => {
   for (const place of ['city', 'night', 'market', 'court', 'peak']) assert.ok(free.includes(`'${place}'`), place)
   assert.match(home, /!walked && \(roam \|\| \(lined && !shop && !onWay && FREE\.includes\(stage\)\)\)/)
   assert.match(read('src/station/places.css'), /\.st-keys:not\(\.how\)/) // it stands at the top: the line at the bottom must not push it onto the buttons
+})
+test('the sea far off shows the sky of now, not the last picture that was painted of it', () => {
+  const near = (x: number, z: number, y = 0) => nearWater((u, v) => plan.coast(u, v), x, z, y)
+  assert.ok(near(-100, 120), 'the harbour front'); assert.ok(near(-1060, 920), 'the piers on the island'); assert.ok(near(64, -900, 60), 'from a helicopter')
+  assert.ok(!near(64, -900), 'in the middle of Nathan Road'); assert.ok(!near(-1626, 1700), 'up in the lanes')
 })

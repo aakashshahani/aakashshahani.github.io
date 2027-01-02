@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { ease, type Engine, type Pose } from './engine'
 import type { Ground } from './people'
+import { nearWater } from './city/shore'
 import { Blocks } from './city/blocks'
 import { FAST } from './city/budget'
 import type { Inside } from './city/inside'
@@ -76,7 +77,7 @@ float a_ = atan( v.x, v.z ), r_ = fbm( vec2( a_ * 4.0 + v.y * 3.0 + t * 0.05, v.
     }
     gl_FragColor = vec4( c, 1.0 );
   }`
-const SEA_F = `varying vec3 w; uniform mat4 uLook; uniform sampler2D uMirror, uGround, uWays; uniform float uUp; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
+const SEA_F = `varying vec3 w; uniform mat4 uLook; uniform sampler2D uMirror, uGround, uWays; uniform float uUp, uBare; uniform mat4 projectionMatrix; ${NOISE} ${DAYLIGHT}
   #ifdef WAVE
   ${RISE}
   #else
@@ -124,7 +125,7 @@ const SEA_F = `varying vec3 w; uniform mat4 uLook; uniform sampler2D uMirror, uG
       froth = max( froth * 0.6, smoothstep( 0.30, 0.85, run.a * ( 0.35 + 1.25 * churn ) ) * ( 0.35 + 0.6 * smoothstep( 0.6, 3.0, run.b ) ) );
       #endif
     }
-    vec3 c = mix( deep, mix( m / sum, heaven( r ), 0.12 ), f ); float sun = pow( max( dot( r, uSun ), 0.0 ), 220.0 ) * 6.0;
+    vec3 c = mix( deep, mix( m / sum, heaven( r ), max( 0.12, uBare ) ), f ); float sun = pow( max( dot( r, uSun ), 0.0 ), 220.0 ) * 6.0;
     // the sun on a million small waves: a wide path of light, that glitters
     if ( uDusk < 0.44 ) {
       vec3 h_ = normalize( E + uSun ); float px = max( length( fwidth( w.xz ) ), 0.05 ), cell = exp2( ceil( log2( px * 2.2 ) ) ), spark = h2( mod( floor( w.xz / cell ), 1024.0 ) + floor( t * 5.0 + 9.0 * h2( mod( floor( w.xz / cell ), 512.0 ) ) ) * 0.37 ); spark *= spark; spark *= spark;
@@ -205,7 +206,7 @@ export class City {
   tide = 0
   up = 0
   private sea!: THREE.Mesh
-  wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 }, uWave: { value: 0 } }
+  wet = { uGround: { value: null as THREE.Texture | null }, uUp: { value: 0 }, uWave: { value: 0 }, /** how much the sea shows the sky alone, where no mirror is painted */ uBare: { value: 0 } }
   start = { x: -176.4, z: 178, heading: 1.62 }
   ground: Ground
   private e: Engine
@@ -660,12 +661,19 @@ export class City {
   shells = new Fireworks(() => [-620 + Math.random() * 620, 140 + Math.random() * 110, 430 + Math.random() * 260], 1.15, SEA)
   /** whom to light */
   who: THREE.Vector3 | null = null
+  private asked = 0
+  private damped = 0
+  private near_ = true
   /** The mirror lies on whatever ground he is walking on, and the streets are damp by night. */
   private damp(p: THREE.Vector3) {
     this.e.level = shine.uLevel.value = this.heli.driven ? SEA : this.wet.uWave.value ? SEA : Math.max(this.level(p.x, p.z), this.up > 0.05 ? SEA + this.up : -9)
     shine.uWet.value = THREE.MathUtils.lerp(0.6 * THREE.MathUtils.smoothstep(sky.uDusk.value, 0.25, 0.8), 1, Math.max(sky.uRain.value, this.storm.wet))
-    // on a dry day, in the streets behind the front, nothing shines: the harbour is out of sight from there
-    const at = this.e.camera.position; this.e.shines = !(shine.uWet.value < 0.02 && shine.uSoak.value.x < 0.001 && at.z < -200 && at.y < 24 && !this.wet.uWave.value)
+    // on a dry day, in the streets away from the water, nothing shines: no mirror is painted there, and the sea far off shows the sky alone
+    const at = this.e.camera.position, now = performance.now(), plan = this.big.plan, dry = shine.uWet.value < 0.02 && shine.uSoak.value.x < 0.001 && !this.wet.uWave.value
+    if (now > this.asked + 300 || now < this.asked) { this.asked = now; this.near_ = !plan || nearWater((x, z) => plan.coast(x, z), at.x, at.z, at.y - Math.max(0, this.level(at.x, at.z))) }
+    const on = !dry || this.near_, k = Math.min(0.1, (now - this.damped) / 1000); this.damped = now
+    this.e.shines = on || this.wet.uBare.value < 1 // the old picture fades before it is given up, and a new one is there before it shows
+    this.wet.uBare.value = THREE.MathUtils.clamp(this.wet.uBare.value + (on ? -k : k), 0, 1)
   }
   /** the order book on the towers across the water */
   ledger = new Ledger()
