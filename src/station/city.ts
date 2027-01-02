@@ -4,7 +4,7 @@ import type { Ground } from './people'
 import { Blocks } from './city/blocks'
 import { FAST } from './city/budget'
 import type { Inside } from './city/inside'
-import { DAYLIGHT, FIELD, NOISE, sky } from './city/light'
+import { DAYLIGHT, FIELD, NOISE, sky, sunAt } from './city/light'
 import { FRONT, move as light } from './city/where'
 import { bore, inTube, ISLE, LANDING, MARGIN, MOUTH, off, TUBE, within } from './city/isle-map'
 import { every } from './city/quarter-map'
@@ -56,17 +56,18 @@ import { load } from './net'
 /** The real harbour front of Tsim Sha Tsui, from the clock tower to Nathan Road, to walk about in. */
 
 export const SEA = 1.25
+const WHITE = new THREE.Color('#fff0dc')
 const SKY_V = 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * mat4( mat3( viewMatrix ) ) * vec4( position, 1.0 ); gl_Position = p.xyww; }'
 const SKY_F = `varying vec3 d; uniform float uGale, uScud, uEye; uniform vec2 uBlow; ${NOISE} ${DAYLIGHT}
   float fbm( vec2 p ) { float s = 0.0, a = 0.5; for ( int i = 0; i < 5; i++ ) { s += a * ns( p ); p = mat2( 0.8, 0.6, -0.6, 0.8 ) * p * 2.03 + 3.1; a *= 0.5; } return s; }
   void main() {
     vec3 v = normalize( d ), c = heaven( v ); float s = max( dot( v, uSun ), 0.0 ), day = 1.0 - smoothstep( 0.0, 0.45, uDusk );
-    c += day * ( vec3( 1.0, 0.55, 0.22 ) * ( 0.55 * pow( s, 24.0 ) + 0.9 * pow( s, 240.0 ) ) + vec3( 14.0, 9.0, 5.0 ) * smoothstep( 0.99985, 0.99994, s ) );
+    c += day * ( mix( vec3( 1.0, 0.55, 0.22 ), vec3( 0.50, 0.48, 0.42 ), noon_() ) * ( 0.55 * pow( s, 24.0 ) + 0.9 * pow( s, 240.0 ) ) + mix( vec3( 14.0, 9.0, 5.0 ), vec3( 16.0, 15.0, 13.0 ), noon_() ) * smoothstep( 0.99985, 0.99994, s ) );
     if ( v.y > 0.0 ) {
-      // two decks of cloud, thin and streaked, lit from under by the low sun
+      // two decks of cloud, thin and streaked, lit from under by the low sun, and white in the afternoon
       vec2 p = v.xz / ( v.y + 0.12 ); float a = fbm( p * vec2( 0.55, 1.1 ) + vec2( t * 0.004, 2.0 ) ), b = fbm( p * vec2( 1.6, 3.4 ) + vec2( 9.0 + t * 0.006, a * 1.6 ) );
       float k = smoothstep( 0.47, 0.80, a * 0.62 + b * 0.42 ) * smoothstep( 0.01, 0.16, v.y ); float round_ = pow( s, 3.0 );
-      vec3 lit = mix( mix( vec3( 0.52, 0.40, 0.47 ), vec3( 1.9, 0.86, 0.38 ), round_ * 0.85 + 0.15 ), vec3( 0.40, 0.17, 0.17 ) * ( 0.35 + round_ ), smoothstep( 0.0, 0.5, uDusk ) ); lit = mix( lit, vec3( 0.0165, 0.0150, 0.0185 ) + vec3( 0.030, 0.021, 0.014 ) * exp( -v.y * 5.0 ), smoothstep( 0.45, 0.95, uDusk ) );
+      vec3 lit = mix( mix( vec3( 0.52, 0.40, 0.47 ), vec3( 1.9, 0.86, 0.38 ), round_ * 0.85 + 0.15 ), vec3( 0.40, 0.17, 0.17 ) * ( 0.35 + round_ ), smoothstep( 0.0, 0.5, uDusk ) ); lit = mix( lit, mix( vec3( 0.80, 0.86, 0.96 ), vec3( 1.5, 1.45, 1.36 ), round_ ), noon_() ); lit = mix( lit, vec3( 0.0165, 0.0150, 0.0185 ) + vec3( 0.030, 0.021, 0.014 ) * exp( -v.y * 5.0 ), smoothstep( 0.45, 0.95, uDusk ) );
       c = mix( c, lit * ( 0.72 + 0.6 * b ), k * 0.82 );
       if ( uRain > 0.001 ) { float r_ = fbm( p * 1.3 + vec2( t * 0.03, t * 0.012 ) + uBlow * -uScud ); c = mix( c, heaven( v ) * ( 0.45 + 1.15 * r_ ) * ( 1.0 - uGale * ( 0.75 - 1.1 * r_ ) ) * ( 1.0 + 2.0 * uFlash * r_ ), uRain ); }
       if ( uEye > 0.001 ) { // clear overhead, and all round a wall of cloud that turns slowly
@@ -437,9 +438,17 @@ export class City {
     await near; void this.kerbside.dress((url, sharp) => this.blocks.picture(url, sharp), async () => {}).then(async () => { this.rows = await Rows.along(this.e, this) }).catch((err) => { console.warn('the streets stay bare', err) })
     this.across = this.big.all.then(async () => { const names = await panels(); this.signs = names.userData.signs; const lasers = await beams(); this.storm.dims(lasers); this.root.add(names, lasers) }).catch((err) => { console.warn('the island did not load', err) })
   }
-  /** 0 is just before sunset, 1 is night. The hour comes to the one asked for by itself. */
+  /** -1 is the afternoon, 0 just before sunset, 1 night. The hour comes to the one asked for by itself. */
   hour = 0.45
-  dusk(k: number) { this.hour = sky.uDusk.value = k; this.pour = sky.uRain.value = sky.uFlash.value = 0 }
+  dusk(k: number) { this.hour = k; this.now_(); this.pour = sky.uRain.value = sky.uFlash.value = 0 }
+  /** how far into the afternoon it is: the sun goes down first, and then it gets dark */
+  private noon = 0
+  private now_() { sky.uDusk.value = Math.max(0, this.hour); this.noon = Math.max(0, -this.hour); sunAt(this.noon) }
+  private turn(dt: number) {
+    const h = sky.uDusk, by = dt / 7, go = (at: number, to: number) => at + THREE.MathUtils.clamp(to - at, -by, by), was = this.noon
+    if (this.hour >= 0 && this.noon > 0) this.noon = go(this.noon, 0); else { h.value = go(h.value, Math.max(0, this.hour)); if (h.value === 0) this.noon = go(this.noon, Math.max(0, -this.hour)) }
+    if (was !== this.noon) sunAt(this.noon)
+  }
   /** is this spot in the sun? The same walk towards it as the shaders make */
   private sunlit(x: number, y: number, z: number) {
     const s = sky.uSun.value; let k = 1
@@ -451,7 +460,7 @@ export class City {
   private lit(p: THREE.Vector3, dt: number) {
     const k = sky.uDusk.value, day = 1 - THREE.MathUtils.smoothstep(k, 0, 0.45), night = THREE.MathUtils.smoothstep(k, 0.12, 0.6)
     this.bright += (this.sunlit(p.x, p.y + 1.2, p.z) - this.bright) * Math.min(1, dt * 4)
-    this.sun.position.copy(p).addScaledVector(sky.uSun.value, 60); this.sun.intensity = 5.5 * day * this.bright
+    this.sun.position.copy(p).addScaledVector(sky.uSun.value, 60); this.sun.intensity = 5.5 * day * this.bright; this.sun.color.set('#ffc48a').lerp(WHITE, this.noon)
     this.round.intensity = 0.95 * (1 - 0.72 * THREE.MathUtils.smoothstep(k, 0.1, 0.9))
     let best = 1e9
     for (const [x, y, z, tall] of this.posts) { const d = Math.hypot(x - p.x, z - p.z); if (d < best) { best = d; this.lamp.position.set(x, y + (tall ? 4.1 : 9.2), z) } }
@@ -574,13 +583,13 @@ export class City {
   /** The tunnel is gone and the city is back, on this side or on that. */
   surface(there = this.below < 0) {
     if (!this.below) return
-    this.below = 0; this.big.tiles.soon = null; this.tube!.root.visible = false; this.e.camera.far = 12000; this.e.camera.updateProjectionMatrix(); sky.uDusk.value = this.hour
+    this.below = 0; this.big.tiles.soon = null; this.tube!.root.visible = false; this.e.camera.far = 12000; this.e.camera.updateProjectionMatrix(); this.now_()
     if (there === this.away) this.settle(); else this.go(there)
   }
   /** To the island with everybody, or back to the harbour front. */
   go(there: boolean) {
     if (there === this.away || (there && !this.streets)) return
-    if (there && this.hour < 0.42) this.dusk(0.42) // the low sun does not reach the bottom of these streets, so the lamps are on
+    if (there && this.hour > -0.6 && this.hour < 0.42) this.dusk(0.42) // the low sun does not reach the bottom of these streets, so the lamps are on
     this.away = there; this.lots = null; [this.posts, this.kept] = [this.kept.length ? this.kept : this.isle!.posts, this.posts]; this.settle()
   }
   /** Everybody and everything that goes with him, put on the side he is on. */
@@ -694,5 +703,5 @@ export class City {
   xray: Inside | null = null
   /** every piece of it that stands, besides the harbour front */
   get pieces(): Piece[] { const e = this.east; return [this.big.tiles, ...(e ? [e.blocks] : []), ...(e?.quay?.ready ? [e.quay.blocks] : [])] }
-  step(dt: number) { this.around(dt); this.abroad(dt); this.sides(); this.isle?.step(dt, this.away ? this.who : null); if (this.xray && !this.xray.step(Math.min(dt, 0.05))) this.xray = null; hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); const h = sky.uDusk, by = dt / 7; h.value += THREE.MathUtils.clamp(this.hour - h.value, -by, by); if (this.below) h.value = Math.max(0.62, h.value); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; Blocks.fast = (this.taxi.driven && Math.abs(this.taxi.speed) > FAST) || (this.heli.driven && Math.abs(this.heli.speed) > FAST); this.blocks.step(this.e.camera); this.big.into(this.root, true); this.big.step(dt, this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.eye = this.e.camera.position; if (this.big.streams) { if (!this.cars.net) this.cars.join(this.big.streams.w); this.cars.own = this.big.streams.own; this.cars.above = this.below ? 1e3 : this.big.tiles.high; this.big.streams.bare = this.cars.roams ? ROAM.far - 20 : 0 } this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); this.kerbside.step(this.e.camera.position, this.sees, this.cars.walk, dt); this.rows?.step(this.e.camera.position, this.sees); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.green = this.cars.walk; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
+  step(dt: number) { this.around(dt); this.abroad(dt); this.sides(); this.isle?.step(dt, this.away ? this.who : null); if (this.xray && !this.xray.step(Math.min(dt, 0.05))) this.xray = null; hush(this.still); visit(this.up > 0.05 ? null : this.who, Math.min(dt, 0.05)); this.spill.step((x, z) => this.level(x, z)); this.ledger.step(Math.min(dt, 0.1)); if (this.others) this.others.sight = this.wave?.state === 'held' ? WAVE_AT : null; this.storm.step(dt); this.weather.step(dt, this.pour, this.still, this); this.taxi.wet = sky.uRain.value; this.tyres.step(dt, this.taxi, (x, z) => this.level(x, z)); this.shells.step(Math.min(dt, 0.05)); this.swell(dt); if (this.folk) this.folk.visible = this.up <= 0.05 && this.tide <= 0; this.stand.step(dt, this.who); this.truck.step(this.e.camera, this.e.filmSize); this.table.step(Math.min(dt, 0.05)); this.turn(dt); if (this.below) sky.uDusk.value = Math.max(0.62, sky.uDusk.value); if (this.who) { this.lit(this.who, dt); this.damp(this.who) } sky.t.value += dt; Blocks.fast = (this.taxi.driven && Math.abs(this.taxi.speed) > FAST) || (this.heli.driven && Math.abs(this.heli.speed) > FAST); this.blocks.step(this.e.camera); this.big.into(this.root, true); this.big.step(dt, this.e.camera); this.shows.step(dt, this.e.camera.position, this.still); this.cars.sight = this.sees.look(this.e.camera, this.e.level); this.crash.begin(Math.min(dt, 0.1)); this.cars.eye = this.e.camera.position; if (this.big.streams) { if (!this.cars.net) this.cars.join(this.big.streams.w); this.cars.own = this.big.streams.own; this.cars.above = this.below ? 1e3 : this.big.tiles.high; this.big.streams.bare = this.cars.roams ? ROAM.far - 20 : 0 } this.cars.step(this.drowned ? 0 : Math.min(dt, 0.1), this.who); this.crash.step(Math.min(dt, 0.1), this.who); this.boats.step(); this.floor.step(this.e.camera.position, this.sees); this.plants.step(this.e.camera.position); this.kerbside.step(this.e.camera.position, this.sees, this.cars.walk, dt); this.rows?.step(this.e.camera.position, this.sees); if (this.others) { const go = this.cars.walk && !this.wasRed; this.wasRed = this.cars.walk; if (go && !this.others.away) this.others.cross(); this.cars.hold = this.others.busy; this.others.green = this.cars.walk; this.others.away = this.up > 0.05 || this.tide > 0; this.others.step(Math.min(dt, 0.1), this.e.camera, this.heli.driven ? null : this.who, this.taxi.driven ? 2.1 : 0.6) } }
 }

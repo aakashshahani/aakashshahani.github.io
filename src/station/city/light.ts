@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 
-/** The light over the city: a low sun over the harbour, and night. Everything in the city is lit by these few
+/** The light over the city: an afternoon, a low sun over the harbour, and night. Everything in the city is lit by these few
  * lines, so that a wall, a taxi and the water agree on where the sun is. `uDusk` goes from 0, just before sunset, to
- * 1, night. `uTall` is a picture of how high everything stands, one metre to a dot: shadows and the shade in the
+ * 1, night. Before that, the height of the sun itself says how far into the afternoon it is (`noon_`). `uTall` is a picture of how high everything stands, one metre to a dot: shadows and the shade in the
  * streets are read from it. */
 
 /** The part of the city in the height picture: its corner and size in metres. */
@@ -11,6 +11,10 @@ export const sky = {
   t: { value: 0 }, uDusk: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uSun: { value: new THREE.Vector3(-0.86, 0.155, 0.42).normalize() },
   uTall: { value: null as THREE.Texture | null }, uLamp: { value: null as THREE.Texture | null },
 }
+
+const LOW = sky.uSun.value.clone(), UP = new THREE.Vector3(-0.50, 0.80, 0.42).normalize()
+/** Puts the sun where it stands: 0 just before sunset, 1 in the afternoon, when it reaches the bottom of the streets. */
+export function sunAt(noon: number) { sky.uSun.value.copy(LOW).lerp(UP, noon).normalize() }
 
 /** The same lamps and windows, worked out once for a whole person: what comes to them from the east, west, above, below, south and north.
  * `lit.on` is told by the engine, true while the city is on show. */
@@ -58,7 +62,9 @@ export const WETTING = `${PUDDLE} uniform vec2 uSoak; uniform vec4 uTread[ 6 ];
 export const DAYLIGHT = `
   uniform float t, uDusk, uRain, uFlash; uniform vec3 uSun; uniform sampler2D uTall, uLamp;
   const vec4 AREA = vec4( ${FIELD.x}.0, ${FIELD.z}.0, ${FIELD.w}.0, ${FIELD.d}.0 );
-  vec3 sunlight() { return mix( vec3( 3.5, 2.25, 1.28 ), vec3( 0.0 ), smoothstep( 0.0, 0.45, uDusk ) ); }
+  // 0 with the sun low over the harbour, 1 in the afternoon
+  float noon_() { return smoothstep( 0.2, 0.72, uSun.y ); }
+  vec3 sunlight() { return mix( mix( vec3( 3.5, 2.25, 1.28 ), vec3( 2.40, 2.20, 1.86 ), noon_() ), vec3( 0.0 ), smoothstep( 0.0, 0.45, uDusk ) ); }
   // by night blue-black, and low down the glow of the city on the damp air
   vec3 night_( float up ) { return mix( vec3( 0.0095, 0.0145, 0.028 ), vec3( 0.0036, 0.0060, 0.0170 ), smoothstep( 0.05, 0.75, up ) ) + vec3( 0.041, 0.034, 0.020 ) * exp( -up * 11.0 ); }
   // the sky, by direction: warm round the sun, blue away from it
@@ -69,6 +75,7 @@ export const DAYLIGHT = `
     if ( uDusk > 0.005 && uDusk < 0.995 ) { vec3 dusk = mix( mix( mix( vec3( 0.150, 0.165, 0.235 ), vec3( 0.62, 0.27, 0.16 ), near ), vec3( 0.060, 0.105, 0.235 ), smoothstep( 0.0, 0.25, up ) ), vec3( 0.014, 0.036, 0.115 ), smoothstep( 0.15, 0.8, up ) ); now = mix( dusk, now, smoothstep( 0.5, 1.0, uDusk ) ); }
     if ( uDusk < 0.5 ) {
       vec3 low = mix( vec3( 0.47, 0.42, 0.42 ), vec3( 1.35, 0.64, 0.26 ), near ), mid = mix( vec3( 0.26, 0.35, 0.52 ), vec3( 0.74, 0.52, 0.42 ), near ), top = vec3( 0.095, 0.205, 0.42 );
+      float high = noon_(); if ( high > 0.0 ) { low = mix( low, mix( vec3( 0.52, 0.62, 0.74 ), vec3( 0.70, 0.74, 0.78 ), near ), high ); mid = mix( mid, vec3( 0.27, 0.43, 0.70 ), high ); top = mix( top, vec3( 0.075, 0.185, 0.46 ), high ); }
       vec3 day = mix( mix( low, mid, smoothstep( 0.0, 0.16, up ) ), top, smoothstep( 0.08, 0.75, up ) );
       now = mix( day, now, smoothstep( 0.0, 0.5, uDusk ) );
     }
@@ -82,8 +89,10 @@ export const DAYLIGHT = `
   // is the sun behind something? Steps towards it over the height picture, longer and longer
   float sunny( vec3 p, vec3 n ) {
     if ( uDusk > 0.44 ) return 0.0;
-    vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 + 0.35 * noise_( gl_FragCoord.xy );
-    for ( int i = 0; i < 24; i++ ) { vec3 q = o + uSun * d; float gap = q.y - tall( q.xz, 0.0 ); s = min( s, 0.5 + gap * 7.0 / ( d + 5.0 ) ); if ( s < 0.0 ) break; d *= 1.22; }
+    vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 + 0.35 * noise_( gl_FragCoord.xy ) * ( 1.0 - noon_() ), was = 0.0, least = 1.0; vec3 edge = vec3( 0.0 );
+    for ( int i = 0; i < 24; i++ ) { vec3 q = o + uSun * d; float h = tall( q.xz, 0.0 ), k = 7.0 / ( d + 5.0 ); s = min( s, 0.5 + ( q.y - h ) * k ); if ( s < 0.0 ) break; float low = 0.5 + ( o.y + uSun.y * was - h ) * k; if ( low < least ) { least = low; edge = vec3( was, d, h ); } was = d; d *= 1.22; }
+    // with the sun high a step can come down in the middle of a roof, and shadows would end in scallops: back to the edge it came in by
+    if ( s > 0.0 && least < 1.0 && uSun.y > 0.2 ) for ( int i = 0; i < 6; i++ ) { float m = ( edge.x + edge.y ) * 0.5; vec3 q = o + uSun * m; float h = tall( q.xz, 0.0 ); if ( h > edge.z - 2.0 ) { s = min( s, 0.5 + ( q.y - h ) * 7.0 / ( m + 5.0 ) ); edge.y = m; } else edge.x = m; }
     return smoothstep( 0.0, 1.0, clamp( s, 0.0, 1.0 ) );
   }
   // how much of the sky a spot sees: less at the bottom of a street and in corners
@@ -100,7 +109,7 @@ export const DAYLIGHT = `
   vec3 shade( vec3 p, vec3 n ) {
     float o = open( p, n ); float to = dot( n, uSun ); vec3 s = to > 0.0 ? sunlight() * to * sunny( p, n ) : vec3( 0.0 );
     vec3 h = heaven( normalize( n + vec3( 0.0, 0.55, 0.0 ) ) ); h = mix( vec3( dot( h, vec3( 0.3, 0.55, 0.15 ) ) ), h, 0.55 ); // light bounced about the streets has lost much of the sky's colour
-    vec3 a = h * ( 0.62 + 0.38 * n.y ) * o * 1.15 + sunlight() * 0.045 * ( 1.0 - 0.6 * n.y ) * ( 0.35 + 0.65 * o );
+    vec3 a = h * ( 0.62 + 0.38 * n.y ) * o * 1.15 + sunlight() * mix( 0.045, 0.25, noon_() ) * ( 1.0 - 0.6 * n.y ) * mix( o, 1.0, mix( 0.35, 0.55, noon_() ) ); // the sunny side of a street lights the other
     return s + a + vec3( 0.030, 0.024, 0.026 ) * smoothstep( 0.2, 0.8, uDusk ) * ( 0.75 + 0.25 * n.y ) + 0.003; // and the glow of the whole city
   }
   vec3 light( vec3 p, vec3 n ) { return shade( p, n ) + lamps( p, n ); }

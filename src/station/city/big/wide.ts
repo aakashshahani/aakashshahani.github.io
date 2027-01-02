@@ -28,7 +28,7 @@ export const WIDE = cut(high, 'vec3 lamps( vec3 p, vec3 n )', '  // all light bu
   vec3 lamps( vec3 p, vec3 n ) {
     float on = smoothstep( 0.12, 0.6, uDusk ); if ( on <= 0.0 ) return vec3( 0.0 );
     vec2 q = p.xz + n.xz * 4.0; float k = ways( q ).x, h = over_ = p.y - land( q ), dense = clamp( ( tall( q, 7.0 ) - p.y + h ) / 45.0, 0.12, 1.0 ), much = smoothstep( -11.0, 0.0, k ) * exp( -max( h - 3.0, 0.0 ) * 0.13 ) * smoothstep( -9.0, -1.0, h );
-    vec3 tint = mix( mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.76, 0.50 ), smoothstep( -0.3, 0.3, sin( q.x * 0.011 + 2.0 * sin( q.y * 0.007 ) ) ) ), mix( vec3( 1.0, 0.86, 0.68 ), vec3( 0.95, 0.42, 0.50 ), step( 0.72, ns( q * 0.045 + 9.0 ) ) ), smoothstep( 0.35, 0.75, ns( q * 0.03 ) ) * dense );
+    vec3 tint = mix( mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.76, 0.50 ), smoothstep( -0.3, 0.3, sin( q.x * 0.011 + 2.0 * sin( q.y * 0.007 ) ) ) ), mix( vec3( 1.0, 0.86, 0.68 ), vec3( 1.0, 0.62, 0.52 ), smoothstep( 0.62, 0.88, ns( q * 0.045 + 9.0 ) ) ), smoothstep( 0.35, 0.75, ns( q * 0.03 ) ) * dense );
     // what the streets throw back climbs the walls between which they run, weaker and weaker
     float climb = dense * dense * exp( -max( h, 0.0 ) * 0.026 ) * 0.085;
     return ( tint * much * ( 0.18 + 0.9 * dense ) * ( 0.75 + 0.5 * ns( q * 0.07 ) ) * 1.15 + mix( tint, vec3( 1.0, 0.72, 0.50 ), 0.6 ) * climb ) * on * ( 1.0 - 0.78 * max( -n.y, 0.0 ) );
