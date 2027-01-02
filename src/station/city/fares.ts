@@ -160,7 +160,7 @@ export class Fares {
   /** from the car along the road to where it is wanted */
   private plan(car: Car) {
     let k = this.near(car); const out: [number, number][] = [], d = this.far, ok = this.ok!
-    this.left = Math.max(0, d[k]) * S
+    const [u, v] = this.spot(k), off = Math.hypot(u - car.x, v - car.z); this.left = Math.max(0, d[k]) * S + (off > 8 ? off : 0) // out on the open map these squares end, and he is some way from the nearest
     for (let i = 0; i < 500 && d[k] > 0; i++) {
       out.push(this.spot(k)); let to = k
       for (const s of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) { const q = k + s; if (ok[q] && d[q] >= 0 && d[q] < d[to]) to = q }
