@@ -5,7 +5,7 @@
 **[The portfolio](https://aakashshahani.github.io)** · **[Hong Kong in 3D](https://aakashshahani.github.io/hk)** ·
 [Resume](https://aakashshahani.github.io/resumes/Aakash_Shahani_Resume.pdf)
 
-![The front page: my name beside a globe built from small red and white bars](public/og.jpg)
+![The front page: my name beside a globe built from small red and white bars, on a dark red ground](public/og.jpg)
 
 Two things are in this repo. One is the portfolio, as short pages: the front page, [work](https://aakashshahani.github.io/work)
 with a page for each project, [about](https://aakashshahani.github.io/about) and

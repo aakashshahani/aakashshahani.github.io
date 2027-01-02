@@ -200,9 +200,19 @@ main { position: relative; z-index: 1; }
 [data-title] { color: var(--title); }
 .bars [data-title], .arriving [data-title] { color: transparent; }
 /* from page to page: the bars bring the words, then the page's own text takes their place */
-.arriving main { animation: arrive 0.18s 0.38s both ease-out; }
+.arriving main { animation: arrive 0.16s 0.32s both ease-out; }
 @keyframes arrive { from { opacity: 0; } }
 @media (forced-colors: active) { .stage-canvas { display: none; } }
+
+/* rules are laid from bars, as long as those that carry them from page to page (src/stage/type.ts) */
+main .border-line:is(.border-t, .border-b), footer.border-line, header.border-line { border-image: repeating-linear-gradient(90deg, var(--line) 0 15px, transparent 15px 18px) 1; }
+/* words come up from below between upright bars, and go under the menu the same way. They lie in the column of the words, not over the shape */
+.blinds { display: none; }
+@media (min-width: 1024px) {
+  .blinds { display: block; position: sticky; bottom: 0; height: 84px; margin: -84px -10px 0; pointer-events: none; z-index: 2; background: var(--page); opacity: 0; transition: opacity 0.3s;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='84' preserveAspectRatio='none'%3E%3Cpath d='M0 84V62L4 20L8 62V84zM8 84V50L12 4L16 50V84zM16 84V66L20 30L24 66V84zM24 84V54L28 12L32 54V84zM32 84V64L36 24L40 64V84zM40 84V52L44 0L48 52V84z'/%3E%3C/svg%3E") repeat-x left bottom / 48px 84px; }
+  .down .blinds { opacity: 1; }
+}
 
 /* a still picture of a shape, exactly where the bars will be: see square() in src/stage/ask.ts.
    The pictures have a margin of 15% on each side, so that no shadow is cut off */

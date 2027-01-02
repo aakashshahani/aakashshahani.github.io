@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { Look, Shape } from './load'
 
+/** One of the shapes that a page goes through while it is scrolled. */
+export interface Stop { id: string; alter?: (s: Shape) => Shape; look?: Look }
 /** What the page that is open wants of the one stage behind all pages: which shape, on which part of it, and where. */
 export interface Ask {
   id: string; hero: HTMLElement; box: HTMLElement
@@ -10,6 +12,8 @@ export interface Ask {
   look?: Look
   /** where a wave starts when this changes */
   ring?: [number, number, number]
+  /** what the scroll goes through, and where it is: 1.5 is half way from the second to the third */
+  path?: Stop[]; where?: () => number
 }
 let ask: Ask | null = null, drawing = false
 const all = new Set<() => void>(), tell = () => all.forEach((f) => f())

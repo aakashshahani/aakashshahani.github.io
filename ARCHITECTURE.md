@@ -12,18 +12,33 @@ is in `index.html` for the front page and in `scripts/front-hk.html` for the cit
 
 ## The bars (`src/stage/`)
 
-One canvas (`Stage.tsx`) lies over the top of the written pages and stays when the page changes. It draws one set of 40,000 small
-lit boxes, which take the shape of whatever the open page asks for (`Model.tsx`): the Earth, or data of a project.
+One canvas (`Stage.tsx`) lies behind the words of all written pages and stays when the page changes. It draws one set of 40,000
+small lit boxes, which take the shape of whatever the open page asks for (`Model.tsx`): the Earth, or data of a project.
+It draws only while something moves and can be seen.
 
 - `engine.ts`: WebGL 2, no 3D library. A shader moves the boxes as springs (transform feedback), another draws them with a shadow map.
-  Where a frame takes too long it draws at a lower resolution first, and then without shadows.
+  Never more than 2.6 million dots. Where one picture in ten comes late (`steady.ts`) it draws fewer dots, then no shadow; a
+  picture that stands still is drawn once more at full sharpness. On a screen of 120 pictures a second it draws every second one.
+- `fit.ts` works out, from the bars themselves, how small a shape has to be and where to stand so that all of it stays in its
+  own part of the page. Bars that fly out of that part fold away, so that none is ever over the words.
+- `type.ts` reads the words that are on the screen and cuts them into upright bars; `words.ts` flies those from one page's words
+  to the next page's (`flight.ts`: a page says when it goes and when the next one is there). The words themselves are always
+  text in the document. The reading is done in slices while nothing happens, so that a click has nothing to wait for. Large
+  titles stay built of bars, smaller ones and all other text turn into the real letters once they have landed.
+- `steps.ts` says how the shape stands beside each paragraph of a project's page. The scroll itself takes the bars from one to
+  the next: `walk.ts` says where the reader is (1.5 is half way from the second part to the third), the page gives a path of
+  shapes (`ask.ts`), and `Engine.between()` holds the bars that far between two of them, each with its own moment on the way.
+  With motion off it goes from one to the next at once.
+- `settings.ts` keeps the two choices in the menu, dark or light and motion or still. `src/index.css` has the colors of both.
 - `scripts/shapes.py` makes the shapes from the projects' own files and packs them into `public/stage/*.bin.gz` (1 to 550 kB);
   beside each function it says where the data comes from. `shapes.ts` says it for visitors, `load.ts` unpacks them.
 - `play.ts` is the one control on each project's page. It changes the boxes by the number that each carries (its group), and says
   in words what is seen. The numbers for that are in `numbers.json`, also written by `shapes.py`.
 - `live.ts` is a second canvas that moves into the tile that is pointed at in the list of projects.
 - `public/stage/*.webp` are pictures of the shapes (`scripts/stills.mjs`): they are there before the code is, and stay if the
-  browser has no WebGL 2. With reduced motion the boxes are drawn once and stand still.
+  browser has no WebGL 2. With reduced motion the boxes are drawn once and stand still. The same happens where a computer
+  manages less than eight pictures a second, unless the visitor asks for motion in the menu.
+- `src/home/Through.tsx` is a second front page, at `/?opening=work`: no globe, the scroll goes through the projects.
 
 `scripts/gen-og.mjs` makes the pictures that go with shared links.
 

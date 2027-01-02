@@ -5,7 +5,8 @@
   import { Engine } from '/src/stage/engine.ts'
   import { load } from '/src/stage/load.ts'
   import { LOOKS } from '/src/stage/shapes.ts'
+  import { TINTS } from '/src/stage/tints.ts'
   const c = document.getElementById('c'), e = new Engine(c)
   window.ids = Object.keys(LOOKS)
-  window.still = async (id, ground) => { e.ground(ground); e.size(1100, 1100, { x: 550, y: 550, size: 1100 / 1.3 }); e.show(await load(id), true); e.tick(0.001, false, true); return c.toDataURL('image/png') }
+  window.still = async (id) => { e.ground(TINTS[id][0]); e.size(1100, 1100, { x: 550, y: 550, size: 1100 / 1.3 }); e.show(await load(id), true); e.tick(0.001, false, true); return c.toDataURL('image/png') }
 </script></body>

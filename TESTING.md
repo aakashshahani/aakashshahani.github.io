@@ -9,7 +9,7 @@ npm run build   # includes the type check
 The tests use Node's own test runner, no extra framework. CI (`.github/workflows/ci.yml`) runs lint, tests and
 build on every push to `main` and on pull requests; the release workflow runs tests and build again.
 
-On 30 December 2026 there were 311 tests and all of them passed, in about half a minute.
+On 1 January 2027 there were 350 tests and all of them passed, in about half a minute.
 
 ## Covered by the tests
 
@@ -72,11 +72,14 @@ It is the job `pages` in `ci.yml`.
 - No test renders a component by itself. The pages are opened (see above), but beyond coming up, only "Check the
   water" is used there: most of `StationHome.tsx`, `engine.ts`, `abroad.ts` and `people.ts` can break unseen.
 - The live tiles, and how the bars look and move. `test/stage.test.mts` checks their data: every shape unpacks, stands on the
-  ground and has its picture, and every control says something true at both ends.
+  ground and has its picture, every control says something true at both ends, and at every step of every project's page the
+  whole shape stays inside its own part, on a laptop and on a phone. How a change of pages looks was filmed and looked at by hand,
+  and so was the scroll from one shape to the next.
 - The contact form.
 - Behaviour when the graphics context is lost. Asking again for a dropped download is tested (`net.test.mts`), the message shown
   when it fails for good is not.
-- Accessibility (no automated checks, contrast not measured).
+- Accessibility beyond contrast: `test/home.test.mts` measures the colors of text on every ground, dark and light. The order of
+  the keys and the focus rings were gone through by hand.
 - Browsers other than by hand; no list of tested versions is kept.
 - The Python and Blender scripts in `station/`.
 - Code coverage is not measured.
