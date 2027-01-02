@@ -18,7 +18,8 @@ hurricane, taxi pickups by the hour. Each project page has one control that chan
 
 ## What you can do in Hong Kong
 
-- **Walk** along the real waterfront, up to the clock tower and between the towers.
+- **Walk** along the real waterfront and on, up Nathan Road and down any side street of the Kowloon side of the map. The ground,
+  the houses, the roads and which way they go come from government data; the shops and their signs are made up.
 - **Fly a helicopter** over both sides of the harbour, up to the Peak, or **drive a taxi**: pick people up, and watch the meter, which charges what a
   red taxi charges. Both can be damaged, and repaired.
 - **Sit out a typhoon.** The storm signals go up from No. 1 to No. 10, the eye passes over, and the shallow water
@@ -44,7 +45,7 @@ The line along the bottom goes to every place, and lists what there is to do whe
 
 The mouse is enough. Click where he should go, twice to run, or hold the button to keep walking; drag to look around.
 In the taxi and the helicopter, the pointer steers. The arrow keys do the same everywhere. Also: E for the main button, H for the
-taxi's horn, 1 to 3 to wave, clap and point, Esc for the map. In the city, "Wait for night" and then "Let it rain". At night the fronts by the water carry
+taxi's horn, 1 to 3 to wave, clap and point, Esc for the map. In the city, "Wait for night", then "Let it rain", then "Wait for the sun". At night the fronts by the water carry
 pictures in lights.
 
 ## Run it

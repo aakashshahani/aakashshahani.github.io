@@ -95,7 +95,7 @@ It draws only while something moves and can be seen.
 
 | File | Job |
 |---|---|
-| `blocks.ts`, `walls.ts`, `shops.ts`, `ground.ts`, `light.ts` | The streets, shop fronts, ground and daylight |
+| `blocks.ts`, `walls.ts`, `shops.ts`, `ground.ts` | The streets, shop fronts and ground |
 | `windows.ts`, `big/strings.ts` | Who has a light on at night (offices by the floor, homes by the flat, stairs in lines), and the street lamps of the whole map seen from the air. Tested in `test/lights.test.mts` |
 | `cars.ts`, `rules.ts`, `drive.ts`, `fares.ts`, `meter.ts`, `tyres.ts`, `crash.ts`, `impact.ts`, `crunch.ts` | Traffic, the taxi, collisions, dents and their sound |
 | `heli.ts`, `pads.ts`, `boats.ts`, `gate.ts`, `chart.ts` | Helicopter, boats, ways out, corner map |
@@ -109,6 +109,8 @@ It draws only while something moves and can be seen.
 | `inside.ts`, `../InsideCard.tsx` | The view of the city as triangles and as blocks, and what the renderer is doing |
 | `splat.ts`, `table.ts` | The lorry made of points and the chess table |
 | `terrain.ts`, `land.ts`, `land-tile.ts`, `land-worker.ts`, `paving.ts` | The ground everywhere else, in squares that go along with him |
+| `rows/` | Shop fronts, signs, goods and window gear for any street, read off the walls of the houses by a worker and hung up near him |
+| `light.ts` | One light for everything: `uDusk` runs from just before sunset to night, and before that the height of the sun says how far into the afternoon it is |
 | `isle.ts`, `isle-map.ts`, `quarter.ts`, `quarter-map.ts`, `tunnel.ts`, `where.ts` | The streets on the island, their lanes and heights, the road tunnel to them, and the light that goes with the visitor |
 
 ## Stages, loading and putting away
