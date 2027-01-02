@@ -89,7 +89,7 @@ export const DAYLIGHT = `
   // is the sun behind something? Steps towards it over the height picture, longer and longer
   float sunny( vec3 p, vec3 n ) {
     if ( uDusk > 0.44 ) return 0.0;
-    vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 + 0.35 * noise_( gl_FragCoord.xy ) * 0.3 * ( 1.0 - noon_() ), was = 0.0, least = 1.0; vec3 edge = vec3( 0.0 );
+    vec3 o = p + n * 1.3; float s = 1.0, d = 1.5, was = 0.0, least = 1.0; vec3 edge = vec3( 0.0 );
     for ( int i = 0; i < 24; i++ ) { vec3 q = o + uSun * d; float h = tall( q.xz, 0.0 ), k = 7.0 / ( d + 5.0 ); s = min( s, 0.5 + ( q.y - h ) * k ); if ( s < 0.0 ) break; float low = 0.5 + ( o.y + uSun.y * was - h ) * k; if ( low < least ) { least = low; edge = vec3( was, d, h ); } was = d; d *= 1.22; }
     // a step can come down in the middle of a roof, and shadows would end in scallops: back to the edge it came in by
     if ( s > 0.0 && least < 1.0 ) for ( int i = 0; i < 6; i++ ) { float m = ( edge.x + edge.y ) * 0.5; vec3 q = o + uSun * m; float h = tall( q.xz, 0.0 ); if ( h > edge.z - 2.0 ) { s = min( s, 0.5 + ( q.y - h ) * 7.0 / ( m + 5.0 ) ); edge.y = m; } else edge.x = m; }

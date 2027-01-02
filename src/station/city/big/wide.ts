@@ -16,7 +16,7 @@ const cut = (s: string, from: string, to: string, by: string) => { const a = s.i
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`)
 
 const steps = swap(DAYLIGHT, ['uniform sampler2D uTall, uLamp;', 'uniform sampler2D uTop, uLand, uWays;'],
-  ['vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 +', 'vec3 o = p + n * 5.0; float s = 1.0, d = 3.0 +'], ['i < 24', 'i < ( off_ ? 12 : 20 )'], ['d *= 1.22', 'd *= off_ ? 1.46 : 1.26'], ['float sunny( vec3 p, vec3 n ) {', 'float sunny( vec3 p, vec3 n ) { bool off_ = distance( p, cameraPosition ) > 900.0; // from far off, fewer and longer steps'], ['0.35 * noise_', '0.2 * noise_'],
+  ['vec3 o = p + n * 1.3; float s = 1.0, d = 1.5,', 'vec3 o = p + n * 5.0; float s = 1.0, d = 3.0 + 0.06 * noise_( gl_FragCoord.xy ),'], ['i < 24', 'i < ( off_ ? 12 : 20 )'], ['d *= 1.22', 'd *= off_ ? 1.46 : 1.26'], ['float sunny( vec3 p, vec3 n ) {', 'float sunny( vec3 p, vec3 n ) { bool off_ = distance( p, cameraPosition ) > 900.0; // from far off, fewer and longer steps'],
   // the longer the step, the coarser the heights it reads: otherwise the steps show as a pattern of dots along every shadow
   ['tall( q.xz, 0.0 )', 'tall( q.xz, max( 0.0, log2( d * 0.36 ) ) )'])
 const area = steps.replace(/const vec4 AREA = vec4\([^;]*;/, `const vec4 AREA = vec4( ${f(BIG.x)}, ${f(BIG.z)}, ${f(BIG.w)}, ${f(BIG.d)} );`)
