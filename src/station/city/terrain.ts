@@ -23,7 +23,7 @@ const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const FROM = '/city/land', CELL = 32, REACH = 288, CLOSE = 72, FADE = 48
 /** the way slabs lie; most streets here run a little off north */
 const TURN = 0.07
-const HEAD = `uniform sampler2D uLand, uAir; uniform vec4 uRect;
+const HEAD = `uniform sampler2D uLand, uAir, uWays; uniform vec4 uRect;
   vec2 roll( vec2 p ) { return p / ${SPAN}.0; }
   float coarse( vec2 p ) { return textureLod( uLand, ( p - vec2( ${BIG.x}.0, ${BIG.z}.0 ) ) / vec2( ${BIG.w}.0, ${BIG.d}.0 ), 0.0 ).r; }
   // towards the rim of the sheet it takes on the heights of the map round it
@@ -35,7 +35,9 @@ const VERT = `uniform sampler2D uGround; varying vec3 w; ${HEAD}
 const frag = (what: string, more = '', edge = '2.0') => `#define ${what}
 ${paving(`${HEAD} ${more} const float LAWN = 0.7; vec2 spot( vec2 p ) { return roll( p ); } float floor_( vec2 p ) { return textureLod( uGround, roll( p ), 0.0 ).r; }
   vec3 photo( vec2 p, float wide ) { vec2 u = ( p - vec2( ${BIG.x}.0, ${BIG.z}.0 ) ) / vec2( ${BIG.w}.0, ${BIG.d}.0 ); return wide > 0.0 ? textureLod( uAir, u, 2.5 ).rgb : texture2D( uAir, u ).rgb; }
-  bool gone( vec3 p ) { return p.y < 1.3 || inner( p.xz ) > ${edge}; }`)}`
+  // the sea bed is not drawn; a road that dips under the sea's height on dry land is
+  bool wet_( vec2 p ) { return textureLod( uWays, ( p - vec2( ${BIG.x}.0, ${BIG.z}.0 ) ) / vec2( ${BIG.w}.0, ${BIG.d}.0 ), 0.0 ).g < 0.58; }
+  bool gone( vec3 p ) { return ( p.y < 1.3 && wet_( p.xz ) ) || inner( p.xz ) > ${edge}; }`)}`
 /** the road of a bridge: a sheet of its own over the ground, where the picture of bridges has one */
 const DECK = 'uniform sampler2D uDeck; float deck_( vec2 p ) { return texture2D( uDeck, roll( p ) ).g; }'
 const DECK_V = `uniform sampler2D uDeck; varying vec3 w; ${HEAD} void main() { vec2 p = position.xz + instanceMatrix[3].xz; w = vec3( p.x, textureLod( uDeck, roll( p ), 0.0 ).r + 0.03 - position.y * 0.3, p.y ); vec4 v = viewMatrix * vec4( w, 1.0 ); float l = length( v.xyz ); v.xyz *= 1.0 - ( 0.05 + 0.007 * l ) / l; gl_Position = projectionMatrix * v; }`
@@ -103,7 +105,7 @@ export class Terrain {
     this.pics = { low: pic(SPAN, H, THREE.RedFormat, false), high: pic(SPAN, H, THREE.RedFormat, true), glow: pic(SPAN / 2, B, THREE.RGBAFormat, true), kerb: pic(SPAN * 2, B, THREE.RGFormat, true), deck: pic(SPAN, H, THREE.RGFormat, false) }
     for (const t of Object.values(this.pics)) { this.e.renderer.initTexture(t); await breath() }
     this.part.uGround.value = this.pics.low; this.part.uTall.value = this.pics.high; this.part.uLamp.value = this.pics.glow
-    const all = { ...at(this.part), ...shine, uGround: this.part.uGround, uKerb: { value: this.pics.kerb }, uLand: wide.uLand, uAir: this.air, uRect: this.uRect, uFront: this.front, uTurn: { value: new THREE.Vector2(Math.cos(TURN), Math.sin(TURN)) } }
+    const all = { ...at(this.part), ...shine, uGround: this.part.uGround, uKerb: { value: this.pics.kerb }, uLand: wide.uLand, uWays: wide.uWays, uAir: this.air, uRect: this.uRect, uFront: this.front, uTurn: { value: new THREE.Vector2(Math.cos(TURN), Math.sin(TURN)) } }
     const m = new THREE.ShaderMaterial({ uniforms: all, vertexShader: VERT, fragmentShader: frag('WOODS') }), up = new THREE.ShaderMaterial({ uniforms: { ...all, uDeck: { value: this.pics.deck } }, vertexShader: DECK_V, fragmentShader: frag('DECK', DECK) })
     for (const n of [CELL, CELL / 4]) { const s = new THREE.InstancedMesh(sheet(n), m, 420); s.count = 0; s.frustumCulled = false; s.renderOrder = 200; this.sheets.push(s); this.root.add(s); const d = new THREE.InstancedMesh(s.geometry, up, 160); d.count = 0; d.frustumCulled = false; d.renderOrder = 199; this.decks.push(d); this.root.add(d) }
     this.paint = new Paint(this.e, this.ways, this.land, all, paintVert(HEAD), frag('PAINTED', PAINT, '0.0')); this.root.add(this.paint.mesh)
