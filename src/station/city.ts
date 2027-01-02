@@ -127,7 +127,9 @@ const SEA_F = `varying vec3 w; uniform mat4 uLook; uniform sampler2D uMirror, uG
     vec3 c = mix( deep, mix( m / sum, heaven( r ), 0.12 ), f ); float sun = pow( max( dot( r, uSun ), 0.0 ), 220.0 ) * 6.0;
     // the sun on a million small waves: a wide path of light, that glitters
     if ( uDusk < 0.44 ) {
-      vec3 h_ = normalize( E + uSun ); float px = max( length( fwidth( w.xz ) ), 0.05 ), cell = exp2( ceil( log2( px * 1.3 ) ) ), spark = h2( mod( floor( w.xz / cell ), 1024.0 ) + floor( t * 5.0 + 9.0 * h2( mod( floor( w.xz / cell ), 512.0 ) ) ) * 0.37 ); spark *= spark; spark *= spark;
+      vec3 h_ = normalize( E + uSun ); float px = max( length( fwidth( w.xz ) ), 0.05 ), cell = exp2( ceil( log2( px * 2.2 ) ) ), spark = h2( mod( floor( w.xz / cell ), 1024.0 ) + floor( t * 5.0 + 9.0 * h2( mod( floor( w.xz / cell ), 512.0 ) ) ) * 0.37 ); spark *= spark; spark *= spark;
+      // each a soft round dot somewhere in its square: whole squares are seen as tiles from high up
+      vec2 in_ = fract( w.xz / cell ) - 0.3 - 0.4 * vec2( h2( mod( floor( w.xz / cell ), 733.0 ) ), h2( mod( floor( w.xz / cell ), 389.0 ) + 7.0 ) ); spark *= 1.9 * exp( -dot( in_, in_ ) * 14.0 ) * ( 1.0 - 0.55 * noon_() );
       sun = mix( sun, exp( ( h_.y * h_.y - 1.0 ) / ( h_.y * h_.y * 0.035 ) ) * ( 0.10 + 1.5 * spark ) * ( 0.35 + 0.65 * pow( 1.0 - max( E.y, 0.0 ), 3.0 ) ), smoothstep( 40.0, 400.0, dist ) );
       if ( sun > 0.002 ) c += sunlight() * sun * sunny( w + vec3( 0.0, 1.0, 0.0 ), vec3( 0.0, 1.0, 0.0 ) );
     }
@@ -460,7 +462,7 @@ export class City {
   private lit(p: THREE.Vector3, dt: number) {
     const k = sky.uDusk.value, day = 1 - THREE.MathUtils.smoothstep(k, 0, 0.45), night = THREE.MathUtils.smoothstep(k, 0.12, 0.6)
     this.bright += (this.sunlit(p.x, p.y + 1.2, p.z) - this.bright) * Math.min(1, dt * 4)
-    this.sun.position.copy(p).addScaledVector(sky.uSun.value, 60); this.sun.intensity = 5.5 * day * this.bright; this.sun.color.set('#ffc48a').lerp(WHITE, this.noon)
+    this.sun.position.copy(p).addScaledVector(sky.uSun.value, 60); this.sun.intensity = (5.5 - 1.2 * this.noon) * day * this.bright; this.sun.color.set('#ffc48a').lerp(WHITE, this.noon)
     this.round.intensity = 0.95 * (1 - 0.72 * THREE.MathUtils.smoothstep(k, 0.1, 0.9))
     let best = 1e9
     for (const [x, y, z, tall] of this.posts) { const d = Math.hypot(x - p.x, z - p.z); if (d < best) { best = d; this.lamp.position.set(x, y + (tall ? 4.1 : 9.2), z) } }

@@ -64,7 +64,7 @@ export const DAYLIGHT = `
   const vec4 AREA = vec4( ${FIELD.x}.0, ${FIELD.z}.0, ${FIELD.w}.0, ${FIELD.d}.0 );
   // 0 with the sun low over the harbour, 1 in the afternoon
   float noon_() { return smoothstep( 0.2, 0.72, uSun.y ); }
-  vec3 sunlight() { return mix( mix( vec3( 3.5, 2.25, 1.28 ), vec3( 2.40, 2.20, 1.86 ), noon_() ), vec3( 0.0 ), smoothstep( 0.0, 0.45, uDusk ) ); }
+  vec3 sunlight() { return mix( mix( vec3( 3.5, 2.25, 1.28 ), vec3( 1.80, 1.66, 1.42 ), noon_() ), vec3( 0.0 ), smoothstep( 0.0, 0.45, uDusk ) ); }
   // by night blue-black, and low down the glow of the city on the damp air
   vec3 night_( float up ) { return mix( vec3( 0.0095, 0.0145, 0.028 ), vec3( 0.0036, 0.0060, 0.0170 ), smoothstep( 0.05, 0.75, up ) ) + vec3( 0.041, 0.034, 0.020 ) * exp( -up * 11.0 ); }
   // the sky, by direction: warm round the sun, blue away from it
@@ -89,10 +89,10 @@ export const DAYLIGHT = `
   // is the sun behind something? Steps towards it over the height picture, longer and longer
   float sunny( vec3 p, vec3 n ) {
     if ( uDusk > 0.44 ) return 0.0;
-    vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 + 0.35 * noise_( gl_FragCoord.xy ) * ( 1.0 - noon_() ), was = 0.0, least = 1.0; vec3 edge = vec3( 0.0 );
+    vec3 o = p + n * 1.3; float s = 1.0, d = 1.5 + 0.35 * noise_( gl_FragCoord.xy ) * 0.3 * ( 1.0 - noon_() ), was = 0.0, least = 1.0; vec3 edge = vec3( 0.0 );
     for ( int i = 0; i < 24; i++ ) { vec3 q = o + uSun * d; float h = tall( q.xz, 0.0 ), k = 7.0 / ( d + 5.0 ); s = min( s, 0.5 + ( q.y - h ) * k ); if ( s < 0.0 ) break; float low = 0.5 + ( o.y + uSun.y * was - h ) * k; if ( low < least ) { least = low; edge = vec3( was, d, h ); } was = d; d *= 1.22; }
-    // with the sun high a step can come down in the middle of a roof, and shadows would end in scallops: back to the edge it came in by
-    if ( s > 0.0 && least < 1.0 && uSun.y > 0.2 ) for ( int i = 0; i < 6; i++ ) { float m = ( edge.x + edge.y ) * 0.5; vec3 q = o + uSun * m; float h = tall( q.xz, 0.0 ); if ( h > edge.z - 2.0 ) { s = min( s, 0.5 + ( q.y - h ) * 7.0 / ( m + 5.0 ) ); edge.y = m; } else edge.x = m; }
+    // a step can come down in the middle of a roof, and shadows would end in scallops: back to the edge it came in by
+    if ( s > 0.0 && least < 1.0 ) for ( int i = 0; i < 6; i++ ) { float m = ( edge.x + edge.y ) * 0.5; vec3 q = o + uSun * m; float h = tall( q.xz, 0.0 ); if ( h > edge.z - 2.0 ) { s = min( s, 0.5 + ( q.y - h ) * 7.0 / ( m + 5.0 ) ); edge.y = m; } else edge.x = m; }
     return smoothstep( 0.0, 1.0, clamp( s, 0.0, 1.0 ) );
   }
   // how much of the sky a spot sees: less at the bottom of a street and in corners

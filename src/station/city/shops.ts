@@ -94,6 +94,8 @@ export const SHOP_GLSL = `
     vec2 id = vec2( floor( s / wide ), dice );
     // each shop stands level, on the ground at its own middle
     float base = ground_( vec3( w.x, 0.0, w.z ) + vec3( side.x, 0.0, side.y ) * ( ( id.x + 0.5 ) * wide - s ), n ), h = w.y - base; if ( h < -0.6 || h > 4.4 ) return;
+    // the round house by the water: a board would be cut to pieces there, every few metres of wall look another way
+    if ( h > 3.05 && w.x > 138.0 && w.x < 156.0 && w.z > 82.0 && w.z < 110.0 ) return;
     float k = smoothstep( 62.0, 44.0, dist ); float x = s - id.x * wide, shop = shop_( id ), kind = bit( ivec2( int( shop ) + 640, int( dice ) + 900 ) ), px = max( dist * 0.0011, 0.001 ); int trade = int( mod( shop * 5.0 + floor( bit( ivec2( int( dice ), 13 ) ) * 16.0 ), 16.0 ) );
     // the grand hotel and the malls along the western road have jewellers, watches and clothes
     if ( w.x < -196.0 || ( w.x > 15.0 && w.x < 112.0 && w.z > -110.0 && w.z < -22.0 ) || bit( ivec2( int( dice ), 9 ) ) < 0.3 ) trade = DEAR[ int( mod( shop * 3.0 + floor( bit( ivec2( int( dice ), 43 ) ) * 8.0 ), 8.0 ) ) ]; float style = STYLE[ trade ];
